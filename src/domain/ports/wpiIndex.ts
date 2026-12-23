@@ -72,6 +72,14 @@ export async function loadWpiDataset(): Promise<WpiDataset | null> {
   return cachedDatasetPromise;
 }
 
+/**
+ * Pub 150 writes 0 both for "no tide" and for "not given": Bordeaux and Montoir, with tides of
+ * several metres, carry 0 as well. A 0 therefore says nothing and is treated as unknown.
+ */
+function withKnownTide(record: WpiPortRecord): WpiPortRecord {
+  return record.tideRangeM ? record : { ...record, tideRangeM: null };
+}
+
 export async function lookupWpiPort(
   unlocode: string
 ): Promise<{ record: WpiPortRecord; editionDate: string; attribution: string; sourceUrl: string } | null> {
@@ -80,7 +88,7 @@ export async function lookupWpiPort(
   const ds = await loadWpiDataset();
   if (!ds || !ds.ports[code]) return null;
   return {
-    record: ds.ports[code],
+    record: withKnownTide(ds.ports[code]),
     editionDate: ds.editionDate,
     attribution: formatWpiAttribution(ds.editionDate),
     sourceUrl: ds.sourceUrl,

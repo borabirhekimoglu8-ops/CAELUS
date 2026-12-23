@@ -63,6 +63,8 @@ export interface LiveAisVesselTarget {
   lat: number;
   lon: number;
   sog_knots: number;
+  /** False when the ship sent no speed; `sog_knots` is then 0 and must not be shown as a speed. */
+  sog_known?: boolean;
   cog_deg: number;
   heading_deg: number;
   /** true_heading, cog (heading missing, icon follows the track) or unknown (icon must not point). Absent from older feeds. */

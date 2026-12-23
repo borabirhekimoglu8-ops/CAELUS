@@ -52,6 +52,8 @@ interface OpenWatersFeature {
 
 interface OpenWatersCollection {
   type?: string;
+  /** Set by the source when it cut its own list. */
+  truncated?: boolean;
   features?: OpenWatersFeature[];
 }
 
@@ -60,6 +62,11 @@ export interface OpenWatersProviderOptions {
   tokenBucket?: TokenBucket;
   userAgent?: string;
   maxVessels?: number;
+  /**
+   * Called once when the source answered, even with no ships. A failed or refused call never calls
+   * it, so a caller can tell "answered with none" from "did not answer".
+   */
+  onAnswer?: (answer: { truncated: boolean }) => void;
 }
 
 // Per-isolate token bucket: up to 6 bursts, refills at 1 req/s (keeps well within 2-stream / 20 msg/s budget).
@@ -130,7 +137,12 @@ export function createOpenWatersProvider(options: OpenWatersProviderOptions = {}
       if (!resp.ok) return [];
 
       const fc = (await resp.json()) as OpenWatersCollection | null;
-      if (!Array.isArray(fc?.features) || fc.features.length === 0) return [];
+      if (!Array.isArray(fc?.features)) return [];
+      let truncated = fc.truncated === true;
+      if (fc.features.length === 0) {
+        options.onAnswer?.({ truncated });
+        return [];
+      }
 
       const mmsiFilter = q.mmsi && q.mmsi.length > 0 ? new Set(q.mmsi.map((m) => m.replace(/\D/g, ''))) : null;
 
@@ -145,7 +157,10 @@ export function createOpenWatersProvider(options: OpenWatersProviderOptions = {}
 
       const out: AisPosition[] = [];
       for (const f of ranked) {
-        if (out.length >= maxVessels) break;
+        if (out.length >= maxVessels) {
+          truncated = true;
+          break;
+        }
         const coords = f.geometry?.coordinates;
         const p = f.properties ?? {};
         const mmsi = cleanMmsi(p.mmsi ?? f.id);
@@ -190,6 +205,7 @@ export function createOpenWatersProvider(options: OpenWatersProviderOptions = {}
           estimated: false,
         });
       }
+      options.onAnswer?.({ truncated });
       return out;
     },
   };

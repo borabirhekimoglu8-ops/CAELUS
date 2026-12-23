@@ -130,6 +130,19 @@ describe('GET /api/v1/port-entry/requirements', () => {
     expect((await onRequestGet(ctx('imo=9074729&unlocode=XX'))).status).toBe(422);
   });
 
+  it('answers for the port alone when no ship is chosen, without counting documents', async () => {
+    const calls = vi.fn(async () => new Response('{}'));
+    vi.stubGlobal('fetch', calls);
+    const res = await onRequestGet(ctx('unlocode=NLRTM'));
+    const body = (await res.json()) as { ok: boolean; vessel: unknown; summary: unknown; port: { authority: { name: string } | null; pscRegime: { name: string } | null } };
+    expect(res.status).toBe(200);
+    expect(body).toMatchObject({ ok: true, vessel: null, summary: null });
+    expect(body.port.authority?.name).toBeTruthy();
+    expect(body.port.pscRegime?.name).toBeTruthy();
+    expect(calls).not.toHaveBeenCalled();
+    expect((await onRequestGet(ctx('imo=&unlocode=NLRTM'))).status).toBe(422);
+  });
+
   it('returns null facts and unknown requirements when no registry knows the ship; manual values are tagged', async () => {
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ results: { bindings: [] } }), { status: 200 }));
     const assets = {

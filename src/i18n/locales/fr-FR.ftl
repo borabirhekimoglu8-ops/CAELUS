@@ -574,6 +574,13 @@ fleet-vault-sealed-toast = { $name } (IMO { $imo }) scellé dans le coffre et re
 fleet-usd-exported-toast = Paquet NVIDIA OpenUSD (.usdc) exporté pour IMO { $imo }.
 fleet-glb-exported-toast = Modèle binaire .GLB exporté pour IMO { $imo }.
 fleet-seal-validation-err = Le scellement requiert un profil d'entreprise, un IMO valide à 7 chiffres et un modèle 3D vérifié.
+fleet-size-required-err = Saisissez d'abord la longueur, la largeur et le tirant d'eau. Aucun modèle n'est créé ni enregistré avec une taille inventée.
+fleet-seal-missing = Il manque pour le scellement : { $items }
+fleet-seal-missing-company = profil d'entreprise
+fleet-seal-missing-name = nom du navire
+fleet-seal-missing-imo = numéro IMO valide
+fleet-seal-missing-size = longueur, largeur et tirant d'eau
+fleet-seal-missing-model = modèle 3D
 fleet-m25-brand-badge = En-tête Entreprise : { $company } ({ $port })
 
 # --- Sadeleştirme: aşamalı gösterim ---

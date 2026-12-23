@@ -13,7 +13,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { gridAxes, SEA_GRID_STEP_DEG, type SeaGridMeta, type WaveGridFile, type WindGridFile } from '../src/domain/seaLayers/grid';
+import { gridAxes, SEA_GRID_OFFSETS_H, SEA_GRID_STEP_DEG, type SeaGridMeta, type WaveGridFile, type WindGridFile } from '../src/domain/seaLayers/grid';
 import {
   GDACS_TC_EVENT_LIST,
   parseGdacsEventList,
@@ -25,7 +25,6 @@ import {
 const UA = 'CAELUS-Maritime sea-layers build (+https://github.com/borabirhekimoglu8-ops/CAELUS)';
 const WAVE_MODEL = 'ncep_gfswave025';
 const WIND_MODEL = 'ecmwf_ifs025';
-const STEP_OFFSETS_H = [0, 3, 6];
 const BATCH = 250;
 
 function arg(name: string): string | null {
@@ -59,8 +58,8 @@ async function buildGrid(origin: string, out: string): Promise<void> {
   for (const lat of lats) for (const lon of lons) points.push({ lat, lon });
   const n = points.length;
   const nowMs = Date.now();
-  const validHours = STEP_OFFSETS_H.map((h) => hourIso(nowMs + h * 3_600_000));
-  const steps: { valid_utc: string; wave: (number | null)[]; u: (number | null)[]; v: (number | null)[] }[] = validHours.map((h) => ({
+  const validHours = SEA_GRID_OFFSETS_H.map((h) => hourIso(nowMs + h * 3_600_000));
+  const wanted: { valid_utc: string; wave: (number | null)[]; u: (number | null)[]; v: (number | null)[] }[] = validHours.map((h) => ({
     valid_utc: `${h}:00Z`,
     wave: new Array<number | null>(n).fill(null),
     u: new Array<number | null>(n).fill(null),
@@ -87,7 +86,7 @@ async function buildGrid(origin: string, out: string): Promise<void> {
       const wh = wArr[k]?.hourly ?? {};
       const mt = (mh.time ?? []) as string[];
       const wt = (wh.time ?? []) as string[];
-      steps.forEach((s, si) => {
+      wanted.forEach((s, si) => {
         const mi = mt.indexOf(validHours[si]!);
         const wi = wt.indexOf(validHours[si]!);
         if (mi >= 0) s.wave[i + k] = r1(mh.wave_height?.[mi]);
@@ -99,11 +98,11 @@ async function buildGrid(origin: string, out: string): Promise<void> {
     });
   }
   const seconds = ((Date.now() - t0) / 1000).toFixed(1);
+  // An hour that a model run does not reach is left out, not published as an empty sea.
+  const steps = wanted.filter((s) => s.wave.some((x) => x !== null) && s.u.some((x) => x !== null));
   const waveCells = steps.map((s) => s.wave.filter((x) => x !== null).length);
   const windCells = steps.map((s) => s.u.filter((x) => x !== null).length);
-  if (windCells.every((c) => c === 0) || waveCells.every((c) => c === 0)) {
-    throw new Error(`grid came back empty: wave cells ${waveCells.join('/')}, wind cells ${windCells.join('/')}`);
-  }
+  if (steps.length === 0) throw new Error('grid came back empty: no hour has both wave and wind values');
   const generated = new Date().toISOString();
   const header = { version: 1 as const, generated_utc: generated, step_deg: SEA_GRID_STEP_DEG, lat_min: lats[0]!, lon_min: lons[0]!, nlat: lats.length, nlon: lons.length };
   const waves: WaveGridFile = { ...header, model: WAVE_MODEL, steps: steps.map((s) => ({ valid_utc: s.valid_utc, wave_height_m: s.wave })) };

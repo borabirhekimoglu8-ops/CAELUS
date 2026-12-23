@@ -133,6 +133,28 @@ export function applyManualFieldEdit(
   };
 }
 
+/** After a repeated lookup, keeps what the user typed by hand for the same ship. */
+export function keepManualFields(next: FirstRunDraftState, previous: FirstRunDraftState | null): FirstRunDraftState {
+  if (!previous || previous.imo !== next.imo) return next;
+  const fields = { ...next.fields };
+  for (const key of getDraftManualKeys(previous)) fields[key] = previous.fields[key];
+  return { ...next, fields };
+}
+
+/**
+ * Fields the ship record and its 3D model cannot do without. An empty one is asked for, never filled
+ * with a made-up value.
+ */
+export function getUnusableRequiredKeys(draft: FirstRunDraftState): FirstRunFieldKey[] {
+  const value = (key: FirstRunFieldKey) => draft.fields[key].value.trim();
+  const required: FirstRunFieldKey[] = [];
+  if (!/^[A-Za-z]{2}$/.test(value('flagIso2'))) required.push('flagIso2');
+  for (const key of ['loaMeters', 'beamMeters', 'draftMeters'] as const) {
+    if (parsePositiveNumber(value(key)) === null) required.push(key);
+  }
+  return required;
+}
+
 export function getDraftMissingKeys(draft: FirstRunDraftState): FirstRunFieldKey[] {
   return FIRST_RUN_FIELD_ORDER.filter((k) => draft.fields[k].provenance === 'missing');
 }

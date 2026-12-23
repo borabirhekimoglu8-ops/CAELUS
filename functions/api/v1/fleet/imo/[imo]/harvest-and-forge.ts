@@ -225,7 +225,14 @@ export interface WikidataResult {
   imageUrl: string | null;
 }
 
-export async function queryWikidataImo(imo: number): Promise<WikidataResult | null> {
+/**
+ * `onUnavailable` runs when Wikidata did not answer (timeout, rate limit, network), so a caller can
+ * tell "no answer" from "no such ship"; both return null.
+ */
+export async function queryWikidataImo(
+  imo: number,
+  opts: { timeoutMs?: number; onUnavailable?: () => void } = {}
+): Promise<WikidataResult | null> {
   const sparql =
     `SELECT ?item ?itemLabel ?mmsi ?callsign ?flagIso ?builderLabel ?inception ?loa ?beam ?draft ?gt ?classLabel ?image WHERE { ` +
     `?item wdt:P458 "${imo}". ` +
@@ -249,10 +256,11 @@ export async function queryWikidataImo(imo: number): Promise<WikidataResult | nu
     results?: { bindings?: Array<Record<string, { value?: string }>> };
   }>(
     url,
-    4800,
+    opts.timeoutMs ?? 4800,
     { Accept: 'application/sparql-results+json,application/json' },
     600
   );
+  if (!res) opts.onUnavailable?.();
   const b0 = res?.results?.bindings?.[0];
   if (!b0 || !b0.item?.value) return null;
 

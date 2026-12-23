@@ -6,13 +6,14 @@
  * records one point per ship per 10-minute bucket when movement > 0.05 NM or `nav_status`
  * changes, tracks port-call arrivals/departures against `public/data/ports_index.json`,
  * enforces a hard 35,000 writes/day cap via `ais_history_coverage`, and prunes track points
- * older than 8 days and port calls older than 400 days.
+ * older than 21 days and port calls older than 400 days.
  */
 import { ensureD1Schema } from '../_d1_migrate';
 import {
   fetchAssetFromContext,
   type D1DatabaseLike,
   type D1PreparedStatementLike,
+  type KvNamespaceLike,
   type PagesEnv,
 } from '../_shared';
 import {
@@ -21,6 +22,7 @@ import {
   haversineNm,
   type LiveAisVesselTarget,
 } from './_live_maritime_edge';
+import type { CacheLike } from '../_upstream_guard';
 import {
   AIS_HISTORY_SOURCES,
   type AisHistoryCoverageReply,
@@ -35,7 +37,8 @@ export const AIS_HISTORY_MIN_MOVE_NM = 0.05;
 export const AIS_PORT_ARRIVAL_MAX_SOG_KN = 0.5;
 export const AIS_PORT_RADIUS_NM = 1.5;
 export const AIS_HISTORY_DAILY_WRITE_CAP = 35_000;
-export const AIS_TRACK_RETENTION_DAYS = 8;
+/** At the full daily write cap (735,000 rows, at most ~470 bytes each measured on Dec 22) this stays near 350 of D1's free 500 MB. */
+export const AIS_TRACK_RETENTION_DAYS = 21;
 export const AIS_PORT_CALL_RETENTION_DAYS = 400;
 
 const ALLOWED_SOURCES = new Set<string>(AIS_HISTORY_SOURCES);
@@ -352,20 +355,18 @@ async function fetchLatestTrackPoints(
   const queries: Array<Promise<{ results: LatestTrackRow[] }>> = [];
   for (let i = 0; i < mmsis.length; i += QUERY_CHUNK_SIZE) {
     const chunk = mmsis.slice(i, i + QUERY_CHUNK_SIZE);
-    const placeholders = chunk.map(() => '?').join(',');
+    // One key lookup per ship. A GROUP BY here read every stored point of every ship on each tick and,
+    // with the ship count below, used up D1's free 5 million row reads a day.
     queries.push(
       db
         .prepare(
           `SELECT t.mmsi, t.bucket_utc, t.lat, t.lon, t.nav_status
-           FROM ais_track_points t
-           INNER JOIN (
-             SELECT mmsi, MAX(bucket_utc) AS max_bucket
-             FROM ais_track_points
-             WHERE mmsi IN (${placeholders})
-             GROUP BY mmsi
-           ) m ON t.mmsi = m.mmsi AND t.bucket_utc = m.max_bucket`
+           FROM json_each(?) j
+           CROSS JOIN ais_track_points t
+           WHERE t.mmsi = j.value
+             AND t.bucket_utc = (SELECT MAX(p.bucket_utc) FROM ais_track_points p WHERE p.mmsi = j.value)`
         )
-        .bind(...chunk)
+        .bind(JSON.stringify(chunk))
         .all<LatestTrackRow>()
     );
   }
@@ -376,6 +377,29 @@ async function fetchLatestTrackPoints(
     }
   }
   return map;
+}
+
+/** How many of `mmsis` have no point from `source` on `day` yet. Must run before today's insert. */
+async function countShipsNewToday(
+  db: D1DatabaseLike,
+  source: AisHistorySourceId,
+  day: string,
+  mmsis: readonly string[]
+): Promise<number> {
+  const dayStart = `${day}T00:00:00.000Z`;
+  const dayEnd = new Date(Date.parse(dayStart) + 86_400_000).toISOString();
+  const row = await db
+    .prepare(
+      `SELECT COUNT(*) AS n
+       FROM json_each(?) j
+       WHERE NOT EXISTS (
+         SELECT 1 FROM ais_track_points p
+         WHERE p.mmsi = j.value AND p.bucket_utc >= ? AND p.bucket_utc < ? AND p.source = ?
+       )`
+    )
+    .bind(JSON.stringify(mmsis), dayStart, dayEnd, source)
+    .first<{ n: number }>();
+  return Number(row?.n ?? 0);
 }
 
 async function fetchExistingBuckets(
@@ -604,7 +628,7 @@ export async function recordAisHistoryCronTick(
   ]);
 
   const statements: D1PreparedStatementLike[] = [];
-  const insertedBySourceDay = new Map<string, { source: AisHistorySourceId; day: string; count: number }>();
+  const insertedBySourceDay = new Map<string, { source: AisHistorySourceId; day: string; count: number; mmsis: Set<string> }>();
   let writtenPoints = 0;
   let openedPortCalls = 0;
   let closedPortCalls = 0;
@@ -663,8 +687,12 @@ export async function recordAisHistoryCronTick(
         }
         const sdKey = `${fix.source}|${fix.day_utc}`;
         const prevSd = insertedBySourceDay.get(sdKey);
-        if (prevSd) prevSd.count += 1;
-        else insertedBySourceDay.set(sdKey, { source: fix.source, day: fix.day_utc, count: 1 });
+        if (prevSd) {
+          prevSd.count += 1;
+          prevSd.mmsis.add(fix.mmsi);
+        } else {
+          insertedBySourceDay.set(sdKey, { source: fix.source, day: fix.day_utc, count: 1, mmsis: new Set([fix.mmsi]) });
+        }
       }
     } else {
       skippedStationaryOrDup += 1;
@@ -726,32 +754,24 @@ export async function recordAisHistoryCronTick(
     }
   }
 
+  const touchedDays = [...insertedBySourceDay.values()];
+  const newShipCounts = await Promise.all(
+    touchedDays.map((entry) => countShipsNewToday(db, entry.source, entry.day, [...entry.mmsis]))
+  );
+
   if (statements.length > 0) {
     await db.batch(statements);
   }
 
-  // 4. Update `ais_history_coverage` per touched `(source, day_utc)` with exact point increments and distinct ship counts.
-  if (insertedBySourceDay.size > 0) {
-    const covReads = [...insertedBySourceDay.values()].map(async (entry) => {
-      const dayStart = `${entry.day}T00:00:00.000Z`;
-      const nextDayMs = Date.parse(dayStart) + 86_400_000;
-      const dayEnd = new Date(nextDayMs).toISOString();
-      const [existingCov, shipCountRow] = await Promise.all([
-        db
-          .prepare('SELECT points, ships FROM ais_history_coverage WHERE source = ? AND day_utc = ?')
-          .bind(entry.source, entry.day)
-          .first<{ points: number; ships: number }>(),
-        db
-          .prepare(
-            `SELECT COUNT(DISTINCT mmsi) AS ships
-             FROM ais_track_points
-             WHERE source = ? AND bucket_utc >= ? AND bucket_utc < ?`
-          )
-          .bind(entry.source, dayStart, dayEnd)
-          .first<{ ships: number }>(),
-      ]);
+  // 4. Update `ais_history_coverage` per touched `(source, day_utc)` with exact point and distinct ship increments.
+  if (touchedDays.length > 0) {
+    const covReads = touchedDays.map(async (entry, i) => {
+      const existingCov = await db
+        .prepare('SELECT points, ships FROM ais_history_coverage WHERE source = ? AND day_utc = ?')
+        .bind(entry.source, entry.day)
+        .first<{ points: number; ships: number }>();
       const nextPoints = Number(existingCov?.points ?? 0) + entry.count;
-      const nextShips = Math.max(Number(existingCov?.ships ?? 0), Number(shipCountRow?.ships ?? 0));
+      const nextShips = Number(existingCov?.ships ?? 0) + newShipCounts[i];
       return db
         .prepare(
           `INSERT INTO ais_history_coverage (source, day_utc, points, ships)
@@ -805,7 +825,63 @@ interface DistinctShipRow {
   distinct_ships: number;
 }
 
-export async function readAisHistoryCoverage(db: D1DatabaseLike | undefined): Promise<AisHistoryCoverageReply> {
+const DISTINCT_SHIPS_CACHE_KEY = 'https://caelus.internal/ais-history/distinct-ships/v1';
+const DISTINCT_SHIPS_CACHE_S = 24 * 60 * 60;
+
+const DISTINCT_SHIPS_KV_KEY = 'cache:ais-distinct-ships:v1';
+
+/** The count shared by every edge location, when it is less than a day old. */
+async function readSharedDistinctShips(kv: KvNamespaceLike | undefined, nowMs: number): Promise<DistinctShipRow[] | null> {
+  try {
+    const buf = await kv?.get(DISTINCT_SHIPS_KV_KEY, 'arrayBuffer');
+    if (!buf) return null;
+    const saved = JSON.parse(new TextDecoder().decode(buf)) as { countedAtMs?: number; rows?: DistinctShipRow[] };
+    const fresh = typeof saved.countedAtMs === 'number' && nowMs - saved.countedAtMs < DISTINCT_SHIPS_CACHE_S * 1000;
+    return fresh && Array.isArray(saved.rows) ? saved.rows : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Distinct ships per source over the whole track table. It reads every row, so the count is kept for a
+ * day at the edge and, because each edge location has its own cache, also in KV for all of them.
+ */
+async function readDistinctShips(db: D1DatabaseLike, kv?: KvNamespaceLike): Promise<DistinctShipRow[]> {
+  const cache = (globalThis as { caches?: { default?: CacheLike } }).caches?.default;
+  const key = new Request(DISTINCT_SHIPS_CACHE_KEY);
+  const hit = await cache?.match(key).catch(() => undefined);
+  if (hit) return (await hit.json()) as DistinctShipRow[];
+  const nowMs = Date.now();
+  let rows = await readSharedDistinctShips(kv, nowMs);
+  if (!rows) {
+    const res = await db
+      .prepare(
+        `SELECT source, COUNT(DISTINCT mmsi) AS distinct_ships
+         FROM ais_track_points
+         GROUP BY source`
+      )
+      .all<DistinctShipRow>();
+    rows = res.results ?? [];
+    await kv
+      ?.put(DISTINCT_SHIPS_KV_KEY, new TextEncoder().encode(JSON.stringify({ countedAtMs: nowMs, rows })))
+      .catch(() => undefined);
+  }
+  await cache
+    ?.put(
+      key,
+      new Response(JSON.stringify(rows), {
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${DISTINCT_SHIPS_CACHE_S}` },
+      })
+    )
+    .catch(() => undefined);
+  return rows;
+}
+
+export async function readAisHistoryCoverage(
+  db: D1DatabaseLike | undefined,
+  kv?: KvNamespaceLike
+): Promise<AisHistoryCoverageReply> {
   if (!db) {
     return { sources: [] } satisfies AisHistoryCoverageReply;
   }
@@ -824,17 +900,11 @@ export async function readAisHistoryCoverage(db: D1DatabaseLike | undefined): Pr
          ORDER BY source ASC`
       )
       .all<CoverageAggregateRow>(),
-    db
-      .prepare(
-        `SELECT source, COUNT(DISTINCT mmsi) AS distinct_ships
-         FROM ais_track_points
-         GROUP BY source`
-      )
-      .all<DistinctShipRow>(),
+    readDistinctShips(db, kv),
   ]);
 
   const distinctBySource = new Map<string, number>();
-  for (const r of shipRes.results ?? []) {
+  for (const r of shipRes) {
     distinctBySource.set(r.source, Number(r.distinct_ships ?? 0));
   }
 

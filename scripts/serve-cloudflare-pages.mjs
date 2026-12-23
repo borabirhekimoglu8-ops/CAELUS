@@ -295,6 +295,7 @@ const EDGE_ROUTES = new Map([
   ['/api/v1/network/my-stations', 'functions/api/v1/network/my-stations.ts'],
   ['/api/v1/fleet/public-live-preview', 'functions/api/v1/fleet/public-live-preview.ts'],
   ['/api/v1/fleet/photo-proxy', 'functions/api/v1/fleet/photo-proxy.ts'],
+  ['/api/v1/world/ships', 'functions/api/v1/world/ships.ts'],
   ['/api/v1/ais/aegean-marmara', 'functions/api/v1/ais/aegean-marmara.ts'],
 ]);
 const NETWORK_POST_ROUTES = new Map([
@@ -602,11 +603,12 @@ async function handleApiRoute(req, res, reqUrl, distDir) {
 
   // Task 10: Port-call RFQ marketplace & inbox-to-company-twin run directly via the real Edge router
   // BEFORE `tryProxyToLocalDaemon` so live `caelus_daemon` on port 8787 never returns 404.
-  if (pathname.startsWith('/api/v1/marketplace') || pathname.startsWith('/api/v1/inbox')) {
+  const isNotary = pathname.startsWith('/api/v1/notary/');
+  if (isNotary || pathname.startsWith('/api/v1/marketplace') || pathname.startsWith('/api/v1/inbox')) {
     try {
       const isMarketplace = pathname.startsWith('/api/v1/marketplace');
       const mod = await loadEdgeModule(
-        isMarketplace ? 'functions/api/v1/marketplace/router.ts' : 'functions/api/v1/inbox/router.ts'
+        `functions/api/v1/${isNotary ? 'notary' : isMarketplace ? 'marketplace' : 'inbox'}/router.ts`
       );
       const method = (req.method || 'GET').toUpperCase();
       const rawBody = method === 'POST' || method === 'PUT' || method === 'PATCH' ? await readRawBody(req) : null;
@@ -621,9 +623,11 @@ async function handleApiRoute(req, res, reqUrl, distDir) {
         headers,
         ...(rawBody && rawBody.length > 0 ? { body: rawBody } : {}),
       });
-      const resp = isMarketplace
-        ? await mod.handleMarketplaceApi(webReq, env, pathname)
-        : await mod.handleInboxApi(webReq, env, pathname);
+      const resp = isNotary
+        ? await mod.handleNotaryApi(webReq, env, pathname)
+        : isMarketplace
+          ? await mod.handleMarketplaceApi(webReq, env, pathname)
+          : await mod.handleInboxApi(webReq, env, pathname);
       if (resp) {
         res.statusCode = resp.status;
         resp.headers.forEach((value, key) => res.setHeader(key, value));

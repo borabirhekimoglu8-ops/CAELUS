@@ -209,9 +209,7 @@ export function parseNgaBroadcastWarningsJson(payload: unknown): NavWarningItem[
                   ? navUpper
                   : inferNavareaFromText(text, `NAVAREA ${navUpper}`);
 
-    const issueRaw = typeof item.issueDate === 'string' ? item.issueDate.trim() : '';
-    const parsedDate = issueRaw ? Date.parse(issueRaw) : Number.NaN;
-    const issuedUtc = Number.isFinite(parsedDate) ? new Date(parsedDate).toISOString() : null;
+    const issuedUtc = parseNavWarningIssueUtc(item.issueDate);
 
     out.push({
       id: `nga-${navArea}-${msgYear}-${msgNumber}`,
@@ -247,9 +245,7 @@ export function parseSeaLagomJsonFeed(payload: unknown): NavWarningItem[] {
     const positions = parseNavWarningCoordinates(text || title);
     const geometry = buildWarningGeometry(text || title, positions);
 
-    const datePub = typeof item.date_published === 'string' ? item.date_published : null;
-    const ms = datePub ? Date.parse(datePub) : Number.NaN;
-    const issuedUtc = Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+    const issuedUtc = parseNavWarningIssueUtc(item.date_published);
 
     out.push({
       id: String(item.id ?? url),
@@ -266,4 +262,229 @@ export function parseSeaLagomJsonFeed(payload: unknown): NavWarningItem[] {
     });
   }
   return out;
+}
+
+export const NAVWARNINGS_PACK_URL =
+  'https://github.com/borabirhekimoglu8-ops/CAELUS/releases/download/world-data-latest/navwarnings.json';
+/** 3-hour scheduled job with 2x cadence margin before a preserved pack is marked stale. */
+export const NAVWARNINGS_PACK_STALE_MS = 6 * 3_600_000;
+
+export type NavWarningSourceErrorClass =
+  | 'HTTP_ERROR'
+  | 'WAF_CHALLENGE'
+  | 'MAINTENANCE'
+  | 'TIMEOUT'
+  | 'NETWORK_ERROR'
+  | 'PARSE_ERROR'
+  | 'INVALID_SHAPE'
+  | null;
+
+export type NavWarningCompleteness = 'complete' | 'partial' | 'unknown';
+
+export interface NavWarningSourceStatus {
+  id: string;
+  label: string;
+  url: string;
+  licence: string;
+  count: number | null;
+  ok: boolean;
+  status: 'ok' | 'stale' | 'unknown';
+  stale: boolean;
+  observed_utc: string | null;
+  fetched_utc: string | null;
+  http_status: number | null;
+  duration_ms: number | null;
+  error_class: NavWarningSourceErrorClass;
+  reason: string | null;
+}
+
+/** Matches `WorldSourceSchema` in `src/contracts/worldData.ts` field-for-field. */
+export interface NavWarningWorldSource {
+  id: string;
+  label: string;
+  url: string;
+  licence: string;
+  observed_utc: string | null;
+  fetched_utc: string | null;
+  stale: boolean;
+  status: 'ok' | 'stale' | 'unknown';
+  reason: string | null;
+}
+
+export interface NavWarningsPack {
+  schema_version: 1;
+  fetched_utc: string;
+  observed_utc: string | null;
+  completeness: NavWarningCompleteness;
+  sources: NavWarningSourceStatus[];
+  warnings: NavWarningItem[];
+}
+
+const MONTH_INDEX: Record<string, number> = {
+  JAN: 0,
+  FEB: 1,
+  MAR: 2,
+  APR: 3,
+  MAY: 4,
+  JUN: 5,
+  JUL: 6,
+  AUG: 7,
+  SEP: 8,
+  OCT: 9,
+  NOV: 10,
+  DEC: 11,
+};
+
+/**
+ * Parses standard ISO/RFC dates AND NGA DTG timestamps (`141000Z DEC 2026` / `141000Z DEC 26`).
+ * Returns `null` when unparseable — never invents a timestamp.
+ */
+export function parseNavWarningIssueUtc(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  const dtg = /^(\d{2})(\d{2})(\d{2})Z\s+([A-Za-z]{3})\s+(\d{2,4})$/.exec(trimmed);
+  if (dtg) {
+    const day = Number(dtg[1]);
+    const hour = Number(dtg[2]);
+    const min = Number(dtg[3]);
+    const monthIdx = MONTH_INDEX[dtg[4].toUpperCase()];
+    const rawYear = Number(dtg[5]);
+    const year = dtg[5].length === 2 ? 2000 + rawYear : rawYear;
+    if (
+      monthIdx !== undefined &&
+      day >= 1 &&
+      day <= 31 &&
+      hour >= 0 &&
+      hour <= 23 &&
+      min >= 0 &&
+      min <= 59
+    ) {
+      const ms = Date.UTC(year, monthIdx, day, hour, min, 0);
+      if (Number.isFinite(ms)) return new Date(ms).toISOString();
+    }
+  }
+
+  const parsed = Date.parse(trimmed);
+  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : null;
+}
+
+/**
+ * Classifies non-2xx HTTP responses so maintenance pages and WAF/bot challenges are reported
+ * honestly rather than flattened into opaque nulls.
+ */
+export function classifyNavWarningHttpFailure(
+  status: number,
+  bodyText: string,
+  contentType: string | null
+): { errorClass: NavWarningSourceErrorClass; reason: string } {
+  const sample = bodyText.slice(0, 32_768);
+  const lower = sample.toLowerCase();
+  const isHtml = (contentType ?? '').toLowerCase().includes('text/html') || lower.includes('<html');
+
+  if (
+    status === 403 &&
+    (lower.includes('just a moment') ||
+      lower.includes('challenge-platform') ||
+      lower.includes('cf-browser-verification') ||
+      lower.includes('attention required'))
+  ) {
+    return { errorClass: 'WAF_CHALLENGE', reason: 'BLOCKED_WAF_CHALLENGE' };
+  }
+
+  if (
+    status === 503 &&
+    isHtml &&
+    (lower.includes('under maintenance') || lower.includes('currently unavailable'))
+  ) {
+    return { errorClass: 'MAINTENANCE', reason: 'UPSTREAM_MAINTENANCE' };
+  }
+
+  return { errorClass: 'HTTP_ERROR', reason: `HTTP_${status}` };
+}
+
+export function computeNavWarningsCompleteness(
+  sources: readonly NavWarningSourceStatus[]
+): NavWarningCompleteness {
+  if (sources.length === 0) return 'unknown';
+  const okCount = sources.filter((s) => s.ok).length;
+  if (okCount === 0) return 'unknown';
+  if (okCount === sources.length) return 'complete';
+  return 'partial';
+}
+
+export function computeNavWarningsObservedUtc(warnings: readonly NavWarningItem[]): string | null {
+  let newestMs = Number.NEGATIVE_INFINITY;
+  let newestIso: string | null = null;
+  for (const w of warnings) {
+    if (!w.issuedUtc) continue;
+    const ms = Date.parse(w.issuedUtc);
+    if (Number.isFinite(ms) && ms > newestMs) {
+      newestMs = ms;
+      newestIso = new Date(ms).toISOString();
+    }
+  }
+  return newestIso;
+}
+
+export function computeNavWarningsAggregateSource(
+  sources: readonly NavWarningSourceStatus[],
+  fetchedUtc: string | null,
+  observedUtc: string | null,
+  stale: boolean,
+  staleReason: string | null = null
+): NavWarningWorldSource {
+  const completeness = computeNavWarningsCompleteness(sources);
+  const base = {
+    id: 'navwarnings',
+    label: 'Navigational Warnings (NGA MSI & WWNWS)',
+    url: 'https://msi.nga.mil/NavWarnings',
+    licence: 'NGA MSI: US Government Public Domain; SeaLagom WWNWS: public feed',
+  };
+
+  if (completeness === 'unknown') {
+    const reasons = sources.map((s) => `${s.id}:${s.reason ?? 'UNKNOWN'}`).join(',');
+    return {
+      ...base,
+      observed_utc: null,
+      fetched_utc: null,
+      stale: false,
+      status: 'unknown',
+      reason: reasons || 'ALL_SOURCES_UNAVAILABLE',
+    };
+  }
+
+  if (stale) {
+    return {
+      ...base,
+      observed_utc: observedUtc,
+      fetched_utc: fetchedUtc,
+      stale: true,
+      status: 'stale',
+      reason: staleReason ?? 'PACK_STALE',
+    };
+  }
+
+  return {
+    ...base,
+    observed_utc: observedUtc,
+    fetched_utc: fetchedUtc,
+    stale: false,
+    status: 'ok',
+    reason: completeness === 'partial' ? 'PARTIAL_SOURCES' : null,
+  };
+}
+
+export function isNavWarningsPack(value: unknown): value is NavWarningsPack {
+  if (!value || typeof value !== 'object') return false;
+  const v = value as Record<string, unknown>;
+  return (
+    v.schema_version === 1 &&
+    typeof v.fetched_utc === 'string' &&
+    v.fetched_utc.length >= 10 &&
+    (v.observed_utc === null || typeof v.observed_utc === 'string') &&
+    Array.isArray(v.sources) &&
+    Array.isArray(v.warnings)
+  );
 }

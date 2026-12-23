@@ -1,0 +1,1522 @@
+-- Written by gen.py. The proved definitions give the answers that a separate search found, for 300 calls.
+from kahin.Kahin use Delay, cert_delay, cert_over, cert_stay, earliest, earliest_from, first_delay, first_over,
+    full, partly, unknown, water_loss, wave_rise, window_delay, with₂, with₃, with₄
+from Prim.Native.Nat use ℕ
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+from std.Path use refl, ◌≡◌
+
+abbrev end_of : Option (ℕ × ℕ) → Option ℕ
+end_of (some r) = some r.0
+end_of none = none
+
+abbrev place_of : Option (ℕ × ℕ) → Option ℕ
+place_of (some r) = some r.1
+place_of none = none
+
+abbrev Answers : (eta opens closes stay draft margin depth wave limit : Option ℕ) → List (Option ℕ)
+  → Delay → (window cert longer water waves place end : Option ℕ) → Type 0
+Answers e o c s d m w v l certs least a b g h i j k =
+  let x : Option ℕ = end_of (earliest certs) in
+  (first_delay (window_delay e c) (cert_delay e o s x) ≡ least) × (window_delay e c ≡ a) × (cert_delay e o s x ≡ b)
+  × (cert_stay e o s x ≡ g) × (water_loss d m w ≡ h) × (wave_rise v l ≡ i) × (place_of (earliest certs) ≡ j) × (x ≡ k)
+
+call0 : Answers (some 29800000) (some 29800000) (some 29800000) (some 0) (some 0) (some 0) (some 0) (some 0) (some 0) [ some 29800000 ]
+  (full 1 1) (some 1) (some 1) (some 1) (some 1) (some 1) (some 0) (some 29800000)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call0 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call1 : Answers (some 0) (some 0) (some 2147483647) (some 0) (some 0) (some 0) (some 2147483647) (some 0) (some 2147483647) [ some 2147483647 ]
+  (full 2147483648 1) (some 2147483648) (some 2147483648) (some 2147483648) (some 2147483648) (some 2147483648) (some 0) (some 2147483647)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call1 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call2 : Answers (some 2147483647) (some 2147483647) (some 2147483647) (some 2147483647) (some 2147483647) (some 2147483647) (some 2147483647) (some 2147483647) (some 2147483647) [ some 2147483647, some 2147483647, some 2147483647, some 2147483647, some 2147483647, some 2147483647, some 2147483647, some 2147483647, some 2147483647, some 2147483647, some 2147483647, some 2147483647, some 2147483647, some 2147483647, some 2147483647, some 2147483647, some 2147483647, some 2147483647, some 2147483647, some 2147483647, some 2147483647, some 2147483647, some 2147483647, some 2147483647, some 2147483647, some 2147483647, some 2147483647, some 2147483647, some 2147483647, some 2147483647, some 2147483647, some 2147483647 ]
+  (full 0 2) (some 1) (some 0) (some 0) (some 0) (some 1) (some 0) (some 2147483647)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call2 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call3 : Answers none none none none none none none none none []
+  unknown none none none none none none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call3 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call4 : Answers (some 29800000) (some 29800000) (some 29800060) (some 600) (some 900) (some 100) (some 1200) (some 150) (some 300) []
+  (partly 61 1) (some 61) none none (some 201) (some 151) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call4 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call5 : Answers none (some 29818000) (some 29820158) (some 905) (some 1351) (some 7) (some 1695) (some 46) (some 661) [ none ]
+  unknown none none none (some 338) (some 616) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call5 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call6 : Answers (some 29817012) (some 29817012) (some 29819485) (some 2438) (some 1762) (some 187) (some 1028) (some 258) (some 699) []
+  (partly 2474 1) (some 2474) none none (some 0) (some 442) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call6 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call7 : Answers (some 29816890) (some 29816890) (some 29819411) (some 4092) (some 822) (some 26) (some 554) (some 21) (some 605) [ some 29846080, some 30649600, some 30420640 ]
+  (full 2522 1) (some 2522) (some 25099) (some 25099) (some 0) (some 585) (some 0) (some 29846080)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call7 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call8 : Answers (some 29817225) (some 29817225) (some 29819448) (some 5032) (some 1924) (some 123) (some 977) (some 835) (some 440) [ some 29825206, some 30946240, some 30053440 ]
+  (full 2224 1) (some 2224) (some 2950) (some 2950) (some 0) (some 0) (some 0) (some 29825206)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call8 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call9 : Answers (some 29808274) (some 29808274) (some 29808366) (some 3705) (some 1716) (some 8) (some 926) (some 507) (some 173) []
+  (partly 93 1) (some 93) none none (some 0) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call9 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call10 : Answers (some 29808182) (some 29807618) none (some 3308) (some 1826) (some 31) (some 1375) (some 709) (some 310) [ some 29814705, some 30687040, some 30039040, some 29815342, some 29815440, some 30725920 ]
+  (partly 3216 2) none (some 3216) (some 3216) (some 0) (some 0) (some 0) (some 29814705)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call10 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call11 : Answers (some 29801056) (some 29801056) (some 29802790) none (some 1839) (some 21) (some 1359) (some 25) (some 303) [ some 31090240 ]
+  (partly 1735 1) (some 1735) none none (some 0) (some 279) (some 0) (some 31090240)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call11 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call12 : Answers (some 29801510) (some 29802192) (some 29803618) (some 2880) (some 2222) (some 130) (some 1472) (some 225) (some 187) [ some 29807446, some 29807147, some 29809132, some 29805949, some 29805390, none, some 30481120, some 29805318, some 29806985, some 29806211, some 29941120, some 29807561, some 29807909, some 29806443, some 30603520, some 30157120, some 29806602, some 29808772, some 29806126, some 29806270, some 30831040, some 29837440, some 29806139, some 30118240, some 29809504, some 30082240, some 30288160, some 29806816, some 29809109, some 30003040, some 29895040, some 29805318 ]
+  (partly 2109 1) (some 2109) none none (some 0) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call12 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call13 : Answers (some 29818062) (some 29818062) (some 29820698) (some 3567) (some 783) (some 58) (some 1531) (some 37) (some 200) [ some 29825309, some 30121120, some 31077280, some 29948320, some 29823286, some 29822468 ]
+  (full 840 2) (some 2637) (some 840) (some 840) (some 691) (some 164) (some 5) (some 29822468)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call13 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call14 : Answers (some 29804959) (some 29804388) (some 29806088) (some 857) (some 1724) (some 143) (some 524) (some 756) (some 531) [ some 29906560, some 29808002, some 30753280 ]
+  (full 1130 1) (some 1130) (some 2187) (some 2187) (some 0) (some 0) (some 1) (some 29808002)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call14 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call15 : Answers (some 29801838) (some 29802546) (some 29803234) (some 3530) (some 1214) (some 39) (some 1983) (some 892) (some 252) [ some 29807208 ]
+  (full 1397 1) (some 1397) (some 1841) (some 1133) (some 731) (some 0) (some 0) (some 29807208)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call15 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call16 : Answers (some 29813148) (some 29813148) (some 29814201) (some 673) (some 2269) (some 120) (some 558) (some 708) (some 22) [ some 30638080 ]
+  (full 1054 1) (some 1054) (some 824260) (some 824260) (some 0) (some 0) (some 0) (some 30638080)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call16 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call17 : Answers (some 29809619) (some 29809619) (some 29810471) (some 4730) (some 1748) (some 129) (some 361) (some 661) (some 633) [ some 29820212, some 29816674, some 29816724 ]
+  (full 853 1) (some 853) (some 2326) (some 2326) (some 0) (some 0) (some 1) (some 29816674)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call17 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call18 : Answers (some 29800103) (some 29799737) (some 29800092) (some 4248) (some 2150) (some 142) (some 892) (some 374) (some 125) [ some 30023200, some 29808733 ]
+  (full 0 1) (some 0) (some 4383) (some 4383) (some 0) (some 0) (some 1) (some 29808733)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call18 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call19 : Answers (some 29800757) (some 29801620) (some 29803989) (some 1860) (some 1370) (some 29) (some 772) (some 205) none []
+  (partly 3233 1) (some 3233) none none (some 0) none none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call19 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call20 : Answers (some 29812255) (some 29812700) (some 29813245) (some 3215) (some 1735) (some 197) (some 867) (some 462) (some 10) []
+  (partly 991 1) (some 991) none none (some 0) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call20 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call21 : Answers (some 29803065) (some 29803903) (some 29806131) (some 5282) (some 2132) (some 138) (some 2316) (some 821) (some 7) []
+  (partly 3067 1) (some 3067) none none (some 47) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call21 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call22 : Answers (some 29817421) (some 29817350) (some 29819325) (some 1477) (some 1670) none (some 2334) (some 503) (some 130) [ some 30800800, none, some 29823572, some 30001600, some 29824294, some 29819182 ]
+  (partly 1905 1) (some 1905) none none none (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call22 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call23 : Answers none (some 29803091) (some 29804895) (some 2720) (some 1461) (some 166) (some 1238) (some 115) (some 254) [ some 29809726, some 30806560, some 30639520, some 29807310, some 30348640, some 30851200 ]
+  unknown none none none (some 0) (some 140) (some 3) (some 29807310)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call23 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call24 : Answers (some 29804324) (some 29804841) (some 29804841) (some 4352) (some 2252) (some 35) (some 1155) (some 870) (some 150) []
+  (partly 518 1) (some 518) none none (some 0) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call24 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call25 : Answers (some 29811223) (some 29811223) (some 29812543) (some 4484) (some 1869) (some 187) (some 760) (some 333) (some 304) [ some 30931840, some 30746080, some 29817227, some 30285280, some 29817904, some 31012480, some 30980800, some 29815471, some 30448000, some 30499840, some 30776320, some 30707200, some 30089440, some 30340000, some 30669760, some 29819948, some 29821468, some 29819718, some 29819503, some 29819436, some 29820684, some 30160000, some 29819939, some 29818813, some 30318400, some 30518560, some 30060640, some 29817510, some 29821226, some 30882880, some 30754720, some 30937600 ]
+  (full 0 2) (some 1321) (some 0) (some 0) (some 0) (some 0) (some 7) (some 29815471)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call25 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call26 : Answers (some 29802564) (some 29802507) (some 29803360) (some 3125) (some 707) (some 52) (some 1854) (some 731) (some 20) [ some 31022560, some 29806359, some 30708640 ]
+  (full 671 2) (some 797) (some 671) (some 671) (some 1096) (some 0) (some 1) (some 29806359)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call26 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call27 : Answers (some 29809088) (some 29808635) none (some 5344) (some 1908) (some 78) (some 2225) (some 794) (some 155) [ some 29814682, some 29815347, some 29817442, some 29816256, some 30217600, some 30380320, some 30427840, some 30754720, some 31024000, some 30259360, some 29820124, some 30937600, some 29854720, some 30607840, some 29816832, some 30016000, some 29814648, some 29816977, some 29801440, some 29838880, some 30301120, some 29814679, some 29816602, some 30697120, some 30207520, some 29817813, some 31024000, some 29819098, some 29818105, some 30576160, some 29819407, some 29801440 ]
+  (partly 0 2) none (some 0) (some 0) (some 240) (some 0) (some 18) (some 29801440)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call27 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call28 : Answers (some 29819595) (some 29819595) (some 29820899) (some 5288) (some 1540) (some 83) (some 2506) (some 528) (some 200) [ some 30116800, some 29829414 ]
+  (full 1305 1) (some 1305) (some 4532) (some 4532) (some 884) (some 0) (some 1) (some 29829414)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call28 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call29 : Answers (some 29803780) (some 29803879) (some 29804057) (some 1644) (some 403) (some 160) (some 2112) (some 567) (some 611) [ none ]
+  (partly 278 1) (some 278) none none (some 1550) (some 45) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call29 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call30 : Answers (some 29811062) (some 29811062) (some 29812455) (some 5078) (some 1193) (some 112) (some 387) (some 877) (some 181) [ some 29819751, some 30327040, some 29820325, some 30157120, some 29817508, some 29821944, some 29818625, some 29819850, some 29978560, some 30111040, some 30956320, some 30449440, some 29819977, some 31083040, some 29817831, some 31005280, some 29817886, some 30784960, some 29817567, some 29822048, some 29817957, some 29820451, some 29818491, some 30779200, some 30481120, some 30404800, some 29821240, some 29817819, some 29818340, some 29822007, some 29816805, some 29822114 ]
+  (full 666 2) (some 1394) (some 666) (some 666) (some 0) (some 0) (some 30) (some 29816805)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call30 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call31 : Answers (some 29803243) (some 29803243) none (some 3092) (some 1787) (some 192) (some 1526) (some 869) (some 429) []
+  unknown none none none (some 0) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call31 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call32 : Answers (some 29815146) (some 29815146) (some 29815805) (some 3007) (some 2172) (some 178) (some 2317) (some 735) (some 412) [ some 29823939 ]
+  (full 660 1) (some 660) (some 5787) (some 5787) (some 0) (some 0) (some 0) (some 29823939)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call32 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call33 : Answers (some 29808391) (some 29808391) none (some 583) (some 1609) (some 177) (some 515) (some 880) (some 659) []
+  unknown none none none (some 0) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call33 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call34 : Answers (some 29808537) (some 29807793) (some 29810464) (some 4684) (some 1390) (some 149) (some 374) (some 104) (some 14) [ some 29818766, some 30198880, some 29816676, some 30576160, some 29813947, some 29813013, some 30535840, some 30233440, some 29816517, some 30191680, some 29815760, some 29813202, some 29815704, some 29813598, some 29817591, some 30050560, some 29816630, some 29981440, some 29814234, some 30282400, some 30607840, some 29813171, some 30206080, some 29969920, some 29813012, some 29813463, some 30661120, some 29997280, some 29816877, some 30766240, some 29814970, some 29818659 ]
+  (full 0 2) (some 1928) (some 0) (some 0) (some 0) (some 0) (some 24) (some 29813012)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call34 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call35 : Answers (some 29811701) (some 29811701) (some 29812232) (some 646) (some 334) (some 62) (some 2321) (some 652) (some 638) [ some 30495520, some 30348640, some 29850400 ]
+  (full 532 1) (some 532) (some 38054) (some 38054) (some 1926) (some 0) (some 2) (some 29850400)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call35 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call36 : Answers (some 29816201) (some 29816140) (some 29816736) (some 938) none (some 24) (some 2165) (some 432) (some 492) []
+  (partly 536 1) (some 536) none none none (some 61) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call36 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call37 : Answers (some 29804683) (some 29804683) (some 29807255) (some 5809) (some 856) (some 131) (some 1083) (some 157) (some 535) [ some 30355840, some 30152800, none ]
+  (partly 2573 1) (some 2573) none none (some 97) (some 379) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call37 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call38 : Answers (some 29814787) (some 29814787) (some 29816198) (some 1254) (some 780) (some 100) (some 828) (some 551) (some 165) [ some 29820274, some 30675520, some 29817281, some 29818004, some 29820781, some 29848960, some 29820786, some 30397600, some 29843200, some 29817023, some 29821429, some 29816085, some 29820224, some 30890080, some 30524320, some 29816309, some 29818159, some 29816706, some 30894400, some 30769120, some 30947680, some 29817932, some 29816049, some 30687040, some 29818369, some 29820838, some 29821234, some 29820913, some 29817867, some 29818730, some 29985760, some 29819323 ]
+  (full 9 2) (some 1412) (some 9) (some 9) (some 0) (some 0) (some 22) (some 29816049)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call38 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call39 : Answers (some 29816065) (some 29816065) none (some 1981) (some 2184) (some 96) (some 1330) (some 483) (some 308) [ some 29818838, some 29819437, some 30833920, some 29821788, some 30882880, some 30776320, some 29823438, some 29821866, some 29821804, some 30443680, some 29823190, some 29818433, some 30388960, some 29823191, some 30836800, some 29823658, some 29818732, some 29819349, some 29821777, some 30838240, some 29818974, some 29817980, some 29822717, some 30937600, some 29818272, some 30623680, some 29821006, some 29951200, some 29821870, some 30907360, some 29823407, some 29817980 ]
+  (partly 0 2) none (some 0) (some 0) (some 0) (some 0) (some 21) (some 29817980)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call39 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call40 : Answers (some 29812144) (some 29812410) (some 29813502) (some 5234) (some 1429) (some 169) (some 608) (some 382) (some 358) [ some 29819108, some 29818299, some 30148480, some 29817567, some 30985120, some 29817567 ]
+  (full 0 2) (some 1359) (some 0) (some 0) (some 0) (some 0) (some 3) (some 29817567)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call40 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call41 : Answers (some 29801147) (some 29801538) (some 29803144) (some 2770) (some 423) (some 130) (some 2207) (some 63) (some 400) [ none, some 29808762 ]
+  (partly 1998 1) (some 1998) none none (some 1655) (some 338) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call41 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call42 : Answers (some 29816763) (some 29816763) (some 29818125) (some 3691) (some 1870) (some 51) (some 451) (some 662) (some 245) [ none, some 29825748 ]
+  (partly 1363 1) (some 1363) none none (some 0) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call42 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call43 : Answers (some 29819520) (some 29819520) none (some 4686) (some 1821) (some 134) (some 1701) (some 835) (some 407) [ some 29830178, some 29825501, some 29829580, some 30930400, some 29830055, none ]
+  unknown none none none (some 0) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call43 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call44 : Answers (some 29813867) (some 29813867) (some 29816360) (some 3740) (some 1469) (some 114) (some 2475) (some 163) (some 367) []
+  (partly 2494 1) (some 2494) none none (some 893) (some 205) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call44 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call45 : Answers (some 29810436) (some 29809976) (some 29810912) (some 4299) (some 2038) (some 68) (some 2257) (some 71) (some 355) [ none, some 29939680 ]
+  (partly 477 1) (some 477) none none (some 152) (some 285) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call45 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call46 : Answers (some 29803920) (some 29803920) (some 29806460) (some 4894) (some 684) (some 174) (some 1629) (some 458) (some 244) [ some 29812687, some 29810856, some 29965600 ]
+  (full 2043 2) (some 2541) (some 2043) (some 2043) (some 772) (some 0) (some 1) (some 29810856)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call46 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call47 : Answers (some 29808302) none (some 29808979) (some 5545) (some 922) (some 194) (some 322) (some 24) (some 256) [ some 30805120, some 29818527, some 29818010, some 30570400, some 29818683, some 30573280 ]
+  (partly 678 1) (some 678) none none (some 0) (some 233) (some 2) (some 29818010)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call47 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call48 : Answers (some 29811906) (some 29811550) (some 29814460) (some 4336) (some 966) (some 74) (some 1808) none (some 564) [ some 29817826 ]
+  (full 1585 2) (some 2555) (some 1585) (some 1585) (some 769) none (some 0) (some 29817826)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call48 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call49 : Answers (some 29808019) (some 29808019) (some 29809185) (some 4867) (some 1782) (some 57) (some 1042) (some 748) (some 522) [ some 29813031, some 29818061, some 29818869, some 31084480, some 29816883, some 30858400 ]
+  (full 146 2) (some 1167) (some 146) (some 146) (some 0) (some 0) (some 0) (some 29813031)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call49 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call50 : Answers (some 29817312) (some 29817015) (some 29817777) (some 5849) (some 1390) none (some 2542) (some 2) (some 146) [ none, some 29827507 ]
+  (partly 466 1) (some 466) none none none (some 145) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call50 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call51 : Answers (some 29818916) (some 29818917) (some 29821548) (some 3709) (some 1603) (some 182) (some 1797) (some 137) (some 225) [ some 31071520 ]
+  (full 2633 1) (some 2633) (some 1248896) (some 1248895) (some 13) (some 89) (some 0) (some 31071520)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call51 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call52 : Answers (some 29805583) (some 29805618) (some 29806496) (some 1606) (some 1592) (some 65) (some 1467) (some 114) (some 214) []
+  (partly 914 1) (some 914) none none (some 0) (some 101) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call52 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call53 : Answers (some 29803510) (some 29803510) (some 29806361) (some 5268) (some 1700) none (some 330) (some 434) (some 384) []
+  (partly 2852 1) (some 2852) none none none (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call53 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call54 : Answers (some 29817072) (some 29817072) none (some 2088) (some 1136) (some 97) (some 1292) (some 697) (some 469) []
+  unknown none none none (some 60) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call54 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call55 : Answers (some 29819396) (some 29819776) (some 29822667) (some 1888) (some 1392) (some 158) (some 846) (some 881) none [ some 29824113 ]
+  (full 2830 2) (some 3272) (some 2830) (some 2450) (some 0) none (some 0) (some 29824113)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call55 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call56 : Answers (some 29804413) (some 29803529) (some 29805380) (some 4338) (some 443) (some 65) (some 491) (some 743) (some 3) [ some 29813572, some 29813572 ]
+  (full 968 1) (some 968) (some 4822) (some 4822) (some 0) (some 0) (some 0) (some 29813572)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call56 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call57 : Answers (some 29814630) (some 29814780) (some 29816647) (some 491) (some 1330) (some 42) (some 820) (some 106) (some 598) [ some 31071520, some 29818692, some 29817347, some 30208960, some 29816734, some 29814961, some 29880640, some 29951200, some 29815632, some 29998720, some 30947680, some 29995840, some 29814847, some 30223360, some 29817760, some 29815166, some 29843200, some 30386080, some 29815650, some 29815313, some 30714400, some 30877120, some 29819384, some 30377440, some 29816040, some 29815339, some 30268000, some 29820742, some 30187360, some 30007360, some 30646720, some 30214720 ]
+  (full 0 2) (some 2018) (some 0) (some 0) (some 0) (some 493) (some 12) (some 29814847)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call57 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call58 : Answers (some 29811619) (some 29811619) (some 29813772) (some 1174) (some 1600) (some 79) (some 1987) (some 751) (some 465) []
+  (partly 2154 1) (some 2154) none none (some 309) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call58 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call59 : Answers (some 29803445) (some 29804196) (some 29806938) (some 3965) (some 1865) (some 71) (some 772) (some 327) (some 30) [ some 30746080 ]
+  (full 3494 1) (some 3494) (some 938671) (some 937920) (some 0) (some 0) (some 0) (some 30746080)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call59 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call60 : Answers (some 29818371) (some 29818371) (some 29818554) (some 1147) (some 917) (some 162) (some 930) (some 364) (some 89) [ some 30800800, none, some 29821128 ]
+  (partly 184 1) (some 184) none none (some 0) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call60 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call61 : Answers (some 29817459) (some 29818034) (some 29818235) (some 4214) (some 854) (some 143) (some 2520) (some 712) (some 61) [ some 29822226, some 29822226 ]
+  (full 0 2) (some 777) (some 0) (some 0) (some 1524) (some 0) (some 0) (some 29822226)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call61 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call62 : Answers (some 29809578) (some 29809578) (some 29809811) (some 5625) (some 755) (some 60) (some 1660) (some 136) none [ some 30314080, some 29817491, some 31055680, some 30478240, some 29819540, some 29819227 ]
+  (full 234 1) (some 234) (some 2289) (some 2289) (some 846) none (some 1) (some 29817491)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call62 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call63 : Answers (some 29811341) (some 29810712) (some 29813579) (some 5159) (some 2268) (some 43) (some 737) (some 697) (some 306) [ none ]
+  (partly 2239 1) (some 2239) none none (some 0) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call63 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call64 : Answers (some 29810188) (some 29811039) (some 29813258) (some 5119) (some 2121) none (some 665) (some 73) (some 144) [ some 29987200, some 30761920, some 30743200, some 29820240, some 29912320, some 29817659, some 29815128, some 29816789, some 29817878, some 30806560, some 30237760, some 29815659, some 29817044, some 30701440, some 30475360, some 29857600, some 30119680, some 29819783, some 29821231, some 30034720, some 30162880, some 29815040, some 29820166, some 29920960, some 29818720, some 30396160, some 31028320, some 30517120, some 30211840, some 29816308, some 30947680, some 29815022 ]
+  (full 0 2) (some 3071) (some 0) (some 0) none (some 72) (some 31) (some 29815022)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call64 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call65 : Answers (some 29809837) (some 29809837) (some 29810790) none (some 861) (some 112) (some 1352) (some 660) (some 690) [ some 30892960, some 29813014, some 29814274 ]
+  (partly 954 1) (some 954) none none (some 380) (some 31) (some 1) (some 29813014)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call65 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call66 : Answers (some 29815207) (some 29815958) (some 29816235) (some 2781) (some 1423) (some 32) none (some 617) (some 346) [ some 29823100, some 30213280, some 29817858 ]
+  (full 0 2) (some 1029) (some 0) (some 0) none (some 0) (some 2) (some 29817858)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call66 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call67 : Answers (some 29812735) none (some 29814084) (some 2940) (some 1735) (some 53) (some 448) (some 203) (some 275) [ some 31065760, some 30220480, some 29846080, some 30604960, some 29815508, some 30479680 ]
+  (partly 1350 1) (some 1350) none none (some 0) (some 73) (some 4) (some 29815508)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call67 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call68 : Answers (some 29816566) (some 29817020) (some 29818104) (some 4305) (some 690) (some 12) (some 1146) (some 683) none [ some 29822258, some 30328480, some 29822318 ]
+  (full 1388 2) (some 1539) (some 1388) (some 934) (some 445) none (some 0) (some 29822258)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call68 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call69 : Answers (some 29809742) (some 29810204) (some 29811822) (some 961) (some 567) (some 76) (some 2196) (some 614) (some 326) [ some 29815168, some 29814803 ]
+  (full 2081 1) (some 2081) (some 4101) (some 3639) (some 1554) (some 0) (some 1) (some 29814803)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call69 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call70 : Answers (some 29805833) (some 29805883) (some 29805853) (some 5912) (some 1732) (some 133) (some 751) (some 820) (some 415) [ some 29817698, some 29812429, some 30118240, some 30162880, some 29817072, some 29813633, some 30996640, some 29812890, some 30731680, some 30259360, some 29814005, some 29817648, some 29815311, some 29812277, some 30652480, some 30102400, some 29814298, some 29882080, some 29817437, some 29815329, some 30682720, some 30975040, some 30064960, some 29813872, some 30548800, some 29816239, some 30172960, some 29816704, some 30931840, some 30976480, some 29816922, some 29817007 ]
+  (full 21 1) (some 21) (some 533) (some 483) (some 0) (some 0) (some 13) (some 29812277)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call70 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call71 : Answers (some 29817937) (some 29817937) (some 29818480) none (some 557) (some 93) (some 1407) (some 184) (some 593) []
+  (partly 544 1) (some 544) none none (some 758) (some 410) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call71 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call72 : Answers (some 29813739) (some 29813739) (some 29816413) (some 1194) (some 409) (some 3) (some 2128) (some 274) (some 341) [ some 30014560 ]
+  (full 2675 1) (some 2675) (some 199628) (some 199628) (some 1717) (some 68) (some 0) (some 30014560)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call72 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call73 : Answers (some 29807116) (some 29807116) (some 29809384) (some 1320) (some 1583) (some 114) (some 2461) (some 102) (some 539) [ some 29811079 ]
+  (full 2269 1) (some 2269) (some 2644) (some 2644) (some 765) (some 438) (some 0) (some 29811079)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call73 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call74 : Answers (some 29811979) (some 29811979) (some 29812427) (some 4245) (some 421) (some 144) (some 1544) (some 95) (some 150) [ some 30838240, some 30505600, some 29821409, some 30354400, some 29819689, some 29820658, some 30052000, some 30030400, some 29817604, some 29820493, some 30845440, some 29818561, some 30918880, some 29820357, some 29821951, some 30527200, some 30744640, some 29869120, some 29818696, some 30584800, some 29819587, some 29820749, some 30746080, some 29820031, some 31049920, some 29876320, some 29816503, some 29821479, some 31070080, some 30697120, some 29822061, some 29816503 ]
+  (full 280 2) (some 449) (some 280) (some 280) (some 980) (some 56) (some 26) (some 29816503)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call74 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call75 : Answers (some 29814146) (some 29814146) (some 29815670) (some 386) (some 2258) (some 164) (some 2076) (some 509) (some 151) [ some 29819468 ]
+  (full 1525 1) (some 1525) (some 4937) (some 4937) (some 0) (some 0) (some 0) (some 29819468)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call75 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call76 : Answers none (some 29800650) (some 29801689) (some 5393) (some 650) (some 181) (some 1615) (some 795) (some 324) [ some 30234880 ]
+  unknown none none none (some 785) (some 0) (some 0) (some 30234880)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call76 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call77 : Answers (some 29811828) (some 29811828) (some 29813515) (some 178) (some 1031) (some 24) (some 1035) (some 259) (some 161) [ some 29812971, some 29815094, some 29813944, some 30360160, some 29814540, some 29811983 ]
+  (full 0 2) (some 1688) (some 0) (some 0) (some 0) (some 0) (some 5) (some 29811983)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call77 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call78 : Answers (some 29813462) (some 29813462) (some 29813514) (some 1714) (some 1425) (some 11) (some 2334) (some 735) (some 591) [ some 29816671, some 29987200, some 29816613, some 29823040, some 30580480, some 30751840, some 30881440, some 29866240, some 29815114, some 29815530, some 29816675, some 30871360, some 29819678, some 30224800, some 29818465, some 30957760, some 29818637, some 29817718, some 29819861, some 30589120, some 30940480, some 30790720, some 29820177, some 30491200, some 30597760, some 29816225, some 29820973, some 29972800, some 29817318, some 29867680, some 29818623, some 29815114 ]
+  (full 0 2) (some 53) (some 0) (some 0) (some 899) (some 0) (some 8) (some 29815114)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call78 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call79 : Answers (some 29800574) (some 29801031) (some 29802396) (some 883) (some 2189) (some 70) (some 1851) (some 586) (some 12) []
+  (partly 1823 1) (some 1823) none none (some 0) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call79 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call80 : Answers (some 29806100) (some 29805245) (some 29808008) (some 1920) (some 2139) (some 195) (some 1825) (some 795) (some 177) []
+  (partly 1909 1) (some 1909) none none (some 0) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call80 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call81 : Answers (some 29811324) (some 29811438) (some 29813584) (some 539) (some 442) (some 20) (some 737) (some 650) (some 156) [ some 29817265, some 29813189, some 29813863, some 29814215, some 31002400, some 29813189 ]
+  (full 1327 2) (some 2261) (some 1327) (some 1213) (some 276) (some 0) (some 1) (some 29813189)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call81 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call82 : Answers (some 29804624) (some 29805476) (some 29805623) (some 4931) (some 1752) (some 153) (some 2080) (some 44) none [ some 31041280 ]
+  (full 1000 1) (some 1000) (some 1231726) (some 1230874) (some 176) none (some 0) (some 31041280)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call82 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call83 : Answers (some 29813826) (some 29814304) (some 29814995) (some 350) (some 1308) (some 180) (some 2199) (some 828) (some 696) [ some 30561760, some 30877120 ]
+  (full 1170 1) (some 1170) (some 747585) (some 747107) (some 712) (some 0) (some 0) (some 30561760)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call83 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call84 : Answers (some 29812962) (some 29812962) (some 29814767) (some 5609) (some 1870) (some 192) (some 2210) (some 388) (some 664) []
+  (partly 1806 1) (some 1806) none none (some 149) (some 277) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call84 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call85 : Answers (some 29800801) (some 29800801) (some 29803255) (some 898) (some 2288) (some 198) (some 361) (some 361) (some 162) [ some 29803079 ]
+  (full 1381 2) (some 2455) (some 1381) (some 1381) (some 0) (some 0) (some 0) (some 29803079)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call85 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call86 : Answers (some 29812927) (some 29812927) (some 29813474) (some 4542) (some 1820) (some 135) (some 1670) (some 822) (some 431) [ some 30855520 ]
+  (full 548 1) (some 548) (some 1038052) (some 1038052) (some 0) (some 0) (some 0) (some 30855520)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call86 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call87 : Answers (some 29813044) (some 29813044) (some 29814077) (some 3657) (some 1287) (some 65) (some 722) (some 132) (some 540) []
+  (partly 1034 1) (some 1034) none none (some 0) (some 409) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call87 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call88 : Answers (some 29802855) (some 29802855) (some 29802893) (some 1564) (some 1538) (some 36) (some 2385) (some 66) (some 525) [ some 29806415, some 30399040 ]
+  (full 39 1) (some 39) (some 1997) (some 1997) (some 812) (some 460) (some 0) (some 29806415)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call88 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call89 : Answers (some 29802889) (some 29802889) none (some 3599) (some 1641) (some 170) (some 1369) (some 527) (some 675) [ some 29809510, some 29809960, some 29811490, some 31083040, some 30967840, some 30617920 ]
+  (partly 3023 2) none (some 3023) (some 3023) (some 0) (some 149) (some 0) (some 29809510)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call89 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call90 : Answers (some 29807467) none (some 29808935) (some 4706) (some 1751) (some 195) (some 974) (some 439) (some 254) [ some 29932480, some 30073600, some 29817823, some 29941120, some 29817328, some 29817741 ]
+  (partly 1469 1) (some 1469) none none (some 0) (some 0) (some 4) (some 29817328)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call90 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call91 : Answers (some 29802148) (some 29802299) (some 29804203) (some 594) (some 406) (some 180) (some 1998) (some 648) (some 496) []
+  (partly 2056 1) (some 2056) none none (some 1413) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call91 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call92 : Answers (some 29811984) (some 29811984) (some 29814622) (some 2829) (some 1749) (some 161) (some 1055) (some 278) (some 481) [ some 30495520 ]
+  (full 2639 1) (some 2639) (some 680708) (some 680708) (some 0) (some 204) (some 0) (some 30495520)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call92 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call93 : Answers (some 29806604) (some 29806604) (some 29808769) (some 4981) (some 1136) (some 108) (some 381) (some 415) (some 371) [ some 29812284, some 29813035, some 30485440, some 29816883, some 29812484, some 29812075 ]
+  (full 491 2) (some 2166) (some 491) (some 491) (some 0) (some 0) (some 5) (some 29812075)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call93 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call94 : Answers (some 29810598) (some 29810598) (some 29811593) (some 1663) (some 482) (some 11) (some 635) (some 706) (some 226) [ some 31070080, some 29812838, some 30076480 ]
+  (full 578 2) (some 996) (some 578) (some 578) (some 143) (some 0) (some 1) (some 29812838)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call94 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call95 : Answers (some 29807392) (some 29807392) (some 29809583) (some 1537) (some 820) (some 107) none (some 287) (some 526) [ some 30913120, some 30063520 ]
+  (full 2192 1) (some 2192) (some 254592) (some 254592) none (some 240) (some 1) (some 30063520)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call95 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call96 : Answers (some 29807467) (some 29807467) (some 29807843) (some 4038) (some 1154) (some 166) (some 418) (some 752) (some 279) []
+  (partly 377 1) (some 377) none none (some 0) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call96 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call97 : Answers (some 29808311) none (some 29809171) (some 5101) (some 767) (some 190) (some 1024) (some 326) (some 158) [ some 29816491, some 29816267, some 29818605, some 31061440, some 29818235, some 30809440, some 31008160, some 29815733, some 29994400, some 30934720, some 31088800, some 30774880, some 29813934, some 29818205, some 29819059, some 29884960, some 29987200, some 29817116, some 29813910, some 29815387, some 29814487, some 29813288, some 29813432, some 30561760, some 29813628, some 30689920, some 29816851, some 29817769, some 30864160, some 30697120, some 30188800, some 29813288 ]
+  (partly 861 1) (some 861) none none (some 68) (some 0) (some 21) (some 29813288)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call97 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call98 : Answers (some 29816984) (some 29816984) (some 29819123) (some 3806) (some 689) (some 106) (some 2096) (some 518) (some 237) [ some 29824156, some 29824062, some 29824062 ]
+  (full 2140 1) (some 2140) (some 3273) (some 3273) (some 1302) (some 0) (some 1) (some 29824062)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call98 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call99 : Answers (some 29817183) none (some 29820181) (some 3028) (some 1779) (some 58) (some 1978) (some 659) (some 35) [ some 29823383, some 29820745, some 29819961, some 30185920, some 29825811, some 29910880, some 30170080, some 29825139, some 29825287, some 30141280, some 29821163, some 29825793, some 30476800, some 29820079, some 29820268, some 29825002, some 30316960, some 29823541, some 30520000, some 29899360, some 29825689, some 30099520, some 29821113, some 29880640, some 29826176, some 30928960, some 30468160, some 29920960, some 30393280, some 29825168, some 30635200, some 30118240 ]
+  (partly 2999 1) (some 2999) none none (some 142) (some 0) (some 2) (some 29819961)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call99 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call100 : Answers (some 29804083) (some 29803754) (some 29805041) (some 4740) (some 544) (some 39) (some 2300) (some 267) (some 466) [ some 29813274, some 29812779, some 29811955, some 29854720, some 29863360, some 30564640 ]
+  (full 959 1) (some 959) (some 3133) (some 3133) (some 1718) (some 200) (some 2) (some 29811955)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call100 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call101 : Answers (some 29805192) (some 29805192) (some 29806635) (some 5793) (some 344) (some 141) (some 365) (some 607) (some 42) [ some 30378880, some 29811454, some 29812823 ]
+  (full 470 2) (some 1444) (some 470) (some 470) (some 0) (some 0) (some 1) (some 29811454)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call101 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call102 : Answers (some 29811584) (some 29811584) (some 29812902) (some 5220) (some 763) (some 188) (some 1710) (some 891) (some 527) [ some 30450880, some 29817447 ]
+  (full 644 2) (some 1319) (some 644) (some 644) (some 760) (some 0) (some 1) (some 29817447)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call102 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call103 : Answers (some 29813402) (some 29813402) (some 29814976) (some 4151) (some 2229) (some 114) (some 1885) (some 275) (some 638) [ some 29822453, some 30185920, some 30881440, some 30446560, some 29819601, none ]
+  (partly 1575 1) (some 1575) none none (some 0) (some 364) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call103 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call104 : Answers (some 29804585) (some 29804384) (some 29806241) (some 4581) (some 1943) (some 171) (some 1542) none (some 464) [ some 30767680, some 30360160, some 29811180, some 30934720, some 30747520, some 29810939, some 29812916, some 30446560, some 30812320, some 29811136, some 29811038, some 30188800, some 29892160, some 29944000, some 30122560, some 29813069, some 29893600, some 30306880, some 30782080, some 29809870, some 30442240, some 29813489, some 29814935, some 29809281, some 30095200, some 29814358, some 29813854, some 29810187, some 29811616, some 29813091, some 30931840, some 29814179 ]
+  (full 116 2) (some 1657) (some 116) (some 116) (some 0) none (some 23) (some 29809281)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call104 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call105 : Answers (some 29810048) (some 29810048) (some 29811231) (some 3560) (some 630) (some 80) (some 616) (some 655) (some 403) [ some 30736000, some 30664000, some 30020320 ]
+  (full 1184 1) (some 1184) (some 206713) (some 206713) (some 0) (some 0) (some 2) (some 30020320)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call105 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call106 : Answers (some 29808209) (some 29808209) (some 29810305) (some 2124) (some 1852) (some 104) (some 1624) (some 90) (some 514) [ some 29810836, some 29931040, some 29816044, some 29811768, some 29813812, some 31084480 ]
+  (full 504 2) (some 2097) (some 504) (some 504) (some 0) (some 425) (some 0) (some 29810836)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call106 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call107 : Answers (some 29816123) (some 29816123) (some 29816133) (some 271) (some 1622) (some 154) (some 2071) (some 196) (some 579) [ some 29816491, some 30198880, some 29816491 ]
+  (full 11 1) (some 11) (some 98) (some 98) (some 296) (some 384) (some 0) (some 29816491)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call107 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call108 : Answers none (some 29805241) (some 29807508) (some 4267) (some 317) (some 115) (some 1303) (some 391) (some 373) [ some 30734560, some 30700000, some 29809614 ]
+  unknown none none none (some 872) (some 0) (some 2) (some 29809614)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call108 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call109 : Answers (some 29812474) (some 29812474) (some 29814747) (some 2587) (some 2000) (some 188) (some 1273) (some 552) (some 145) []
+  (partly 2274 1) (some 2274) none none (some 0) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call109 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call110 : Answers (some 29808609) (some 29807998) (some 29810033) (some 131) (some 2232) (some 77) (some 1898) (some 547) (some 141) []
+  (partly 1425 1) (some 1425) none none (some 0) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call110 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call111 : Answers (some 29814913) (some 29814913) (some 29816148) (some 1373) (some 1934) (some 25) (some 356) (some 163) (some 299) [ some 30780640, some 30469600, some 29816581, some 30518560, some 29820664, some 29991520 ]
+  (full 296 2) (some 1236) (some 296) (some 296) (some 0) (some 137) (some 2) (some 29816581)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call111 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call112 : Answers (some 29804085) (some 29804085) (some 29805819) (some 5102) (some 468) (some 68) (some 1990) (some 885) (some 322) [ some 30268000, some 29810943, some 29811591, some 29810751, some 30812320, some 29810313 ]
+  (full 1127 2) (some 1735) (some 1127) (some 1127) (some 1455) (some 0) (some 5) (some 29810313)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call112 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call113 : Answers (some 29818070) (some 29818289) (some 29818910) (some 2584) (some 1795) (some 166) (some 1702) (some 660) (some 649) [ some 29824019, some 31072960, some 30632320, some 29820598, some 29823903, some 29823054, some 30895840, some 29823761, some 29822815, some 29824663, some 30492640, some 29826341, some 30628000, some 29826275, some 29820848, some 29804320, some 29823061, some 29821547, some 29824651, some 29824584, some 30468160, some 29826328, some 29822767, some 30296800, some 30658240, some 29826139, some 30694240, some 30410560, some 30161440, some 30632320, some 29900800, some 29823519 ]
+  (full 0 2) (some 841) (some 0) (some 0) (some 0) (some 0) (some 15) (some 29804320)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call113 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call114 : Answers (some 29814343) (some 29814343) (some 29816926) (some 4056) (some 1742) (some 32) (some 1919) (some 345) (some 566) [ some 30049120, some 30224800, some 29821997 ]
+  (full 2584 1) (some 2584) (some 3599) (some 3599) (some 146) (some 222) (some 2) (some 29821997)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call114 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call115 : Answers (some 29819688) (some 29819575) (some 29821296) (some 5384) (some 1946) (some 70) (some 924) (some 523) (some 314) [ some 29826684, some 29829464, some 29829221, some 29827528, some 29830445, some 29828201 ]
+  (full 1609 1) (some 1609) (some 1613) (some 1613) (some 0) (some 0) (some 0) (some 29826684)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call115 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call116 : Answers (some 29819976) (some 29819296) (some 29822048) (some 821) (some 2264) (some 122) (some 1783) (some 442) (some 536) [ some 29822901, some 30027520, some 29825140, none, some 29825590, some 29822901 ]
+  (partly 2073 1) (some 2073) none none (some 0) (some 95) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call116 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call117 : Answers (some 29816706) (some 29817054) (some 29817702) (some 660) (some 1710) (some 89) (some 2007) (some 232) (some 683) [ some 30520000, some 30875680, some 29823095, some 29819161, some 30157120, some 29819161 ]
+  (full 997 1) (some 997) (some 1796) (some 1448) (some 209) (some 452) (some 3) (some 29819161)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call117 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call118 : Answers (some 29819316) none (some 29820182) (some 1729) (some 697) (some 169) (some 1060) (some 271) (some 201) [ some 29824183, some 29824150, some 29822411, some 29836000, some 29825719, some 29822813 ]
+  (partly 867 1) (some 867) none none (some 195) (some 0) (some 2) (some 29822411)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call118 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call119 : Answers (some 29818522) (some 29818101) (some 29819675) (some 5101) (some 2009) (some 40) (some 1439) (some 594) (some 372) [ some 30740320, some 29826174, some 30191680, some 29829238, some 30711520, some 30839680 ]
+  (full 1154 1) (some 1154) (some 2552) (some 2552) (some 0) (some 0) (some 1) (some 29826174)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call119 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call120 : Answers (some 29805151) (some 29804670) (some 29805031) (some 5960) (some 2164) (some 171) (some 727) (some 509) (some 603) [ some 30099520, some 30386080, some 29811725, some 29815381, some 30701440, some 30417760, some 30646720, some 29813342, some 30589120, some 29814181, some 29833120, some 29810887, some 29813343, some 30049120, some 30445120, some 29816683, some 29817064, some 29812557, some 29812055, some 29815588, some 29815398, some 30520000, some 30979360, some 29814119, some 29812340, some 30217600, some 29816558, some 29813179, some 29811479, some 29816349, some 29813490, some 29814615 ]
+  (full 0 1) (some 0) (some 0) (some 0) (some 0) (some 95) (some 11) (some 29810887)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call120 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call121 : Answers (some 29814661) (some 29815182) (some 29816761) (some 3982) (some 807) (some 74) (some 843) (some 407) (some 562) []
+  (partly 2101 1) (some 2101) none none (some 0) (some 156) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call121 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call122 : Answers (some 29807687) (some 29807712) (some 29809989) (some 941) (some 665) (some 113) (some 1528) (some 694) (some 352) []
+  (partly 2303 1) (some 2303) none none (some 751) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call122 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call123 : Answers (some 29806497) (some 29806497) (some 29808840) (some 946) (some 1677) (some 37) (some 1676) (some 672) (some 647) [ some 30132640, some 30286720, some 29807814 ]
+  (full 372 2) (some 2344) (some 372) (some 372) (some 0) (some 0) (some 2) (some 29807814)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call123 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call124 : Answers (some 29815746) (some 29814917) (some 29816660) (some 2361) (some 1658) (some 112) (some 517) (some 364) (some 304) []
+  (partly 915 1) (some 915) none none (some 0) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call124 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call125 : Answers (some 29801994) (some 29801119) (some 29804302) (some 2937) (some 746) (some 60) (some 1156) (some 537) (some 25) [ some 29809065 ]
+  (full 2309 1) (some 2309) (some 4135) (some 4135) (some 351) (some 0) (some 0) (some 29809065)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call125 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call126 : Answers (some 29814799) (some 29814585) (some 29815894) none (some 520) (some 193) (some 1594) (some 605) (some 348) [ some 30455200, some 29811520, some 29815372 ]
+  (partly 1096 1) (some 1096) none none (some 882) (some 0) (some 1) (some 29811520)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call126 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call127 : Answers (some 29813862) (some 29813862) (some 29816849) (some 2169) (some 2106) (some 64) (some 1642) (some 136) (some 142) [ some 30456640, some 30003040, some 29816032 ]
+  (full 2 2) (some 2988) (some 2) (some 2) (some 0) (some 7) (some 2) (some 29816032)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call127 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call128 : Answers (some 29814123) (some 29814123) (some 29814033) (some 4834) (some 1082) (some 30) (some 772) (some 302) (some 505) [ some 29820025, some 29822880, some 30914560, some 29821045, some 29843200, some 30183040, some 29824083, some 29821632, some 29818915, some 30700000, some 30423520, some 30157120, some 29822450, some 30208960, some 29998720, some 29822564, some 30760480, some 30806560, some 30982240, some 30838240, some 29971360, some 29938240, some 30475360, some 29818817, some 29821121, some 29818791, some 30731680, some 29820810, some 29822108, some 29821431, some 29819161, some 30695680 ]
+  (full 0 1) (some 0) (some 0) (some 0) (some 0) (some 204) (some 25) (some 29818791)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call128 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call129 : Answers (some 29802735) (some 29802979) (some 29804132) (some 1795) (some 460) (some 127) (some 392) (some 652) (some 311) [ some 29808629, some 30442240, some 30943360, some 29806357, some 30472480, some 29810339, some 30854080, some 29809483, some 30610720, some 29809399, some 30429280, some 30977920, some 29806161, some 30908800, some 29830240, some 30630880, some 30348640, some 30737440, some 31067200, some 29808640, some 29808552, some 29956960, some 29872000, some 29806608, some 31090240, some 30054880, some 30875680, some 30522880, some 30088000, some 29955520, some 30126880, some 30954880 ]
+  (full 1398 1) (some 1398) (some 1632) (some 1388) (some 0) (some 0) (some 12) (some 29806161)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call129 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call130 : Answers (some 29815548) (some 29815548) (some 29816195) (some 2535) (some 1624) (some 139) (some 1982) (some 815) (some 53) [ some 29823081, some 29819090, some 29821531, some 29822872, some 30148480, some 29819278, some 31068640, some 29821778, some 29823961, some 29828800, some 30426400, some 30223360, some 29823514, some 29823212, some 29822061, some 29819557, some 29818949, some 30017440, some 29818472, some 30376000, some 30988000, some 29998720, some 29823181, some 29844640, some 29820884, some 29823386, some 29823729, some 30645280, some 30354400, some 29820818, some 29818712, some 29820978 ]
+  (full 390 2) (some 648) (some 390) (some 390) (some 220) (some 0) (some 18) (some 29818472)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call130 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call131 : Answers (some 29802780) (some 29802780) (some 29804403) (some 5842) (some 831) (some 106) (some 567) (some 885) (some 369) [ some 29810039, some 30868480, some 29814325 ]
+  (full 1418 2) (some 1624) (some 1418) (some 1418) (some 0) (some 0) (some 0) (some 29810039)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call131 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call132 : Answers (some 29810190) (some 29809536) (some 29810913) (some 402) (some 2138) (some 55) (some 726) (some 754) (some 537) [ some 29812085, some 29954080, some 29811897, some 30465280, some 29812735, some 30066400, some 30747520, some 30888640, some 30095200, some 29814234, some 29863360, some 30914560, some 30250720, some 29813494, some 29815832, some 30121120, some 30442240, some 29814833, some 29815293, some 30819520, some 29815479, some 30126880, some 30357280, some 29815100, some 29923840, some 30450880, some 29884960, some 30393280, some 29944000, some 29813156, some 29816502, some 29811897 ]
+  (full 724 1) (some 724) (some 1306) (some 1306) (some 0) (some 0) (some 2) (some 29811897)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call132 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call133 : Answers (some 29815779) (some 29816011) (some 29816919) (some 4448) (some 565) (some 33) (some 1147) (some 746) (some 114) [ some 30350080, some 29826148, some 29825850 ]
+  (full 1141 1) (some 1141) (some 5624) (some 5392) (some 550) (some 0) (some 2) (some 29825850)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call133 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call134 : Answers (some 29807030) (some 29806202) (some 29807383) none (some 1063) (some 62) (some 809) (some 81) (some 555) [ none ]
+  (partly 354 1) (some 354) none none (some 0) (some 475) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call134 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call135 : Answers (some 29812751) (some 29812751) (some 29813668) (some 2376) (some 1056) (some 114) (some 2409) (some 229) (some 10) [ some 29818444, some 29821079 ]
+  (full 918 1) (some 918) (some 3318) (some 3318) (some 1240) (some 0) (some 0) (some 29818444)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call135 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call136 : Answers (some 29819138) (some 29819138) (some 29820296) (some 1702) (some 769) (some 20) (some 1094) (some 346) (some 354) []
+  (partly 1159 1) (some 1159) none none (some 306) (some 9) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call136 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call137 : Answers (some 29802504) (some 29802504) (some 29805030) (some 5174) (some 1925) (some 63) (some 989) (some 83) (some 287) []
+  (partly 2527 1) (some 2527) none none (some 0) (some 205) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call137 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call138 : Answers (some 29803627) (some 29802821) (some 29805965) (some 2808) (some 1408) (some 79) (some 517) (some 712) (some 535) [ some 29807889, some 29807057, some 29812376 ]
+  (full 623 2) (some 2339) (some 623) (some 623) (some 0) (some 0) (some 1) (some 29807057)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call138 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call139 : Answers (some 29804308) (some 29804308) (some 29804404) (some 1513) none (some 12) (some 1283) (some 363) (some 83) [ some 29810092 ]
+  (full 97 1) (some 97) (some 4272) (some 4272) none (some 0) (some 0) (some 29810092)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call139 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call140 : Answers (some 29802102) (some 29802102) (some 29804094) (some 1175) (some 1005) (some 188) (some 2333) (some 729) (some 440) [ some 30206080, some 29929600, some 30443680 ]
+  (full 1993 1) (some 1993) (some 126324) (some 126324) (some 1141) (some 0) (some 1) (some 29929600)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call140 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call141 : Answers (some 29802714) (some 29802527) (some 29804236) (some 3479) (some 788) (some 46) (some 2026) (some 142) (some 161) []
+  (partly 1523 1) (some 1523) none none (some 1193) (some 20) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call141 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call142 : Answers (some 29813076) (some 29813863) (some 29813794) (some 736) (some 1670) (some 45) (some 1871) (some 761) (some 151) [ some 30908800, some 31019680, some 29814497, some 30589120, some 29816064, some 30731680, some 30111040, some 30360160, some 29819771, some 30436480, some 29814373, some 30036160, none, some 30401920, some 29880640, some 29817053, some 30985120, some 29815329, some 29813998, some 30259360, some 30560320, some 29819493, some 30085120, some 29817188, some 29816956, some 29824480, some 29817695, some 29817738, some 29815992, some 29884960, some 31057120, some 29813998 ]
+  (partly 719 1) (some 719) none none (some 157) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call142 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call143 : Answers (some 29819312) (some 29819799) (some 29821852) (some 5321) (some 2188) (some 89) (some 395) (some 128) (some 525) []
+  (partly 2541 1) (some 2541) none none (some 0) (some 398) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call143 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call144 : Answers (some 29805005) (some 29804289) (some 29805203) (some 5478) (some 1774) (some 166) (some 1382) (some 765) (some 613) []
+  (partly 199 1) (some 199) none none (some 0) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call144 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call145 : Answers (some 29807372) (some 29807372) (some 29807988) (some 3002) (some 651) (some 176) (some 1036) (some 391) none [ some 29813767, some 30630880, some 29813215, some 30877120, some 30321280, some 29810860, some 29815050, some 29815088, some 30741760, some 29815987, some 30777760, some 30027520, some 29815051, some 29815893, some 29843200, some 29810136, some 30115360, some 30427840, some 31055680, some 30658240, some 30760480, some 30543040, some 30649600, some 29811208, some 30030400, some 29815453, some 29810527, some 30943360, some 30269440, some 29815860, some 29811957, some 31011040 ]
+  (full 0 2) (some 617) (some 0) (some 0) (some 210) none (some 15) (some 29810136)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call145 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call146 : Answers (some 29800101) (some 29800101) (some 29802476) (some 4289) (some 1332) (some 66) (some 1904) (some 212) (some 251) [ some 29804256, none ]
+  (partly 2376 1) (some 2376) none none (some 507) (some 40) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call146 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call147 : Answers (some 29811475) (some 29811310) (some 29813832) (some 1687) (some 813) (some 123) (some 330) (some 42) (some 75) [ some 30563200, some 30203200, some 29815242 ]
+  (full 2081 2) (some 2358) (some 2081) (some 2081) (some 0) (some 34) (some 2) (some 29815242)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call147 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call148 : Answers (some 29816858) (some 29816886) (some 29816819) (some 248) none (some 68) (some 535) (some 436) (some 24) [ some 29822353, some 30086560, some 29820883 ]
+  (full 0 1) (some 0) (some 3778) (some 3750) none (some 0) (some 2) (some 29820883)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call148 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call149 : Answers (some 29808373) (some 29809106) (some 29810209) (some 648) (some 855) (some 56) (some 1255) (some 663) (some 321) [ some 30445120, some 30828160, some 29812762, some 29811495, some 29874880, some 30432160 ]
+  (full 1837 1) (some 1837) (some 2475) (some 1742) (some 345) (some 0) (some 3) (some 29811495)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call149 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call150 : Answers (some 29813482) (some 29813482) (some 29815061) (some 4829) (some 656) (some 149) (some 1974) none (some 66) [ some 30538720, some 29819486, some 29819486 ]
+  (full 1176 2) (some 1580) (some 1176) (some 1176) (some 1170) none (some 1) (some 29819486)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call150 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call151 : Answers (some 29818013) (some 29818011) (some 29819563) (some 2550) (some 1039) (some 179) (some 1569) (some 39) none [ some 29822086, some 29825257, some 30374560, some 29825124, some 29823066, some 30805120 ]
+  (full 1524 2) (some 1551) (some 1524) (some 1524) (some 352) none (some 0) (some 29822086)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call151 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call152 : Answers (some 29806435) (some 29806332) (some 29808016) (some 3000) (some 1076) (some 156) (some 1132) (some 302) (some 91) [ some 29814059, some 29809143, some 30381760, some 29814994, some 30479680, some 29810017 ]
+  (full 0 2) (some 1582) (some 0) (some 0) (some 0) (some 0) (some 1) (some 29809143)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call152 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call153 : Answers (some 29818979) (some 29818979) (some 29820632) (some 5987) (some 2040) (some 164) (some 1505) (some 103) (some 596) [ some 30473920, some 30684160, some 29824715, some 29941120, some 30972160, some 30172960, some 29830854, some 29828199, some 29830381, some 29828734, some 30108160, some 29826876, some 30844000, some 29829683, some 30505600, some 29828056, some 29826651, some 29825386, some 30161440, some 29826869, some 30553120, some 29829177, some 29935360, some 30851200, some 30737440, some 30360160, some 29828476, some 29942560, some 29829108, some 29830310, some 29869120, some 29825112 ]
+  (full 0 2) (some 1654) (some 0) (some 0) (some 0) (some 494) (some 2) (some 29824715)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call153 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call154 : Answers (some 29807077) (some 29807077) (some 29807788) (some 3337) (some 2115) (some 196) (some 2365) (some 122) (some 657) [ some 31012480 ]
+  (full 712 1) (some 712) (some 1202067) (some 1202067) (some 55) (some 536) (some 0) (some 31012480)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call154 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call155 : Answers (some 29818070) (some 29818070) (some 29818150) (some 1423) none (some 181) (some 827) (some 818) (some 284) []
+  (partly 81 1) (some 81) none none none (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call155 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call156 : Answers (some 29803317) (some 29803280) (some 29804390) (some 1076) (some 1268) (some 7) (some 1351) none (some 336) [ some 29809994 ]
+  (full 1074 1) (some 1074) (some 5602) (some 5602) (some 77) none (some 0) (some 29809994)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call156 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call157 : Answers (some 29802116) (some 29801595) (some 29803013) (some 5235) (some 1337) (some 36) (some 2332) (some 394) (some 489) [ some 29813122, some 30531520 ]
+  (full 898 1) (some 898) (some 5772) (some 5772) (some 960) (some 96) (some 0) (some 29813122)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call157 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call158 : Answers (some 29819763) (some 29819763) (some 29820781) (some 517) (some 734) (some 84) (some 360) (some 360) (some 552) [ some 30388960 ]
+  (full 1019 1) (some 1019) (some 568681) (some 568681) (some 0) (some 193) (some 0) (some 30388960)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call158 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call159 : Answers (some 29813980) (some 29813545) (some 29814917) (some 2776) (some 620) (some 175) (some 966) (some 578) none [ some 29821412, some 29819462 ]
+  (full 938 1) (some 938) (some 2707) (some 2707) (some 172) none (some 1) (some 29819462)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call159 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call160 : Answers (some 29818665) (some 29818712) (some 29819842) (some 1892) (some 847) (some 98) none (some 803) (some 625) [ some 29971360, some 29823156, some 31008160, some 29873440, some 30083680, some 29823466, some 30371680, some 29825716, some 29826421, some 29958400, some 30183040, some 29825633, some 29824556, some 29826446, some 30564640, some 29823056, some 29824189, some 29883520, some 29821652, some 29825119, some 29820307, some 30426400, some 30178720, some 30190240, none, some 29825217, some 30168640, some 29822931, some 29824747, some 30001600, some 30816640, some 29824918 ]
+  (partly 1178 1) (some 1178) none none none (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call160 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call161 : Answers (some 29815995) (some 29815995) (some 29817143) (some 5990) (some 1219) (some 159) (some 1021) (some 738) (some 248) [ some 29824114, some 30283840, some 30027520, some 30322720, some 29822969, some 29822969 ]
+  (full 985 2) (some 1149) (some 985) (some 985) (some 0) (some 0) (some 4) (some 29822969)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call161 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call162 : Answers (some 29808812) (some 29808812) (some 29811562) (some 4706) (some 1978) (some 164) (some 480) (some 82) (some 294) [ some 29817248, some 30530080, some 29815303, some 29819135, some 30795040, some 30115360 ]
+  (full 1786 2) (some 2751) (some 1786) (some 1786) (some 0) (some 213) (some 2) (some 29815303)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call162 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call163 : Answers (some 29815218) (some 29815218) (some 29815783) (some 1138) (some 1270) (some 135) (some 1651) (some 157) (some 480) [ some 30721600 ]
+  (full 566 1) (some 566) (some 905245) (some 905245) (some 247) (some 324) (some 0) (some 30721600)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call163 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call164 : Answers (some 29803135) (some 29803135) (some 29805286) (some 1867) (some 367) (some 111) none (some 307) (some 58) [ some 29810268 ]
+  (full 2152 1) (some 2152) (some 5267) (some 5267) none (some 0) (some 0) (some 29810268)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call164 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call165 : Answers (some 29816308) (some 29816308) (some 29818447) (some 1055) (some 1145) (some 75) (some 1887) (some 533) none [ some 29823244, some 29860480, some 30308320, some 29823276, some 29819301, some 29819301 ]
+  (full 1939 2) (some 2140) (some 1939) (some 1939) (some 668) none (some 4) (some 29819301)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call165 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call166 : Answers (some 29809738) (some 29809587) (some 29810904) (some 2572) (some 855) none (some 1727) (some 56) (some 375) []
+  (partly 1167 1) (some 1167) none none none (some 320) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call166 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call167 : Answers (some 29813999) (some 29814340) (some 29817112) (some 5181) (some 1316) (some 30) (some 1928) (some 578) none [ some 29887840, some 29824939, some 30592000 ]
+  (full 3114 1) (some 3114) (some 5760) (some 5419) (some 583) none (some 1) (some 29824939)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call167 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call168 : Answers (some 29813769) (some 29813914) (some 29814753) (some 5680) (some 2288) (some 97) (some 341) (some 385) (some 522) [ some 30983680, some 29823353, some 30134080, some 29824062, some 29821131, some 30237760 ]
+  (full 985 1) (some 985) (some 1683) (some 1538) (some 0) (some 138) (some 4) (some 29821131)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call168 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call169 : Answers (some 29816340) (some 29816994) (some 29819389) (some 1485) (some 417) (some 165) (some 1697) (some 530) (some 524) []
+  (partly 3050 1) (some 3050) none none (some 1116) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call169 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call170 : Answers (some 29807246) none (some 29807767) (some 4872) (some 992) (some 78) (some 1434) (some 366) (some 527) []
+  (partly 522 1) (some 522) none none (some 365) (some 162) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call170 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call171 : Answers (some 29813218) (some 29812995) (some 29814543) (some 4753) (some 583) (some 42) (some 1373) (some 241) (some 669) []
+  (partly 1326 1) (some 1326) none none (some 749) (some 429) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call171 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call172 : Answers (some 29801036) (some 29800975) (some 29802783) (some 2807) (some 1384) (some 164) (some 2049) (some 172) (some 76) [ some 29807164, some 30103840, some 29804015 ]
+  (full 173 2) (some 1748) (some 173) (some 173) (some 502) (some 0) (some 2) (some 29804015)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call172 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call173 : Answers (some 29812308) (some 29812043) (some 29813567) (some 855) (some 1774) (some 3) (some 2227) (some 805) (some 253) [ some 30358720, some 29815171, some 29952640, some 29815704, some 30190240, some 29814639, some 29816651, some 30626560, some 30964960, some 30157120, some 29857600, some 29886400, some 30577600, some 30537280, none, some 30842560, some 29816773, some 29817128, some 30904480, some 30505600, some 29814370, some 29815353, some 29813465, some 31015360, some 29817959, some 29815865, some 29817467, some 30659680, some 29816860, some 29815730, some 29928160, some 29817324 ]
+  (partly 1260 1) (some 1260) none none (some 451) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call173 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call174 : Answers (some 29816178) (some 29816178) (some 29817534) (some 73) none (some 154) (some 972) (some 161) (some 660) []
+  (partly 1357 1) (some 1357) none none none (some 500) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call174 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call175 : Answers (some 29803406) (some 29803406) (some 29804241) (some 706) (some 1837) (some 90) (some 2497) (some 43) (some 680) [ some 29809494, none ]
+  (partly 836 1) (some 836) none none (some 571) (some 638) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call175 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call176 : Answers (some 29813969) (some 29813969) (some 29815182) (some 5568) (some 1626) (some 184) (some 1529) (some 482) (some 48) [ none ]
+  (partly 1214 1) (some 1214) none none (some 0) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call176 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call177 : Answers (some 29815946) (some 29815277) (some 29816072) (some 486) (some 2248) (some 86) (some 2450) (some 434) (some 74) [ none, some 30089440, some 30851200, some 29817227, some 29818464, some 29967040 ]
+  (partly 127 1) (some 127) none none (some 117) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call177 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call178 : Answers (some 29800922) (some 29800922) none (some 1449) (some 1695) (some 108) (some 845) (some 632) (some 30) [ some 29805477, some 29807796, some 29903680 ]
+  (partly 3107 2) none (some 3107) (some 3107) (some 0) (some 0) (some 0) (some 29805477)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call178 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call179 : Answers (some 29801376) (some 29801376) (some 29803951) (some 5425) (some 1127) (some 119) none (some 829) (some 680) [ some 30456640, some 29810126 ]
+  (full 2576 1) (some 2576) (some 3326) (some 3326) none (some 0) (some 1) (some 29810126)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call179 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call180 : Answers (some 29811692) (some 29811692) (some 29811964) (some 5142) (some 568) (some 31) (some 649) (some 805) (some 688) []
+  (partly 273 1) (some 273) none none (some 51) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call180 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call181 : Answers (some 29801739) (some 29802394) (some 29803018) (some 5148) (some 2149) (some 180) (some 609) (some 320) none []
+  (partly 1280 1) (some 1280) none none (some 0) none none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call181 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call182 : Answers (some 29808175) (some 29808990) (some 29809156) (some 102) (some 1111) (some 79) (some 527) (some 515) (some 548) [ some 29811821 ]
+  (full 982 1) (some 982) (some 3545) (some 2730) (some 0) (some 34) (some 0) (some 29811821)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call182 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call183 : Answers (some 29805626) (some 29805626) (some 29807519) none (some 2198) (some 131) (some 1706) (some 303) (some 152) [ some 30692800, some 29815008, some 30409120 ]
+  (partly 1894 1) (some 1894) none none (some 0) (some 0) (some 1) (some 29815008)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call183 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call184 : Answers (some 29805363) (some 29805363) (some 29807124) (some 2454) (some 1535) (some 179) (some 2418) none (some 585) []
+  (partly 1762 1) (some 1762) none none (some 705) none none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call184 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call185 : Answers (some 29811168) (some 29811168) (some 29812299) (some 5814) (some 1146) (some 187) (some 1756) (some 205) (some 661) [ some 29822233, some 29820908, some 29819531, some 29821552, some 30244960, some 30669760, some 29834560, some 29822502, some 30721600, some 30818080, some 29819292, some 30040480, some 29820593, some 30528640, some 30184480, some 29818952, some 30001600, some 29819223, some 29817076, some 29818405, some 29821189, some 31016800, some 29954080, some 29821330, some 29817013, some 31081600, some 29933920, some 29817698, some 30905920, some 29818793, some 31051360, some 29820196 ]
+  (full 32 2) (some 1132) (some 32) (some 32) (some 424) (some 457) (some 24) (some 29817013)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call185 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call186 : Answers (some 29802483) (some 29802906) (some 29804570) (some 4900) (some 693) (some 120) (some 2431) none (some 320) []
+  (partly 2088 1) (some 2088) none none (some 1619) none none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call186 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call187 : Answers (some 29800660) (some 29800539) (some 29801855) (some 4988) (some 948) (some 143) (some 1134) (some 730) (some 314) [ some 30368800, some 29985760, some 30931840, some 29809253, some 29809926, some 30374560, some 29810801, some 29808831, some 29811373, some 29805776, some 29805800, some 29805725, some 30067840, some 29809387, some 30414880, some 29805463, some 29805762, some 29810261, some 29807336, some 29809361, some 30607840, some 29805971, some 29807285, some 29805598, some 29807613, some 29809969, some 29807538, some 30076480, some 30255040, some 30439360, some 30567520, some 29811317 ]
+  (full 0 2) (some 1196) (some 0) (some 0) (some 44) (some 0) (some 15) (some 29805463)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call187 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call188 : Answers (some 29816802) (some 29817437) (some 29820414) (some 644) (some 2142) (some 156) none (some 27) (some 248) [ some 29821414, some 30684160, some 29819762, some 30136960, some 29818211, some 29819930, some 29822189, some 30302560, some 29820657, some 29987200, some 30419200, some 29819139, some 29821122, some 30639520, some 29821736, some 29820286, some 29818717, some 30632320, some 29821294, some 30626560, some 30574720, some 29817493, some 29823400, some 29817262, some 29820561, some 29821147, some 29846080, some 30658240, some 31045600, some 29818067, some 29964160, some 30325600 ]
+  (full 0 2) (some 3613) (some 0) (some 0) none (some 222) (some 23) (some 29817262)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call188 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call189 : Answers (some 29816187) (some 29816187) (some 29819164) (some 3282) (some 721) (some 113) (some 1525) (some 299) (some 250) [ some 29822850, some 30242080, some 30393280, some 30905920, some 30305440, some 29821414 ]
+  (full 1946 2) (some 2978) (some 1946) (some 1946) (some 692) (some 0) (some 5) (some 29821414)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call189 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call190 : Answers (some 29811324) (some 29810437) (some 29812031) (some 3576) (some 1157) (some 122) (some 1548) (some 22) (some 273) [ some 29939680, some 29819713, some 29817032, some 29817176, some 29958400, some 29816905, some 30338560, some 30940480, some 30342880, some 29819403, some 29818833, some 29817183, some 29815196, some 29818159, some 29815539, some 30152800, some 29819319, some 29867680, some 30606400, some 30455200, some 30743200, some 29815475, some 30898720, some 30004480, some 30319840, some 29816232, some 30842560, some 29817342, some 30763360, some 29815138, some 30560320, some 29815138 ]
+  (full 239 2) (some 708) (some 239) (some 239) (some 270) (some 252) (some 29) (some 29815138)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call190 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call191 : Answers (some 29805615) (some 29806399) (some 29808735) (some 4784) (some 1151) (some 36) none (some 413) (some 370) []
+  (partly 3121 1) (some 3121) none none none (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call191 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call192 : Answers (some 29811528) (some 29811355) (some 29812829) (some 4140) (some 816) (some 185) (some 2078) (some 779) (some 327) []
+  (partly 1302 1) (some 1302) none none (some 1078) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call192 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call193 : Answers (some 29816571) (some 29816571) (some 29819532) (some 1328) (some 1770) (some 23) (some 2318) (some 782) (some 31) [ some 30897280 ]
+  (full 2962 1) (some 2962) (some 1079382) (some 1079382) (some 526) (some 0) (some 0) (some 30897280)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call193 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call194 : Answers (some 29813589) (some 29813395) (some 29814264) (some 3578) (some 1069) (some 104) (some 766) (some 321) (some 60) [ some 30390400, some 30996640, some 30950560, none, some 30220480, some 30867040 ]
+  (partly 676 1) (some 676) none none (some 0) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call194 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call195 : Answers (some 29806686) (some 29806494) none (some 5689) (some 1015) (some 3) (some 508) (some 461) (some 645) []
+  unknown none none none (some 0) (some 185) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call195 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call196 : Answers (some 29816196) (some 29816196) (some 29818753) (some 1334) (some 511) (some 130) (some 1835) (some 476) (some 347) [ some 30740320, some 29821454, some 29819840, some 29818994, some 30975040, some 30162880 ]
+  (full 1465 2) (some 2558) (some 1465) (some 1465) (some 1195) (some 0) (some 3) (some 29818994)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call196 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call197 : Answers (some 29802231) (some 29802231) (some 29804596) (some 342) (some 1919) (some 85) (some 431) (some 337) (some 365) [ some 29802522, some 30620800, some 30357280, some 29806435, some 30397600, some 29807478, some 30910240, some 29806777, some 31039840, some 30056320, some 29806927, some 29802889, some 30823840, some 29804355, some 29844640, some 29806711, some 30080800, some 30761920, some 29807405, some 29807414, some 29803494, some 30168640, some 29805856, some 29804678, some 30373120, some 29866240, some 29806227, some 29807095, some 30517120, some 29804042, some 30342880, some 29802522 ]
+  (full 0 2) (some 2366) (some 0) (some 0) (some 0) (some 29) (some 0) (some 29802522)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call197 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call198 : Answers (some 29818459) (some 29818459) (some 29820363) (some 2882) (some 805) (some 45) (some 748) none (some 439) []
+  (partly 1905 1) (some 1905) none none (some 0) none none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call198 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call199 : Answers (some 29800893) (some 29800329) (some 29801777) (some 4515) (some 765) (some 53) (some 1734) (some 592) (some 592) [ none ]
+  (partly 885 1) (some 885) none none (some 917) (some 1) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call199 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call200 : Answers (some 29814329) (some 29814329) (some 29815479) (some 1947) (some 2076) none (some 1647) (some 416) (some 416) [ some 29816490, some 30610720, some 29820038, some 29817388, some 30368800, some 29893600, some 30257920, some 30295360, some 30962080, some 30046240, some 29817551, some 30412000, some 30522880, some 29821496, some 30400480, some 29821247, some 29819309, some 30966400, some 30332800, some 29958400, some 30581920, some 29820485, some 29816863, some 29817176, some 29982880, some 30918880, some 29820662, some 29820905, some 30841120, some 29816924, some 29817595, some 29818186 ]
+  (full 215 2) (some 1151) (some 215) (some 215) none (some 1) (some 0) (some 29816490)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call200 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call201 : Answers (some 29819887) (some 29819887) (some 29819998) (some 5689) (some 1878) (some 37) (some 1301) (some 828) (some 101) []
+  (partly 112 1) (some 112) none none (some 0) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call201 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call202 : Answers (some 29802388) none (some 29803727) (some 2603) (some 2042) (some 175) (some 318) (some 227) (some 369) [ some 30561760, some 29807326, some 30396160, some 29808064, some 29805110, some 29808506, some 29805229, some 29807141, none, some 30620800, some 30943360, some 29804827, some 29806498, some 29883520, some 30590560, some 30185920, some 29808704, some 29809367, some 29809670, some 29807930, some 30619360, some 30877120, some 29807715, some 30757600, some 29923840, some 30918880, some 30760480, some 30149920, some 30509920, some 29935360, some 30260800, some 30053440 ]
+  (partly 1340 1) (some 1340) none none (some 0) (some 143) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call202 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call203 : Answers (some 29808309) (some 29809172) (some 29810512) (some 2761) (some 1231) (some 57) (some 381) (some 408) none [ some 30198880, some 29813462, some 29812748, some 30803680, some 30488320, some 30377440, some 29812830, some 30021760, some 29811975, some 30905920, some 30784960, some 29810858, some 31031200, some 29810897, some 30904480, some 29816144, some 30134080, some 29982880, some 29815021, some 29814641, some 29810814, some 30808000, some 29813837, some 29890720, some 29837440, some 30538720, some 29929600, some 30201760, some 29987200, some 30057760, some 29812079, some 29810814 ]
+  (full 0 2) (some 2204) (some 0) (some 0) (some 0) none (some 20) (some 29810814)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call203 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call204 : Answers (some 29808280) (some 29808992) (some 29811678) (some 1304) (some 691) (some 97) (some 1754) (some 624) (some 117) [ some 29815409, some 29812958, some 29812859, some 29811135, some 30633760, some 30489760, some 30652480, some 30763360, some 29814188, some 31039840, some 29815153, some 29978560, some 30509920, some 29810605, some 30328480, some 30900160, some 30918880, some 30599200, some 29813806, some 29812711, some 30280960, some 29814524, some 30031840, some 29812034, some 30168640, some 29809630, some 30170080, some 29812073, some 29814079, some 29949760, some 30845440, some 29809630 ]
+  (full 0 2) (some 3399) (some 0) (some 0) (some 967) (some 0) (some 25) (some 29809630)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call204 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call205 : Answers (some 29803389) (some 29803389) (some 29803557) (some 2582) (some 2149) (some 15) (some 527) (some 360) (some 455) [ some 30112480, some 30460960, some 30354400 ]
+  (full 169 1) (some 169) (some 306510) (some 306510) (some 0) (some 96) (some 0) (some 30112480)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call205 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call206 : Answers (some 29806715) (some 29806715) (some 29808967) (some 5268) (some 478) (some 180) (some 807) (some 190) (some 390) []
+  (partly 2253 1) (some 2253) none none (some 150) (some 201) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call206 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call207 : Answers (some 29811356) (some 29811356) (some 29813745) (some 1152) (some 998) (some 170) (some 335) (some 744) (some 21) [ some 30574720, some 30881440, some 29815721, some 29814416, some 29813346, some 30679840 ]
+  (full 839 2) (some 2390) (some 839) (some 839) (some 0) (some 0) (some 4) (some 29813346)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call207 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call208 : Answers (some 29815671) (some 29815994) (some 29818459) (some 1236) (some 865) (some 181) (some 354) (some 584) (some 406) [ some 29816763, some 29818275, some 29982880, some 29818122, some 29822622, some 29818403, some 31031200, some 29817536, some 30449440, some 30211840, some 30665440, some 29821684, some 29822822, some 29821662, some 30642400, some 30580480, some 30604960, some 30030400, some 30386080, some 29817761, some 29818346, some 30111040, some 29821577, some 29821157, some 31067200, some 30174400, some 30661120, some 29819535, some 29821257, some 29822321, some 29821472, some 30784960 ]
+  (full 0 2) (some 2789) (some 0) (some 0) (some 0) (some 0) (some 0) (some 29816763)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call208 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call209 : Answers (some 29819054) (some 29819054) (some 29820695) (some 4214) (some 557) (some 48) (some 1176) (some 125) (some 215) []
+  (partly 1642 1) (some 1642) none none (some 572) (some 91) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call209 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call210 : Answers (some 29813215) (some 29813215) (some 29815958) (some 5031) (some 1951) (some 22) (some 395) (some 388) (some 180) [ some 29822532, some 29823907, some 29823491, some 29820400, some 29818516, some 29818516 ]
+  (full 271 2) (some 2744) (some 271) (some 271) (some 0) (some 0) (some 4) (some 29818516)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call210 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call211 : Answers (some 29815360) (some 29815442) (some 29818015) (some 1484) (some 1066) (some 9) (some 976) (some 625) (some 566) [ some 30452320 ]
+  (full 2656 1) (some 2656) (some 635477) (some 635395) (some 0) (some 0) (some 0) (some 30452320)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call211 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call212 : Answers (some 29801941) (some 29802796) (some 29804934) (some 4726) (some 826) (some 132) (some 1032) (some 761) none []
+  (partly 2994 1) (some 2994) none none (some 75) none none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call212 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call213 : Answers (some 29811368) (some 29811368) (some 29813303) (some 3266) (some 720) (some 155) (some 1310) (some 809) (some 263) []
+  (partly 1936 1) (some 1936) none none (some 436) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call213 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call214 : Answers (some 29819703) (some 29819179) (some 29821318) (some 606) (some 2117) (some 1) (some 1895) (some 239) none [ some 29821640 ]
+  (full 1332 2) (some 1616) (some 1332) (some 1332) (some 0) none (some 0) (some 29821640)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call214 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call215 : Answers (some 29811407) (some 29811247) (some 29812717) (some 3086) (some 2241) (some 144) (some 1935) (some 749) (some 437) [ some 30355840, some 30429280, some 29819357, some 29818116, some 30872800, some 29814407 ]
+  (full 0 2) (some 1311) (some 0) (some 0) (some 0) (some 0) (some 5) (some 29814407)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call215 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call216 : Answers (some 29814684) (some 29814467) (some 29816071) (some 1782) none (some 14) (some 753) (some 894) (some 237) []
+  (partly 1388 1) (some 1388) none none none (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call216 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call217 : Answers (some 29814705) (some 29813871) (some 29815366) (some 969) (some 2045) none (some 1433) (some 480) (some 265) [ some 31072960, some 30589120, some 29819789 ]
+  (full 662 1) (some 662) (some 4116) (some 4116) none (some 0) (some 2) (some 29819789)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call217 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call218 : Answers (some 29816625) (some 29816625) (some 29817432) (some 540) (some 1760) (some 8) (some 1811) (some 361) (some 200) [ none ]
+  (partly 808 1) (some 808) none none (some 44) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call218 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call219 : Answers (some 29804012) (some 29803624) (some 29804443) (some 2374) (some 648) (some 128) (some 1062) (some 728) none []
+  (partly 432 1) (some 432) none none (some 287) none none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call219 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call220 : Answers (some 29813822) (some 29814128) (some 29816874) (some 1210) (some 1312) none (some 2512) (some 561) (some 310) [ some 31044160, some 31058560 ]
+  (full 3053 1) (some 3053) (some 1229129) (some 1228823) none (some 0) (some 0) (some 31044160)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call220 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call221 : Answers (some 29803401) (some 29803401) (some 29806063) none (some 843) (some 157) (some 1437) (some 751) (some 314) []
+  (partly 2663 1) (some 2663) none none (some 438) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call221 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call222 : Answers (some 29818272) (some 29818585) (some 29820817) (some 154) (some 1041) (some 169) (some 643) (some 700) (some 482) [ some 30018880 ]
+  (full 2546 1) (some 2546) (some 200455) (some 200142) (some 0) (some 0) (some 0) (some 30018880)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call222 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call223 : Answers (some 29818887) (some 29818929) (some 29821028) (some 5744) (some 1220) (some 129) (some 1467) (some 800) (some 600) [ some 30832480 ]
+  (full 2142 1) (some 2142) (some 1007850) (some 1007808) (some 119) (some 0) (some 0) (some 30832480)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call223 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call224 : Answers (some 29804934) (some 29805238) (some 29805771) (some 1321) (some 1999) (some 173) (some 1110) (some 403) (some 559) [ none, some 29806906 ]
+  (partly 838 1) (some 838) none none (some 0) (some 157) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call224 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call225 : Answers (some 29805109) (some 29805940) (some 29805922) (some 5862) (some 2157) (some 88) (some 1178) none (some 577) []
+  (partly 814 1) (some 814) none none (some 0) none none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call225 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call226 : Answers (some 29809239) (some 29809239) (some 29809642) (some 5329) (some 357) (some 55) none (some 291) (some 60) [ some 30371680, some 30096640, some 29815653, some 30355840, some 30855520, some 30165760 ]
+  (full 404 1) (some 404) (some 1086) (some 1086) none (some 0) (some 2) (some 29815653)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call226 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call227 : Answers (some 29808164) (some 29808891) (some 29810922) (some 2879) (some 1416) (some 123) (some 1373) (some 661) (some 544) [ some 29812809, some 29816594, some 30861280, some 29812030, some 30394720, some 30756160, some 29861920, some 31016800, some 30306880, some 30232000, some 29951200, some 30829600, some 29815084, some 30995200, some 30767680, some 29816157, some 30779200, some 30329920, some 29813128, some 30512800, some 29812515, some 30566080, some 29959840, some 29812921, some 29810753, some 30005920, some 29811637, some 29812970, some 29816848, some 29816858, some 29805760, some 29815789 ]
+  (full 0 2) (some 2759) (some 0) (some 0) (some 0) (some 0) (some 30) (some 29805760)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call227 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call228 : Answers (some 29806723) (some 29806723) (some 29808490) (some 1645) (some 1012) (some 29) (some 2396) (some 311) (some 676) [ some 30710080, some 30767680, some 29812986, some 30638080, some 29809283, some 30887200 ]
+  (full 916 2) (some 1768) (some 916) (some 916) (some 1356) (some 366) (some 4) (some 29809283)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call228 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call229 : Answers (some 29815319) (some 29815023) (some 29816739) (some 2481) (some 1569) (some 44) (some 2126) (some 128) (some 368) [ some 30422080, some 30301120 ]
+  (full 1421 1) (some 1421) (some 483321) (some 483321) (some 514) (some 241) (some 1) (some 30301120)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call229 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call230 : Answers (some 29810473) (some 29810473) (some 29810519) (some 3186) (some 483) (some 112) (some 1355) (some 674) (some 309) []
+  (partly 47 1) (some 47) none none (some 761) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call230 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call231 : Answers (some 29801663) (some 29801630) (some 29803435) (some 5741) (some 2279) (some 197) (some 2067) (some 730) (some 335) [ some 30512800, some 29808751 ]
+  (full 1348 2) (some 1773) (some 1348) (some 1348) (some 0) (some 0) (some 1) (some 29808751)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call231 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call232 : Answers (some 29806354) (some 29807117) (some 29810060) (some 5743) (some 1755) (some 92) (some 2182) (some 770) (some 536) []
+  (partly 3707 1) (some 3707) none none (some 336) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call232 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call233 : Answers (some 29815791) (some 29815121) (some 29817660) (some 3921) (some 2019) (some 89) (some 443) (some 681) (some 154) [ some 30063520 ]
+  (full 1870 1) (some 1870) (some 243809) (some 243809) (some 0) (some 0) (some 0) (some 30063520)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call233 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call234 : Answers (some 29801631) (some 29801631) (some 29804210) (some 960) (some 1259) (some 53) (some 1974) (some 35) (some 202) []
+  (partly 2580 1) (some 2580) none none (some 663) (some 168) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call234 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call235 : Answers (some 29818407) none (some 29820733) (some 4851) (some 1400) (some 188) (some 2241) (some 481) (some 216) [ some 29827726, some 29823216 ]
+  (partly 2327 1) (some 2327) none none (some 654) (some 0) (some 1) (some 29823216)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call235 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call236 : Answers (some 29817562) (some 29816788) (some 29817494) (some 4459) (some 2229) (some 28) (some 770) (some 199) (some 296) [ some 30833920, none ]
+  (partly 0 1) (some 0) none none (some 0) (some 98) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call236 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call237 : Answers (some 29816407) (some 29816681) (some 29819272) (some 5610) (some 736) (some 78) (some 2242) (some 806) (some 386) [ some 30445120, some 30782080, some 29825973 ]
+  (full 2866 1) (some 2866) (some 3957) (some 3683) (some 1429) (some 0) (some 2) (some 29825973)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call237 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call238 : Answers (some 29805555) (some 29805555) (some 29805653) (some 5581) (some 1308) (some 193) (some 1771) (some 73) (some 167) []
+  (partly 99 1) (some 99) none none (some 271) (some 95) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call238 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call239 : Answers (some 29814396) (some 29814364) (some 29815114) (some 3816) (some 500) (some 101) (some 2463) none (some 504) []
+  (partly 719 1) (some 719) none none (some 1863) none none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call239 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call240 : Answers (some 29813432) (some 29813432) (some 29813991) (some 4331) (some 475) (some 166) (some 1666) (some 123) (some 274) [ some 30325600, some 30698560, some 30720160, some 30316960, some 30707200, some 29819517 ]
+  (full 560 1) (some 560) (some 1755) (some 1755) (some 1026) (some 152) (some 5) (some 29819517)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call240 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call241 : Answers (some 29816965) (some 29816965) (some 29817635) (some 1327) (some 2201) (some 177) (some 2578) (some 761) (some 403) [ some 30577600, some 29830240 ]
+  (full 671 1) (some 671) (some 11949) (some 11949) (some 201) (some 0) (some 1) (some 29830240)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call241 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call242 : Answers (some 29813458) (some 29813200) (some 29813422) (some 2273) (some 1542) (some 33) (some 300) (some 362) (some 224) [ some 29821119, some 30813760, some 30283840 ]
+  (full 0 1) (some 0) (some 5389) (some 5389) (some 0) (some 0) (some 0) (some 29821119)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call242 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call243 : Answers (some 29804203) (some 29804549) (some 29807174) (some 746) (some 1823) (some 132) (some 2024) (some 91) (some 180) [ some 29810644, some 30378880, some 29808702, some 29810613, some 29808158, some 30610720 ]
+  (full 2972 1) (some 2972) (some 3210) (some 2864) (some 70) (some 90) (some 4) (some 29808158)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call243 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call244 : Answers (some 29816268) (some 29816268) (some 29816517) (some 5837) (some 326) (some 129) (some 563) (some 137) (some 637) [ some 30364480, some 30354400, none ]
+  (partly 250 1) (some 250) none none (some 109) (some 501) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call244 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call245 : Answers (some 29814567) (some 29814734) (some 29817664) (some 359) (some 1609) (some 182) (some 2495) none (some 240) [ some 30694240 ]
+  (full 3098 1) (some 3098) (some 879315) (some 879148) (some 705) none (some 0) (some 30694240)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call245 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call246 : Answers (some 29813826) (some 29814147) (some 29816470) (some 1608) (some 1996) (some 59) (some 2050) (some 344) none [ some 30053440, some 29820102 ]
+  (full 2645 1) (some 2645) (some 4669) (some 4348) (some 0) none (some 1) (some 29820102)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call246 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call247 : Answers (some 29819785) (some 29819785) (some 29822170) (some 3428) (some 979) (some 151) (some 2248) (some 337) (some 258) [ some 30276640 ]
+  (full 2386 1) (some 2386) (some 453428) (some 453428) (some 1119) (some 0) (some 0) (some 30276640)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call247 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call248 : Answers none (some 29803163) (some 29803372) (some 2191) (some 1516) (some 1) (some 513) (some 815) (some 697) [ some 30152800, some 29808988, some 30039040, some 29807505, some 30124000, some 30550240, some 30882880, some 29811132, some 30014560, some 30371680, some 29806890, some 29807125, some 29805769, some 30738880, some 29810308, some 29805089, some 29811077, some 29926720, some 29810899, some 30345760, some 30782080, some 29807638, some 30764800, some 29809051, some 29808028, some 29809190, some 29805706, some 30423520, some 30188800, some 29808517, some 29809743, some 30337120 ]
+  unknown none none none (some 0) (some 0) (some 15) (some 29805089)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call248 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call249 : Answers (some 29814438) (some 29814438) (some 29816002) (some 2962) (some 730) (some 118) (some 1022) (some 484) (some 353) [ some 30580480 ]
+  (full 1565 1) (some 1565) (some 763081) (some 763081) (some 175) (some 0) (some 0) (some 30580480)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call249 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call250 : Answers (some 29813328) (some 29813328) (some 29815561) none (some 929) (some 117) (some 2504) (some 565) (some 422) [ some 29822616 ]
+  (partly 2234 1) (some 2234) none none (some 1459) (some 0) (some 0) (some 29822616)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call250 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call251 : Answers (some 29817194) (some 29816349) (some 29819562) (some 5078) (some 700) (some 172) (some 841) (some 715) (some 316) [ some 30435040, some 29826736 ]
+  (full 2369 1) (some 2369) (some 4465) (some 4465) (some 0) (some 0) (some 1) (some 29826736)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call251 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call252 : Answers (some 29805961) (some 29806037) (some 29808555) (some 4049) (some 831) (some 127) (some 765) (some 672) (some 499) [ some 29814380, some 31013920, some 29813791, some 30715840, some 29814113, some 30350080, some 29815227, some 29812345, some 29815162, some 31026880, some 29813358, some 30592000, some 29812465, some 29810856, some 30609280, some 30992320, some 29812903, some 29814593, some 29918080, some 29814440, some 30057760, some 29811073, some 29812846, some 30136960, some 30992320, some 29815012, some 29812420, some 30498400, some 30177280, some 30112480, some 30856960, some 29812444 ]
+  (full 847 2) (some 2595) (some 847) (some 771) (some 0) (some 0) (some 13) (some 29810856)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call252 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call253 : Answers (some 29811969) (some 29811969) (some 29812847) (some 796) (some 391) (some 32) (some 490) (some 464) (some 425) [ some 29814821, some 29818667, some 30662560, some 30748960, some 30996640, some 29813196 ]
+  (full 432 2) (some 879) (some 432) (some 432) (some 68) (some 0) (some 5) (some 29813196)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call253 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call254 : Answers (some 29805812) (some 29805812) (some 29808000) (some 5073) (some 1448) (some 108) (some 2550) none (some 31) [ some 30073600, some 29811512 ]
+  (full 628 2) (some 2189) (some 628) (some 628) (some 995) none (some 1) (some 29811512)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call254 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call255 : Answers (some 29811780) (some 29812359) (some 29812460) (some 5990) (some 1586) (some 70) (some 1563) (some 506) (some 575) [ none, some 29820594 ]
+  (partly 681 1) (some 681) none none (some 0) (some 70) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call255 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call256 : Answers (some 29801678) (some 29802106) (some 29804820) (some 987) (some 1011) (some 78) (some 784) (some 412) (some 425) [ some 30652480, some 30350080, some 30234880 ]
+  (full 3143 1) (some 3143) (some 432216) (some 431788) (some 0) (some 14) (some 2) (some 30234880)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call256 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call257 : Answers (some 29804981) (some 29804981) (some 29805062) (some 5260) (some 1651) (some 25) (some 1324) (some 580) (some 355) [ some 29962720, some 30132640 ]
+  (full 82 1) (some 82) (some 152480) (some 152480) (some 0) (some 0) (some 0) (some 29962720)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call257 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call258 : Answers (some 29814528) (some 29814228) (some 29816294) (some 2068) (some 1359) (some 34) (some 1009) (some 85) (some 102) []
+  (partly 1767 1) (some 1767) none none (some 0) (some 18) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call258 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call259 : Answers (some 29804502) (some 29804502) none (some 3710) (some 1406) (some 134) (some 2420) (some 311) (some 639) [ some 30931840 ]
+  (partly 1123629 2) none (some 1123629) (some 1123629) (some 881) (some 329) (some 0) (some 30931840)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call259 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call260 : Answers (some 29804450) (some 29804090) (some 29806881) (some 4370) (some 570) (some 153) (some 1628) (some 556) (some 128) [ some 29807200, some 29811409, some 29890720 ]
+  (full 0 2) (some 2432) (some 0) (some 0) (some 906) (some 0) (some 0) (some 29807200)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call260 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call261 : Answers (some 29813957) (some 29813957) (some 29815439) (some 3291) (some 678) none (some 307) (some 470) (some 662) []
+  (partly 1483 1) (some 1483) none none none (some 193) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call261 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call262 : Answers (some 29818179) (some 29818179) (some 29820016) (some 2550) (some 1201) (some 127) (some 1608) (some 256) (some 523) [ some 30383200, some 29836000, some 30298240, some 30952000, some 29823905, some 30136960 ]
+  (full 1838 1) (some 1838) (some 3177) (some 3177) (some 281) (some 268) (some 4) (some 29823905)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call262 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call263 : Answers (some 29816576) (some 29816576) (some 29818660) (some 5363) (some 1248) (some 45) (some 1470) (some 461) (some 259) [ some 29827459, some 29825140 ]
+  (full 2085 1) (some 2085) (some 3202) (some 3202) (some 178) (some 0) (some 1) (some 29825140)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call263 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call264 : Answers (some 29811428) (some 29811349) (some 29811499) (some 3999) (some 1215) (some 33) (some 1715) (some 18) (some 530) [ some 29922400, some 30808000, some 30152800 ]
+  (full 72 1) (some 72) (some 106974) (some 106974) (some 468) (some 513) (some 0) (some 29922400)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call264 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call265 : Answers (some 29817407) (some 29818123) (some 29820225) (some 2793) (some 1019) (some 181) (some 2163) (some 794) (some 21) [ none, some 29820281 ]
+  (partly 2819 1) (some 2819) none none (some 964) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call265 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call266 : Answers (some 29809285) (some 29809285) (some 29812253) (some 2148) (some 1426) (some 46) (some 1652) (some 899) (some 498) [ some 30371680 ]
+  (full 2969 1) (some 2969) (some 560248) (some 560248) (some 181) (some 0) (some 0) (some 30371680)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call266 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call267 : Answers (some 29801587) (some 29800827) (some 29803924) (some 5707) (some 2229) (some 100) (some 1242) (some 884) (some 113) []
+  (partly 2338 1) (some 2338) none none (some 0) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call267 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call268 : Answers (some 29816332) none (some 29817658) (some 5673) (some 323) (some 94) (some 1148) (some 692) (some 164) [ some 30086560, some 29827375, some 30815200, some 29824927, some 30308320, some 29825597, some 30086560, some 29822521, some 30050560, some 29823805, some 30620800, some 29861920, some 30517120, some 29825761, some 29822383, some 30093760, some 29823876, some 30416320, some 30750400, some 30764800, some 30721600, some 30973600, some 29824651, some 29827309, some 29825791, some 29824858, some 29876320, some 29821819, some 29826488, some 30044800, some 29821712, some 29824947 ]
+  (partly 1327 1) (some 1327) none none (some 732) (some 0) (some 30) (some 29821712)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call268 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call269 : Answers (some 29805654) (some 29805654) (some 29806189) (some 4557) (some 874) (some 177) (some 2586) (some 522) (some 154) []
+  (partly 536 1) (some 536) none none (some 1536) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call269 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call270 : Answers (some 29812581) (some 29812229) (some 29814389) (some 2398) (some 765) (some 153) (some 1953) (some 206) (some 368) [ some 30316960, some 29818734, some 30082240, some 30661120, some 30607840, some 29815865 ]
+  (full 887 2) (some 1809) (some 887) (some 887) (some 1036) (some 163) (some 5) (some 29815865)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call270 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call271 : Answers (some 29802876) (some 29802876) (some 29804703) (some 2594) (some 531) (some 187) (some 1634) (some 883) (some 666) [ some 29809030, some 29805228, some 29808548, some 29806298, some 29808147, some 30977920 ]
+  (full 0 2) (some 1828) (some 0) (some 0) (some 917) (some 0) (some 1) (some 29805228)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call271 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call272 : Answers (some 29811973) (some 29811814) none (some 74) (some 2223) (some 147) (some 2159) (some 165) (some 585) [ some 29893600, some 29813011, some 30158560, some 30638080, some 30028960, none ]
+  unknown none none none (some 0) (some 421) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call272 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call273 : Answers (some 29816029) (some 29816029) (some 29815926) (some 3807) (some 2019) (some 46) (some 427) (some 377) (some 652) []
+  (partly 0 1) (some 0) none none (some 0) (some 276) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call273 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call274 : Answers (some 29810475) (some 29810475) (some 29811797) (some 1427) (some 391) (some 161) (some 1095) (some 682) (some 527) [ some 29816884, some 30864160 ]
+  (full 1323 1) (some 1323) (some 4983) (some 4983) (some 544) (some 0) (some 0) (some 29816884)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call274 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call275 : Answers (some 29809274) (some 29809290) (some 29810038) (some 2794) none (some 94) (some 2383) (some 566) (some 87) []
+  (partly 765 1) (some 765) none none none (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call275 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call276 : Answers (some 29809268) (some 29809268) (some 29811266) (some 67) (some 1486) (some 34) (some 1174) (some 102) (some 559) [ some 29814895 ]
+  (full 1999 1) (some 1999) (some 5561) (some 5561) (some 0) (some 458) (some 0) (some 29814895)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call276 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call277 : Answers (some 29807421) (some 29807421) (some 29808328) (some 4784) (some 1876) (some 80) (some 1963) (some 444) (some 254) []
+  (partly 908 1) (some 908) none none (some 8) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call277 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call278 : Answers (some 29802020) (some 29801398) (some 29804771) (some 1468) (some 1419) (some 150) (some 831) (some 100) (some 127) []
+  (partly 2752 1) (some 2752) none none (some 0) (some 28) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call278 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call279 : Answers (some 29818162) (some 29818571) (some 29820270) (some 4928) (some 627) (some 60) (some 1658) (some 296) (some 555) [ some 29861920, some 30633760, some 30018880 ]
+  (full 2109 1) (some 2109) (some 38831) (some 38422) (some 972) (some 260) (some 0) (some 29861920)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call279 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call280 : Answers (some 29809157) (some 29809157) (some 29809295) (some 5796) (some 893) (some 43) (some 1120) (some 28) (some 416) [ some 30031840, some 30877120 ]
+  (full 139 1) (some 139) (some 216888) (some 216888) (some 185) (some 389) (some 0) (some 30031840)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call280 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call281 : Answers (some 29808790) none (some 29810971) (some 156) (some 857) (some 3) (some 1997) (some 890) (some 548) [ some 30975040, some 29809227, some 29814282 ]
+  (partly 2182 1) (some 2182) none none (some 1138) (some 0) (some 1) (some 29809227)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call281 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call282 : Answers (some 29805512) (some 29805512) none (some 5603) (some 872) (some 52) (some 1286) (some 75) (some 152) []
+  unknown none none none (some 363) (some 78) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call282 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call283 : Answers (some 29804861) (some 29804861) (some 29806822) (some 2350) (some 1462) (some 36) (some 2121) (some 753) (some 249) [ some 30279520, some 29807351, some 29809490, some 30088000, some 29810380, some 30407680, some 29813136, some 30851200, some 29808266, some 29807237, some 29808368, some 30154240, some 29812120, some 29810074, some 29810581, some 29808014, some 29810726, some 30423520, some 29811632, some 30093760, some 30376000, some 29809472, some 30947680, some 29809915, some 29811825, some 29809665, some 29813162, some 30206080, some 29809313, some 29807528, some 30543040, some 29810740 ]
+  (full 27 2) (some 1962) (some 27) (some 27) (some 624) (some 0) (some 9) (some 29807237)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call283 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call284 : Answers (some 29818399) (some 29817674) (some 29820523) (some 4106) (some 958) (some 26) (some 1219) none (some 692) [ some 29825286, none, some 30782080, some 30764800, some 29825760, some 30255040 ]
+  (partly 2125 1) (some 2125) none none (some 236) none none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call284 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call285 : Answers (some 29810850) (some 29810850) (some 29811454) (some 1082) (some 1313) (some 162) (some 678) (some 115) (some 155) [ some 29816958 ]
+  (full 605 1) (some 605) (some 5027) (some 5027) (some 0) (some 41) (some 0) (some 29816958)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call285 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call286 : Answers (some 29818268) (some 29818268) (some 29819287) (some 2246) (some 396) (some 171) (some 629) (some 642) (some 202) []
+  (partly 1020 1) (some 1020) none none (some 63) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call286 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call287 : Answers (some 29800621) (some 29800621) (some 29801718) (some 914) (some 1185) (some 185) (some 1533) (some 824) (some 409) [ some 29805132, some 30966400, some 29803518 ]
+  (full 1098 1) (some 1098) (some 1984) (some 1984) (some 164) (some 0) (some 2) (some 29803518)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call287 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call288 : Answers (some 29800473) (some 29800473) (some 29803313) (some 579) (some 311) (some 134) (some 1425) (some 822) (some 615) []
+  (partly 2841 1) (some 2841) none none (some 981) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call288 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call289 : Answers (some 29800783) (some 29800368) (some 29801156) (some 3922) (some 1410) (some 140) (some 472) (some 146) (some 98) []
+  (partly 374 1) (some 374) none none (some 0) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call289 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call290 : Answers (some 29805991) (some 29805765) (some 29806550) (some 4118) (some 2071) (some 57) (some 1539) (some 402) (some 234) []
+  (partly 560 1) (some 560) none none (some 0) (some 0) none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call290 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call291 : Answers (some 29801796) (some 29801416) (some 29803648) (some 1464) (some 445) (some 34) (some 612) (some 187) (some 42) [ some 29808079, some 30023200, some 30714400 ]
+  (full 1853 1) (some 1853) (some 4820) (some 4820) (some 134) (some 0) (some 0) (some 29808079)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call291 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call292 : Answers (some 29803583) none (some 29805689) (some 3084) (some 615) (some 4) (some 539) (some 753) (some 233) [ some 29807355, some 30537280 ]
+  (partly 2107 1) (some 2107) none none (some 0) (some 0) (some 0) (some 29807355)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call292 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call293 : Answers (some 29819144) (some 29819404) (some 29820141) (some 5267) (some 1479) (some 188) (some 2251) none (some 292) [ some 29829731, some 29824127, some 29827325 ]
+  (full 0 2) (some 998) (some 0) (some 0) (some 585) none (some 1) (some 29824127)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call293 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call294 : Answers (some 29809302) (some 29809292) (some 29810335) (some 5977) (some 2071) (some 134) none (some 519) (some 279) [ some 29818864 ]
+  (full 1034 1) (some 1034) (some 3586) (some 3586) none (some 0) (some 0) (some 29818864)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call294 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call295 : Answers (some 29810093) (some 29810875) (some 29812349) (some 1310) (some 1070) (some 58) (some 1420) (some 246) (some 185) [ some 29813799 ]
+  (full 2257 1) (some 2257) (some 2397) (some 1615) (some 293) (some 0) (some 0) (some 29813799)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call295 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call296 : Answers (some 29812425) (some 29812425) (some 29813437) (some 3759) (some 1824) (some 25) (some 316) (some 771) (some 499) [ some 30856960, some 30714400, some 30557440 ]
+  (full 1013 1) (some 1013) (some 741257) (some 741257) (some 0) (some 0) (some 2) (some 30557440)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call296 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call297 : Answers (some 29813893) (some 29813512) (some 29816671) (some 2068) (some 1853) (some 129) (some 945) (some 435) (some 396) [ some 29821442, some 29815815 ]
+  (full 0 2) (some 2779) (some 0) (some 0) (some 0) (some 0) (some 1) (some 29815815)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call297 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call298 : Answers (some 29808222) (some 29808222) (some 29810646) (some 2918) (some 738) (some 129) (some 474) (some 78) (some 486) [ some 30256480, some 29811613 ]
+  (full 474 2) (some 2425) (some 474) (some 474) (some 0) (some 409) (some 1) (some 29811613)
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call298 = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+call299 : Answers (some 29811440) (some 29811440) (some 29811786) (some 2763) (some 1283) (some 110) (some 1746) none (some 262) []
+  (partly 347 1) (some 347) none none (some 354) none none none
+unfolding first_over cert_over with₂ with₃ with₄ earliest earliest_from first_delay
+call299 = (refl, refl, refl, refl, refl, refl, refl, refl)

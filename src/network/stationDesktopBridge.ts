@@ -54,7 +54,7 @@ export function buildDesktopStationCommands(
       '--batch-max',
       '500',
       '--flush-ms',
-      '5000',
+      '10000',
     ],
     isolationNotice:
       'AIS-catcher is GPL-3.0 and runs strictly as a separate user-installed process over UDP. On ships, connect ONLY to crew/Starlink internet — never to bridge navigation or OT networks (IACS UR E26/E27).',

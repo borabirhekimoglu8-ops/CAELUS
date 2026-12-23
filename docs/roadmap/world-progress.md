@@ -1,6 +1,6 @@
 # One World: progress ledger
 
-Programme: open CAELUS on one living world (planet → region → ship → future → evidence). One item = one branch = one PR; the owner merges. Read this file first in every session.
+Programme: open CAELUS on one living world (planet → region → ship → future → evidence). One item = one branch = one PR; the One World thread merges its own PRs once every check is green (owner, 22 Dec 2026). Read this file first in every session.
 
 Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 
@@ -8,21 +8,43 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 
 | Item | What | Status |
 |---|---|---|
-| 0 | Facts, open PRs, red checks, function inventory, this ledger | in review (this PR) |
-| 1.1 | Spike in MapLibre v5 (not merged) | todo: waits for the owner's answer to Phase 0 |
-| 1.2 | Extract map creation and lifetime into `src/world/` | todo |
-| 1.3 | Camera stops, URL, Back button | todo |
-| 1.4 | `WorldTime` and the time lever | todo |
-| 1.5 | Layer interface and quality ladder | todo |
-| 2.1–2.8 | The living world: waves, wind, sun, ships, chokepoints, cyclones, ports, opening sentence | todo |
-| 3.1–3.4 | Region, ship, future, class-guess fix | todo |
-| 4.1–4.3 | Ports | todo |
-| 5.1–5.6 | Front door, parity check, `world_stage` | todo |
-| 6.1–6.6 | Port-call Notary | todo |
-| 7.1–7.6 | Wait Killer | todo |
+| 0 | Facts, open PRs, red checks, function inventory, this ledger | merged (PR 217) |
+| 1.1 | Spike in MapLibre v5 (not merged) | done: 59 fps average, slowest 5% 59 fps on the owner's Intel UHD 620 |
+| 1.2 | Extract map creation and lifetime into `src/world/` | merged (PR 220) |
+| 1.3 | Camera stops, URL, Back button | merged (PR 221) |
+| 1.4 | `WorldTime` and the time lever | merged (PR 222) |
+| 1.5 | Layer interface and quality ladder | merged (PR 226) |
+| 1.6 | Planet-to-ship flight in the app behind `world_stage` (Phase 1 acceptance) | merged (PR 227; land fix PR 234) |
+| 2.1 | Sea light from the model wave grid | merged (PR 235) |
+| 2.2 | Wind streamlines from the model wind grid | merged (PR 237) |
+| 2.3 | Real day, dusk and night | merged (PR 238) |
+| 2.4 | Ships from the world contract, wakes, cell states, ship list | merged (PR 239) |
+| 2.5 | The 24 chokepoints | merged (PR 242) |
+| 2.6 | Active tropical cyclones | merged (PR 244) |
+| 2.7 | Every port, searchable | merged (PR 246) |
+| 2.8 | The opening sentence | merged (PR 248) |
+| 2.x | Waves, wind and storms reach the world stage with `sea_layers` off | merged (PR 250) |
+| 2.y | The sea light is one smooth image, not a circle per cell | merged (PR 254) |
+| 2.z | The land as a satellite sees it, under the sea light and the ships | in review |
+| 3.1 | Region: ships by state, counts with their time | merged (PR 253) |
+| 3.4 | An unknown hull type is never drawn as ropax | merged (PR 251) |
+| 3.2 | Ship: the hull fills the view; facts with trust dots; certificates and ship functions beside it | merged (PR 256) |
+| 3.3 | Time lever for one ship: recorded past, measured future | merged (PR 257) |
+| 4.1 | Port stop: ships around the port, harbour drawing where published | merged (PR 263) |
+| 4.2 | Port sheet: requirements, agents, agency request, waiting ships, weather window | merged (PR 264) |
+| 4.3 | Rotterdam, Singapore, Houston first, then any port | merged (PR 264) |
+| 5.6 (part) | `world_stage` on for everyone at `#/world` (owner, 22 Dec) | in review |
+| 5.1–5.5 | Front door, parity check | todo |
+| 6.1, 6.2, 6.4 (core) | Port-call Notary: timeline model, two-sided laytime, record, seal and seal check in `src/domain/notary/`; no screen | done (PR 270) |
+| 6.4 (server) | `/api/v1/notary/*`: published keys, company-scoped seals; the signing key is created by the production build (`scripts/notary-ensure-key.mjs`) | server live (PR 274), signing key created (PR 275) and published |
+| 6.3, 6.5, 6.6 | Port-call Notary: split view, verification page, PDF and JSON export | todo |
+| 7.1–7.6 (core) | Wait Killer: gate, speeds, contract check, Z3 rules, ledger in `src/domain/waitKiller/`; no screen | in review |
+| 7.1–7.6 (screens) | Wait Killer on the world, ledger storage and company access | todo |
+| Design (living sea, owner 22 Dec) | Wave light to 15 m (PR 282); words without boxes and the phone layout (PR 287); day, dusk, night and bridge light | in review |
 | 8.1–8.4 | The screen that draws itself | todo |
 | 9.1–9.3 | Two sides, one room | todo |
 | 10 | Second eye from space | todo |
+| – | Ships drawn from their own data only: photo model, AIS outline, or a mark (`src/naval/realShip`) | PR 273 |
 
 Phases 1 and 2 must be merged before Phase 3. Phases 6 to 10 are independent once Phase 5 is done.
 
@@ -54,9 +76,9 @@ None. The only other open PR (216) is docs only. Nothing has to be merged before
 
 No threshold or test was changed.
 
-## Open questions
+## Decisions (owner)
 
-1. Self-hosted weather: set it up, or let the contract check treat an unconfigured service as not configured? The second changes a check, so it needs the owner's yes.
+- The self-hosted weather server will not be set up. The daily source check counts it as not set up (PR 219, merged).
 
 ## Function inventory
 

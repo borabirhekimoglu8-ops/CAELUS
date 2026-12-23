@@ -204,6 +204,20 @@ test.describe('Task 11 PR 4 (`new_menu`) — 30-Second First-Run IMO Onboarding 
     await page.getByTestId('first-run-input-buildYear').fill('1998');
     await expect(page.getByTestId('manual-field-tag-buildYear')).toHaveAttribute('data-provenance', 'manual');
 
+    // The ship is saved only with a real flag and size: type the ones no registry gave
+    for (const [key, value] of [
+      ['flagIso2', 'GB'],
+      ['loaMeters', '144.2'],
+      ['beamMeters', '22'],
+      ['draftMeters', '8.5'],
+    ] as const) {
+      const field = page.getByTestId(`first-run-field-${key}`);
+      if ((await field.getAttribute('data-provenance')) === 'missing') {
+        await page.getByTestId(`first-run-input-${key}`).fill(value);
+        await expect(field).toHaveAttribute('data-provenance', 'manual');
+      }
+    }
+
     await page.getByTestId('first-run-confirm-btn').click();
 
     // Land directly on Canonical Ship Page with in-browser 3D twin live

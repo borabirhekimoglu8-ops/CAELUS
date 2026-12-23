@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { serveNightLightTiles } from "./nightLightsTiles";
 
 const FORBIDDEN_V6_PHRASES = [
   "komuta alanı",
@@ -200,6 +201,7 @@ test.describe("CAELUS v6 — Complete Live Verification & Visual Proof Gate (144
     page,
     request,
   }) => {
+    await serveNightLightTiles(page);
     const consoleErrors: string[] = [];
     const pageErrors: string[] = [];
 
@@ -285,6 +287,10 @@ test.describe("CAELUS v6 — Complete Live Verification & Visual Proof Gate (144
     await expect(page.getByTestId("fleet-imo-mod10-badge")).toHaveAttribute("data-valid", "true");
     await expect(page.getByTestId("fleet-stage-card-2")).toHaveAttribute("data-status", "done");
 
+    // The size is asked for, never assumed.
+    await page.getByTestId("fleet-loa-input").fill("42");
+    await page.getByTestId("fleet-beam-input").fill("11.2");
+    await page.getByTestId("fleet-draft-input").fill("2.1");
     await page.getByTestId("fleet-btn-parametric-fallback").click();
     await expect(page.getByTestId("fleet-forge-status-line")).toBeAttached({ timeout: 15_000 });
     await expect(page.getByTestId("studio-btn-cutaway-anatomy")).toBeVisible({ timeout: 15_000 });

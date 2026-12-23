@@ -24,6 +24,7 @@ import type {
   ClassificationSocietyId,
   VerifiedImoVessel,
 } from './imoVesselsRegistry';
+import { vesselCategoryFromShipTypeText } from '../domain/onboarding/shipTypeText';
 import { validateImoNumber } from './imoVesselsRegistry';
 import { sha256HexSync } from '../core/provenance';
 import { resolveDaemonAuthHeaders } from '../core/daemonBridgeClient';
@@ -40,12 +41,19 @@ export interface SealedFleetVesselRecord {
   readonly name: string;
   readonly mmsi: string;
   readonly flag: string;
-  readonly classificationSociety: ClassificationSocietyId;
+  /** Null when neither a source nor the user named it. */
+  readonly classificationSociety: ClassificationSocietyId | null;
   readonly hullArchetype: HullArchetype;
+  /** Ship type as a registry wrote it; null when nobody knows it; absent when the user picked the hull type. */
+  readonly shipTypeText?: string | null;
   readonly loaMeters: number;
   readonly beamMeters: number;
   readonly draftMeters: number;
+  /** 0 when unknown. */
   readonly serviceSpeedKnots: number;
+  /** Absent or null when unknown (records sealed before these were kept have neither). */
+  readonly yearBuilt?: number | null;
+  readonly grossTonnage?: number | null;
   readonly paxCapacity: number;
   readonly carCapacity: number;
   readonly flipBowZ: boolean;
@@ -77,11 +85,11 @@ export function normalizeCompanyId(raw: string): string {
 }
 
 /**
- * Normalizes an ISO 3166-1 alpha-2 maritime flag code (`^[A-Z]{2}$`).
+ * Normalizes an ISO 3166-1 alpha-2 maritime flag code (`^[A-Z]{2}$`); empty when it is not known.
  */
 export function normalizeFlagIso3166(raw: string): string {
   const clean = raw.trim().toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2);
-  return clean.length === 2 ? clean : 'TR';
+  return clean.length === 2 ? clean : '';
 }
 
 /**
@@ -122,6 +130,8 @@ export function toCarbonCompanyProfile(profile: CompanyProfile): CarbonCompanyPr
 export function toCarbonVesselFleetRecord(
   rec: SealedFleetVesselRecord
 ): CarbonVesselFleetRecordWire {
+  if (!rec.classificationSociety) throw new Error('VESSEL_CLASS_UNKNOWN');
+  if (!normalizeFlagIso3166(rec.flag)) throw new Error('VESSEL_FLAG_UNKNOWN');
   const imoNum = Number(rec.imo.replace(/\D/g, ''));
   const mmsiNum = rec.mmsi && /^\d{9}$/.test(rec.mmsi) ? Number(rec.mmsi) : null;
   const flagIso = normalizeFlagIso3166(rec.flag);
@@ -425,39 +435,37 @@ export function sealedRecordToVerifiedImoVessel(
   adaSparkGateVerified: boolean;
   ed25519SignatureHex: string;
 } {
-  const grossTonnage = Math.max(
-    180,
-    Math.round(rec.loaMeters * rec.beamMeters * Math.max(2.4, rec.draftMeters * 1.9) * 0.28)
-  );
   return {
     imo: rec.imo,
     mmsi: rec.mmsi || '—',
     name: rec.name,
-    operator: rec.companyLegalName,
-    flag: rec.flag || 'TR',
-    vesselClassLabel: rec.hullArchetype.replace(/_/g, ' '),
-    hullType: hullArchetypeToVesselCategory(rec.hullArchetype),
-    yearBuilt: new Date().getUTCFullYear(),
-    builder: rec.companyLegalName,
+    operator: rec.companyLegalName || '—',
+    flag: rec.flag || '—',
+    vesselClassLabel:
+      rec.shipTypeText === undefined ? rec.hullArchetype.replace(/_/g, ' ') : rec.shipTypeText ?? '—',
+    shipTypeUnknown: rec.shipTypeText === null,
+    hullType: vesselCategoryFromShipTypeText(rec.shipTypeText) ?? hullArchetypeToVesselCategory(rec.hullArchetype),
+    // Same convention as mapApiVesselToVerifiedImoVessel: 0 or a dash when no source gives the value.
+    yearBuilt: rec.yearBuilt ?? 0,
+    builder: '—',
     loaMeters: rec.loaMeters,
     beamMeters: rec.beamMeters,
     draftMeters: rec.draftMeters,
-    airDraftMeters: Number(Math.max(8, rec.loaMeters * 0.22).toFixed(1)),
-    grossTonnage,
+    airDraftMeters: 0,
+    grossTonnage: rec.grossTonnage ?? 0,
     serviceSpeedKnots: rec.serviceSpeedKnots,
-    maxSpeedKnots: Number((rec.serviceSpeedKnots * 1.12).toFixed(1)),
+    maxSpeedKnots: 0,
     paxCapacity: rec.paxCapacity,
     carCapacity: rec.carCapacity,
-    propulsionSummary:
-      rec.hullArchetype === 'HSC_CATAMARAN' ? 'Quad Waterjet' : 'Twin CPP Diesel',
-    mainEngineKw: Math.round(rec.loaMeters * rec.serviceSpeedKnots * 4.2),
-    fuelBurnKgPerHourAtService: Math.round(rec.loaMeters * 11.5),
+    propulsionSummary: '—',
+    mainEngineKw: 0,
+    fuelBurnKgPerHourAtService: 0,
     classificationSociety: rec.classificationSociety,
-    hasVerifiedParticulars: true,
+    hasVerifiedParticulars: rec.loaMeters > 0 && rec.beamMeters > 0,
     photoUrl: rec.photoPreviewDataUrl || '',
     photoSha256: rec.glbSha256,
     photoRegistry: 'USER_VAULT',
-    photoAttribution: `${rec.companyLegalName} · USER_VAULT · IMO ${rec.imo}`,
+    photoAttribution: [rec.companyLegalName, 'USER_VAULT', `IMO ${rec.imo}`].filter(Boolean).join(' · '),
     photoStatus: rec.photoPreviewDataUrl ? 'loaded' : 'silhouette',
     companyId: rec.companyId,
     brandColorHex: rec.brandColorHex,
@@ -644,13 +652,15 @@ function createFleetVaultStore() {
           companyLogoDataUrl: comp?.logoDataUrl ?? existing?.companyLogoDataUrl ?? null,
           name: rv.vesselName,
           mmsi: rv.mmsi ? String(rv.mmsi) : '',
-          flag: normalizeFlagIso3166(rv.flagIso3166 || 'TR'),
-          classificationSociety: (rv.classSociety as ClassificationSocietyId) || 'DNV',
+          flag: normalizeFlagIso3166(rv.flagIso3166 ?? ''),
+          classificationSociety: (rv.classSociety as ClassificationSocietyId) || null,
           hullArchetype: rv.hullArchetype,
           loaMeters: Number((rv.loaMm / 1000).toFixed(2)),
           beamMeters: Number((rv.beamMm / 1000).toFixed(2)),
           draftMeters: Number((rv.draftMm / 1000).toFixed(2)),
           serviceSpeedKnots: Number((rv.serviceSpeedCkn / 100).toFixed(1)),
+          yearBuilt: existing?.yearBuilt ?? null,
+          grossTonnage: existing?.grossTonnage ?? null,
           paxCapacity: rv.paxCapacity,
           carCapacity: rv.carCapacity,
           flipBowZ: existing?.flipBowZ ?? false,
@@ -793,12 +803,16 @@ function createFleetVaultStore() {
     name: string;
     mmsi: string;
     flag: string;
-    classificationSociety: ClassificationSocietyId;
+    classificationSociety: ClassificationSocietyId | null;
     hullArchetype: HullArchetype;
+    shipTypeText?: string | null;
     loaMeters: number;
     beamMeters: number;
     draftMeters: number;
+    /** 0 when unknown. */
     serviceSpeedKnots: number;
+    yearBuilt?: number | null;
+    grossTonnage?: number | null;
     paxCapacity: number;
     carCapacity: number;
     flipBowZ: boolean;
@@ -855,6 +869,7 @@ function createFleetVaultStore() {
     let finalSizeBytes = glbBytes.byteLength;
     let finalGlbSourceMode = glbSourceMode;
 
+    const previous = state.vessels.find((v) => v.imo === cleanImo);
     const draftRecord: SealedFleetVesselRecord = {
       imo: cleanImo,
       companyId: companyIdNormalized,
@@ -868,10 +883,13 @@ function createFleetVaultStore() {
       flag: normalizeFlagIso3166(input.flag),
       classificationSociety: input.classificationSociety,
       hullArchetype: input.hullArchetype,
+      shipTypeText: input.shipTypeText,
       loaMeters: Number(input.loaMeters.toFixed(2)),
       beamMeters: Number(input.beamMeters.toFixed(2)),
       draftMeters: Number(input.draftMeters.toFixed(2)),
       serviceSpeedKnots: Number(input.serviceSpeedKnots.toFixed(1)),
+      yearBuilt: input.yearBuilt ?? previous?.yearBuilt ?? null,
+      grossTonnage: input.grossTonnage ?? previous?.grossTonnage ?? null,
       paxCapacity: Math.max(0, Math.round(input.paxCapacity)),
       carCapacity: Math.max(0, Math.round(input.carCapacity)),
       flipBowZ: input.flipBowZ,
@@ -890,7 +908,10 @@ function createFleetVaultStore() {
     };
 
     // Best-effort CARBON EmptyStartFleetVault Ed25519 seal write-through (`POST /api/fleet/vessels`)
+    // Its record requires a class and a speed, so a ship without them stays in the local vault only.
     if (
+      draftRecord.classificationSociety !== null &&
+      draftRecord.serviceSpeedKnots > 0 &&
       input.syncDaemonBase !== false &&
       typeof fetch === 'function' &&
       !(typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || ''))

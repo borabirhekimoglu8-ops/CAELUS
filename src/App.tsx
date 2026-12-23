@@ -985,7 +985,7 @@ const AppInner: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (selectedVessel) {
+    if (selectedVessel?.classificationSociety) {
       setSelectedClassId(selectedVessel.classificationSociety);
     }
   }, [selectedVessel]);
@@ -2596,7 +2596,7 @@ const AppInner: React.FC = () => {
                   fleetVessels={allFleetVessels.map((v) => ({
                     imo: v.imo,
                     name: v.name,
-                    shipType: v.hullType ?? null,
+                    shipType: v.shipTypeUnknown ? null : v.hullType ?? null,
                     flagIso2: v.flag ?? null,
                     loaMeters: v.hasVerifiedParticulars ? v.loaMeters : null,
                     beamMeters: v.hasVerifiedParticulars ? v.beamMeters : null,
@@ -2607,7 +2607,7 @@ const AppInner: React.FC = () => {
                       ? {
                           imo: selectedVessel.imo,
                           name: selectedVessel.name,
-                          shipType: selectedVessel.hullType ?? null,
+                          shipType: selectedVessel.shipTypeUnknown ? null : selectedVessel.hullType ?? null,
                           flagIso2: selectedVessel.flag ?? null,
                           loaMeters: selectedVessel.hasVerifiedParticulars ? selectedVessel.loaMeters : null,
                           beamMeters: selectedVessel.hasVerifiedParticulars ? selectedVessel.beamMeters : null,

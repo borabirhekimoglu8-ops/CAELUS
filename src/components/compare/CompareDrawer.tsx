@@ -321,7 +321,7 @@ export const CompareDrawer: React.FC<CompareDrawerProps> = ({
         </form>
 
         {err && (
-          <div role="alert" style={{ fontSize: '11.5px', color: 'var(--caelus-status-warn-fg, #FCD34D)' }}>
+          <div role="alert" style={{ fontSize: '11.5px', color: 'var(--caelus-status-advisory-fg, #FCD34D)' }}>
             {err}
           </div>
         )}
@@ -408,7 +408,7 @@ export const CompareDrawer: React.FC<CompareDrawerProps> = ({
         </form>
 
         {err && (
-          <div role="alert" style={{ fontSize: '11.5px', color: 'var(--caelus-status-warn-fg, #FCD34D)' }}>
+          <div role="alert" style={{ fontSize: '11.5px', color: 'var(--caelus-status-advisory-fg, #FCD34D)' }}>
             {err}
           </div>
         )}

@@ -533,6 +533,14 @@ html[data-lighting="day"] .caelus-primary-rail[data-hover-expanded="true"] {
   .caelus-topbar-desktop-only {
     display: none !important;
   }
+  /* Six controls share the bar: tighter spacing keeps them clear of the logo in every language. */
+  .caelus-topbar-right-cluster {
+    gap: 6px !important;
+  }
+  .caelus-topbar-right-cluster > button,
+  .caelus-topbar-right-cluster > div > button {
+    padding: 0 8px !important;
+  }
 }
 
 @media (max-width: 760px) {
@@ -545,10 +553,28 @@ html[data-lighting="day"] .caelus-primary-rail[data-hover-expanded="true"] {
   }
 }
 
-@media (max-width: 460px) {
+@media (max-width: 540px) {
   .caelus-topbar-xs-hide {
     display: none !important;
   }
+}
+
+/* Screens that stay dark in every theme (crisis room, AR table): light text in the light themes too.
+   Dark and bridge-night themes keep their own colours. */
+html[data-theme-mode="mono-light"] .caelus-always-dark,
+html:not([data-theme-mode="mono-dark"])[data-lighting="day"] .caelus-always-dark {
+  --caelus-ink-primary: #F8FAFC;
+  --caelus-ink-secondary: #D6E1EE;
+  --caelus-ink-muted: #9EB3CA;
+  --caelus-surface: #071729;
+  --caelus-surface-muted: #0B2038;
+  --caelus-surface-hover: #102A47;
+  --caelus-border-subtle: #16304D;
+  --caelus-border-strong: #4E6E91;
+  --caelus-gold-text: #F5E7C6;
+  --caelus-status-cleared-fg: #34D399;
+  --caelus-status-advisory-fg: #FBBF24;
+  --caelus-status-halt-fg: #F87171;
 }
 
 /* v6 Home Hub Responsive Grids (Zero Label/Button Overlap) */
@@ -979,12 +1005,12 @@ html[data-lighting="day"] .caelus-primary-rail[data-hover-expanded="true"] {
 .fleet-other-side-title {
   font-size: 12px;
   font-weight: 600;
-  color: var(--caelus-ink-primary);
+  color: #F8FAFC;
 }
 .fleet-other-side-hint {
   font-size: 12px;
   line-height: 1.35;
-  color: var(--caelus-ink-secondary, #94A3B8);
+  color: #D6E1EE;
 }
 
 /* Fleet Studio — model type switch and digital-twin provenance */

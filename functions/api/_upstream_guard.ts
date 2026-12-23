@@ -66,8 +66,8 @@ export const SOURCE_POLICIES: Readonly<Record<string, SourcePolicy>> = {
   },
   'ais.openwaters.io': {
     source: 'openwaters',
-    maxPerMinute: 30,
-    basis: 'No published limit; conservative.',
+    maxPerMinute: 60,
+    basis: 'Open Waters publishes 120 requests per minute for /v1/vessels (aiscast docs/limits.md); half of it.',
   },
 };
 

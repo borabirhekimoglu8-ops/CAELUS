@@ -134,9 +134,17 @@ async function cyclonesLayer(fetchFn: typeof fetch, nowMs: number): Promise<Resp
   }
 }
 
+/**
+ * The world stage (`world_stage`) reads the model grids and the storm pack while the old map's
+ * layers stay off. All three are public model data from the release above.
+ */
+function isWorldGridRequest(requestUrl: string, layer: string): boolean {
+  return (layer === 'waves' || layer === 'wind' || layer === 'cyclones') && new URL(requestUrl).searchParams.get('view') === 'world';
+}
+
 export async function onRequestGet(context: PagesContext, layerRaw: string, deps: SeaLayerDeps = {}): Promise<Response> {
   const { flags } = await loadRuntimeFeatureFlags(context);
-  if (!flags.sea_layers) {
+  if (!flags.sea_layers && !isWorldGridRequest(context.request.url, layerRaw)) {
     return jsonResponse({ ok: false, error: 'FEATURE_OFF', flag: 'sea_layers' }, 404);
   }
   if (!isLayer(layerRaw)) {

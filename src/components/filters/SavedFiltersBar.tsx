@@ -7,6 +7,7 @@ import {
   type SavedFilterRecord,
   type SavedFilterScreen,
 } from '../../contracts/savedFiltersApi';
+import { companyApi } from '../../data/companyApi';
 import { savedFiltersApi, SavedFiltersApiError } from '../../data/savedFiltersApi';
 import { SAVED_FILTERS_COPY } from '../../domain/filters/savedFiltersCopy';
 
@@ -46,6 +47,14 @@ export const SavedFiltersBar: React.FC<SavedFiltersBarProps> = ({
     setLoading(true);
     setErrorMsg(null);
     try {
+      // A visitor who is not signed in has no saved filters; asking anyway only logs a 401 in the browser.
+      const me = await companyApi.me().catch(() => null);
+      if (me && !me.user) {
+        setSignedOut(true);
+        setFilters([]);
+        setTotalCount(0);
+        return;
+      }
       const res = await savedFiltersApi.list(screen);
       setFilters(res.filters);
       setTotalCount(res.totalCount);
@@ -170,7 +179,7 @@ export const SavedFiltersBar: React.FC<SavedFiltersBarProps> = ({
                 padding: '1px 6px',
                 border: '1px solid var(--caelus-border-strong, #23466E)',
                 color: atLimit
-                  ? 'var(--caelus-status-warn-fg, #FCD34D)'
+                  ? 'var(--caelus-status-advisory-fg, #FCD34D)'
                   : 'var(--caelus-ink-muted, #9EB3CA)',
                 borderRadius: '0px',
               }}
@@ -334,7 +343,7 @@ export const SavedFiltersBar: React.FC<SavedFiltersBarProps> = ({
           {atLimit && (
             <p
               data-testid="saved-filters-limit-note"
-              style={{ margin: 0, fontSize: '11.5px', color: 'var(--caelus-status-warn-fg, #FCD34D)' }}
+              style={{ margin: 0, fontSize: '11.5px', color: 'var(--caelus-status-advisory-fg, #FCD34D)' }}
             >
               {copy.limitReachedHint}
             </p>
@@ -346,7 +355,7 @@ export const SavedFiltersBar: React.FC<SavedFiltersBarProps> = ({
         <div
           role="alert"
           data-testid="saved-filters-error"
-          style={{ fontSize: '11.5px', color: 'var(--caelus-status-warn-fg, #FCD34D)' }}
+          style={{ fontSize: '11.5px', color: 'var(--caelus-status-advisory-fg, #FCD34D)' }}
         >
           {errorMsg}
         </div>

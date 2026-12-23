@@ -29,6 +29,8 @@ export const CAELUS_FEATURE_FLAGS = [
   'scenario_simulator',
   'public_showcase',
   'fleet_drafts',
+  'world_stage',
+  'kahin',
 ] as const;
 
 export type CaelusFeatureFlag = (typeof CAELUS_FEATURE_FLAGS)[number];
@@ -48,38 +50,46 @@ export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   // Prompt 23.5: a dropped SOF, certificate or charter party opens a review card; nothing is saved
   // until the user confirms it.
   doc_drop_review: true,
+  // Prompt 27 features below are on by the owner's choice of 22 Dec 2026, except where they say false;
+  // KV `flags:v1` turns any of them off again without a deploy.
   // Prompt 27 (Part A.2): side-by-side comparison of two ships or two ports with TrustDot provenance.
-  compare_mode: false,
+  compare_mode: true,
   // Prompt 27 (Part A.3): per-user D1 saved filters (max 20 per user, Zod-validated).
-  saved_filters: false,
+  saved_filters: true,
   // Prompt 27 (Part A.4): NASA GIBS VIIRS Black Marble night city lights layer (night lighting only).
-  night_city_lights: false,
+  night_city_lights: true,
   // Prompt 27 (Part A.5): applies the signed-in member's company colour and co-brand logo across the app shell.
-  company_white_label: false,
+  company_white_label: true,
   // Prompt 27 (Part A.7): two or three routes from the sea router, each with the Z3 rule check.
-  route_alternatives: false,
+  route_alternatives: true,
   // Prompt 27 (Part B.1, 24.1): first-person ship lines from its own records, each with its source.
-  ship_voice: false,
+  ship_voice: true,
   // Prompt 27 (Part A.6): fuel and emissions screen (CO2 and CII from fuel the user enters, IMO factors shown).
-  fuel_emissions: false,
+  fuel_emissions: true,
   // Prompt 27 (Part A.9): per-ship chat, tasks and activity feed for company members (in-app only).
-  ship_collab: false,
+  ship_collab: true,
   // Prompt 27 (Part B.3, 24.5): crisis room incident view; kept in this browser, no outside contact.
-  crisis_room: false,
+  crisis_room: true,
   // Prompt 27 (Part A.10): port page fills the marketplace agency request form; the user publishes it.
-  agency_one_click: false,
+  agency_one_click: true,
   // Prompt 27 (Part A.8): damage or rust note under a ship photo; Gemma 4 drafts, a member confirms.
   photo_damage_note: false,
   // Prompt 27 (Part B.4, 24.6): hands-free voice questions on the bridge night screen (Web Speech API).
-  captain_voice: false,
+  captain_voice: true,
   // Prompt 27 (Part B.7, 24.9): the ship's studio GLB on a table with WebXR; 3D view where AR is missing.
-  ar_table: false,
+  ar_table: true,
   // Prompt 27 (Part B.6 / 24.8): canal or strait closure scenario (wait or sail round) in the route options drawer.
-  scenario_simulator: false,
+  scenario_simulator: true,
   // Prompt 27 (Part B.5 / 24.7): settings card for the company's public verified fleet showcase.
-  public_showcase: false,
+  public_showcase: true,
   // Prompt 27 (Part B.2 / 24.2): review list of drafts prepared from the fleet's records (certificate renewals, agency requests).
-  fleet_drafts: false,
+  fleet_drafts: true,
+  // Tek dünya (prompt 31): the one-camera world at `#/world`. On by the owner's choice of 22 Dec 2026;
+  // KV `flags:v1` with `"world_stage":false` turns it off again without a deploy.
+  world_stage: true,
+  // Kâhin (Rattle): the smallest upset that breaks a port call, on the port-entry step. On by the owner's
+  // choice of 23 Dec 2026; KV `flags:v1` with `"kahin":false` turns it off again without a deploy.
+  kahin: true,
 };
 
 export function isCaelusFeatureFlag(name: string): name is CaelusFeatureFlag {

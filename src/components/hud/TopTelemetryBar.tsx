@@ -45,6 +45,7 @@ import {
   type MenuPersonaId,
 } from "../../domain/navigation/menuModel";
 import type { CaelusFeatureFlagMap } from "../../domain/flags/featureFlags";
+import { TopBarToolsMenu, type TopBarTool } from "./TopBarToolsMenu";
 import { ScreenExportMenu, type ScreenExportHandlers } from "../ui/ScreenExportMenu";
 import { CaelusCoreSearchBar } from "../command/CaelusCoreSearchBar";
 import {
@@ -343,6 +344,17 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
   const routeAltCopy = ROUTE_ALTERNATIVES_COPY[locale] ?? ROUTE_ALTERNATIVES_COPY.en;
   const fuelCopy = FUEL_EMISSIONS_COPY[locale] ?? FUEL_EMISSIONS_COPY.en;
   const menuCopy = MENU_COPY_BY_LOCALE[locale] ?? MENU_COPY_BY_LOCALE.en;
+  const topBarTools: TopBarTool[] = [
+    ...(onOpenCompare
+      ? [{ testId: "topbar-compare-btn", label: copy.compareLabel, aria: copy.compareAria, icon: <Columns2 size={13} />, active: compareOpen, onOpen: onOpenCompare }]
+      : []),
+    ...(onOpenRouteAlternatives
+      ? [{ testId: "topbar-route-alternatives-btn", label: routeAltCopy.triggerLabel, aria: routeAltCopy.triggerAria, icon: <Split size={13} />, active: routeAlternativesOpen, onOpen: onOpenRouteAlternatives }]
+      : []),
+    ...(onOpenFuelEmissions
+      ? [{ testId: "topbar-fuel-emissions-btn", label: fuelCopy.triggerLabel, aria: fuelCopy.triggerAria, icon: <Fuel size={13} />, active: fuelEmissionsOpen, onOpen: onOpenFuelEmissions }]
+      : []),
+  ];
   const { prefs: regionalPrefs, updatePrefs: updateRegionalPrefs } = useUserRegionalPrefs();
   const daemonStore = useCarbonDaemonStore();
   const [showProvenance, setShowProvenance] = useState(false);
@@ -522,7 +534,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
                 />
               </span>
               <span
-                className="caelus-telemetry-num"
+                className={`caelus-telemetry-num${onOpenCrisis || topBarTools.length > 0 ? " caelus-topbar-xs-hide" : ""}`}
                 style={{
                   fontSize: "13.5px",
                   fontWeight: 700,
@@ -709,88 +721,14 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
                 fontSize: "12px",
                 borderRadius: "0px",
                 flexShrink: 0,
-                color: "#FCA5A5",
               }}
             >
-              <Siren size={13} />
-              <span className="caelus-topbar-sm-hide">{crisisCopy.triggerLabel}</span>
+              <Siren size={13} color={crisisOpen ? undefined : "#DC2626"} />
+              <span className="caelus-topbar-med-only">{crisisCopy.triggerLabel}</span>
             </button>
           )}
 
-          {onOpenCompare && (
-            <button
-              type="button"
-              data-testid="topbar-compare-btn"
-              aria-pressed={compareOpen}
-              aria-label={copy.compareAria}
-              title={copy.compareAria}
-              onClick={onOpenCompare}
-              className={compareOpen ? "caelus-btn-primary" : "caelus-btn-ghost"}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "5px",
-                height: "32px",
-                padding: "0 10px",
-                fontSize: "12px",
-                borderRadius: "0px",
-                flexShrink: 0,
-              }}
-            >
-              <Columns2 size={13} />
-              <span className="caelus-topbar-sm-hide">{copy.compareLabel}</span>
-            </button>
-          )}
-
-          {onOpenRouteAlternatives && (
-            <button
-              type="button"
-              data-testid="topbar-route-alternatives-btn"
-              aria-pressed={routeAlternativesOpen}
-              aria-label={routeAltCopy.triggerAria}
-              title={routeAltCopy.triggerAria}
-              onClick={onOpenRouteAlternatives}
-              className={routeAlternativesOpen ? "caelus-btn-primary" : "caelus-btn-ghost"}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "5px",
-                height: "32px",
-                padding: "0 10px",
-                fontSize: "12px",
-                borderRadius: "0px",
-                flexShrink: 0,
-              }}
-            >
-              <Split size={13} />
-              <span className="caelus-topbar-sm-hide">{routeAltCopy.triggerLabel}</span>
-            </button>
-          )}
-
-          {onOpenFuelEmissions && (
-            <button
-              type="button"
-              data-testid="topbar-fuel-emissions-btn"
-              aria-pressed={fuelEmissionsOpen}
-              aria-label={fuelCopy.triggerAria}
-              title={fuelCopy.triggerAria}
-              onClick={onOpenFuelEmissions}
-              className={fuelEmissionsOpen ? "caelus-btn-primary" : "caelus-btn-ghost"}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "5px",
-                height: "32px",
-                padding: "0 10px",
-                fontSize: "12px",
-                borderRadius: "0px",
-                flexShrink: 0,
-              }}
-            >
-              <Fuel size={13} />
-              <span className="caelus-topbar-sm-hide">{fuelCopy.triggerLabel}</span>
-            </button>
-          )}
+          <TopBarToolsMenu tools={topBarTools} />
 
           <button
             type="button"
@@ -1158,7 +1096,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
               data-testid="diagnostics-flags-summary"
               className="caelus-freshness-pill"
               title={activeFlagsSummary}
-              style={{ height: "26px", padding: "0 8px", fontSize: "11px" }}
+              style={{ minHeight: "26px", padding: "4px 8px", fontSize: "11px", minWidth: 0, whiteSpace: "normal", overflowWrap: "anywhere" }}
             >
               {`${menuCopy.diagnosticsFlagsLabel}: ${activeFlagsSummary}`}
             </span>

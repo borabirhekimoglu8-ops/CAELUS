@@ -27,3 +27,13 @@ CAELUS replaces its direct `aisstream.io` dependency (shutting down `2026-12-31T
    - `> 6 hours` (or missing/invalid timestamp): **dropped** from current positions (`dropped_expired_count` incremented).
    - Raw AIS positions carry `estimated: false`; any future dead-reckoned position must explicitly set `estimated: true`.
 4. **Provenance on every response:** `/api/v1/ais/aegean-marmara`, `/api/v1/traffic/live`, and `/api/v1/traffic/strait-watch` include `sources: [{ id, url, count, newestUtc }]` alongside all existing fields.
+
+## Ships wherever the user looks: `GET /api/v1/world/ships?bbox=west,south,east,north`
+
+- Contract: `WorldShipsReplySchema` in `src/contracts/worldData.ts`. West greater than east crosses the date line. A box wider than 60 degrees is refused with 400 `BBOX_TOO_LARGE`; no planet-wide sweep is made.
+- The box is cut into fixed 10 x 10 degree cells (`src/domain/ais/worldGrid.ts`). At most 4 cells are asked per request; the rest are `not_asked`. The map asks one cell per request, because a busy cell is about a megabyte of reports and the Workers Free plan limits CPU per request.
+- A cell's answer is cached for 60 s and may be served for 10 more minutes marked `stale` while it is asked again. Two requests that both miss the cache at the same moment both call the source.
+- `no_reports` = the source answered with no ship (no traffic or no receiver). `error` = it did not answer. `truncated` = the list was cut, by the source, at 3,000 ships per cell or at 2,000 per reply.
+- Open Waters is asked first. Digitraffic and Kystverket stand in only when it does not answer.
+- Open Waters' published limits (`docs/limits.md` in openwatersio/aiscast): 120 requests per minute for `/v1/vessels` and 100 square degrees per anonymous area. CAELUS uses at most 60 per minute. Commercial use is by arrangement.
+- Coverage is coastal. The open ocean has no free live source; it stays `no_reports`.

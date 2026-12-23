@@ -250,7 +250,8 @@ export const PrimaryNavigationRail: React.FC<PrimaryNavigationRailProps> = ({
         setFocusedHeading(null);
       }}
     >
-      <div style={{ display: "flex", flexDirection: "column", gap: "8px", minHeight: 0 }}>
+      {/* Never shrinks: on a short screen the rail scrolls instead of sliding under the toggle. */}
+      <div style={{ display: "flex", flexDirection: "column", gap: "8px", flexShrink: 0 }}>
         {/* 1. Sacred ~28px Logo with slow external breathing halo (SVG untouched) */}
         <div
           style={{

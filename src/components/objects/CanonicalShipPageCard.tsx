@@ -93,7 +93,7 @@ export const CanonicalShipPageCard: React.FC<CanonicalShipPageCardProps> = ({
   }, []);
 
   const validImo = ship?.imo && /^\d{7}$/.test(ship.imo) ? ship.imo : null;
-  const targetPort = (destinationUnlocode || 'GRPIR').toUpperCase();
+  const targetPort = destinationUnlocode ? destinationUnlocode.toUpperCase() : null;
 
   useEffect(() => {
     if (!validImo || (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent))) {
@@ -103,7 +103,7 @@ export const CanonicalShipPageCard: React.FC<CanonicalShipPageCardProps> = ({
     }
     const ctrl = new AbortController();
     setEtaLoading(true);
-    void fetchVoyageEta(buildVoyageEtaUrl({ imo: validImo, unlocode: targetPort }), ctrl.signal)
+    void fetchVoyageEta(buildVoyageEtaUrl({ imo: validImo, unlocode: targetPort ?? undefined }), ctrl.signal)
       .then((res) => {
         if (!ctrl.signal.aborted) setEtaData(res);
       })
@@ -130,6 +130,12 @@ export const CanonicalShipPageCard: React.FC<CanonicalShipPageCardProps> = ({
     if (!ship || !ship.loaMeters || !ship.beamMeters || !ship.draftMeters) {
       return { verdict: 'UNKNOWN_INPUT' as const, label: copy.shipReadinessUnknown, ruleCount: 0 };
     }
+    const expired = certs.filter((c) => c.expiresOn !== null && c.expiresOn < todayIso);
+    if (expired.length > 0) {
+      return { verdict: 'NOT_ALLOWED' as const, label: copy.shipReadinessBlocked, ruleCount: expired.length };
+    }
+    // Only facts somebody gave. What is missing (berth limits, depth, tonnage) makes the answer "unknown",
+    // never "allowed" against a berth invented to fit the ship.
     const res = evaluatePortEntryPrecheck({
       vessel: {
         imo: ship.imo,
@@ -137,24 +143,24 @@ export const CanonicalShipPageCard: React.FC<CanonicalShipPageCardProps> = ({
         loa_m: ship.loaMeters,
         beam_m: ship.beamMeters,
         draft_m: ship.draftMeters,
-        ship_type: ship.shipType || 'other_cargo',
-        gross_tonnage: 5000,
-        flag_iso2: ship.flagIso2 || 'MT',
+        ship_type: ship.shipType ?? null,
+        gross_tonnage: onboardMeta?.grossTonnage ?? null,
+        flag_iso2: ship.flagIso2 && /^[A-Z]{2}$/i.test(ship.flagIso2) ? ship.flagIso2 : null,
         certificates: certs.map((c) => ({ kind: c.kind, present: true, expires_on: c.expiresOn })),
       },
       port: {
         unlocode: targetPort,
-        country_iso2: targetPort.slice(0, 2),
-        berth_max_loa_m: ship.loaMeters + 25,
-        berth_max_beam_m: ship.beamMeters + 10,
-        depth_m: ship.draftMeters + 5,
-        tide_m: 0,
+        country_iso2: targetPort?.slice(0, 2) ?? null,
+        berth_max_loa_m: null,
+        berth_max_beam_m: null,
+        depth_m: null,
+        tide_m: null,
       },
       eta_date: todayIso,
       days_in_port: 1,
       forecast_at_eta: {
-        hs_m: etaData?.seaAtShip?.waveHeightM ?? 0.8,
-        wind_kn: etaData?.seaAtShip?.windKn ?? 10,
+        hs_m: etaData?.seaAtShip?.waveHeightM ?? null,
+        wind_kn: etaData?.seaAtShip?.windKn ?? null,
       },
     });
     if (res.verdict === 'NOT_ALLOWED') {
@@ -164,7 +170,7 @@ export const CanonicalShipPageCard: React.FC<CanonicalShipPageCardProps> = ({
       return { verdict: res.verdict, label: copy.shipReadinessUnknown, ruleCount: res.missingFacts.length };
     }
     return { verdict: 'ALLOWED' as const, label: copy.shipReadinessAllowed, ruleCount: 0 };
-  }, [ship, certs, targetPort, todayIso, etaData, copy]);
+  }, [ship, certs, targetPort, todayIso, etaData, onboardMeta, copy]);
 
   const circumference = 2 * Math.PI * 20;
   const strokeDashoffset = circumference * (1 - (certRing.totalCount > 0 ? Math.max(0.12, certRing.progressRatio) : 0));
@@ -419,16 +425,18 @@ export const CanonicalShipPageCard: React.FC<CanonicalShipPageCardProps> = ({
         </div>
 
         {/* Live Ship Card Grid: Position, Next Port/ETA, Sea State, Certificate Ring */}
-        {etaLoading ? (
-          <SkeletonCard lines={2} minHeight="84px" />
-        ) : (
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-              gap: '10px',
-            }}
-          >
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+            gap: '10px',
+          }}
+        >
+          {/* Position, ETA and sea state wait for the server; the certificates are on this device. */}
+          {etaLoading ? (
+            <SkeletonCard lines={2} minHeight="84px" />
+          ) : (
+            <>
             {/* 1. Position with source/age + TrustDot + Stale Disclosure */}
             <div
               style={{
@@ -479,7 +487,7 @@ export const CanonicalShipPageCard: React.FC<CanonicalShipPageCardProps> = ({
               </div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
                 <span className="caelus-telemetry-num" style={{ fontSize: '13px', fontWeight: 700, color: 'var(--caelus-accent-cyan, #2DD4BF)' }}>
-                  {`${destinationName || targetPort} · ${etaDisplay}`}
+                  {targetPort ? `${destinationName || targetPort} · ${etaDisplay}` : copy.unknownText}
                 </span>
                 <TrustDot
                   evidence={{
@@ -530,6 +538,8 @@ export const CanonicalShipPageCard: React.FC<CanonicalShipPageCardProps> = ({
                 />
               </div>
             </div>
+            </>
+          )}
 
             {/* 4. Single Certificate Ring (green / amber / red / grey) */}
             <div
@@ -586,8 +596,7 @@ export const CanonicalShipPageCard: React.FC<CanonicalShipPageCardProps> = ({
                 </span>
               </div>
             </div>
-          </div>
-        )}
+        </div>
 
         {/* Documents, Logbook & Port-Entry Readiness Strip */}
         <div

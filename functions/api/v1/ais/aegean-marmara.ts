@@ -41,7 +41,14 @@ const SOURCE_DISPLAY_NAMES: Record<string, string> = {
   'caelus-network': 'CAELUS Receiver Network',
 };
 
-function toLiveAisTarget(pos: AisPositionWithFreshness): LiveAisVesselTarget {
+/** Size and draught as entered aboard, metres; null when not sent. */
+interface SizedAisTarget extends LiveAisVesselTarget {
+  length_m: number | null;
+  beam_m: number | null;
+  draught_m: number | null;
+}
+
+function toLiveAisTarget(pos: AisPositionWithFreshness): SizedAisTarget {
   const sog = pos.sogKn ?? 0;
   const cog = pos.cogDeg ?? 0;
   const { headingDeg: hdg, headingSource } = liveAisHeading(pos);
@@ -50,7 +57,11 @@ function toLiveAisTarget(pos: AisPositionWithFreshness): LiveAisVesselTarget {
     imo: pos.imo ?? '',
     mmsi: pos.mmsi,
     name: pos.name ?? `MMSI ${pos.mmsi}`,
-    vessel_type: aisShipTypeToLabel(pos.shipType ?? 70),
+    vessel_type: aisShipTypeToLabel(pos.shipType),
+    ship_type_code: pos.shipType,
+    length_m: pos.lengthM ?? null,
+    beam_m: pos.beamM ?? null,
+    draught_m: pos.draughtM ?? null,
     lat: pos.lat,
     lon: pos.lon,
     sog_knots: sog,

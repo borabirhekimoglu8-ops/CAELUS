@@ -1,0 +1,82 @@
+name: CAELUS native toolchain
+description: >-
+  Rust, Ada SPARK (proves the 6 safety gates), Lean 4 (zero sorry, clean axioms) and the pinned Z3
+  archive. Shared by the jobs of caelus-ci.yml that compile Rust.
+inputs:
+  github-token:
+    description: Token used to download the pinned Z3 release
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Setup Rust Toolchain
+      uses: dtolnay/rust-toolchain@master
+      with:
+        toolchain: "1.95.0"
+        components: rustfmt, clippy
+        targets: wasm32-wasip2
+
+    - name: Rust Cargo Cache
+      uses: Swatinem/rust-cache@v2
+      with:
+        # Only main writes; pull requests read it. The repository has 10 GB in total, and every pull
+        # request writing its own 3 GB copy kept pushing the shared one out (docs/ci.md).
+        save-if: ${{ github.ref == 'refs/heads/main' }}
+
+    - name: Setup Ada SPARK 2014 (GNAT + GPRbuild + GNATprove) & Prove 6 Safety Gates (0 Unproved VCs, Zero c_fallback)
+      shell: bash
+      run: |
+        if grep -rn "c_fallback" crates/caelus_spark_gate/; then
+          echo "::error::Forbidden c_fallback reference found in crates/caelus_spark_gate"
+          exit 1
+        fi
+        bash scripts/setup-ada-spark.sh
+        echo "CAELUS_REQUIRE_NATIVE_SPARK=1" >> "$GITHUB_ENV"
+        # Keep C/C++ builds (z3-sys, ryu, libsqlite3-sys) on Ubuntu's native GCC/libstdc++ ABI
+        # rather than Alire's GCC 16.1 headers; caelus_spark_gate/build.rs finds GNAT directly.
+        echo "CC=/usr/bin/gcc" >> "$GITHUB_ENV"
+        echo "CXX=/usr/bin/g++" >> "$GITHUB_ENV"
+
+    - name: Setup Lean 4 (Elan), Build caelus_lean4_gate & Verify Zero-Sorry AxiomAudit
+      shell: bash
+      run: |
+        curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+        echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+        # Strip block comments, line comments and string literals so only real `sorry` terms fail the gate
+        if perl -0777 -ne 'BEGIN{$f=0} (my $c=$_) =~ s{/-.*?-/}{}gs; $c =~ s{--[^\n]*}{}g; $c =~ s{"(?:[^"\\]|\\.)*"}{""}gs; if ($c =~ /\bsorry\b/) { print "$ARGV\n"; $f=1 } END{exit $f}' verification/lean4/CaelusMaritime/*.lean; then
+          :
+        else
+          echo "::error::Forbidden Lean 4 sorry detected in CaelusMaritime"
+          exit 1
+        fi
+        cd verification/lean4 && "$HOME/.elan/bin/lake" build
+        # Check Lean's own #print axioms answers, not the gate binary's fixed text
+        "$HOME/.elan/bin/lake" env lean CaelusMaritime/AxiomAudit.lean | python3 ../../scripts/lean-axiom-audit.py CaelusMaritime/AxiomAudit.lean
+        SELF_TEST_JSON="$(./.lake/build/bin/caelus_lean4_gate --self-test)"
+        echo "$SELF_TEST_JSON"
+        echo "$SELF_TEST_JSON" | grep -q '"sorry_count":0' || { echo "::error::Lean 4 self-test reported non-zero sorry_count"; exit 1; }
+        echo "$SELF_TEST_JSON" | grep -q '"axioms_clean":true' || { echo "::error::Lean 4 self-test reported unclean axioms"; exit 1; }
+        echo "$SELF_TEST_JSON" | grep -q '"approved":true' || { echo "::error::Lean 4 self-test did not approve canonical envelope"; exit 1; }
+        echo "CAELUS_LEAN4_GATE_BIN=$PWD/.lake/build/bin/caelus_lean4_gate" >> "$GITHUB_ENV"
+
+    - name: Download & Verify Pinned Z3 5.4.1 Release Checksum (SHA-256)
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+      shell: bash
+      run: |
+        Z3_DIR="$RUNNER_TEMP/z3-pinned-5.4.1"
+        rm -rf "$Z3_DIR" && mkdir -p "$Z3_DIR"
+        gh release download z3-5.4.1 \
+          --repo Z3Prover/z3 \
+          --pattern "z3-5.4.1-x64-glibc-2.39.zip" \
+          --dir "$Z3_DIR"
+        echo "b548bac48ef2452b4e09ea2945cf4b011d5f43fcf39e4799df268ee7e0769d85  $Z3_DIR/z3-5.4.1-x64-glibc-2.39.zip" | sha256sum -c -
+        unzip -q "$Z3_DIR/z3-5.4.1-x64-glibc-2.39.zip" -d "$Z3_DIR/unpacked"
+        LIBZ3_REF="$(find "$Z3_DIR/unpacked" -name 'libz3.a' -print -quit)"
+        if [ -z "$LIBZ3_REF" ]; then
+          echo "::error::libz3.a missing from verified Z3 5.4.1 release archive"
+          exit 1
+        fi
+        EXPECTED_LIBZ3_SHA256="$(sha256sum "$LIBZ3_REF" | awk '{print $1}')"
+        echo "EXPECTED_LIBZ3_SHA256=${EXPECTED_LIBZ3_SHA256}" >> "$GITHUB_ENV"
+        echo "[CI] Verified Z3 5.4.1 release zip & libz3.a SHA-256=${EXPECTED_LIBZ3_SHA256}"

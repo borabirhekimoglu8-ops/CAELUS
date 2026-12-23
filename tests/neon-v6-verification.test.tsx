@@ -130,14 +130,20 @@ describe('CAELUS v6 — NEON Mandatory Verification Suite (Logo, MapLibre/TSS, C
     expect(outerMat.opacity).toBe(1);
   });
 
-  it('4. MapLibre v5 TSS corridors and 6 strategic strait camera presets are complete and valid', () => {
+  it('4. MapLibre v5 TSS corridors and 12 worldwide camera presets are complete and valid', () => {
     expect(MARITIME_CAMERA_PRESETS.map((p) => p.id)).toEqual([
+      'global',
+      'malacca',
+      'hormuz',
+      'bab_el_mandeb',
+      'suez',
+      'gibraltar',
+      'dover',
+      'panama',
       'istanbul_strait',
       'canakkale_strait',
       'aegean',
       'east_med',
-      'suez',
-      'global',
     ]);
     const tss = buildStraitTssCorridorsGeoJson();
     expect(tss.type).toBe('FeatureCollection');

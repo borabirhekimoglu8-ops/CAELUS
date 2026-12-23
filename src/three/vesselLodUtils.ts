@@ -160,7 +160,9 @@ export function iconNameForVesselClass(classKey: VesselClassKey): string {
     case 'offshore_tug':
       return 'vessel_tug';
     case 'ropax':
-    default:
       return 'vessel_ropax';
+    case 'unknown':
+    default:
+      return 'vessel_selected';
   }
 }

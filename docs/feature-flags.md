@@ -9,7 +9,7 @@ CAELUS reads its flags at the edge from KV and the app picks them up on the next
 | `core_model_next` | on | Çekirdek on gpt-oss-120b with Gemma 4 as fallback (prompt 19). Live check on 19 Dec 2026: gpt-oss 24/26, Gemma 4 25/26, Llama 3.3 failed every question. Set it to false in KV to go back to Llama 3.3 |
 | `doc_drop_review` | on | A dropped SOF, ship certificate or charter party opens a review card with the dates and terms read from it, each with its source line; it is saved only after the user confirms (prompt 23.5) |
 | `sea_twin_beta` | on | Sea twin: +48 h future view and CPA/TCPA risk cards, queue, port and window tabs, and the Rotterdam 3D port twin (prompt 13). On since 21 Dec 2026; set it to false in KV to hide it again |
-| `sea_layers` | off | Wave height and other sea layers (prompt 13 Track D) |
+| `sea_layers` | off | Wave height and other sea layers (prompt 13 Track D). The wave, wind and storm data also answer the world stage (`?view=world`) while it is off |
 | `compare_mode` | off | Side-by-side comparison of two ships or two ports with trust dots and sources (prompt 27 Part A.2) |
 | `saved_filters` | off | Per-user D1 saved filters bar on filterable screens, max 20 per user (prompt 27 Part A.3) |
 | `night_city_lights` | off | NASA GIBS VIIRS Black Marble night city lights raster layer in night lighting mode (prompt 27 Part A.4) |
@@ -17,6 +17,7 @@ CAELUS reads its flags at the edge from KV and the app picks them up on the next
 | `route_alternatives` | off | Two or three routes between the chosen ports from the sea router (the shortest, then the same router avoiding one canal or strait it used), each with distance, time at the user's speed and the Z3 rule check; none is shown as safe without a SAT verdict (prompt 27 Part A.7) |
 | `public_showcase` | off | Settings card on the company page for the public fleet showcase at `/#/vitrin/<address>`: off until an admin turns it on; shows only ship fields the company made public and only values taken from the official IMO record, with the last update date (prompt 27 Part B.5 / 24.7) |
 | `fleet_drafts` | off | Prepared drafts on the company page: certificate renewals (a certificate entered for a fleet ship ends within 30 days) and agency requests (the ship's AIS destination is a UN/LOCODE). Nothing leaves the list until a fleet manager or above approves; a renewal becomes a ship task, an agency request fills the marketplace form, which the member still publishes (prompt 27 Part B.2 / 24.2) |
+| `world_stage` | off | The one-camera world at `/#/world` (tek dünya, prompt 31): globe, live Aegean and Marmara ships, one flight down to a ship and back. Off until the owner approves Phase 5 |
 | `ship_voice` | off | "The ship says": short first-person lines for each fleet ship (certificates ending within 30 days, last AIS fix in 24 h), each with its source; fixed wording, nothing estimated (prompt 27 Part B.1, idea 24.1) |
 | `fuel_emissions` | off | Fuel and emissions screen: CO2 per fuel and the CII grade from fuel, distance and capacity the user enters; IMO factors and their MEPC sources shown (prompt 27 Part A.6) |
 | `ship_collab` | off | Per-ship chat, tasks and activity feed for company members in the fleet registry; in-app only, no outside notifications (prompt 27 Part A.9) |

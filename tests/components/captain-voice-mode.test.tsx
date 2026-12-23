@@ -60,4 +60,31 @@ describe('CaptainVoiceMode (Prompt 27 B.4)', () => {
     act(() => instance.onresult({ results: [[{ transcript: 'dur' }]] }));
     expect(instance.stop).toHaveBeenCalled();
   });
+
+  it('asks the browser about on-device recognition only after the user starts listening', async () => {
+    const instances: Array<{ processLocally?: boolean }> = [];
+    const available = vi.fn(async () => 'available');
+    class FakeRec {
+      static available = available;
+      processLocally?: boolean;
+      start = vi.fn();
+      stop = vi.fn();
+      constructor() {
+        instances.push(this);
+      }
+    }
+    (window as unknown as Record<string, unknown>).webkitSpeechRecognition = FakeRec;
+    render(
+      <I18nProvider initialLocale="en">
+        <CaptainVoiceMode telemetry={T} />
+      </I18nProvider>
+    );
+    expect(available).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('captain-voice-toggle'));
+    });
+    expect(available).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('captain-voice-offline-state').textContent).toContain('runs on this device');
+    expect(instances[0].processLocally).toBe(true);
+  });
 });

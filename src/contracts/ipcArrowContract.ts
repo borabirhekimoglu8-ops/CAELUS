@@ -17,6 +17,8 @@ export const VESSEL_CLASS_KEYS = [
   'tanker',
   'container',
   'offshore_tug',
+  /** No usable hull type: drawn as a neutral silhouette, never as a guessed class. */
+  'unknown',
 ] as const;
 
 export type VesselClassKey = (typeof VESSEL_CLASS_KEYS)[number];
@@ -42,7 +44,7 @@ export interface VesselState4D {
   readonly caelus_uid: Uint8Array;      // fixed_size_binary(16)
   readonly imo: number;                 // uint32
   readonly mmsi: number;                // uint32
-  readonly vessel_class_id: number;     // uint16 (0..5)
+  readonly vessel_class_id: number;     // uint16 (0..6, 6 = unknown)
   readonly valid_time_ms: number;       // int64 UTC epoch ms
   readonly system_time_ms: number;      // int64 UTC epoch ms
   readonly h3_res9: bigint;             // uint64
@@ -489,7 +491,7 @@ export class IpcFrameGuard<T> {
 }
 
 export function vesselClassKeyFromId(classId: number): VesselClassKey {
-  return VESSEL_CLASS_KEYS[classId] ?? 'ropax';
+  return VESSEL_CLASS_KEYS[classId] ?? 'unknown';
 }
 
 export function vesselClassIdFromHullCategory(hullCategory?: string | null): number {
@@ -499,7 +501,8 @@ export function vesselClassIdFromHullCategory(hullCategory?: string | null): num
   if (norm.includes('container') || norm.includes('feeder')) return 4;
   if (norm.includes('tug') || norm.includes('offshore') || norm.includes('pilot') || norm.includes('workboat')) return 5;
   if (norm.includes('cargo') || norm.includes('bulk') || norm.includes('coaster')) return 2;
-  return 0; // ropax default
+  if (/ro-?pax|ro-?ro|ferry|passenger/.test(norm)) return 0;
+  return VESSEL_CLASS_KEYS.indexOf('unknown');
 }
 
 export function classifyFreshnessState(

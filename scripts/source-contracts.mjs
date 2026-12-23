@@ -7,6 +7,10 @@
  *
  *   node scripts/source-contracts.mjs [--only openwaters,wikidata] [--summary out.md]
  *
+ * A source that is unreachable or busy (no answer, HTTP 429 or 5xx) is asked again after a pause, up
+ * to RETRY_WAITS_MS.length more times; the table says when it needed that. An outage that lasts longer
+ * fails, and an answer with a changed shape fails at once.
+ *
  * Keyless sources only. The CAELUS weather service is checked when CAELUS_WEATHER_TUNNEL_TOKEN is
  * set; without it a 401/403 is reported as skipped, not as a change. The weather machine is not set
  * up (owner's decision, 21 December 2026): while there is no token and its host name does not exist,
@@ -23,6 +27,8 @@ const ONLY = (arg('--only') || '').split(',').map((s) => s.trim()).filter(Boolea
 const SUMMARY = arg('--summary') || process.env.GITHUB_STEP_SUMMARY || '';
 const UA = 'CAELUS-source-contracts/1.0 (https://caelusmaritime.dev)';
 const TIMEOUT_MS = 20_000;
+/** Pauses before asking an unreachable source again. Fits the 10 min limit of the workflow job. */
+export const RETRY_WAITS_MS = [60_000, 120_000];
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const isStr = (v) => typeof v === 'string' && v.length > 0;
@@ -164,7 +170,7 @@ export async function runOne(c) {
     if ((res.status === 401 || res.status === 403) && c.optionalAuth) {
       return { ...c, status: 'skipped', ms, problems: [`HTTP ${res.status}: needs a token this run does not have`] };
     }
-    if (!res.ok) return { ...c, status: 'failed', ms, problems: [`HTTP ${res.status}`] };
+    if (!res.ok) return { ...c, status: 'failed', ms, unreachable: res.status === 429 || res.status >= 500, problems: [`HTTP ${res.status}`] };
     const body = c.kind === 'text' ? await res.text() : await res.json();
     const problems = c.check(body);
     return { ...c, status: problems.length ? 'failed' : 'ok', ms, problems };
@@ -172,16 +178,36 @@ export async function runOne(c) {
     if (c.optionalHost && err?.cause?.code === 'ENOTFOUND') {
       return { ...c, status: 'skipped', ms: Date.now() - started, problems: ['not set up: host name does not exist'] };
     }
-    return { ...c, status: 'failed', ms: Date.now() - started, problems: [err?.name === 'AbortError' ? `no answer in ${limit / 1000} s` : [err?.message, err?.cause?.code || err?.cause?.message].filter(Boolean).join(': ') || String(err)] };
+    // A reply that is not JSON (SyntaxError) is a changed answer, not an unreachable source.
+    const unreachable = !(err instanceof SyntaxError);
+    return { ...c, status: 'failed', ms: Date.now() - started, unreachable, problems: [err?.name === 'AbortError' ? `no answer in ${limit / 1000} s` : [err?.message, err?.cause?.code || err?.cause?.message].filter(Boolean).join(': ') || String(err)] };
   } finally {
     clearTimeout(timer);
   }
 }
 
-async function main() {
-  const list = ONLY.length ? CONTRACTS.filter((c) => ONLY.includes(c.id)) : CONTRACTS;
+/** Runs every check, then asks the unreachable sources again after each pause. */
+export async function runAll(list, { waits = RETRY_WAITS_MS, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const results = [];
   for (const c of list) results.push(await runOne(c));
+  for (const [i, wait] of waits.entries()) {
+    const again = results.flatMap((r, n) => (r.status === 'failed' && r.unreachable ? [n] : []));
+    if (again.length === 0) break;
+    console.log(`No answer from ${again.map((n) => list[n].id).join(', ')} (${again.map((n) => results[n].problems.join('; ')).join(' | ')}); asking again in ${wait / 1000} s`);
+    await sleep(wait);
+    for (const n of again) {
+      const first = results[n].firstProblem ?? results[n].problems.join('; ');
+      const next = await runOne(list[n]);
+      const note = next.status === 'ok' ? `answered on try ${i + 2}, first try: ${first}` : next.unreachable ? `${i + 2} tries` : null;
+      results[n] = { ...next, firstProblem: first, problems: note ? [...next.problems, note] : next.problems };
+    }
+  }
+  return results;
+}
+
+async function main() {
+  const list = ONLY.length ? CONTRACTS.filter((c) => ONLY.includes(c.id)) : CONTRACTS;
+  const results = await runAll(list);
   const icon = { ok: 'OK', failed: 'CHANGED / DOWN', skipped: 'skipped' };
   for (const r of results) console.log(`${icon[r.status].padEnd(15)} ${String(r.ms).padStart(6)} ms  ${r.name}${r.problems.length ? ' — ' + r.problems.join('; ') : ''}`);
   if (SUMMARY) {

@@ -193,6 +193,7 @@ export const ArTableViewer: React.FC<ArTableViewerProps> = ({ glbBuffer, loaMete
       aria-modal="true"
       aria-label={`${copy.title}: ${vesselName}`}
       data-testid="ar-table-viewer"
+      className="caelus-always-dark"
       style={{ position: 'fixed', inset: 0, zIndex: 9700, background: 'rgba(2, 8, 16, 0.92)', display: 'flex', flexDirection: 'column' }}
     >
       <header style={{ padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--caelus-border-subtle, #16304D)' }}>
@@ -208,7 +209,7 @@ export const ArTableViewer: React.FC<ArTableViewerProps> = ({ glbBuffer, loaMete
           <X size={16} />
         </button>
       </header>
-      <div ref={overlayRef} style={{ padding: '8px 16px', display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', fontSize: '12.5px', color: 'var(--caelus-ink, #E6EEF7)' }}>
+      <div ref={overlayRef} style={{ padding: '8px 16px', display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', fontSize: '12.5px', color: 'var(--caelus-ink-primary, #E6EEF7)' }}>
         {supportText && <span data-testid="ar-table-support">{supportText}</span>}
         {support === 'ar' && view === 'ready' && !inAr && (
           <button type="button" className="caelus-btn-primary" data-testid="ar-table-start" onClick={() => void startArRef.current?.()} style={{ height: '36px', padding: '0 14px', borderRadius: '0px' }}>

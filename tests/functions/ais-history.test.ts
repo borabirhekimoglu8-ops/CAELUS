@@ -3,6 +3,7 @@ import { ensureD1Schema } from '../../functions/api/_d1_migrate';
 import {
   AIS_HISTORY_DAILY_WRITE_CAP,
   clearAisHistoryPortCacheForTests,
+  readAisHistoryCoverage,
   recordAisHistoryCronTick,
   type AisHistoryInputFix,
   type PortGeoEntry,
@@ -308,6 +309,90 @@ describe('Prompt 26.1: AIS history store (D1 recorder, cap, retention, coverage)
     ]);
   });
 
+  it('counts each ship once per source and day, without reading the stored history on every tick', async () => {
+    clearAisHistoryPortCacheForTests();
+    const db = createD1();
+    const seen: string[] = [];
+    const spied = { ...db, prepare: (sql: string) => (seen.push(sql), db.prepare(sql)) };
+    const fix = (mmsi: string, hhmm: string, lat: number, source: 'openwaters' | 'digitraffic' = 'openwaters'): AisHistoryInputFix => ({
+      mmsi, lat, lon: 26.8, sog_kn: 12, cog_deg: 90, nav_status: 0, source, observed_utc: `2026-12-21T${hhmm}:00.000Z`,
+    });
+    const tick = (hhmm: string, fixes: AisHistoryInputFix[]) =>
+      recordAisHistoryCronTick({ DB: spied }, { nowMs: Date.parse(`2026-12-21T${hhmm}:30.000Z`), ports: SAMPLE_PORTS, fixes });
+    const ships = () =>
+      Object.fromEntries(
+        (db.raw.prepare('SELECT source, ships FROM ais_history_coverage').all() as Array<{ source: string; ships: number }>).map((r) => [r.source, r.ships])
+      );
+
+    await tick('10:01', [fix('271000101', '10:01', 38.1), fix('271000102', '10:01', 38.2)]);
+    expect(ships()).toEqual({ openwaters: 2 });
+    // The same two ships move on and a third joins; one of them is also heard by the other source.
+    await tick('10:11', [fix('271000101', '10:11', 38.3), fix('271000102', '10:11', 38.4), fix('271000103', '10:11', 38.5)]);
+    await tick('10:21', [fix('271000101', '10:21', 38.6, 'digitraffic')]);
+    expect(ships()).toEqual({ openwaters: 3, digitraffic: 1 });
+
+    // D1 bills every row read. Each tick must look ships up by key, never walk the track or port call tables.
+    const history = seen.filter((sql) => /ais_track_points|ais_port_calls/.test(sql) && !/^\s*(CREATE|INSERT)/i.test(sql));
+    expect(history.length).toBeGreaterThan(0);
+    for (const sql of new Set(history)) {
+      expect(sql).not.toMatch(/GROUP BY|COUNT\(DISTINCT/i);
+      const plan = (db.raw.prepare(`EXPLAIN QUERY PLAN ${sql.replace(/\?/g, "'[]'")}`).all() as Array<{ detail: string }>).map((r) => r.detail);
+      expect(plan.filter((d) => /^SCAN (ais_|t\b|p\b)/.test(d))).toEqual([]);
+    }
+    expect(history.some((sql) => /departed_utc IS NULL/.test(sql))).toBe(true);
+  });
+
+  it('counts distinct ships over the whole track table at most once a day per edge', async () => {
+    const db = createD1();
+    await ensureD1Schema(db);
+    const seen: string[] = [];
+    const spied = { ...db, prepare: (sql: string) => (seen.push(sql), db.prepare(sql)) };
+    const store = new Map<string, Response>();
+    vi.stubGlobal('caches', {
+      default: {
+        match: async (r: Request) => store.get(r.url)?.clone(),
+        put: async (r: Request, res: Response) => void store.set(r.url, res),
+      },
+    });
+    try {
+      const first = await readAisHistoryCoverage(spied);
+      expect(await readAisHistoryCoverage(spied)).toEqual(first);
+      expect(seen.filter((sql) => /COUNT\(DISTINCT mmsi\)/.test(sql))).toHaveLength(1);
+      expect([...store.values()][0].headers.get('Cache-Control')).toBe('public, max-age=86400');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('shares the distinct ship count between edge locations through KV and recounts after a day', async () => {
+    const db = createD1();
+    await ensureD1Schema(db);
+    const seen: string[] = [];
+    const spied = { ...db, prepare: (sql: string) => (seen.push(sql), db.prepare(sql)) };
+    const store = new Map<string, Uint8Array>();
+    const kv = {
+      get: async (key: string) => (store.get(key)?.slice().buffer as ArrayBuffer | undefined) ?? null,
+      put: async (key: string, value: ArrayBuffer | Uint8Array) => void store.set(key, new Uint8Array(value)),
+      delete: async (key: string) => void store.delete(key),
+    };
+    const scans = () => seen.filter((sql) => /COUNT\(DISTINCT mmsi\)/.test(sql)).length;
+    vi.useFakeTimers({ now: Date.parse('2026-12-22T00:00:00.000Z'), toFake: ['Date'] });
+    try {
+      // No `caches` here, so each call stands for an edge location that has not counted yet.
+      await readAisHistoryCoverage(spied, kv);
+      await readAisHistoryCoverage(spied, kv);
+      expect(scans()).toBe(1);
+      vi.setSystemTime(Date.parse('2026-12-23T00:00:01.000Z'));
+      await readAisHistoryCoverage(spied, kv);
+      expect(scans()).toBe(2);
+      store.set('cache:ais-distinct-ships:v1', new TextEncoder().encode('not json'));
+      await readAisHistoryCoverage(spied, kv);
+      expect(scans()).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('enforces the 35,000 writes/day cap via ais_history_coverage and logs caelus_ais_history_cap', async () => {
     const db = createD1();
     await ensureD1Schema(db);
@@ -371,13 +456,13 @@ describe('Prompt 26.1: AIS history store (D1 recorder, cap, retention, coverage)
     warnSpy.mockRestore();
   });
 
-  it('prunes track points older than 8 days and port calls older than 400 days while keeping newer records', async () => {
+  it('prunes track points older than 21 days and port calls older than 400 days while keeping newer records', async () => {
     const db = createD1();
     await ensureD1Schema(db);
     db.raw.exec(`
       INSERT INTO ais_track_points (mmsi, bucket_utc, lat, lon, sog_kn, cog_deg, nav_status, source, observed_utc) VALUES
-        ('111000001', '2026-12-10T00:00:00.000Z', 38.0, 26.0, 10.0, 90.0, 0, 'openwaters', '2026-12-10T00:02:00.000Z'),
-        ('111000002', '2026-12-19T00:00:00.000Z', 38.1, 26.1, 10.0, 90.0, 0, 'openwaters', '2026-12-19T00:02:00.000Z');
+        ('111000001', '2026-11-30T11:50:00.000Z', 38.0, 26.0, 10.0, 90.0, 0, 'openwaters', '2026-11-30T11:52:00.000Z'),
+        ('111000002', '2026-11-30T12:10:00.000Z', 38.1, 26.1, 10.0, 90.0, 0, 'openwaters', '2026-11-30T12:12:00.000Z');
       INSERT INTO ais_port_calls (mmsi, imo, ship_type, unlocode, arrived_utc, departed_utc, source) VALUES
         ('111000001', '9074729', 60, 'TRIZM', '2025-11-01T00:00:00.000Z', '2025-11-01T06:00:00.000Z', 'openwaters'),
         ('111000002', '9074729', 60, 'TRIZM', '2026-06-01T00:00:00.000Z', '2026-06-01T06:00:00.000Z', 'openwaters');

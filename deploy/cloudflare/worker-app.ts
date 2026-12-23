@@ -12,6 +12,7 @@ import * as v1Agencies from '../../functions/api/v1/agencies';
 import * as v1CoreAgents from '../../functions/api/v1/core/agents';
 import * as v1CoreChat from '../../functions/api/v1/core/chat';
 import * as v1CoreDispatch from '../../functions/api/v1/core/dispatch';
+import * as v1CoreMorningBrief from '../../functions/api/v1/core/morning-brief';
 import * as v1CoreRunStream from '../../functions/api/v1/core/runs/[id]/stream';
 import { handleV7CoreEdgeRoute } from '../../functions/api/v1/core/v7_edge';
 import * as v1FeedsStatus from '../../functions/api/v1/feeds/status';
@@ -19,6 +20,7 @@ import * as v1Invariants from '../../functions/api/v1/invariants';
 import * as v1SecuritySbom from '../../functions/api/v1/security/sbom';
 import * as v1Snapshot from '../../functions/api/v1/snapshot';
 import * as v1TrafficLive from '../../functions/api/v1/traffic/live';
+import * as v1WorldShips from '../../functions/api/v1/world/ships';
 import * as v1AisAegeanMarmara from '../../functions/api/v1/ais/aegean-marmara';
 import * as v1AisHistoryCoverage from '../../functions/api/v1/ais/history/coverage';
 import * as v1AisReplay from '../../functions/api/v1/ais/replay';
@@ -29,6 +31,7 @@ import * as v1VaultSelfTest from '../../functions/api/v1/vault/self-test';
 import { handleCompanyApi } from '../../functions/api/v1/company/router';
 import { handleEntitiesApi } from '../../functions/api/v1/entities/router';
 import { handleMarketplaceApi } from '../../functions/api/v1/marketplace/router';
+import { handleNotaryApi } from '../../functions/api/v1/notary/router';
 import {
   handleInboxApi,
   handleInboundCompanyEmail,
@@ -39,6 +42,8 @@ import * as v1FleetImageTo3d from '../../functions/api/v1/fleet/image-to-3d';
 import * as v1ImoHarvest from '../../functions/api/v1/fleet/imo/[imo]/harvest-and-forge';
 import * as v1PhotoProxy from '../../functions/api/v1/fleet/photo-proxy';
 import * as v1ImoIdentity from '../../functions/api/v1/fleet/imo/[imo]/identity';
+import * as v1ImoOnboard from '../../functions/api/v1/fleet/imo/[imo]/onboard';
+import * as v1PublicLivePreview from '../../functions/api/v1/fleet/public-live-preview';
 import * as v1VesselPhotoAgent from '../../functions/api/v1/fleet/vessel-photo-agent';
 import * as v1PhotoView from '../../functions/api/v1/fleet/photo-view';
 import * as v1Ship3d from '../../functions/api/v1/fleet/ship3d';
@@ -72,6 +77,7 @@ import * as v1NetworkMyStations from '../../functions/api/v1/network/my-stations
 import * as v1VoyageEta from '../../functions/api/v1/voyage/eta';
 import * as v1SeaLayers from '../../functions/api/v1/sea-layers/layer';
 import { handleNightLightsTile } from '../../functions/api/v1/sea-layers/night-lights';
+import { handleGroundTile } from '../../functions/api/v1/sea-layers/ground';
 import * as vessels from '../../functions/api/vessels';
 import { configureUpstreamGuard } from '../../functions/api/_upstream_guard';
 
@@ -128,6 +134,10 @@ async function routeApiRequest(
   const marketplaceResponse = await handleMarketplaceApi(request, env, pathname);
   if (marketplaceResponse) return finishMethodResponse(method, marketplaceResponse);
 
+  // Port-call Notary: published keys, company-scoped sealed records.
+  const notaryResponse = await handleNotaryApi(request, env, pathname);
+  if (notaryResponse) return finishMethodResponse(method, notaryResponse);
+
   // Inbox-to-company-twin settings, .eml ingest & human review queue.
   const inboxResponse = await handleInboxApi(request, env, pathname);
   if (inboxResponse) return finishMethodResponse(method, inboxResponse);
@@ -163,6 +173,17 @@ async function routeApiRequest(
           fetch,
           ctx.waitUntil
         )
+      );
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  const groundMatch = /^\/api\/v1\/sea-layers\/ground\/(\d+)\/(\d+)\/(\d+)$/.exec(pathname);
+  if (groundMatch) {
+    if (method === 'GET' || method === 'HEAD') {
+      return finishMethodResponse(
+        method,
+        await handleGroundTile(request, groundMatch[1], groundMatch[2], groundMatch[3], fetch, ctx.waitUntil)
       );
     }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
@@ -320,6 +341,19 @@ async function routeApiRequest(
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
 
+  // Home screen: the day's briefing. GET reads the stored one; POST writes it with Workers AI once a day.
+  if (pathname === '/api/v1/core/morning-brief') {
+    if (method === 'GET' || method === 'HEAD') {
+      return finishMethodResponse(method, await v1CoreMorningBrief.onRequestGet(ctx));
+    }
+    if (method === 'POST') {
+      const refusal = await guardAiRequest(request, env.AI_RATE_LIMITER, 'morning-brief');
+      if (refusal) return refusal;
+      return v1CoreMorningBrief.onRequestPost(ctx);
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
   const coreRunStreamMatch = /^\/api\/v1\/core\/runs\/([^/]+)\/stream$/.exec(pathname);
   if (coreRunStreamMatch) {
     if (method === 'GET' || method === 'HEAD') {
@@ -412,6 +446,13 @@ async function routeApiRequest(
   if (pathname === '/api/v1/traffic/live') {
     if (method === 'GET' || method === 'HEAD') {
       return finishMethodResponse(method, await v1TrafficLive.onRequestGet(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  if (pathname === '/api/v1/world/ships') {
+    if (method === 'GET' || method === 'HEAD') {
+      return finishMethodResponse(method, await v1WorldShips.onRequestGet(ctx));
     }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
@@ -660,6 +701,33 @@ async function routeApiRequest(
       const blocked = await guardPaidEndpoint(ctx, 'fleet');
       if (blocked) return finishMethodResponse(method, blocked);
       return finishMethodResponse(method, await v1VesselPhotoAgent.onRequest(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  // First-run card: live AIS ships with a photo, shown while the user has no fleet yet.
+  if (pathname === '/api/v1/fleet/public-live-preview') {
+    if (method === 'GET' || method === 'HEAD') {
+      const blocked = await guardPaidEndpoint(ctx, 'fleet');
+      if (blocked) return finishMethodResponse(method, blocked);
+      return finishMethodResponse(method, await v1PublicLivePreview.onRequestGet(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  // "Add your first ship in 30 seconds": fills the ship form from public registries by IMO number.
+  const imoOnboardMatch = /^\/api\/v1\/fleet\/imo\/(\d{7})\/onboard$/.exec(pathname);
+  if (imoOnboardMatch) {
+    if (method === 'GET' || method === 'HEAD') {
+      const blocked = await guardPaidEndpoint(ctx, 'fleet');
+      if (blocked) return finishMethodResponse(method, blocked);
+      const onboardCtx: PagesContext<{ imo: string }> = {
+        request,
+        env,
+        params: { imo: imoOnboardMatch[1] },
+        waitUntil: ctx.waitUntil,
+      };
+      return finishMethodResponse(method, await v1ImoOnboard.onRequestGet(onboardCtx as unknown as PagesContext));
     }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }

@@ -1,0 +1,107 @@
+name: CAELUS World Data — Navigational Warnings (3-Hourly)
+
+# Probes official keyless navigational warning sources every 3 hours and publishes
+# `world-data-latest/navwarnings.json` (plus Cloudflare KV mirror) whenever at least one source
+# succeeds. When all sources are down or refuse automated requests, nothing is published so any
+# previous pack stays live with its original timestamp and ages into `stale: true`.
+
+on:
+  schedule:
+    - cron: "7 */3 * * *"
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/navwarnings-build.yml"
+      - "scripts/build-navwarnings-pack.ts"
+      - "src/domain/navwarnings/**"
+      - "functions/api/v1/navwarnings.ts"
+  pull_request:
+    paths:
+      - ".github/workflows/navwarnings-build.yml"
+      - "scripts/build-navwarnings-pack.ts"
+      - "src/domain/navwarnings/**"
+      - "functions/api/v1/navwarnings.ts"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: navwarnings-build
+  cancel-in-progress: false
+
+jobs:
+  navwarnings-pack:
+    name: Navigational warnings probe & 3h pack (keyless)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+
+      - name: Probe sources & build pack
+        shell: bash
+        run: |
+          mkdir -p /tmp/world-data
+          set -o pipefail
+          EXTRA_FLAG=""
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            EXTRA_FLAG="--probe-only"
+          fi
+          npx tsx scripts/build-navwarnings-pack.ts $EXTRA_FLAG \
+            --out /tmp/world-data/navwarnings.json | tee -a "$GITHUB_STEP_SUMMARY"
+          ls -lh /tmp/world-data || true
+
+      - name: Publish pack (world-data-latest)
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ ! -f /tmp/world-data/navwarnings.json ]; then
+            echo "No navwarnings pack built this run; previous world-data-latest/navwarnings.json stays untouched."
+            exit 0
+          fi
+          if ! gh release view world-data-latest >/dev/null 2>&1; then
+            gh release create world-data-latest --title "CAELUS world data packs" \
+              --notes "Scheduled world-data JSON packs. Failed runs publish nothing so previous packs stay live and age into stale."
+          fi
+          gh release upload world-data-latest /tmp/world-data/navwarnings.json --clobber
+
+      - name: Mirror pack to Cloudflare KV (read by the edge when the repo is private)
+        if: github.event_name != 'pull_request'
+        continue-on-error: true
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          KV_NAMESPACE_ID: ${{ vars.CAELUS_KV_NAMESPACE_ID || 'c9aaa113b9934433885fa848c2d7bbe8' }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::notice::Cloudflare secrets not set; KV mirror skipped (Release asset still published)."
+            exit 0
+          fi
+          if [ ! -f /tmp/world-data/navwarnings.json ]; then
+            exit 0
+          fi
+          key="files%3Aworld-data-latest%2Fnavwarnings.json"
+          curl -fsS -X PUT \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces/$KV_NAMESPACE_ID/values/$key" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/octet-stream" \
+            --data-binary @/tmp/world-data/navwarnings.json > /dev/null
+          echo "mirrored navwarnings.json"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: navwarnings-pack
+          path: /tmp/world-data/
+          if-no-files-found: ignore

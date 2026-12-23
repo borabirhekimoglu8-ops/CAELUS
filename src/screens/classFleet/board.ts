@@ -116,7 +116,7 @@ export function drydockBoardData(ctx: BaseContext): DrydockBoardData {
   const results = DRYDOCK_SCENARIO_ORDER.map((scenario) =>
     evaluateDrydockScenario({
       vessel: hasRealVessel ? ctx.vessel : null,
-      societyId: resolved.classificationSociety,
+      societyId: resolved.classificationSociety ?? ctx.maintenance?.society?.id ?? 'TURK_LOYDU',
       scenario,
       dailyMarginEur: hasRealVessel ? (margin ?? 0) : 0,
     })

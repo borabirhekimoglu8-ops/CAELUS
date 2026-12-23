@@ -15,6 +15,7 @@ export interface FleetDraftsApi {
   readonly ships: () => Promise<DraftShip[]>;
   readonly certificates: () => ShipCertificate[];
   readonly sightings: () => Promise<AisSighting[]>;
+  readonly knownPorts: () => Promise<ReadonlySet<string>>;
 }
 
 export interface FleetDraftsPanelProps {
@@ -25,7 +26,7 @@ export interface FleetDraftsPanelProps {
 }
 
 const muted = 'var(--caelus-ink-muted, #9EB3CA)';
-const warn = 'var(--caelus-status-warn-fg, #FCD34D)';
+const warn = 'var(--caelus-status-advisory-fg, #FCD34D)';
 const btn: React.CSSProperties = { padding: '4px 10px', fontSize: '12px', fontWeight: 700, borderRadius: '0px' };
 
 /** Prompt 27 (Part B.2 / 24.2): review list of drafts the app prepared, behind `fleet_drafts`. */
@@ -46,8 +47,12 @@ export const FleetDraftsPanel: React.FC<FleetDraftsPanelProps> = ({ api, role, t
     setBusy(true);
     setNote(null);
     try {
-      const [ships, sightings] = await Promise.all([api.ships(), api.sightings().catch(() => [] as AisSighting[])]);
-      const candidates = prepareFleetDrafts({ ships, certificates: api.certificates(), sightings, todayUtc: today });
+      const [ships, sightings, knownPorts] = await Promise.all([
+        api.ships(),
+        api.sightings().catch(() => [] as AisSighting[]),
+        api.knownPorts().catch(() => new Set<string>()),
+      ]);
+      const candidates = prepareFleetDrafts({ ships, certificates: api.certificates(), sightings, knownPorts, todayUtc: today });
       if (candidates.length === 0) {
         setNote(copy.addedNone);
         return;
