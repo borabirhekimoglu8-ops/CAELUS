@@ -6,6 +6,10 @@
 .ws-extra { display: contents; }
 .ws-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .ws-credit { font-size: 14px; }
+/* CAELUS sits in the middle, under the world; on a phone it leads the row of actions. */
+.ws-ask { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); min-height: 52px; min-width: 220px; z-index: 2; background: var(--sea-raised) !important; font-size: 17px !important; }
+.ws-sea { position: fixed; inset: 0; z-index: 4; overflow-y: auto; background: #040b14; text-shadow: none; }
+.ws-sea-close { position: sticky; top: 0; z-index: 1; display: block; margin-left: auto; min-height: 44px; padding: max(8px, env(safe-area-inset-top)) 16px 8px; background: #040b14; color: #eef3f7; border: 0; border-radius: 0; font: inherit; cursor: pointer; }
 .ws-more-toggle { display: none; }
 .ws-menu { position: absolute; left: 0; right: 0; top: 0; z-index: 3; display: flex; align-items: center; gap: 4px; padding: max(8px, env(safe-area-inset-top)) 12px 8px; color: var(--sea-text); font-size: 14px; background: linear-gradient(180deg, color-mix(in srgb, var(--sea-bg) 90%, transparent), transparent); }
 .ws-emblem { display: grid; place-items: center; min-width: 44px; min-height: 44px; }
@@ -34,6 +38,7 @@
   .ws-actions { flex-wrap: nowrap; overflow-x: auto; }
   .ws-actions > * { flex: 0 0 auto; }
   .ws-more-toggle { display: inline-block; }
+  .ws-ask { position: static; transform: none; min-height: 44px; min-width: 0; font-size: 14px !important; }
   .ws-menu { gap: 0; padding-inline: 4px; }
   .ws-menu button, .ws-menu-core { padding: 0 8px; }
   .ws-menu-core, .ws-menu kbd { display: none; }
