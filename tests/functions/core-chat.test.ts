@@ -16,6 +16,7 @@ import {
   CORE_CHAT_MODEL_NEXT,
   createModelRunner,
   planCoreModels,
+  secondsUntilNextUtcMidnight,
 } from '../../functions/api/v1/core/chat';
 import {
   CORRIDORS,
@@ -520,11 +521,54 @@ describe('Prompt 19: model plan and fallback', () => {
     expect(await runner.run({ messages: [] })).toEqual({ response: 'fast' });
   });
 
-  it('names a used-up free AI allowance instead of a passing failure', async () => {
+  it('names a used-up free AI allowance instead of a passing failure and sends Retry-After until next 00:00 UTC', async () => {
     const ai = { run: vi.fn(async () => { throw new Error('4006: you have used up your daily free allocation of 10,000 neurons'); }) };
-    const res = await onRequestPost(ctx({ query: 'SOLAS nedir?' }, ai));
+    const at2300 = () => new Date('2026-12-23T23:00:00.000Z');
+    const res = await onRequestPost(ctx({ query: 'SOLAS nedir?' }, ai), { now: at2300 });
     expect(res.status).toBe(429);
+    expect(res.headers.get('Retry-After')).toBe('3600');
     expect(((await res.json()) as { error: string }).error).toBe('AI_DAILY_QUOTA_REACHED');
+  });
+
+  it('sends whole-second Retry-After on 429 AI_DAILY_QUOTA_REACHED across UTC midnight boundaries', async () => {
+    const ai = { run: vi.fn(async () => { throw new Error('4006: you have used up your daily free allocation of 10,000 neurons'); }) };
+
+    const resBeforeMidnight = await onRequestPost(ctx({ query: 'SOLAS nedir?' }, ai), {
+      now: () => new Date('2026-12-23T23:59:59.000Z'),
+    });
+    expect(resBeforeMidnight.status).toBe(429);
+    expect(resBeforeMidnight.headers.get('Retry-After')).toBe('1');
+
+    const resAtMidnight = await onRequestPost(ctx({ query: 'SOLAS nedir?' }, ai), {
+      now: () => new Date('2026-12-23T00:00:00.000Z'),
+    });
+    expect(resAtMidnight.status).toBe(429);
+    expect(resAtMidnight.headers.get('Retry-After')).toBe('86400');
+
+    // Primary hits 4006 and fallback fails differently: still reports 429 with Retry-After.
+    const mixedAi = {
+      run: vi.fn(async (m: string) => {
+        if (m === CORE_CHAT_MODEL_NEXT) throw new Error('4006: daily free allocation exhausted');
+        throw new Error('upstream unavailable');
+      }),
+    };
+    const resMixed = await onRequestPost(ctx({ query: 'SOLAS nedir?' }, mixedAi), {
+      now: () => new Date('2026-12-23T23:59:59.500Z'),
+    });
+    expect(resMixed.status).toBe(429);
+    expect(resMixed.headers.get('Retry-After')).toBe('1');
+    expect(resMixed.headers.get('Retry-After')).toMatch(/^\d+$/);
+    expect(((await resMixed.json()) as { error: string }).error).toBe('AI_DAILY_QUOTA_REACHED');
+  });
+
+  it('computes whole seconds until next 00:00 UTC across edge timestamps', () => {
+    expect(secondsUntilNextUtcMidnight(new Date('2026-12-23T23:59:59.000Z'))).toBe(1);
+    expect(secondsUntilNextUtcMidnight(new Date('2026-12-23T23:59:59.500Z'))).toBe(1);
+    expect(secondsUntilNextUtcMidnight(new Date('2026-12-23T00:00:00.000Z'))).toBe(86400);
+    expect(secondsUntilNextUtcMidnight(new Date('2026-12-23T00:00:00.001Z'))).toBe(86400);
+    expect(secondsUntilNextUtcMidnight(new Date('2026-12-23T12:00:00.000Z'))).toBe(43200);
+    expect(secondsUntilNextUtcMidnight(new Date('2026-12-31T23:59:59.000Z'))).toBe(1);
+    expect(secondsUntilNextUtcMidnight(new Date('2028-02-28T23:59:59.000Z'))).toBe(1);
   });
 
   it('reports 502 only when both models fail', async () => {
