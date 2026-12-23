@@ -3,7 +3,8 @@ name: CAELUS World Data — Rule Sources (Daily)
 # Asks the official sources behind the port-entry rules (US eCFR, EU Publications Office) for the
 # date of their latest text and publishes `world-data-latest/rule-sources.json`. It never changes a
 # rule: a newer text makes the app say "needs review" until a person records the review in
-# src/domain/regulations/ruleReviews.json. Keyless; one small request per source a day, no D1, no AI.
+# src/domain/regulations/ruleReviews.json. It also asks npm whether the holiday calendar package has a
+# newer version and publishes `holiday-calendar.json` for the season map. Keyless; one small request per source a day, no D1, no AI.
 
 on:
   schedule:
@@ -15,11 +16,13 @@ on:
     paths:
       - ".github/workflows/rule-sources-build.yml"
       - "scripts/build-rule-sources-pack.ts"
+      - "scripts/check-holiday-calendar.ts"
       - "src/domain/regulations/ruleSources.ts"
   pull_request:
     paths:
       - ".github/workflows/rule-sources-build.yml"
       - "scripts/build-rule-sources-pack.ts"
+      - "scripts/check-holiday-calendar.ts"
       - "src/domain/regulations/ruleSources.ts"
 
 permissions:
@@ -56,20 +59,30 @@ jobs:
             --previous /tmp/previous/rule-sources.json \
             --out /tmp/world-data/rule-sources.json | tee -a "$GITHUB_STEP_SUMMARY"
 
+      - name: Check the holiday calendar version
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p /tmp/world-data
+          set -o pipefail
+          npx tsx scripts/check-holiday-calendar.ts --out /tmp/world-data/holiday-calendar.json | tee -a "$GITHUB_STEP_SUMMARY"
+
       # Published even when one source failed: that source keeps its old check date and ages into "unknown".
-      - name: Publish pack (world-data-latest)
+      - name: Publish packs (world-data-latest)
         if: always() && github.event_name != 'pull_request'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          [ -f /tmp/world-data/rule-sources.json ] || exit 0
+          shopt -s nullglob
+          files=(/tmp/world-data/*.json)
+          [ ${#files[@]} -gt 0 ] || exit 0
           if ! gh release view world-data-latest >/dev/null 2>&1; then
             gh release create world-data-latest --title "CAELUS world data packs" --notes "Scheduled world-data JSON packs."
           fi
-          gh release upload world-data-latest /tmp/world-data/rule-sources.json --clobber
+          gh release upload world-data-latest "${files[@]}" --clobber
 
-      - name: Mirror pack to Cloudflare KV (read by the edge when the repo is private)
+      - name: Mirror packs to Cloudflare KV (read by the edge when the repo is private)
         if: always() && github.event_name != 'pull_request'
         continue-on-error: true
         shell: bash
@@ -82,13 +95,13 @@ jobs:
             echo "::notice::Cloudflare secrets not set; KV mirror skipped (Release asset still published)."
             exit 0
           fi
-          if [ ! -f /tmp/world-data/rule-sources.json ]; then
-            exit 0
-          fi
-          key="files%3Aworld-data-latest%2Frule-sources.json"
-          curl -fsS -X PUT \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces/$KV_NAMESPACE_ID/values/$key" \
-            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            -H "Content-Type: application/octet-stream" \
-            --data-binary @/tmp/world-data/rule-sources.json > /dev/null
-          echo "mirrored rule-sources.json"
+          shopt -s nullglob
+          for file in /tmp/world-data/*.json; do
+            name=$(basename "$file")
+            curl -fsS -X PUT \
+              "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces/$KV_NAMESPACE_ID/values/files%3Aworld-data-latest%2F$name" \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              -H "Content-Type: application/octet-stream" \
+              --data-binary "@$file" > /dev/null
+            echo "mirrored $name"
+          done

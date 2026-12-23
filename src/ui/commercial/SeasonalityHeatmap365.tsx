@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useCaelus } from '../../platform/CaelusContext';
 import { modelProvenance } from '../../platform/freshness';
 import type { CalcEvidence } from '../../platform/types';
@@ -26,11 +26,15 @@ import {
   toDayNumber,
 } from '../../engines/financeCrewSeason/dateUtil';
 import { dayEvidence, monthEvidence, totalExtraEvidence, SEASON_MULTIPLIER_SUMMARY_TR } from '../../engines/financeCrewSeason/evidence';
+import { routeScope } from '../../engines/financeCrewSeason/routeScope';
+import type { SeasonProfile } from '../../engines/financeCrewSeason/seasonCurve';
+import { holidayCalendarState, type HolidayCalendarCheck } from '../../domain/holidayCalendarCheck';
+import { loadHolidayCalendarCheck, loadHolidayIndex, loadHolidayPack, peekHolidayPack } from '../../services/holidayPacks';
 import { RELIGIOUS_TABLE_YEARS, type HolidayEntry } from '../../engines/financeCrewSeason/holidays';
 import { pickLocaleText, useI18n } from '../../i18n';
 import type { ActiveLocaleCode } from '../../i18n/activeLocale';
 
-type StartMode = 'rolling' | '2026' | '2027';
+type StartMode = 'rolling' | 'thisYear' | 'nextYear';
 
 const PITCH = 8;
 const CELL = 7;
@@ -58,7 +62,8 @@ const WEEKDAY_FULL_BY_LOCALE: Record<ActiveLocaleCode, readonly string[]> = {
   fr: ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'],
 };
 
-function localizeHolidayName(h: HolidayEntry, locale: ActiveLocaleCode): string {
+function localizeHolidayName(h: HolidayEntry, locale: ActiveLocaleCode, countryName: (iso2: string) => string): string {
+  if (h.names) return `${h.names[locale] ?? h.names.en ?? h.names.own} (${countryName(h.scope)})`;
   if (locale === 'tr') return h.nameTr;
   const fixedMap: Record<string, { en: string; el: string; fr: string }> = {
     'tr-yilbasi': { en: 'New Year’s Day (TR)', el: 'Πρωτοχρονιά (TR)', fr: 'Jour de l’An (TR)' },
@@ -142,19 +147,72 @@ export const SeasonalityHeatmap365: React.FC = () => {
   const [threshold, setThreshold] = useState<number>(85);
   const [selIdx, setSelIdx] = useState<number | null>(null);
 
+  const scope = routeScope(ctx);
+  const [chosenCountries, setChosenCountries] = useState<string[] | null>(null);
+  const [chosenSeason, setChosenSeason] = useState<SeasonProfile | null>(null);
+  const [countryOptions, setCountryOptions] = useState<string[]>([]);
+  const [calendarSource, setCalendarSource] = useState<string | null>(null);
+  const [calendarCheck, setCalendarCheck] = useState<HolidayCalendarCheck | null>(null);
+  const [packVersion, setPackVersion] = useState(0);
+  const countries = chosenCountries ?? scope.countries;
+  const countryKey = countries.join(',');
+  const seasonProfile = chosenSeason ?? scope.seasonProfile;
+
+  const countryName = useMemo(() => {
+    const names = new Intl.DisplayNames([locale], { type: 'region' });
+    return (iso2: string) => names.of(iso2) ?? iso2;
+  }, [locale]);
+
+  useEffect(() => {
+    let open = true;
+    void loadHolidayIndex().then((index) => {
+      if (!open || !index) return;
+      setCountryOptions(index.countries);
+      setCalendarSource(index.source);
+    });
+    void loadHolidayCalendarCheck().then((check) => {
+      if (open) setCalendarCheck(check);
+    });
+    return () => {
+      open = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let open = true;
+    void Promise.all(countryKey.split(',').filter(Boolean).map(loadHolidayPack)).then(() => {
+      if (open) setPackVersion((v) => v + 1);
+    });
+    return () => {
+      open = false;
+    };
+  }, [countryKey]);
+
+  const thisYear = now.getFullYear();
   const startDayNumber =
-    mode === 'rolling' ? localDayNumber(now) : toDayNumber(mode === '2026' ? 2026 : 2027, 1, 1);
+    mode === 'rolling' ? localDayNumber(now) : toDayNumber(mode === 'thisYear' ? thisYear : thisYear + 1, 1, 1);
   const res = useMemo(
-    () => computeSeasonHeatmap({ startDayNumber, baseLoadFactorPct: base, thresholdPct: threshold }),
-    [startDayNumber, base, threshold]
+    () => {
+      const list = countryKey.split(',').filter(Boolean);
+      return computeSeasonHeatmap({
+        startDayNumber,
+        baseLoadFactorPct: base,
+        thresholdPct: threshold,
+        countries: list,
+        holidayPacks: list.map(peekHolidayPack).filter((p) => p !== null),
+        seasonProfile,
+      });
+    },
+    // packVersion: a calendar that has just been read must be counted.
+    [startDayNumber, base, threshold, countryKey, seasonProfile, packVersion]
   );
 
   const sourceLabel = pickLocaleText(
     {
-      tr: 'CAELUS sezon eğrisi + resmî tatil takvimi (TR / GR / AB)',
-      en: 'CAELUS seasonal curve + official holiday calendar (TR / GR / EU)',
-      el: 'Καμπύλη εποχικότητας CAELUS + επίσημο ημερολόγιο αργιών (TR / GR / ΕΕ)',
-      fr: 'Courbe saisonnière CAELUS + calendrier officiel des jours fériés (TR / GR / UE)',
+      tr: 'CAELUS sezon eğrisi + resmî tatil takvimi (date-holidays, CC BY-SA)',
+      en: 'CAELUS seasonal curve + public holiday calendar (date-holidays, CC BY-SA)',
+      el: 'Καμπύλη εποχικότητας CAELUS + ημερολόγιο αργιών (date-holidays, CC BY-SA)',
+      fr: 'Courbe saisonnière CAELUS + calendrier des jours fériés (date-holidays, CC BY-SA)',
     },
     locale
   );
@@ -171,16 +229,74 @@ export const SeasonalityHeatmap365: React.FC = () => {
   const moveSel = (d: number): void =>
     setSelIdx(Math.max(0, Math.min(res.cells.length - 1, sel.index + d)));
 
+  const yearLabel = (y: number): string =>
+    pickLocaleText({ tr: `${y} yılı`, en: `Year ${y}`, el: `Έτος ${y}`, fr: `Année ${y}` }, locale);
+  const calendar = calendarSource ? holidayCalendarState(calendarSource, calendarCheck, now.getTime()) : null;
+  const isoDay = (iso: string): string => {
+    const n = parseIsoDay(iso.slice(0, 10));
+    return n === null ? iso : fmtDayLocalized(n, locale, intlLocale);
+  };
+  const calendarNote = (): string => {
+    if (!calendar) {
+      return pickLocaleText(
+        {
+          tr: 'Tatil takvimi okunamadı.',
+          en: 'The holiday calendar could not be read.',
+          el: 'Το ημερολόγιο αργιών δεν διαβάστηκε.',
+          fr: 'Le calendrier des jours fériés n’a pas pu être lu.',
+        },
+        locale
+      );
+    }
+    const dated = calendar.released ? `${calendarSource} (${isoDay(calendar.released)})` : calendarSource;
+    const checked = calendar.checkedUtc ? isoDay(calendar.checkedUtc) : '';
+    if (calendar.state === 'current') {
+      return pickLocaleText(
+        {
+          tr: `Tatil takvimi: ${dated}. Son denetim ${checked}: güncel.`,
+          en: `Holiday calendar: ${dated}. Last checked ${checked}: up to date.`,
+          el: `Ημερολόγιο αργιών: ${dated}. Τελευταίος έλεγχος ${checked}: ενημερωμένο.`,
+          fr: `Calendrier : ${dated}. Dernière vérification ${checked} : à jour.`,
+        },
+        locale
+      );
+    }
+    if (calendar.state === 'newer_available') {
+      return pickLocaleText(
+        {
+          tr: `Tatil takvimi: ${dated}. Daha yeni sürüm var (${calendar.latest}); yeni ilan edilen tatiller eksik olabilir.`,
+          en: `Holiday calendar: ${dated}. A newer version exists (${calendar.latest}); newly declared holidays may be missing.`,
+          el: `Ημερολόγιο αργιών: ${dated}. Υπάρχει νεότερη έκδοση (${calendar.latest})· ίσως λείπουν νέες αργίες.`,
+          fr: `Calendrier : ${dated}. Une version plus récente existe (${calendar.latest}) ; des jours fériés récents peuvent manquer.`,
+        },
+        locale
+      );
+    }
+    return pickLocaleText(
+      {
+        tr: `Tatil takvimi: ${dated}. Güncel olup olmadığı bilinmiyor.`,
+        en: `Holiday calendar: ${dated}. Whether it is up to date is unknown.`,
+        el: `Ημερολόγιο αργιών: ${dated}. Άγνωστο αν είναι ενημερωμένο.`,
+        fr: `Calendrier : ${dated}. On ne sait pas s’il est à jour.`,
+      },
+      locale
+    );
+  };
+  const addableCountries = countryOptions
+    .filter((iso2) => !countries.includes(iso2))
+    .map((iso2) => ({ iso2, name: countryName(iso2) }))
+    .sort((a, b) => a.name.localeCompare(b.name, locale));
+
   const monthShort = MONTH_SHORT_BY_LOCALE[locale];
   const weekdayShort = WEEKDAY_SHORT_BY_LOCALE[locale];
   const weekdayFull = WEEKDAY_FULL_BY_LOCALE[locale];
 
   const seasonBasis = pickLocaleText(
     {
-      tr: 'Sezon eğrisi (CAELUS model varsayımı) × tatil çarpanı × hafta sonu çarpanı; TR, GR ve AB resmî tatilleri',
-      en: 'Seasonal curve (CAELUS model assumption) × holiday multiplier × weekend multiplier; TR, GR & EU public holidays',
+      tr: 'Sezon eğrisi (CAELUS model varsayımı) × tatil çarpanı × hafta sonu çarpanı; seçili ülkelerin resmî tatilleri',
+      en: 'Seasonal curve (CAELUS model assumption) × holiday multiplier × weekend multiplier; public holidays of the chosen countries',
       el: 'Καμπύλη εποχικότητας (παραδοχή CAELUS) × συντελεστής αργιών × συντελεστής Σαββατοκύριακου',
-      fr: 'Courbe saisonnière (hypothèse CAELUS) × multiplicateur férié × week-end ; jours fériés TR, GR et UE',
+      fr: 'Courbe saisonnière (hypothèse CAELUS) × multiplicateur férié × week-end ; jours fériés des pays choisis',
     },
     locale
   );
@@ -214,7 +330,7 @@ export const SeasonalityHeatmap365: React.FC = () => {
 
   const buildDayEvidence = (c: DayCell, r: SeasonResult): CalcEvidence => {
     if (locale === 'tr') return dayEvidence(c, r);
-    const hol = c.holidays.map((h) => localizeHolidayName(h, locale)).join('; ');
+    const hol = c.holidays.map((h) => localizeHolidayName(h, locale, countryName)).join('; ');
     return {
       titleTr: `${fmtDayLocalized(c.dayNumber, locale, intlLocale)} ${weekdayFull[c.weekdayMon0]} — ${pickLocaleText(
         { tr: 'talep hesabı', en: 'demand calculation', el: 'υπολογισμός ζήτησης', fr: 'calcul de demande' },
@@ -287,7 +403,7 @@ export const SeasonalityHeatmap365: React.FC = () => {
         'Holiday eve (TR)',
         'National holiday (TR / GR)',
         'Orthodox Easter week (GR)',
-        'Source market holiday (EU)',
+        'Public holiday (other countries)',
         'Saturday',
         'Sunday',
       ],
@@ -296,7 +412,7 @@ export const SeasonalityHeatmap365: React.FC = () => {
         'Παραμονή αργίας (TR)',
         'Εθνική αργία (TR / GR)',
         'Εβδομάδα Πάσχα (GR)',
-        'Αργία αγοράς προέλευσης (ΕΕ)',
+        'Επίσημη αργία (άλλες χώρες)',
         'Σάββατο',
         'Κυριακή',
       ],
@@ -305,7 +421,7 @@ export const SeasonalityHeatmap365: React.FC = () => {
         'Veille de fête (TR)',
         'Jour férié national (TR / GR)',
         'Semaine de Pâques (GR)',
-        'Jour férié marché source (UE)',
+        'Jour férié (autres pays)',
         'Samedi',
         'Dimanche',
       ],
@@ -319,10 +435,10 @@ export const SeasonalityHeatmap365: React.FC = () => {
         title={t('ui.seasonality365Title')}
         subtitle={`${fmtDayLocalized(startDayNumber, locale, intlLocale)} – ${fmtDayLocalized(startDayNumber + 364, locale, intlLocale)} · ${pickLocaleText(
           {
-            tr: 'Türkiye, Yunanistan ve AB tatilleri + hafta sonları',
-            en: 'Turkey, Greece & EU public holidays + weekends',
-            el: 'Επίσημες αργίες Τουρκίας, Ελλάδας & ΕΕ + Σαββατοκύριακα',
-            fr: 'Jours fériés Turquie, Grèce & UE + week-ends',
+            tr: 'Seçili ülkelerin tatilleri + hafta sonları',
+            en: 'Public holidays of the chosen countries + weekends',
+            el: 'Αργίες των επιλεγμένων χωρών + Σαββατοκύριακα',
+            fr: 'Jours fériés des pays choisis + week-ends',
           },
           locale
         )}`}
@@ -339,18 +455,112 @@ export const SeasonalityHeatmap365: React.FC = () => {
               ),
             },
             {
-              value: '2026',
-              labelTr: pickLocaleText({ tr: '2026 yılı', en: 'Year 2026', el: 'Έτος 2026', fr: 'Année 2026' }, locale),
+              value: 'thisYear',
+              labelTr: yearLabel(thisYear),
             },
             {
-              value: '2027',
-              labelTr: pickLocaleText({ tr: '2027 yılı', en: 'Year 2027', el: 'Έτος 2027', fr: 'Année 2027' }, locale),
+              value: 'nextYear',
+              labelTr: yearLabel(thisYear + 1),
             },
           ]}
           onChange={(v) => {
             setMode(v);
             setSelIdx(null);
           }}
+        />
+        <div className="cx-field">
+          <label className="cx-label" htmlFor="heat-add-country">
+            {pickLocaleText({ tr: 'Ülke ekle', en: 'Add a country', el: 'Προσθήκη χώρας', fr: 'Ajouter un pays' }, locale)}
+          </label>
+          <select
+            id="heat-add-country"
+            value=""
+            onChange={(e) => {
+              if (e.target.value) setChosenCountries([...countries, e.target.value]);
+            }}
+          >
+            <option value="">
+              {pickLocaleText({ tr: 'Ülke seçin', en: 'Choose a country', el: 'Επιλέξτε χώρα', fr: 'Choisir un pays' }, locale)}
+            </option>
+            {addableCountries.map((o) => (
+              <option key={o.iso2} value={o.iso2}>
+                {o.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="cx-row" data-testid="heat-countries">
+          {countries.length === 0 ? (
+            <Note>
+              {pickLocaleText(
+                {
+                  tr: 'Ülke seçilmedi, tatiller hesaba katılmıyor.',
+                  en: 'No country chosen, so holidays are not counted.',
+                  el: 'Δεν επιλέχθηκε χώρα· οι αργίες δεν υπολογίζονται.',
+                  fr: 'Aucun pays choisi : les jours fériés ne sont pas comptés.',
+                },
+                locale
+              )}
+            </Note>
+          ) : (
+            countries.map((iso2) => (
+              <button
+                key={iso2}
+                type="button"
+                className="cx-btn"
+                aria-label={pickLocaleText(
+                  {
+                    tr: `${countryName(iso2)} ülkesini çıkar`,
+                    en: `Remove ${countryName(iso2)}`,
+                    el: `Αφαίρεση: ${countryName(iso2)}`,
+                    fr: `Retirer ${countryName(iso2)}`,
+                  },
+                  locale
+                )}
+                onClick={() => setChosenCountries(countries.filter((c) => c !== iso2))}
+              >
+                {countryName(iso2)} ×
+              </button>
+            ))
+          )}
+        </div>
+        <div data-testid="heat-calendar">
+          <Note>{calendarNote()}</Note>
+        </div>
+        {res.missingCountries.length > 0 && (
+          <div data-testid="heat-missing">
+            <Note>
+              {pickLocaleText(
+                {
+                  tr: 'Bu dönem için tatil takvimi yok, hesaba katılmadı:',
+                  en: 'No holiday calendar for this period, not counted:',
+                  el: 'Δεν υπάρχει ημερολόγιο αργιών για την περίοδο, δεν υπολογίστηκε:',
+                  fr: 'Pas de calendrier pour cette période, non compté :',
+                },
+                locale
+              )}{' '}
+              {res.missingCountries.map(countryName).join(', ')}
+            </Note>
+          </div>
+        )}
+        <Segmented<SeasonProfile>
+          label={pickLocaleText({ tr: 'Yaz sezonu', en: 'Summer season', el: 'Θερινή περίοδος', fr: 'Saison d’été' }, locale)}
+          value={seasonProfile}
+          options={[
+            {
+              value: 'north',
+              labelTr: pickLocaleText({ tr: 'Kuzey yarımküre', en: 'Northern', el: 'Βόρειο', fr: 'Nord' }, locale),
+            },
+            {
+              value: 'south',
+              labelTr: pickLocaleText({ tr: 'Güney yarımküre', en: 'Southern', el: 'Νότιο', fr: 'Sud' }, locale),
+            },
+            {
+              value: 'flat',
+              labelTr: pickLocaleText({ tr: 'Sezon yok', en: 'No season', el: 'Χωρίς εποχή', fr: 'Sans saison' }, locale),
+            },
+          ]}
+          onChange={setChosenSeason}
         />
         <SliderField
           label={pickLocaleText(
@@ -536,7 +746,7 @@ export const SeasonalityHeatmap365: React.FC = () => {
             <ul style={{ margin: 0, paddingLeft: 16 }}>
               {sel.holidays.map((h) => (
                 <li key={h.id} className="cx-note">
-                  {localizeHolidayName(h, locale)}
+                  {localizeHolidayName(h, locale, countryName)}
                   {h.estimated
                     ? pickLocaleText(
                         { tr: ' (tahmini tarih)', en: ' (estimated date)', el: ' (εκτιμώμενη ημερομηνία)', fr: ' (date estimée)' },

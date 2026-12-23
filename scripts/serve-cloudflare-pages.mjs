@@ -295,6 +295,7 @@ const EDGE_ROUTES = new Map([
   ['/api/v1/network/my-stations', 'functions/api/v1/network/my-stations.ts'],
   ['/api/v1/fleet/public-live-preview', 'functions/api/v1/fleet/public-live-preview.ts'],
   ['/api/v1/fleet/photo-proxy', 'functions/api/v1/fleet/photo-proxy.ts'],
+  ['/api/v1/holidays/source', 'functions/api/v1/holidays/source.ts'],
   ['/api/v1/world/ships', 'functions/api/v1/world/ships.ts'],
   ['/api/v1/ais/aegean-marmara', 'functions/api/v1/ais/aegean-marmara.ts'],
 ]);
