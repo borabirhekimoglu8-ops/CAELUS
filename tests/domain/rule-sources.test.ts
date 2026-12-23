@@ -122,4 +122,22 @@ describe('rule sources', () => {
     expect(consolidatedDate('02015R0757-20240101')).toBe('2024-01-01');
     expect(consolidatedDate('32015R0757')).toBeNull();
   });
+
+  it('N2d: shipped ruleReviews.json marks 2026-12-16 usNoa and usVrp current while flagging any later amendment', async () => {
+    const dec16Pack = await buildRuleSourcesPack(null, sources('2026-12-16'), NOW);
+    expect(ruleSourceState(RULE_SOURCE_URLS.usNoa, dec16Pack, NOW.getTime())).toMatchObject({
+      state: 'current',
+      officialVersion: '2026-12-16',
+      reviewedVersion: '2026-12-16',
+    });
+    expect(ruleSourceState(RULE_SOURCE_URLS.usVrp, dec16Pack, NOW.getTime())).toMatchObject({
+      state: 'current',
+      officialVersion: '2026-12-16',
+      reviewedVersion: '2026-12-16',
+    });
+
+    const futurePack = await buildRuleSourcesPack(null, sources('2027-01-05'), NOW);
+    expect(ruleSourceState(RULE_SOURCE_URLS.usNoa, futurePack, NOW.getTime()).state).toBe('needs_review');
+    expect(ruleSourceState(RULE_SOURCE_URLS.usVrp, futurePack, NOW.getTime()).state).toBe('needs_review');
+  });
 });
