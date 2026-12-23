@@ -108,7 +108,6 @@ export const CaelusSea: React.FC<CaelusSeaProps> = ({
     route: context.route,
     arrivalPort: arrivalPort === undefined ? place : arrivalPort,
     arrivalEtaMs,
-    callerWaveM: shownWaveM,
     basePlace: place,
     baseTimeMs: timeMs,
     vesselImo: vessel?.imo ?? null,
