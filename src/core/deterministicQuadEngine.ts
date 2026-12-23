@@ -4,6 +4,7 @@ import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
 import { rankSemanticDocumentsOffline } from '../ai/localBrowserFallback';
 import { getActiveIntlLocale, pickLocaleText } from '../i18n/activeLocale';
 import { solveRouteSafetyWithZ3, type RouteZ3Verdict } from './z3RouteSolver';
+import { computeEuEtsScopeRatio, ETS_EUR_PER_TON_CO2 } from '../engines/commercial/whatif';
 import { emscriptenWasmOptions, fetchWasmBytes } from '../platform/workerWasmAsset';
 
 export interface SafetyClauseResult {
@@ -507,12 +508,10 @@ export async function optimizeSpeedAndScheduleHighs(
   const fuelPerRoundTripKg = Number((fuelKgHr * oneWayHours * 2).toFixed(1));
   const fuelCostPerRoundTripEur = (fuelPerRoundTripKg / 1000) * effectiveFuelEurTon;
 
-  // 2026 AB Denizcilik Karbon Maliyeti: TR-GR %50 kapsam, GR-GR %100 kapsam, TR-TR %0
-  const euPortsCount =
-    (route.origin.country === 'GR' ? 1 : 0) + (route.destination.country === 'GR' ? 1 : 0);
-  const etsScopeRatio = euPortsCount === 2 ? 1.0 : euPortsCount === 1 ? 0.5 : 0.0;
+  // AB ETS kapsamı: iki liman da AB/AEA içindeyse %100, biri içindeyse %50, hiçbiri değilse %0.
+  const etsScopeRatio = computeEuEtsScopeRatio(route.origin.country, route.destination.country);
   const co2TonsPerRoundTrip = (fuelPerRoundTripKg / 1000) * 3.206;
-  const etsCostPerRoundTripEur = co2TonsPerRoundTrip * etsScopeRatio * 74.0;
+  const etsCostPerRoundTripEur = co2TonsPerRoundTrip * etsScopeRatio * ETS_EUR_PER_TON_CO2;
   const portDuesPerRoundTripEur = vessel && vessel.grossTonnage > 3000 ? 1480 : 490;
 
   const loadRatio = Math.max(0.15, Math.min(0.98, expectedLoadFactorPct / 100));

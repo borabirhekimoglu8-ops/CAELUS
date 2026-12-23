@@ -213,6 +213,13 @@ describe('Task 11 PR 3 — TrustDot, Stale Disclosure, Certificate Ring, Çekird
     // Step 1 -> 2 -> 3 -> 4 -> 5
     for (let step = 0; step < 4; step++) {
       fireEvent.click(screen.getByTestId('wizard-next-btn'));
+      if (step === 0) {
+        // No port is assumed for the user.
+        expect((screen.getByTestId('wizard-origin-select') as HTMLSelectElement).value).toBe('');
+        expect((screen.getByTestId('wizard-dest-select') as HTMLSelectElement).value).toBe('');
+        fireEvent.change(screen.getByTestId('wizard-origin-select'), { target: { value: 'NLRTM' } });
+        fireEvent.change(screen.getByTestId('wizard-dest-select'), { target: { value: 'SGSIN' } });
+      }
     }
 
     fireEvent.click(screen.getByTestId('wizard-launch-btn'));
