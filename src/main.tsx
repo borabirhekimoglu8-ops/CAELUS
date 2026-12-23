@@ -6,6 +6,7 @@ import { installTauriDataAccess, isTauriRuntime } from './platform/dataAccess';
 import { readBrowserFeatureFlags, syncRemoteFeatureFlags } from './domain/flags/featureFlags';
 import { I18nProvider, readStoredUserLocale } from './i18n';
 import { readShowcaseSlugFromHash } from './domain/company/publicShowcase';
+import { readyVoiceOnFirstTap } from './voice/deviceVoice';
 import './styles/tokens.css';
 import './styles/caelus.css';
 import './styles/ui.css';
@@ -60,6 +61,8 @@ function renderWorldStage(): void {
     if (!isWorldHash(window.location.hash)) window.location.reload();
   });
 }
+
+readyVoiceOnFirstTap();
 
 function renderApp(): void {
   if (isWorldHash(window.location.hash) && readBrowserFeatureFlags().world_stage) {
