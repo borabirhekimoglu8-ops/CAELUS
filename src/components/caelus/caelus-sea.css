@@ -9,8 +9,8 @@
 
 /* CAELUS on the home screen: the sea to the horizon, the words in its sky and the question box on the water. */
 .caelus-sea {
-  --k-text: #eef3f7;
-  --k-quiet: #c6d3de;
+  --k-text: #f3f5f8;
+  --k-quiet: #c4ced9;
   --k-live: #57e0d2;
   --k-line: rgba(169, 188, 203, 0.24);
   container-type: inline-size;
@@ -25,10 +25,6 @@
   line-height: 1.5;
 }
 .caelus-sea > .horizon-sea { z-index: -1; }
-/* The sky and the water are dimmed where words stand on them. */
-.caelus-sea::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgba(4, 11, 20, 0.72) 0, rgba(4, 11, 20, 0.66) 34%, rgba(4, 11, 20, 0.12) 46%, rgba(4, 11, 20, 0.72) 56%, rgba(4, 11, 20, 0.84) 100%); }
-/* An answer is long and quiet in places: the sky stays dimmed down to the sunken horizon, whatever the hour. */
-.caelus-sea.is-answered::after { background: linear-gradient(180deg, rgba(4, 11, 20, 0.76) 0, rgba(4, 11, 20, 0.76) 72%, rgba(4, 11, 20, 0.55) 82%, rgba(4, 11, 20, 0.82) 100%); }
 .caelus-sea-talk { display: flex; flex-direction: column; flex: 1; width: 100%; max-width: 760px; margin: 0 auto; box-sizing: border-box; padding: 4px 20px 24px; min-width: 0; text-shadow: 0 1px 8px rgba(4, 11, 20, 0.85); }
 .caelus-sea-gap { flex: 1; min-height: 72px; }
 .caelus-sea-wave { margin: 0; color: var(--k-quiet); font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -40,7 +36,11 @@
 .caelus-sea-plain { padding: 0; background: transparent; color: var(--k-quiet); text-decoration: underline; text-underline-offset: 4px; }
 .caelus-sea-says { position: relative; margin: 4px 0 0; font-size: clamp(21px, 5.4cqi, 30px); font-weight: 400; line-height: 1.28; letter-spacing: -0.015em; text-wrap: pretty; white-space: pre-line; }
 .caelus-sea-says.is-long { font-size: 17px; line-height: 1.5; letter-spacing: 0; max-height: 42vh; overflow-y: auto; }
-.caelus-sea-says .unsaid { color: #a9bccb; }
+.caelus-sea-says .unsaid { color: #b4c3d0; }
+/* By day the words in the sky are dark; those on the water stay light. Without a drawn sea the ground is night. */
+.caelus-sea.is-day:has(.horizon-sea canvas) :is(.caelus-sea-head, [data-testid='home-ask-answer']) { --k-text: #0a1f30; --k-quiet: #1f394b; --k-live: #06433f; color: var(--k-text); text-shadow: 0 0 8px rgba(238, 243, 247, 0.8); }
+.caelus-sea.is-day:has(.horizon-sea canvas) .caelus-sea-says .unsaid { color: #1f394b; }
+.caelus-sea.is-day:has(.horizon-sea canvas) .caelus-sea-more { color: #0a1f30; font-weight: 600; }
 .caelus-sea-says:focus-visible { outline: 2px solid var(--k-live); outline-offset: 2px; }
 .caelus-sea-says[data-more] { -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 48px), transparent); }
 .caelus-sea-more { margin: 4px 0 0; color: var(--k-live); font-size: 13px; }
@@ -70,6 +70,8 @@
   .caelus-sea-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .caelus-sea-chips button { flex: none; white-space: nowrap; }
   /* An answer takes its room from the sea, so the next question stays on the screen. */
-  .caelus-sea.is-answered .caelus-sea-says.is-long { max-height: 24svh; }
-  .caelus-sea.is-answered .caelus-sea-gap { min-height: 8px; }
+  /* The answer ends above the bright band of the horizon and scrolls when it has to. */
+  .caelus-sea.is-answered .caelus-sea-says.is-long { max-height: calc(0.54 * clamp(520px, 78svh, 820px) - 140px); }
+  /* The bright band above the horizon stays clear of words. */
+  .caelus-sea.is-answered .caelus-sea-gap { min-height: 80px; }
 }

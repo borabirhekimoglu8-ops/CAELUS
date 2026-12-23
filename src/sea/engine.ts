@@ -2,7 +2,7 @@
 // computed for the sun's place, with rings that run over the water while CAELUS speaks.
 import { seaInputs, type SeaForecast, type SeaInputs } from './forecast';
 import { BFS, FFT, PACK, PANO, SFS, SPEC, SVS, VS } from './shaders';
-import { clamp, exposure, mix, skyLight, smooth, sunLight, type Vec3 } from './sky';
+import { clamp, exposure, isDay, mix, skyLight, smooth, sunLight, type Vec3 } from './sky';
 
 export type SeaTier = 'full' | 'phone' | 'still';
 
@@ -294,7 +294,8 @@ export function createHorizonSea(canvas: HTMLCanvasElement, tier: SeaTier): Hori
     waves(dt);
     const cam = camera(w, h, view);
     const common = {
-      res: [w, h], gg: [0.93, 0.95, 0.94, 0], alt: [0.8, 0.46, 1 - view.horizon],
+      // The sky behind the words is lifted by day and deepened by night; the water darkens towards the foot.
+      res: [w, h], gg: isDay(sea.sky.sun) ? [0.93, 0.95, 0.94, 0.55] : [0.035, 0.08, 0.15, 0.66], alt: [0.95, (1 - view.horizon) * 1.68, 1 - view.horizon],
       pano: shownSky.t[0], sun: sea.sky.sun, moon: sea.sky.moon, sunC: light.sun, amb: light.ambient,
       ml: light.moon, ex: light.exposure, vis: 26e3, nz: noise, eye: EYE, vp: cam.matrix,
     };

@@ -129,6 +129,9 @@ export function skyLight(dir: Vec3, s: Vec3): Vec3 {
   return c.map((x, k) => mix(x, luma * tint[k], w)) as Vec3;
 }
 
+/** True when the sky is bright enough that words standing in it must be dark. */
+export const isDay = (sun: Vec3) => sun[1] > 0.035;
+
 /** How bright the picture is developed, from the height of the sun. */
 export function exposure(sunY: number): number {
   const points = [[-0.42, 78], [-0.26, 56], [-0.18, 24], [-0.105, 8.5], [-0.05, 3.4], [0, 1.75], [0.08, 1.12], [0.25, 0.78], [1, 0.62]];
