@@ -31,12 +31,24 @@ export function keepLightChoice(choice: LightChoice): void {
   }
 }
 
+const appliedByMap = new WeakMap<maplibregl.Map, Map<string, string>>();
+
 /** Paints the map's own layers in the colours of the light now set on the document. */
 export function paintMapLight(map: maplibregl.Map, light: Light): void {
+  let applied = appliedByMap.get(map);
+  if (!applied) {
+    applied = new Map<string, string>();
+    appliedByMap.set(map, applied);
+  }
   const style = getComputedStyle(document.documentElement);
   const colour = (name: string) => style.getPropertyValue(`--sea-${name}`).trim();
   const paint = (layer: string, property: string, value: unknown) => {
-    if (value && map.getLayer(layer)) map.setPaintProperty(layer, property, value);
+    if (!value || !map.getLayer(layer)) return;
+    const key = `p:${layer}:${property}`;
+    const serialized = typeof value === 'string' ? value : JSON.stringify(value);
+    if (applied.get(key) === serialized) return;
+    applied.set(key, serialized);
+    map.setPaintProperty(layer, property, value);
   };
   paint('sea', 'background-color', colour('water'));
   paint('land', 'fill-color', colour('land'));
@@ -54,11 +66,19 @@ export function paintMapLight(map: maplibregl.Map, light: Light): void {
   paint('world-cyclones-track', 'line-color', storm);
   paint('world-cyclones', 'circle-stroke-color', storm);
   // Satellite pictures are bright and in every colour, which the bridge's red light cannot be.
-  if (map.getLayer('world-ground')) map.setLayoutProperty('world-ground', 'visibility', light === 'bridge' ? 'none' : 'visible');
+  if (map.getLayer('world-ground')) {
+    const groundVis = light === 'bridge' ? 'none' : 'visible';
+    if (applied.get('l:world-ground:visibility') !== groundVis) {
+      applied.set('l:world-ground:visibility', groundVis);
+      map.setLayoutProperty('world-ground', 'visibility', groundVis);
+    }
+  }
   if (typeof map.setSky === 'function') {
     const bg = colour('bg');
     const water = colour('water');
-    if (bg && water) {
+    const skyKey = `${bg}|${water}`;
+    if (bg && water && applied.get('sky') !== skyKey) {
+      applied.set('sky', skyKey);
       map.setSky({ 'sky-color': bg, 'horizon-color': water, 'sky-horizon-blend': 0.35 });
     }
   }

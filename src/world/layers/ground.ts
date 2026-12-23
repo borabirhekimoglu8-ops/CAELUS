@@ -94,7 +94,8 @@ async function drawTile(url: string, signal: AbortSignal): Promise<ImageBitmap> 
   // Open sea: nothing to ask the server for.
   if (shapes.length === 0) return clear();
   const reply = await fetch(`/api/v1/sea-layers/ground/${z}/${y}/${x}`, { signal });
-  if (!reply.ok) throw new Error(`ground tile ${z}/${y}/${x}: ${reply.status}`);
+  // Cache unavailable tiles as empty clear bitmaps without calling `pictureDrawn`, avoiding per-zoom 404 storms.
+  if (!reply.ok) return clear();
   const picture = await createImageBitmap(await reply.blob());
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = TILE;
