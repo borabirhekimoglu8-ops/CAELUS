@@ -54,7 +54,6 @@ export interface UseKahinOnSeaOptions {
   readonly route: ComputedSeaRoute | null;
   readonly arrivalPort: KahinArrivalPort | null;
   readonly arrivalEtaMs?: number | null;
-  readonly callerWaveM?: number | null;
   readonly basePlace: SeaPlace | null;
   readonly baseTimeMs: number | null;
   readonly vesselImo: string | null;
@@ -73,7 +72,6 @@ export function useKahinOnSea(options: UseKahinOnSeaOptions) {
     route,
     arrivalPort,
     arrivalEtaMs = null,
-    callerWaveM,
     basePlace,
     baseTimeMs,
     vesselImo,
@@ -119,10 +117,12 @@ export function useKahinOnSea(options: UseKahinOnSeaOptions) {
   );
 
   // Single wave-grid subscription shared between normal CAELUS sea and Kâhin's arrival-port sea.
+  // Only read the grid wave for Kâhin when `arrival.etaMs` is known (`useSeaHere` falls back to `now` when `timeMs` is null).
+  const hasArrivalInstant = open && Boolean(arrival.arrivalPlace) && arrival.etaMs !== null;
   const here = useSeaHere(open ? arrival.arrivalPlace : basePlace, open ? arrival.etaMs : baseTimeMs);
-  const gridWaveM = open && arrival.arrivalPlace ? here.waveM : null;
-  const gridSource = open && arrival.arrivalPlace ? here.source : null;
-  const gridValidUtc = open && arrival.arrivalPlace ? here.validUtc : null;
+  const gridWaveM = hasArrivalInstant ? here.waveM : null;
+  const gridSource = hasArrivalInstant ? here.source : null;
+  const gridValidUtc = hasArrivalInstant ? here.validUtc : null;
 
   // Certificates entered by the user for the selected IMO ship.
   useEffect(() => {
@@ -189,15 +189,12 @@ export function useKahinOnSea(options: UseKahinOnSeaOptions) {
     return () => ctrl.abort();
   }, [open, arrivalLat, arrivalLon, etaMs]);
 
-  // Arrival wave height: exact value passed to `askKahin` (`plan.waveM`). Never `roughestSea`, never `0`.
+  // Arrival wave height: exact value passed to `askKahin` (`plan.waveM`).
+  // Requires a known `arrival.etaMs`; never falls back to `now`'s wave, a tapped map point's wave, `roughestSea`, or `0`.
   const arrivalSea = useMemo<ArrivalSeaReading>(() => {
-    if (!arrival.arrivalPlace) {
+    if (!arrival.arrivalPlace || arrival.etaMs === null) {
       return { waveM: null, periodS: null, waveFromDeg: null, windMs: null, windFromDeg: null, source: null, validUtc: null };
     }
-    const cleanCallerWave =
-      callerWaveM !== undefined && callerWaveM !== null && Number.isFinite(callerWaveM) && callerWaveM > 0
-        ? callerWaveM
-        : null;
     const cleanGridWave = gridWaveM !== null && Number.isFinite(gridWaveM) && gridWaveM > 0 ? gridWaveM : null;
     if (cleanGridWave !== null) {
       return {
@@ -213,19 +210,8 @@ export function useKahinOnSea(options: UseKahinOnSeaOptions) {
     if (pointSea && pointSea.waveM !== null) {
       return pointSea;
     }
-    if (cleanCallerWave !== null) {
-      return {
-        waveM: cleanCallerWave,
-        periodS: null,
-        waveFromDeg: null,
-        windMs: null,
-        windFromDeg: null,
-        source: null,
-        validUtc: null,
-      };
-    }
     return { waveM: null, periodS: null, waveFromDeg: null, windMs: null, windFromDeg: null, source: null, validUtc: null };
-  }, [arrival.arrivalPlace, callerWaveM, gridWaveM, gridSource, gridValidUtc, pointSea]);
+  }, [arrival.arrivalPlace, arrival.etaMs, gridWaveM, gridSource, gridValidUtc, pointSea]);
 
   const buildPlan = useCallback(
     (fields: Record<Field, string>, etaOverride?: number | null): KahinPlan => ({

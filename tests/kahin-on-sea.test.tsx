@@ -405,4 +405,52 @@ describe('Kâhin on the horizon sea (K3)', () => {
     fireEvent.click(btn);
     expect(onOpenKahin).toHaveBeenCalledTimes(1);
   });
+
+  it('keeps arrival wave unknown (null) when live wave grid is known (0.6 m) and map waveM is passed but ship speed / ETA is unknown', async () => {
+    // `beforeEach` already stubs the live wave grid with ARRIVAL_WAVE_M = 0.6 m right now.
+    // Even with a live 0.6 m grid AND a tapped map point waveM = 1.4 m, missing ship speed leaves ETA null,
+    // so Kâhin must receive waveM = null ("bilinmiyor") instead of using now's 0.6 m wave ("1,91 m").
+    render(
+      <I18nProvider initialLocale="tr">
+        <CaelusSea
+          context={buildContext({ speedOverrideKnots: null, vessel: null })}
+          waveM={1.4}
+          openKahinNonce={1}
+        />
+      </I18nProvider>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId('caelus-kahin-speech')).toHaveTextContent(
+        'Geminin ne zaman varacağını henüz bilmiyorum.',
+      ),
+    );
+    expect(screen.getByTestId('caelus-sea-wave')).toHaveTextContent('Rotterdam · dalga bilinmiyor');
+
+    for (let i = 0; i < 6; i += 1) {
+      fireEvent.click(screen.getByTestId('caelus-kahin-skip'));
+    }
+    submitAnswer('2,5');
+
+    const expectedRattle = askKahin(programBytes, {
+      etaMs: null,
+      windowOpensMs: null,
+      windowClosesMs: null,
+      stayHours: null,
+      draftM: null,
+      marginM: null,
+      depthM: null,
+      waveM: null,
+      waveLimitM: 2.5,
+      certificateEndsMs: [],
+    });
+    expect(expectedRattle.waveRiseCm).toBeNull();
+
+    await waitFor(() => expect(screen.getByTestId('caelus-kahin-verdict')).toBeInTheDocument());
+    expect(screen.getByTestId('caelus-kahin-margin-wave')).toHaveTextContent('bilinmiyor');
+    expect(screen.getByTestId('caelus-kahin-margin-wave')).not.toHaveTextContent('1,91');
+    expect(screen.getByTestId('caelus-kahin-speech')).not.toHaveTextContent('1,91');
+    expect(screen.queryByTestId('caelus-kahin-wave-toggle')).toBeNull();
+    expect(screen.getByTestId('caelus-sea-wave')).toHaveTextContent('Rotterdam · dalga bilinmiyor');
+  });
 });
