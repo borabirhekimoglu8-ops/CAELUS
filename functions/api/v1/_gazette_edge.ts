@@ -11,11 +11,13 @@ import { CAELUS_EDGE_UA, sha256Hex } from './_live_maritime_edge';
 
 export type GazetteKind = 'news' | 'market' | 'regulation' | 'official' | 'strait' | 'security' | 'social';
 export type GazetteSection = 'mevzuat' | 'piyasa' | 'bogaz' | 'sosyal' | 'sektor';
+export type GazetteFeedScope = 'global' | 'regional';
 
 interface FeedDef {
   id: string;
   name: string;
   kind: GazetteKind;
+  scope: GazetteFeedScope;
   lang: 'tr' | 'en';
   url: string;
   type: 'rss' | 'federalregister';
@@ -28,26 +30,27 @@ const gn = (q: string, lang: 'tr' | 'en') =>
     : `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-US&gl=US&ceid=US:en`;
 
 export const GAZETTE_FEEDS: readonly FeedDef[] = [
-  { id: 'gcaptain', name: 'gCaptain', kind: 'news', lang: 'en', url: 'https://gcaptain.com/feed/', type: 'rss', weight: 1 },
-  { id: 'splash247', name: 'Splash247', kind: 'news', lang: 'en', url: 'https://splash247.com/feed/', type: 'rss', weight: 1 },
-  { id: 'hellenic', name: 'Hellenic Shipping News', kind: 'market', lang: 'en', url: 'https://www.hellenicshippingnews.com/feed/', type: 'rss', weight: 1 },
-  { id: 'seatrade', name: 'Seatrade Maritime', kind: 'news', lang: 'en', url: 'https://www.seatrade-maritime.com/rss.xml', type: 'rss', weight: 1 },
-  { id: 'shiptech', name: 'Ship Technology', kind: 'news', lang: 'en', url: 'https://www.ship-technology.com/feed/', type: 'rss', weight: 0.9 },
-  { id: 'marinelink', name: 'MarineLink', kind: 'news', lang: 'en', url: 'https://www.marinelink.com/rss', type: 'rss', weight: 0.9 },
-  { id: 'cyprus', name: 'Maritime Cyprus', kind: 'news', lang: 'en', url: 'https://maritimecyprus.com/feed/', type: 'rss', weight: 0.8 },
-  { id: 'gn-mevzuat', name: 'Resmî Gazete ve mevzuat', kind: 'regulation', lang: 'tr', url: gn('denizcilik (yönetmelik OR tebliğ OR "Resmi Gazete" OR karar) when:7d', 'tr'), type: 'rss', weight: 1.1 },
-  { id: 'gn-kegm', name: 'Kıyı Emniyeti duyuruları', kind: 'official', lang: 'tr', url: gn('"Kıyı Emniyeti Genel Müdürlüğü" OR "Ulaştırma ve Altyapı Bakanlığı" denizcilik duyuru when:7d', 'tr'), type: 'rss', weight: 1.1 },
-  { id: 'gn-bogaz', name: 'Boğaz haberleri', kind: 'strait', lang: 'tr', url: gn('(İstanbul Boğazı OR Çanakkale Boğazı) gemi geçiş when:3d', 'tr'), type: 'rss', weight: 1.1 },
-  { id: 'gn-piyasa-tr', name: 'Denizcilik piyasası', kind: 'market', lang: 'tr', url: gn('(armatör OR navlun OR denizcilik OR gemi) piyasa when:3d', 'tr'), type: 'rss', weight: 1 },
-  { id: 'gn-imo', name: 'IMO ve AB düzenlemeleri', kind: 'regulation', lang: 'en', url: gn('(IMO OR MEPC OR "EU ETS" OR FuelEU) shipping regulation when:7d', 'en'), type: 'rss', weight: 1.1 },
-  { id: 'gn-security', name: 'Deniz güvenliği', kind: 'security', lang: 'en', url: gn('(Red Sea OR Hormuz OR Black Sea OR Bosphorus) shipping (attack OR disruption OR closure OR sanctions) when:2d', 'en'), type: 'rss', weight: 1.1 },
-  { id: 'gn-freight', name: 'Navlun ve kuru yük', kind: 'market', lang: 'en', url: gn('(Baltic Dry Index OR freight rates OR tanker rates OR container rates) when:3d', 'en'), type: 'rss', weight: 1 },
-  { id: 'mstd-shipping', name: 'Mastodon #shipping', kind: 'social', lang: 'en', url: 'https://mastodon.social/tags/shipping.rss', type: 'rss', weight: 0.6 },
-  { id: 'mstd-maritime', name: 'Mastodon #maritime', kind: 'social', lang: 'en', url: 'https://mastodon.social/tags/maritime.rss', type: 'rss', weight: 0.6 },
+  { id: 'gcaptain', name: 'gCaptain', kind: 'news', scope: 'global', lang: 'en', url: 'https://gcaptain.com/feed/', type: 'rss', weight: 1 },
+  { id: 'splash247', name: 'Splash247', kind: 'news', scope: 'global', lang: 'en', url: 'https://splash247.com/feed/', type: 'rss', weight: 1 },
+  { id: 'hellenic', name: 'Hellenic Shipping News', kind: 'market', scope: 'global', lang: 'en', url: 'https://www.hellenicshippingnews.com/feed/', type: 'rss', weight: 1 },
+  { id: 'seatrade', name: 'Seatrade Maritime', kind: 'news', scope: 'global', lang: 'en', url: 'https://www.seatrade-maritime.com/rss.xml', type: 'rss', weight: 1 },
+  { id: 'shiptech', name: 'Ship Technology', kind: 'news', scope: 'global', lang: 'en', url: 'https://www.ship-technology.com/feed/', type: 'rss', weight: 0.9 },
+  { id: 'marinelink', name: 'MarineLink', kind: 'news', scope: 'global', lang: 'en', url: 'https://www.marinelink.com/rss', type: 'rss', weight: 0.9 },
+  { id: 'cyprus', name: 'Maritime Cyprus', kind: 'news', scope: 'regional', lang: 'en', url: 'https://maritimecyprus.com/feed/', type: 'rss', weight: 0.8 },
+  { id: 'gn-mevzuat', name: 'Resmî Gazete ve mevzuat', kind: 'regulation', scope: 'regional', lang: 'tr', url: gn('denizcilik (yönetmelik OR tebliğ OR "Resmi Gazete" OR karar) when:7d', 'tr'), type: 'rss', weight: 0.9 },
+  { id: 'gn-kegm', name: 'Kıyı Emniyeti duyuruları', kind: 'official', scope: 'regional', lang: 'tr', url: gn('"Kıyı Emniyeti Genel Müdürlüğü" OR "Ulaştırma ve Altyapı Bakanlığı" denizcilik duyuru when:7d', 'tr'), type: 'rss', weight: 0.9 },
+  { id: 'gn-bogaz', name: 'Boğaz haberleri', kind: 'strait', scope: 'regional', lang: 'tr', url: gn('(İstanbul Boğazı OR Çanakkale Boğazı) gemi geçiş when:3d', 'tr'), type: 'rss', weight: 0.9 },
+  { id: 'gn-piyasa-tr', name: 'Denizcilik piyasası', kind: 'market', scope: 'regional', lang: 'tr', url: gn('(armatör OR navlun OR denizcilik OR gemi) piyasa when:3d', 'tr'), type: 'rss', weight: 0.85 },
+  { id: 'gn-imo', name: 'IMO ve AB düzenlemeleri', kind: 'regulation', scope: 'global', lang: 'en', url: gn('(IMO OR MEPC OR "EU ETS" OR FuelEU) shipping regulation when:7d', 'en'), type: 'rss', weight: 1.1 },
+  { id: 'gn-security', name: 'Deniz güvenliği', kind: 'security', scope: 'global', lang: 'en', url: gn('(Red Sea OR Hormuz OR Black Sea OR Bosphorus) shipping (attack OR disruption OR closure OR sanctions) when:2d', 'en'), type: 'rss', weight: 1.1 },
+  { id: 'gn-freight', name: 'Navlun ve kuru yük', kind: 'market', scope: 'global', lang: 'en', url: gn('(Baltic Dry Index OR freight rates OR tanker rates OR container rates) when:3d', 'en'), type: 'rss', weight: 1 },
+  { id: 'mstd-shipping', name: 'Mastodon #shipping', kind: 'social', scope: 'global', lang: 'en', url: 'https://mastodon.social/tags/shipping.rss', type: 'rss', weight: 0.6 },
+  { id: 'mstd-maritime', name: 'Mastodon #maritime', kind: 'social', scope: 'global', lang: 'en', url: 'https://mastodon.social/tags/maritime.rss', type: 'rss', weight: 0.6 },
   {
     id: 'fedreg',
     name: 'Federal Register (ABD Sahil Güvenlik)',
     kind: 'official',
+    scope: 'regional',
     lang: 'en',
     url: 'https://www.federalregister.gov/api/v1/documents.json?per_page=12&order=newest&conditions[agencies][]=coast-guard&fields[]=title&fields[]=abstract&fields[]=html_url&fields[]=publication_date&fields[]=type',
     type: 'federalregister',
