@@ -41,12 +41,17 @@ function buildBundle(locale: Bcp47Locale, source: string): FluentBundle {
   return bundle;
 }
 
-const FLUENT_BUNDLES: Record<Bcp47Locale, FluentBundle> = {
+const FLUENT_BUNDLES: Record<Bcp47Locale, FluentBundle> & Partial<Record<string, FluentBundle>> = {
   'tr-TR': buildBundle('tr-TR', RAW_FTL_BY_LOCALE['tr-TR']),
   'en-US': buildBundle('en-US', RAW_FTL_BY_LOCALE['en-US']),
   'el-GR': buildBundle('el-GR', RAW_FTL_BY_LOCALE['el-GR']),
   'fr-FR': buildBundle('fr-FR', RAW_FTL_BY_LOCALE['fr-FR']),
 };
+
+/** Adds the words of a language fetched after start. */
+export function addFluentLocale(bcp47: string, source: string): void {
+  FLUENT_BUNDLES[bcp47] ??= buildBundle(bcp47 as Bcp47Locale, source);
+}
 
 export function normalizeBcp47Locale(locale: ShortLocale | Bcp47Locale): Bcp47Locale {
   if (locale in FLUENT_BUNDLES) return locale as Bcp47Locale;
@@ -72,8 +77,8 @@ export function formatFluent(
 
   for (const candidate of candidateOrder) {
     const bundle = FLUENT_BUNDLES[candidate];
-    const msg = bundle.getMessage(id);
-    if (msg?.value) {
+    const msg = bundle?.getMessage(id);
+    if (bundle && msg?.value) {
       const errors: Error[] = [];
       return bundle.formatPattern(msg.value, args, errors);
     }

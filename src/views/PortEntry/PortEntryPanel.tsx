@@ -238,6 +238,7 @@ export function PortEntryPanel(props: {
 }) {
   const { imo, defaultUnlocode, locale, onSeaContext } = props;
   const lang: Lang = locale === 'tr' ? 'tr' : 'en';
+  const { uiLocale } = useI18n();
   const c = COPY[lang];
   const [unlocode, setUnlocode] = useState<string>(defaultUnlocode ?? '');
   const [portQuery, setPortQuery] = useState<string>('');
@@ -553,7 +554,7 @@ export function PortEntryPanel(props: {
             <KahinCard
               key={`${data.imo}-${data.port.unlocode}`}
               imo={String(data.imo)}
-              lang={isKahinLang(locale) ? locale : 'en'}
+              lang={isKahinLang(uiLocale) ? uiLocale : 'en'}
               etaUtc={estimate?.eta.etaUtc ?? null}
               waveM={estimate?.arrival.forecast?.waveHeightM ?? null}
             />

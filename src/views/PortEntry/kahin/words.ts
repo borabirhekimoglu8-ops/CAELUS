@@ -3,13 +3,23 @@
  * a number that isn't known is said to be unknown.
  */
 import type { KahinAnswer } from '../../../rattle/kahin';
+import { ar } from './lang/ar';
+import { de } from './lang/de';
 import { el } from './lang/el';
+import { es } from './lang/es';
+import { hr } from './lang/hr';
+import { it } from './lang/it';
+import { nb } from './lang/nb';
+import { pl } from './lang/pl';
+import { ru } from './lang/ru';
+import { uk } from './lang/uk';
+import { zh } from './lang/zh';
 import { en } from './lang/en';
 import { fr } from './lang/fr';
 import { tr } from './lang/tr';
 import type { KahinText } from './text';
 
-export const KAHIN_TEXT = { tr, en, el, fr } satisfies Record<string, KahinText>;
+export const KAHIN_TEXT = { tr, en, el, fr, es, de, it, pl, nb, hr, ru, uk, zh, ar } satisfies Record<string, KahinText>;
 export type Lang = keyof typeof KAHIN_TEXT;
 
 export const isKahinLang = (code: string): code is Lang => Object.hasOwn(KAHIN_TEXT, code);

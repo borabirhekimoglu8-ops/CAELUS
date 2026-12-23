@@ -29,7 +29,7 @@ import type { DaemonHealthContract, ProvenanceEnvelope } from "../../../contract
 import { ROUTE_ALTERNATIVES_COPY } from "../../domain/routing/routeAlternativesCopy";
 import { FUEL_EMISSIONS_COPY } from "../../domain/emissions/fuelEmissionsCopy";
 import { CRISIS_ROOM_COPY } from "../../domain/crisis/crisisRoomCopy";
-import { useI18n, LOCALE_METADATA, SUPPORTED_LOCALES, type CaelusLocale } from "../../i18n";
+import { useI18n, LOCALE_METADATA, ALL_LOCALES, type CaelusLocale, type UiLocale } from "../../i18n";
 import type { TimeZoneMode, UnitSystemPreset } from "../../domain/mobile/mobileBridgeCopy";
 import { useUserRegionalPrefs } from "../../domain/preferences/useUserRegionalPrefs";
 import type { CurrencyCode } from "../../domain/ports/portLocaleUnits";
@@ -338,7 +338,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
   fuelEmissionsOpen = false,
   onOpenFuelEmissions,
 }) => {
-  const { t, tf, locale, setLocale, cycleLocale } = useI18n();
+  const { t, tf, locale, uiLocale, setLocale, cycleLocale } = useI18n();
   const copy = TOPBAR_V6_COPY[locale] ?? TOPBAR_V6_COPY.en;
   const crisisCopy = CRISIS_ROOM_COPY[locale] ?? CRISIS_ROOM_COPY.en;
   const routeAltCopy = ROUTE_ALTERNATIVES_COPY[locale] ?? ROUTE_ALTERNATIVES_COPY.en;
@@ -958,8 +958,8 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
                 data-testid="settings-language-select"
                 aria-label={copy.languageAria}
                 title={copy.languageLabel}
-                value={locale}
-                onChange={(e) => setLocale(e.target.value as CaelusLocale)}
+                value={uiLocale}
+                onChange={(e) => setLocale(e.target.value as UiLocale)}
                 style={{
                   height: "26px",
                   padding: "0 6px",
@@ -970,7 +970,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
                   border: "1px solid var(--caelus-border-strong)",
                 }}
               >
-                {SUPPORTED_LOCALES.map((code) => (
+                {ALL_LOCALES.map((code) => (
                   <option key={code} value={code}>
                     {`${LOCALE_METADATA[code].shortLabel} · ${LOCALE_METADATA[code].nativeLabel}`}
                   </option>
