@@ -2,16 +2,17 @@ name: CAELUS Core answer check
 
 # Asks the live app the questions in scripts/core-eval.mjs and fails when an answer breaks a rule
 # (wrong tool, invented data, a tool call shown to the user, repeated calls, slower than 25 s).
-# Runs every morning and after each deploy to main, so a drop in quality shows up the same day.
-# About 26 questions a run, well inside the Workers AI free daily allowance.
+# Runs every night and after each push to main that changes the Core endpoint or the check itself.
+# A run asks about 26 questions and spends a large share of the Workers AI free daily allowance,
+# which renews at 00:00 UTC and is shared with live users. So the nightly run is late in that day,
+# and app code the check never calls (src/) does not trigger it.
 on:
   schedule:
-    - cron: '0 5 * * *' # 08:00 Türkiye
+    - cron: '0 23 * * *' # 02:00 Türkiye, one hour before the allowance renews
   push:
     branches: [main]
     paths:
       - 'functions/api/v1/core/**'
-      - 'src/voice/**'
       - 'scripts/core-eval.mjs'
   workflow_dispatch:
     inputs:

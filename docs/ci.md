@@ -31,8 +31,8 @@ Every branch and pull request must end with **all checks green**. Pre-existing f
 
 ### 2. `CAELUS Core answer check`
 - **File:** `.github/workflows/core-eval.yml`
-- **Triggers:** manual `workflow_dispatch` (with optional `url` input defaulting to `https://app.caelusmaritime.dev`).
-- **What it gates:** runs `node scripts/core-eval.mjs` against the live CAELUS Core endpoint to validate tool-calling quality without burning Workers AI quota on every push.
+- **Triggers:** nightly at 23:00 UTC; `push` to `main` that changes `functions/api/v1/core/**` or `scripts/core-eval.mjs`; manual `workflow_dispatch` (with optional `url` input defaulting to `https://app.caelusmaritime.dev`).
+- **What it gates:** runs `node scripts/core-eval.mjs` against the live CAELUS Core endpoint to validate tool-calling quality. It shares the Workers AI free daily allowance with live users.
 - **Expected duration:** **~2–5 min**.
 
 ### 3. `Workers Builds: caelus` (Cloudflare Git Integration)
