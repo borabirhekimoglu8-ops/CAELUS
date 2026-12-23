@@ -140,6 +140,36 @@ describe('the conversation', () => {
     expect(spoken).toHaveLength(before);
   });
 
+  it('starts on the next tap when the browser, like an iPhone, drops words said outside one', async () => {
+    const heard: string[] = [];
+    let tapped = false;
+    vi.stubGlobal('SpeechSynthesisUtterance', class { constructor(public text: string) {} });
+    vi.stubGlobal('speechSynthesis', {
+      getVoices: () => [{ name: 'Yelda', lang: 'tr-TR', localService: true }],
+      cancel: () => {},
+      speak: (u: { text: string; onstart: () => void }) => {
+        tapped ||= window.event?.type === 'click' || window.event?.type === 'touchend';
+        if (!tapped) return;
+        heard.push(u.text);
+        u.onstart();
+      },
+    });
+    await card();
+    await screen.findByText('Dinle');
+    await waitFor(() => expect(speech()).toHaveTextContent('Merhaba, ben Kâhin.'));
+    await new Promise((done) => setTimeout(done, 400));
+    expect(heard).toEqual([]);
+    fireEvent.pointerUp(document.body);
+    expect(heard).toEqual([]);
+    fireEvent.touchEnd(document.body);
+    expect(heard).toHaveLength(1);
+    fireEvent.click(screen.getByText('Dinle'));
+    expect(heard).toHaveLength(2);
+    // From here on Kâhin may speak by itself.
+    fireEvent.click(screen.getByText('Bilmiyorum'));
+    await waitFor(() => expect(heard[2]).toContain('Peki ne zaman kapanıyor?'));
+  });
+
   it('does not take an answer that is not a number', async () => {
     await card();
     fireEvent.click(await screen.findByText('Bilmiyorum'));

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { deviceVoice, onTap } from '../../../voice/deviceVoice';
 import { calmMotion } from './KahinSea';
 import { createSeaSound, type SeaSound } from './seaSound';
 
@@ -16,12 +17,8 @@ function useDeviceVoice(locale: string): SpeechSynthesisVoice | null | undefined
       return;
     }
     const pick = (last: boolean) => {
-      const all = speechSynthesis.getVoices();
-      const tag = (v: SpeechSynthesisVoice) => v.lang.replace('_', '-');
-      const score = (v: SpeechSynthesisVoice) => (/premium|enhanced|natural|geliştirilmiş/i.test(v.name) ? 2 : 0) + (tag(v) === locale ? 1 : 0);
-      const own = all.filter((v) => v.localService && tag(v).startsWith(locale.slice(0, 2)));
-      own.sort((a, b) => score(b) - score(a));
-      if (own[0] || all.length > 0 || last) setVoice(own[0] ?? null);
+      const own = deviceVoice(locale);
+      if (own || last || speechSynthesis.getVoices().length > 0) setVoice(own);
     };
     const changed = () => pick(true);
     pick(false);
@@ -42,15 +39,21 @@ function useSeaSound(aloud: boolean): RefObject<SeaSound | null> {
     if (!aloud || typeof AudioContext === 'undefined') return;
     const ctx = new AudioContext();
     sound.current = createSeaSound(ctx, () => void ctx.close());
+    // Without this an iPhone whose ring switch is off plays nothing.
+    const session = (navigator as { audioSession?: { type: string } }).audioSession;
+    if (session) session.type = 'playback';
     const wake = () => {
       if (ctx.state !== 'running') void ctx.resume().catch(() => {});
     };
     const hidden = () => void (document.hidden ? ctx.suspend() : ctx.resume()).catch(() => {});
-    window.addEventListener('pointerdown', wake);
+    // A tap may also be needed again: an iPhone stops the sound for a call or when it is locked.
+    window.addEventListener('touchend', wake);
+    window.addEventListener('click', wake);
     window.addEventListener('keydown', wake);
     document.addEventListener('visibilitychange', hidden);
     return () => {
-      window.removeEventListener('pointerdown', wake);
+      window.removeEventListener('touchend', wake);
+      window.removeEventListener('click', wake);
       window.removeEventListener('keydown', wake);
       document.removeEventListener('visibilitychange', hidden);
       sound.current?.close();
@@ -60,52 +63,70 @@ function useSeaSound(aloud: boolean): RefObject<SeaSound | null> {
   return sound;
 }
 
-/**
- * Says `text` letter by letter, and aloud when `aloud` is on. Returns how many letters are said, the one
- * being said (it moves the sea) and whether the device has a voice for the language (undefined: not known yet).
- */
-export function useSpeech(text: string, locale: string, aloud: boolean): { said: number; letter: RefObject<string | null>; hasVoice: boolean | undefined } {
+export interface Speech {
+  /** How many letters are said. */
+  said: number;
+  /** The letter being said; it moves the sea. */
+  letter: RefObject<string | null>;
+  /** Whether the device has a voice for the language; undefined while that isn't known. */
+  hasVoice: boolean | undefined;
+  /** Says the text again from the start. Called in a tap, it also starts a voice the browser held back. */
+  again: () => void;
+  /** Why the device couldn't speak, in the browser's own word, or null. */
+  problem: string | null;
+}
+
+/** Says `text` letter by letter, and aloud when `aloud` is on. */
+export function useSpeech(text: string, locale: string, aloud: boolean): Speech {
   const voice = useDeviceVoice(locale);
   const sound = useSeaSound(aloud);
   const letter = useRef<string | null>(null);
+  const restart = useRef<() => void>(() => {});
+  const again = useCallback(() => restart.current(), []);
   const [said, setSaid] = useState(0);
+  const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
     if (!text) return;
-    setSaid(calmMotion() ? text.length : 0);
     let at = 0;
     let last = performance.now();
     let pause = 0;
-    const speaker = aloud && voice ? new SpeechSynthesisUtterance(text) : null;
     let speaking = false;
-    let begun = false;
-    let wait: ReturnType<typeof setTimeout> | undefined;
+    let speaker: SpeechSynthesisUtterance | null = null;
+    let timer: ReturnType<typeof setInterval> | undefined;
+
     const speak = () => {
-      if (!speaker || begun) return;
-      speechSynthesis.cancel();
-      speechSynthesis.speak(speaker);
-    };
-    if (speaker && voice) {
-      speaker.voice = voice;
-      speaker.lang = voice.lang;
-      speaker.rate = 0.95;
-      speaker.pitch = 0.8;
-      speaker.onstart = () => {
-        begun = speaking = true;
-        at = 0;
+      if (!aloud || !voice) return;
+      const next = new SpeechSynthesisUtterance(text);
+      speaker = next;
+      next.voice = voice;
+      next.lang = voice.lang;
+      next.rate = 0.95;
+      next.pitch = 0.8;
+      next.onstart = () => {
+        if (speaker !== next) return;
+        speaking = true;
+        heldBack();
+        setProblem(null);
+        begin();
       };
-      speaker.onboundary = (e) => {
-        at = Math.max(at, e.charIndex);
+      next.onboundary = (e) => {
+        if (speaker === next) at = Math.max(at, e.charIndex);
       };
-      speaker.onend = speaker.onerror = () => {
+      next.onend = () => {
+        if (speaker === next) speaking = false;
+      };
+      next.onerror = (e) => {
+        if (speaker !== next) return;
         speaking = false;
+        if (e.error !== 'canceled' && e.error !== 'interrupted') setProblem(e.error);
       };
-      // A short wait, so that Kâhin doesn't start over at each key while a number is typed.
-      wait = setTimeout(speak, 300);
-      // iPhones let a page speak only from a touch the first time.
-      window.addEventListener('pointerup', speak);
-    }
-    const timer = setInterval(() => {
+      // Safari can lose words that follow a needless cancel().
+      if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
+      speechSynthesis.speak(next);
+    };
+
+    const tick = () => {
       const t = performance.now();
       const dt = t - last;
       last = t;
@@ -120,18 +141,39 @@ export function useSpeech(text: string, locale: string, aloud: boolean): { said:
       sound.current?.swell(!done || speaking);
       sound.current?.letter(letter.current?.toLocaleLowerCase('tr') ?? null, speaking);
       if (!calmMotion()) setSaid(Math.floor(at));
-      if (done && !speaking && (begun || !speaker)) clearInterval(timer);
-    }, 40);
+      if (done && !speaking) clearInterval(timer);
+    };
+    const begin = () => {
+      at = pause = 0;
+      last = performance.now();
+      setSaid(calmMotion() ? text.length : 0);
+      clearInterval(timer);
+      timer = setInterval(tick, 40);
+    };
+
+    begin();
+    // A short wait, so that Kâhin doesn't start over at each key while a number is typed. If the browser
+    // holds the voice back until a tap, the next tap starts it.
+    const wait = setTimeout(speak, 300);
+    const heldBack = aloud && voice ? onTap(() => !speaking && speak()) : () => {};
+    restart.current = () => {
+      clearTimeout(wait);
+      heldBack();
+      begin();
+      speak();
+    };
     return () => {
       clearInterval(timer);
       clearTimeout(wait);
-      window.removeEventListener('pointerup', speak);
+      heldBack();
+      restart.current = () => {};
       letter.current = null;
       sound.current?.letter(null, false);
       sound.current?.swell(false);
       if (speaker) speechSynthesis.cancel();
+      speaker = null;
     };
   }, [text, aloud, voice, sound]);
 
-  return { said, letter, hasVoice: voice === undefined ? undefined : voice !== null };
+  return { said, letter, hasVoice: voice === undefined ? undefined : voice !== null, again, problem };
 }

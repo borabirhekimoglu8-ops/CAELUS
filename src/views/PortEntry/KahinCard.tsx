@@ -22,6 +22,8 @@ const COPY = {
     again: 'Baştan sor',
     soundOn: 'Sesini aç',
     soundOff: 'Sesini kapat',
+    listen: 'Dinle',
+    voiceProblem: 'Cihaz konuşma sesini başlatamadı.',
     noVoice: 'Bu cihazda Türkçe konuşma sesi yok, yalnız denizin sesini duyarsınız.',
     keelMark: 'omurga',
     bedMark: 'dip',
@@ -80,6 +82,8 @@ const COPY = {
     again: 'Ask me again',
     soundOn: 'Turn voice on',
     soundOff: 'Turn voice off',
+    listen: 'Listen',
+    voiceProblem: 'The device could not start its voice.',
     noVoice: 'This device has no English voice, so you hear only the sea.',
     keelMark: 'keel',
     bedMark: 'sea bed',
@@ -257,7 +261,7 @@ export function KahinCard(props: { imo: string; lang: Lang; etaUtc: string | nul
         lang
       )
     : '';
-  const { said, letter, hasVoice } = useSpeech(speech, locale, aloud);
+  const { said, letter, hasVoice, again, problem: voiceProblem } = useSpeech(speech, locale, aloud);
   const above = (n: number | null) => (n !== null && n > 0 ? n : null);
   const [draught, depth] = [above(number(form.draft)), above(number(form.depth))];
   const toggleVoice = () => {
@@ -305,9 +309,16 @@ export function KahinCard(props: { imo: string; lang: Lang; etaUtc: string | nul
     <section data-testid="port-entry-kahin" className="kahin" aria-label={c.title}>
       <div className="kahin-head">
         <h4>{c.title}</h4>
-        <button type="button" className="kahin-plain" aria-pressed={aloud} onClick={toggleVoice}>
-          {aloud ? c.soundOff : c.soundOn}
-        </button>
+        <div className="kahin-voice">
+          {aloud && hasVoice && (
+            <button type="button" className="kahin-plain" onClick={again}>
+              {c.listen}
+            </button>
+          )}
+          <button type="button" className="kahin-plain" aria-pressed={aloud} onClick={toggleVoice}>
+            {aloud ? c.soundOff : c.soundOn}
+          </button>
+        </div>
       </div>
       <KahinSea
         state={{ waveM, depthM: depth, draftM: draught, alarm: problem || (answer && anyBroken(answer)) ? 1 : 0 }}
@@ -328,6 +339,7 @@ export function KahinCard(props: { imo: string; lang: Lang; etaUtc: string | nul
           </p>
         )}
         {aloud && hasVoice === false && <p className="kahin-note">{c.noVoice}</p>}
+        {aloud && voiceProblem && <p className="kahin-note">{`${c.voiceProblem} (${voiceProblem})`}</p>}
         {next ? (
           <form className="kahin-ask" onSubmit={tell}>
             <input
