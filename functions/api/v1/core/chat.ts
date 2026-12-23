@@ -27,6 +27,7 @@ import {
   writeToolResultToSeaMemory,
   type MemoryHitSummary,
 } from './_planner';
+import { CORE_LOCALE_ENGLISH_NAME, parseCoreLocale, type CoreLocale } from './_locales';
 
 // ---------------------------------------------------------------------------
 // CAELUS Core chat (`POST /api/v1/core/chat`)
@@ -137,7 +138,7 @@ const MAX_HISTORY_TURNS = 8;
 /** The app gives up after 30 s; past this budget the model must answer with what it already has. */
 const TOOL_TIME_BUDGET_MS = 18_000;
 
-type ChatLocale = 'tr' | 'en' | 'el' | 'fr';
+export type ChatLocale = CoreLocale;
 
 interface HistoryTurn {
   role: 'user' | 'assistant';
@@ -247,9 +248,8 @@ export function extractAiText(raw: unknown): string | null {
   return null;
 }
 
-function parseLanguage(raw: unknown): ChatLocale {
-  const l = String(raw || 'tr').toLowerCase();
-  return l.startsWith('en') ? 'en' : l.startsWith('el') ? 'el' : l.startsWith('fr') ? 'fr' : 'tr';
+export function parseLanguage(raw: unknown): ChatLocale {
+  return parseCoreLocale(raw);
 }
 
 export function parseHistory(raw: unknown): HistoryTurn[] {
@@ -264,7 +264,7 @@ export function parseHistory(raw: unknown): HistoryTurn[] {
 }
 
 function systemPrompt(language: ChatLocale, contextSummary: string, today: string): string {
-  const langName = language === 'en' ? 'English' : language === 'el' ? 'Greek' : language === 'fr' ? 'French' : 'Turkish';
+  const langName = CORE_LOCALE_ENGLISH_NAME[language];
   return [
     `You are CAELUS Core, the operations desk of the CAELUS maritime app. Today is ${today}. Answer in ${langName}.`,
     'Use the tools for any fact about a specific port, ship, weather, agent, regulation, certificate or corridor. Call find_port first when the user names a port, then use its UN/LOCODE.',
@@ -292,17 +292,37 @@ const FLEET_NOTICE: Record<FleetIssue, Record<ChatLocale, string>> = {
     en: 'Sign in to CAELUS to list your fleet. Once you are signed in I can show the ships your company has entered.',
     el: 'Συνδεθείτε (sign in) στο CAELUS για να δείτε τον στόλο σας. Μετά μπορώ να δείξω τα πλοία της εταιρείας σας.',
     fr: 'Connectez-vous (sign in) à CAELUS pour voir votre flotte. Ensuite je peux afficher les navires de votre société.',
+    es: 'Inicia sesión en CAELUS para ver tu flota. Una vez conectado podré mostrar los buques registrados por tu empresa.',
+    de: 'Melden Sie sich bei CAELUS an, um Ihre Flotte anzuzeigen. Nach der Anmeldung zeige ich die eingetragenen Schiffe Ihres Unternehmens.',
+    it: 'Accedi a CAELUS per visualizzare la tua flotta. Dopo l’accesso potrò mostrare le navi registrate dalla tua società.',
+    pl: 'Zaloguj się do CAELUS, aby wyświetlić swoją flotę. Po zalogowaniu pokażę statki zarejestrowane przez Twoją firmę.',
+    nb: 'Logg inn i CAELUS for å se flåten din. Når du er logget inn kan jeg vise skipene selskapet ditt har registrert.',
+    hr: 'Prijavite se u CAELUS kako biste vidjeli svoju flotu. Nakon prijave mogu prikazati brodove vaše tvrtke.',
+    ru: 'Войдите в CAELUS, чтобы увидеть свой флот. После входа я смогу показать суда, добавленные вашей компанией.',
+    uk: 'Увійдіть у CAELUS, щоб переглянути свій флот. Після входу я зможу показати судна вашої компанії.',
+    zh: '请先登录 CAELUS 以查看您的船队。登录后即可显示您公司登记的船舶。',
+    ar: 'سجّل الدخول إلى CAELUS لعرض أسطولك. بعد تسجيل الدخول يمكنني عرض السفن المسجّلة لدى شركتك.',
   },
   NO_COMPANY: {
     tr: "Hesabın henüz CAELUS'ta bir şirkete bağlı değil, bu yüzden listelenecek filo yok. Bir şirket oluşturduğunda ya da bir şirkete katıldığında gemilerini gösterebilirim.",
     en: 'Your account is not part of a company in CAELUS yet, so there is no fleet to list. Create or join a company and I can show its ships.',
     el: 'Ο λογαριασμός σας δεν ανήκει ακόμη σε εταιρεία (company) στο CAELUS, οπότε δεν υπάρχει στόλος.',
     fr: "Votre compte n'appartient encore à aucune société dans CAELUS, il n'y a donc pas de flotte à afficher.",
+    es: 'Tu cuenta aún no pertenece a ninguna empresa en CAELUS, así que no hay flota que mostrar. Crea o únete a una empresa y podré mostrar sus buques.',
+    de: 'Ihr Konto gehört in CAELUS noch zu keinem Unternehmen, daher gibt es keine Flotte anzuzeigen. Erstellen Sie ein Unternehmen oder treten Sie einem bei.',
+    it: 'Il tuo account non è ancora collegato a una società in CAELUS, quindi non c’è alcuna flotta da mostrare. Crea o unisciti a una società.',
+    pl: 'Twoje konto nie należy jeszcze do żadnej firmy w CAELUS, więc nie ma floty do wyświetlenia. Utwórz firmę lub dołącz do istniejącej.',
+    nb: 'Kontoen din tilhører ennå ikke et selskap i CAELUS, så det finnes ingen flåte å vise. Opprett eller bli med i et selskap.',
+    hr: 'Vaš račun još nije povezan s tvrtkom u sustavu CAELUS pa nema flote za prikaz. Stvorite tvrtku ili joj se pridružite.',
+    ru: 'Ваша учётная запись ещё не привязана к компании в CAELUS, поэтому списка флота нет. Создайте компанию или присоединитесь к ней.',
+    uk: 'Ваш обліковий запис ще не пов’язаний із компанією в CAELUS, тому флоту для показу немає. Створіть компанію або приєднайтеся до неї.',
+    zh: '您的账号尚未关联 CAELUS 中的任何公司，因此暂无船队可列示。创建或加入公司后即可查看其船舶。',
+    ar: 'حسابك غير مرتبط بشركة في CAELUS بعد، لذا لا يوجد أسطول لعرضه. أنشئ شركة أو انضم إلى شركة لعرض سفنها.',
   },
 };
 const FLEET_NOTICE_SEEN: Record<FleetIssue, RegExp> = {
-  NOT_SIGNED_IN: /giriş|oturum|sign|connect|σύνδεσ/i,
-  NO_COMPANY: /şirket|company|société|εταιρ/i,
+  NOT_SIGNED_IN: /giriş|oturum|sign|connect|σύνδεσ|inicia\s+sesi[oó]n|anmeld|acced|zaloguj|logg\s+inn|prijav|войд|увійд|登录|تسجيل\s+الدخول/i,
+  NO_COMPANY: /şirket|company|société|εταιρ|empresa|unternehmen|società|firm[ay]|selskap|tvrtk|компан|公司|شركة/i,
 };
 
 /** Adds the fleet notice when the model's answer does not already say why no fleet was listed. */
@@ -313,7 +333,24 @@ export function withFleetNotice(answer: string | null, issue: FleetIssue | null,
   return answer ? `${answer}\n\n${notice}` : notice;
 }
 
-const PORT_CODE_QUESTION = /\bkod|\bcode|locode|κωδικ/i;
+const PORT_CODE_QUESTION = /\bkod|\bcode|locode|κωδικ|c[óo]digo|codice|kode|код|代码|رمز/i;
+
+const UNLOCODE_LABEL: Record<ChatLocale, string> = {
+  tr: 'UN/LOCODE kodu',
+  en: 'UN/LOCODE',
+  el: 'Κωδικός UN/LOCODE',
+  fr: 'Code UN/LOCODE',
+  es: 'Código UN/LOCODE',
+  de: 'UN/LOCODE-Code',
+  it: 'Codice UN/LOCODE',
+  pl: 'Kod UN/LOCODE',
+  nb: 'UN/LOCODE-kode',
+  hr: 'UN/LOCODE oznaka',
+  ru: 'Код UN/LOCODE',
+  uk: 'Код UN/LOCODE',
+  zh: 'UN/LOCODE 代码',
+  ar: 'رمز UN/LOCODE',
+};
 
 interface FoundPort {
   unlocode: string;
@@ -339,7 +376,7 @@ export function withPortCode(answer: string | null, query: string, searched: str
   const wanted = searched.map(fold).filter(Boolean);
   const best = ports.find((p) => wanted.includes(fold(p.name))) ?? ports.find((p) => wanted.some((w) => fold(p.name).startsWith(w))) ?? ports[0];
   if (!best?.unlocode) return answer;
-  const label = language === 'tr' ? 'UN/LOCODE kodu' : language === 'el' ? 'Κωδικός UN/LOCODE' : language === 'fr' ? 'Code UN/LOCODE' : 'UN/LOCODE';
+  const label = UNLOCODE_LABEL[language];
   return `${answer}\n\n${label}: ${best.unlocode} (${best.name}, ${best.country})`;
 }
 
@@ -363,12 +400,32 @@ export function formatAgentsAnswer(data: { port?: { name?: unknown } | null; tot
     en: `Ship agents and maritime service firms found in open registries for ${portName} (${unlocode}) (${agents.length}/${total}):`,
     el: `Ναυτικοί πράκτορες και εταιρείες ναυτιλιακών υπηρεσιών σε ανοικτά μητρώα για ${portName} (${unlocode}) (${agents.length}/${total}):`,
     fr: `Agents maritimes et sociétés de services trouvés dans les registres ouverts pour ${portName} (${unlocode}) (${agents.length}/${total}) :`,
+    es: `Consignatarios y empresas de servicios marítimos encontrados en registros abiertos para ${portName} (${unlocode}) (${agents.length}/${total}):`,
+    de: `Schiffsagenten und maritime Dienstleister in offenen Registern für ${portName} (${unlocode}) (${agents.length}/${total}):`,
+    it: `Agenti marittimi e società di servizi trovati nei registri aperti per ${portName} (${unlocode}) (${agents.length}/${total}):`,
+    pl: `Agenci morscy i firmy usług morskich w otwartych rejestrach dla ${portName} (${unlocode}) (${agents.length}/${total}):`,
+    nb: `Skipsagenter og maritime tjenesteleverandører funnet i åpne registre for ${portName} (${unlocode}) (${agents.length}/${total}):`,
+    hr: `Pomorski agenti i tvrtke za pomorske usluge u otvorenim registrima za ${portName} (${unlocode}) (${agents.length}/${total}):`,
+    ru: `Судовые агенты и компании морских услуг в открытых реестрах для ${portName} (${unlocode}) (${agents.length}/${total}):`,
+    uk: `Суднові агенти та компанії морських послуг у відкритих реєстрах для ${portName} (${unlocode}) (${agents.length}/${total}):`,
+    zh: `在公开名录中找到的 ${portName}（${unlocode}）船务代理与海事服务公司（${agents.length}/${total}）：`,
+    ar: `الوكلاء الملاحيون وشركات الخدمات البحرية الموجودة في السجلات المفتوحة لميناء ${portName} (${unlocode}) (${agents.length}/${total}):`,
   };
   const foot: Record<ChatLocale, string> = {
     tr: 'Kaynak: açık kayıtlar (OpenStreetMap, GLEIF). Liste bu kayıtlarla sınırlı; kayıtlarda olmayan acenteler eksik olabilir.',
     en: 'Source: open registries (OpenStreetMap, GLEIF). The list is limited to those records; agents missing from them are not shown.',
     el: 'Πηγή: ανοικτά μητρώα (OpenStreetMap, GLEIF). Η λίστα περιορίζεται σε αυτές τις εγγραφές.',
     fr: 'Source : registres ouverts (OpenStreetMap, GLEIF). La liste se limite à ces enregistrements.',
+    es: 'Fuente: registros abiertos (OpenStreetMap, GLEIF). La lista se limita a estos registros; los agentes ausentes no aparecen.',
+    de: 'Quelle: offene Register (OpenStreetMap, GLEIF). Die Liste beschränkt sich auf diese Einträge; nicht gelistete Agenten fehlen möglicherweise.',
+    it: 'Fonte: registri aperti (OpenStreetMap, GLEIF). L’elenco è limitato a questi dati; gli agenti non presenti non compaiono.',
+    pl: 'Źródło: otwarte rejestry (OpenStreetMap, GLEIF). Lista obejmuje wyłącznie te wpisy; brakujący agenci nie są widoczni.',
+    nb: 'Kilde: åpne registre (OpenStreetMap, GLEIF). Listen er begrenset til disse oppføringene; agenter som mangler der vises ikke.',
+    hr: 'Izvor: otvoreni registri (OpenStreetMap, GLEIF). Popis je ograničen na te zapise; agenti izvan njih nisu prikazani.',
+    ru: 'Источник: открытые реестры (OpenStreetMap, GLEIF). Список ограничен этими записями; отсутствующие в них агенты не показаны.',
+    uk: 'Джерело: відкриті реєстри (OpenStreetMap, GLEIF). Перелік обмежений цими записами; відсутні в них агенти не показані.',
+    zh: '来源：公开名录（OpenStreetMap、GLEIF）。列表仅限这些记录，未收录的代理未显示。',
+    ar: 'المصدر: السجلات المفتوحة (OpenStreetMap وGLEIF). تقتصر القائمة على هذه السجلات وقد تغيب عنها الوكالات غير المدرجة.',
   };
   const lines = agents.map((a) => {
     const extra = [a.address, a.phone, a.website]
@@ -384,6 +441,16 @@ const IMO_REQUEST: Record<ChatLocale, string> = {
   en: "For the full list for your ship, what is its IMO number (7 digits)? With it I can work out which documents are required for its flag, type and tonnage.",
   el: 'Για πλήρη λίστα για το πλοίο σας, ποιος είναι ο αριθμός IMO (7 ψηφία); Έτσι μπορώ να δείξω τα έγγραφα που απαιτούνται για τη σημαία, τον τύπο και τη χωρητικότητά του.',
   fr: "Pour la liste complète de votre navire, quel est son numéro IMO (7 chiffres) ? Je pourrai alors indiquer les documents requis selon son pavillon, son type et son tonnage.",
+  es: 'Para la lista completa de tu buque, ¿cuál es su número IMO (7 dígitos)? Con él puedo determinar qué documentos exige su bandera, tipo y arqueo.',
+  de: 'Für die vollständige Liste Ihres Schiffs: Wie lautet die 7-stellige IMO-Nummer? Damit kann ich nach Flagge, Typ und Tonnage die Pflichtdokumente ermitteln.',
+  it: 'Per l’elenco completo della tua nave, qual è il numero IMO (7 cifre)? Così posso determinare i documenti obbligatori per bandiera, tipo e stazza.',
+  pl: 'Aby podać pełną listę dla Twojego statku, podaj jego 7-cyfrowy numer IMO. Na tej podstawie ustalę dokumenty wymagane dla jego bandery, typu i tonażu.',
+  nb: 'For fullstendig liste for skipet ditt, hva er IMO-nummeret (7 sifre)? Da kan jeg finne hvilke dokumenter som kreves for flagg, type og tonnasje.',
+  hr: 'Za potpuni popis za vaš brod, koji je njegov 7-znamenkasti IMO broj? Na temelju njega mogu odrediti obvezne dokumente prema zastavi, vrsti i tonaži.',
+  ru: 'Для полного списка по вашему судну укажите его 7-значный номер IMO. По нему я определю обязательные документы с учётом флага, типа и тоннажа.',
+  uk: 'Для повного переліку щодо вашого судна вкажіть його 7-значний номер IMO. За ним я визначу обов’язкові документи відповідно до прапора, типу та тоннажу.',
+  zh: '如需针对您船舶的完整单证清单，请提供 7 位 IMO 编号，我将根据船旗、船型和总吨逐项列出要求。',
+  ar: 'للحصول على القائمة الكاملة لسفينتك، ما هو رقم IMO الخاص بها (7 أرقام)؟ به يمكنني تحديد المستندات الإلزامية وفق العلم والنوع والحمولة.',
 };
 
 /**
@@ -409,6 +476,16 @@ const UNKNOWN_ANSWER: Record<ChatLocale, string> = {
   en: 'I have no verified data for this. Give me the ship IMO, the port name or its UN/LOCODE and I can check the sources.',
   el: 'Δεν έχω επαληθευμένα δεδομένα για αυτό. Δώστε IMO πλοίου, όνομα λιμένα ή UN/LOCODE.',
   fr: 'Je n’ai pas de données vérifiées pour cela. Donnez le numéro IMO, le nom du port ou son UN/LOCODE.',
+  es: 'No tengo datos verificados para esto. Indica el número IMO del buque, el nombre del puerto o su UN/LOCODE para consultar las fuentes.',
+  de: 'Hierzu liegen mir keine geprüften Daten vor. Nennen Sie die IMO-Nummer des Schiffs, den Hafennamen oder den UN/LOCODE, dann prüfe ich die Quellen.',
+  it: 'Non ho dati verificati su questo. Indica il numero IMO della nave, il nome del porto o il suo UN/LOCODE per controllare le fonti.',
+  pl: 'Nie mam zweryfikowanych danych w tej sprawie. Podaj numer IMO statku, nazwę portu lub jego UN/LOCODE, a sprawdzę źródła.',
+  nb: 'Jeg har ingen verifiserte data for dette. Oppgi skipets IMO-nummer, havnenavnet eller UN/LOCODE, så kan jeg sjekke kildene.',
+  hr: 'Nemam provjerene podatke za ovo. Navedite IMO broj broda, naziv luke ili njezin UN/LOCODE pa ću provjeriti izvore.',
+  ru: 'У меня нет проверенных данных по этому вопросу. Укажите номер IMO судна, название порта или код UN/LOCODE, и я проверю источники.',
+  uk: 'У мене немає перевірених даних щодо цього. Вкажіть номер IMO судна, назву порту або код UN/LOCODE, і я перевірю джерела.',
+  zh: '我没有此问题的核实数据。请提供船舶 IMO 编号、港口名称或 UN/LOCODE 代码，我可为您查询来源。',
+  ar: 'ليس لدي بيانات موثّقة لهذا السؤال. زوّدني برقم IMO للسفينة أو اسم الميناء أو رمز UN/LOCODE لأتحقق من المصادر.',
 };
 
 /**

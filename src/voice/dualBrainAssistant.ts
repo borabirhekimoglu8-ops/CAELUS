@@ -34,7 +34,14 @@ import type { KnowledgeSourceDocument } from '../notebook/knowledgeNotebook';
 import type { HomeHubTab, PassageDrawerId, SceneViewMode } from '../theme/caelusPalette';
 import type { AssistantLocale } from './whisperOfflineAssistant';
 import { summarizeRoute } from '../components/route/routeSummary';
-import { getActiveIntlLocale, getActiveLocale, pickLocaleText } from '../i18n/activeLocale';
+import {
+  getActiveIntlLocale,
+  getActiveLocale,
+  pickLocaleText,
+  resolveCoreReplyLocale,
+  type ActiveUiLocaleCode,
+} from '../i18n/activeLocale';
+import { isExtraLocale, type ExtraLocale } from '../i18n/extraLocales';
 import { readCoreChatReply, type CoreChatStreamHandlers } from './coreChatStream';
 import { emitCoreFaceEvent, getCoreFaceState } from '../domain/oceanIntro/coreFaceEvents';
 import { isTauriRuntime } from '../platform/dataAccess';
@@ -185,9 +192,73 @@ function noAnswer(text: string, language: AssistantLocale, toolCall: DualBrainTo
   return result;
 }
 
+const AI_DOWN_EXTRA: Record<ExtraLocale, { down: string; quota: (at: string) => string; dailyBudget: string; rateLimit: string }> = {
+  es: {
+    down: 'La IA no puede responder ahora mismo y ninguna regla responde a esta pregunta. Inténtalo de nuevo en breve.',
+    quota: (at) => `Se agotó el cupo gratuito diario de la IA; se renueva a las ${at}. Ninguna regla responde a esta pregunta.`,
+    dailyBudget: 'CAELUS Core ha agotado las preguntas de hoy. Puedes volver a preguntar mañana.',
+    rateLimit: 'Demasiadas preguntas en poco tiempo. Puedes volver a preguntar en un minuto.',
+  },
+  de: {
+    down: 'Die KI kann gerade nicht antworten und keine Regel beantwortet diese Frage. Bitte versuchen Sie es gleich erneut.',
+    quota: (at) => `Das kostenlose Tageskontingent der KI ist aufgebraucht; es erneuert sich um ${at}. Keine Regel beantwortet diese Frage.`,
+    dailyBudget: 'CAELUS Core hat die heutigen Fragen aufgebraucht. Sie können morgen wieder fragen.',
+    rateLimit: 'Zu viele Fragen in kurzer Zeit. Sie können in einer Minute erneut fragen.',
+  },
+  it: {
+    down: 'L’IA non può rispondere in questo momento e nessuna regola risponde a questa domanda. Riprova tra poco.',
+    quota: (at) => `La quota gratuita giornaliera dell’IA è esaurita; si rinnova alle ${at}. Nessuna regola risponde a questa domanda.`,
+    dailyBudget: 'CAELUS Core ha esaurito le domande di oggi. Potrai chiedere di nuovo domani.',
+    rateLimit: 'Troppe domande in poco tempo. Potrai chiedere di nuovo tra un minuto.',
+  },
+  pl: {
+    down: 'SI nie może teraz odpowiedzieć i żadna reguła nie odpowiada na to pytanie. Spróbuj ponownie za chwilę.',
+    quota: (at) => `Dzienny bezpłatny limit SI został wyczerpany; odnowi się o ${at}. Żadna reguła nie odpowiada na to pytanie.`,
+    dailyBudget: 'CAELUS Core wyczerpał dzisiejszą pulę pytań. Możesz zapytać ponownie jutro.',
+    rateLimit: 'Zbyt wiele pytań w krótkim czasie. Możesz zapytać ponownie za minutę.',
+  },
+  nb: {
+    down: 'KI kan ikke svare akkurat nå, og ingen regel besvarer dette spørsmålet. Prøv igjen om litt.',
+    quota: (at) => `Dagens gratis KI-kvote er brukt opp; den fornyes kl. ${at}. Ingen regel besvarer dette spørsmålet.`,
+    dailyBudget: 'CAELUS Core har brukt opp dagens spørsmål. Du kan spørre igjen i morgen.',
+    rateLimit: 'For mange spørsmål på kort tid. Du kan spørre igjen om ett minutt.',
+  },
+  hr: {
+    down: 'AI trenutno ne može odgovoriti i nijedno pravilo ne odgovara na ovo pitanje. Pokušajte ponovno uskoro.',
+    quota: (at) => `Današnja besplatna kvota za AI je iscrpljena; obnavlja se u ${at}. Nijedno pravilo ne odgovara na ovo pitanje.`,
+    dailyBudget: 'CAELUS Core je iscrpio današnja pitanja. Možete ponovno pitati sutra.',
+    rateLimit: 'Previše pitanja u kratkom vremenu. Možete ponovno pitati za jednu minutu.',
+  },
+  ru: {
+    down: 'ИИ сейчас не может ответить, и ни одно правило не отвечает на этот вопрос. Попробуйте ещё раз чуть позже.',
+    quota: (at) => `Бесплатный дневной лимит ИИ исчерпан; он обновится в ${at}. Ни одно правило не отвечает на этот вопрос.`,
+    dailyBudget: 'CAELUS Core исчерпал лимит вопросов на сегодня. Попробуйте снова завтра.',
+    rateLimit: 'Слишком много вопросов за короткое время. Попробуйте снова через минуту.',
+  },
+  uk: {
+    down: 'ШІ зараз не може відповісти, і жодне правило не відповідає на це запитання. Спробуйте ще раз трохи згодом.',
+    quota: (at) => `Безкоштовний денний ліміт ШІ вичерпано; він оновиться о ${at}. Жодне правило не відповідає на це запитання.`,
+    dailyBudget: 'CAELUS Core вичерпав ліміт запитань на сьогодні. Спробуйте знову завтра.',
+    rateLimit: 'Забагато запитань за короткий час. Спробуйте знову за хвилину.',
+  },
+  zh: {
+    down: 'AI 暂时无法回答，且没有规则可回答此问题。请稍后再试。',
+    quota: (at) => `今日免费 AI 额度已用完，将于 ${at} 重置。没有规则可回答此问题。`,
+    dailyBudget: 'CAELUS Core 今日提问额度已用完，明天可再次提问。',
+    rateLimit: '短时间内提问过多，请一分钟后再试。',
+  },
+  ar: {
+    down: 'لا يستطيع الذكاء الاصطناعي الإجابة الآن ولا توجد قاعدة تجيب عن هذا السؤال. يمكنك المحاولة مجدداً بعد قليل.',
+    quota: (at) => `نفدت الحصة المجانية اليومية للذكاء الاصطناعي؛ وتتجدد الساعة ${at}. لا توجد قاعدة تجيب عن هذا السؤال.`,
+    dailyBudget: 'استنفد CAELUS Core أسئلة اليوم. يمكنك السؤال مجدداً غداً.',
+    rateLimit: 'أسئلة كثيرة جداً في وقت قصير. يمكنك المحاولة مجدداً بعد دقيقة.',
+  },
+};
+
 /** Why the model is silent. The free daily allowance renews at 00:00 UTC, shown in the device's own time. */
-function aiDownText(quota: boolean, language: AssistantLocale): string {
+function aiDownText(quota: boolean, language: ActiveUiLocaleCode): string {
   if (!quota) {
+    if (isExtraLocale(language)) return AI_DOWN_EXTRA[language].down;
     return pickLocaleText(
       {
         tr: 'Yapay zekâ şu an cevap veremiyor ve bu soruyu yanıtlayan bir kural yok. Biraz sonra yeniden sorabilirsin.',
@@ -203,6 +274,7 @@ function aiDownText(quota: boolean, language: AssistantLocale): string {
     getActiveIntlLocale(language),
     { hour: '2-digit', minute: '2-digit' }
   );
+  if (isExtraLocale(language)) return AI_DOWN_EXTRA[language].quota(at);
   return pickLocaleText(
     {
       tr: `Yapay zekânın bugünkü ücretsiz hakkı doldu; saat ${at}’da yenilenir. Bu soruyu yanıtlayan bir kural yok.`,
@@ -221,13 +293,14 @@ function aiDownText(quota: boolean, language: AssistantLocale): string {
 async function offlineFallback(
   query: string,
   language: AssistantLocale,
+  coreLanguage: ActiveUiLocaleCode,
   toolCall: DualBrainToolCall,
   contextSnapshotTr: string
 ): Promise<DualBrainExecutionResult | null> {
   const ruleAnswer = await offlinePortEntryResult(query, language, toolCall, contextSnapshotTr);
   if (ruleAnswer || !isTauriRuntime()) return ruleAnswer;
   try {
-    const local = await answerWithLocalModel(query, language, contextSnapshotTr);
+    const local = await answerWithLocalModel(query, coreLanguage, contextSnapshotTr);
     if (!local) return null;
     return {
       language,
@@ -258,7 +331,7 @@ export interface DualBrainHistoryTurn {
  * CAELUS Core's live tools rather than by the local scenario resolver.
  */
 export function needsLiveCoreTools(query: string): boolean {
-  return /(\b\d{7}\b|\bimo\b|filo|gemilerim|my ships|fleet|eta\b|varış|nerede|where is|brifing|briefing|(?:^|\s)aç(?:\s|$)|göster|open|show|liman|port\b|harbou?r|belge|evrak|sertifika|certificat|document|izin|permit|acente|agent|hava durumu|hava nas|weather|mevzuat|regulation|kural|psc|giriş|entry|bayrak|flag|gros ton|gross ton|unlocode)/i.test(
+  return /(\b\d{7}\b|\bimo\b|filo|gemilerim|my ships|fleet|eta\b|varış|nerede|where is|brifing|briefing|(?:^|\s)aç(?:\s|$)|göster|open|show|liman|port\b|harbou?r|belge|evrak|sertifika|certificat|document|izin|permit|acente|agent|hava durumu|hava nas|weather|mevzuat|regulation|kural|psc|giriş|entry|bayrak|flag|gros ton|gross ton|unlocode|puerto|buque|flota|consignatario|oleaje|tiempo|hafen|schiff|flotte|dokument|zertifikat|wetter|seegang|porto|nave|flotta|meteo|statek|pogoda|havn|skip|flåte|vær|luka|brod|vrijeme|порт|судно|флот|документ|сертификат|агент|погод|волн|хвил|港口|船舶|船队|单证|证书|代理|海况|天气|ميناء|سفينة|أسطول|مستند|شهاد|وكلاء|الطقس|البحر)/i.test(
     query
   );
 }
@@ -984,6 +1057,8 @@ export async function runCoreUiActions(
 export async function executeDualBrainCommand(params: {
   query: string;
   language: AssistantLocale;
+  /** Optional 14-locale reply override (defaults to active UI locale when `language === 'en'`). */
+  replyLanguage?: ActiveUiLocaleCode;
   context: AssistantScreenContext;
   dispatchers?: AssistantActionDispatchers;
   history?: DualBrainHistoryTurn[];
@@ -1019,6 +1094,7 @@ export async function executeDualBrainCommand(params: {
 async function executeDualBrainCommandInner(params: {
   query: string;
   language: AssistantLocale;
+  replyLanguage?: ActiveUiLocaleCode;
   context: AssistantScreenContext;
   dispatchers?: AssistantActionDispatchers;
   history?: DualBrainHistoryTurn[];
@@ -1026,6 +1102,7 @@ async function executeDualBrainCommandInner(params: {
   stream?: CoreChatStreamHandlers;
 }): Promise<DualBrainExecutionResult> {
   const { query, language, context, dispatchers, history } = params;
+  const coreLanguage: ActiveUiLocaleCode = params.replyLanguage ?? resolveCoreReplyLocale(language);
   const streamHandlers: CoreChatStreamHandlers = {
     onStatus: params.stream?.onStatus,
     onText: (textSoFar) => {
@@ -1537,12 +1614,12 @@ async function executeDualBrainCommandInner(params: {
         (toolCall.toolName === 'query_safety_ukc' && !context.evalBundle) ||
         (toolCall.toolName === 'query_speed_schedule' && !context.evalBundle) ||
         (toolCall.toolName.startsWith('query_') && needsLiveCoreTools(query)) ||
-        /(olmayan|dışında|hariç|en karl|en kârl|most profitable|outside|except)/i.test(query));
+        /(olmayan|dışında|hariç|en karl|en kârl|most profitable|outside|except|m[áa]s rentable|rentabelste|pi[ùu] redditizia|opłacalna|lønnsomme|najisplativija|самый прибыльный|найприбутковіший|最赚钱|最盈利|الأكثر ربحية)/i.test(query));
 
     // No network: port-entry questions are answered from this device's last data with local Z3, and
     // other questions by the optional on-device model when it is installed (desktop app only).
     if (shouldQueryLiveEdgeChat && typeof navigator !== 'undefined' && navigator.onLine === false) {
-      const offline = await offlineFallback(query, language, toolCall, contextSnapshotTr);
+      const offline = await offlineFallback(query, language, coreLanguage, toolCall, contextSnapshotTr);
       if (offline) return offline;
     }
 
@@ -1557,7 +1634,7 @@ async function executeDualBrainCommandInner(params: {
           body: JSON.stringify(({
             stream: true,
             query,
-            language,
+            language: coreLanguage,
             contextSummary: [contextSnapshotTr, buildRouteFactsLine(context)].filter(Boolean).join(' • '),
             history: (history ?? []).slice(-8).map((h) => ({ role: h.role, text: h.text.slice(0, 800) })),
             clientData: {
@@ -1603,7 +1680,7 @@ async function executeDualBrainCommandInner(params: {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(({
                   query,
-                  language,
+                  language: coreLanguage,
                   contextSummary: [contextSnapshotTr, buildRouteFactsLine(context)].filter(Boolean).join(' • '),
                   history: (history ?? []).slice(-8).map((h) => ({ role: h.role, text: h.text.slice(0, 800) })),
                   clientData: {
@@ -1665,29 +1742,33 @@ async function executeDualBrainCommandInner(params: {
           // (functions/api/_paid_guard.ts): say so plainly instead of a canned answer.
           const refusal = reply.data as { error?: string } | null;
           if (refusal?.error === 'DAILY_BUDGET_REACHED') {
-            const offline = await offlineFallback(query, language, toolCall, contextSnapshotTr);
+            const offline = await offlineFallback(query, language, coreLanguage, toolCall, contextSnapshotTr);
             if (offline) return offline;
           }
           const busyText =
             refusal?.error === 'DAILY_BUDGET_REACHED'
-              ? pickLocaleText(
-                  {
-                    tr: 'CAELUS Core bugünkü soru hakkını doldurdu. Yarın yeniden sorabilirsin.',
-                    en: 'CAELUS Core has used up today’s questions. You can ask again tomorrow.',
-                    el: 'Το CAELUS Core εξάντλησε τις σημερινές ερωτήσεις. Δοκιμάστε ξανά αύριο.',
-                    fr: 'CAELUS Core a épuisé les questions du jour. Vous pourrez redemander demain.',
-                  },
-                  language
-                )
-              : pickLocaleText(
-                  {
-                    tr: 'Kısa sürede çok soru geldi. Bir dakika sonra yeniden sorabilirsin.',
-                    en: 'Too many questions in a short time. You can ask again in a minute.',
-                    el: 'Πάρα πολλές ερωτήσεις σε σύντομο χρόνο. Δοκιμάστε ξανά σε ένα λεπτό.',
-                    fr: 'Trop de questions en peu de temps. Vous pourrez redemander dans une minute.',
-                  },
-                  language
-                );
+              ? isExtraLocale(coreLanguage)
+                ? AI_DOWN_EXTRA[coreLanguage].dailyBudget
+                : pickLocaleText(
+                    {
+                      tr: 'CAELUS Core bugünkü soru hakkını doldurdu. Yarın yeniden sorabilirsin.',
+                      en: 'CAELUS Core has used up today’s questions. You can ask again tomorrow.',
+                      el: 'Το CAELUS Core εξάντλησε τις σημερινές ερωτήσεις. Δοκιμάστε ξανά αύριο.',
+                      fr: 'CAELUS Core a épuisé les questions du jour. Vous pourrez redemander demain.',
+                    },
+                    language
+                  )
+              : isExtraLocale(coreLanguage)
+                ? AI_DOWN_EXTRA[coreLanguage].rateLimit
+                : pickLocaleText(
+                    {
+                      tr: 'Kısa sürede çok soru geldi. Bir dakika sonra yeniden sorabilirsin.',
+                      en: 'Too many questions in a short time. You can ask again in a minute.',
+                      el: 'Πάρα πολλές ερωτήσεις σε σύντομο χρόνο. Δοκιμάστε ξανά σε ένα λεπτό.',
+                      fr: 'Trop de questions en peu de temps. Vous pourrez redemander dans une minute.',
+                    },
+                    language
+                  );
           const busy: DualBrainExecutionResult = {
             language,
             answerText: busyText,
@@ -1707,15 +1788,15 @@ async function executeDualBrainCommandInner(params: {
         // The model could not answer. A rule that answers this very question, or a figure computed
         // from the route on screen, still stands; anything else would be off the subject, so say so.
         if (reply.status === 429 || reply.status >= 500) {
-          const offline = await offlineFallback(query, language, toolCall, contextSnapshotTr);
+          const offline = await offlineFallback(query, language, coreLanguage, toolCall, contextSnapshotTr);
           if (offline) return offline;
           const computed = context.evalBundle && ['query_safety_ukc', 'query_speed_schedule', 'query_breakeven_finance'].includes(toolCall.toolName);
-          if (!computed) return noAnswer(aiDownText(reply.status === 429, language), language, toolCall, contextSnapshotTr);
+          if (!computed) return noAnswer(aiDownText(reply.status === 429, coreLanguage), language, toolCall, contextSnapshotTr);
         }
       } catch {
         clearTimeout(timer);
         // Network failed (airplane mode, no route): try the on-device port-entry answer.
-        const offline = await offlineFallback(query, language, toolCall, contextSnapshotTr);
+        const offline = await offlineFallback(query, language, coreLanguage, toolCall, contextSnapshotTr);
         if (offline) return offline;
       }
     }

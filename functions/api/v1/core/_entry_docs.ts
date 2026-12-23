@@ -9,14 +9,15 @@ import { detectRequestedPredicates, resolveQuerySubjects, type PlannerLocale } f
 
 /** A question about the documents, certificates or clearance a ship needs to enter a port. */
 export const ENTRY_DOCS_QUESTION =
-  /(giriş|girmek|girecek|giriyor|yanaş|enter|entry|arrival|είσοδ|entrée|entrer|escale).*(belge|evrak|sertifika|doküman|izin|document|certificate|paper|clearance|έγγραφ|πιστοποιητ|document|certificat)|(belge|evrak|sertifika|document|certificate|έγγραφ|certificat).*(giriş|girmek|enter|entry|arrival|είσοδ|entrée|entrer)/i;
+  /(giriş|girmek|girecek|giriyor|yanaş|enter|entry|arrival|είσοδ|entrée|entrer|escale|entrar|entrada|escala|einfahrt|einlaufen|anlauf|ingresso|entrare|wejści|wejść|zawinię|innseiling|anløp|innklarer|ulaz|uplov|заход|войти|прибыт|вхід|зайти|прибутт|进港|入港|进入|靠泊|دخول|وصول).*(belge|evrak|sertifika|doküman|izin|document|certificate|paper|clearance|έγγραφ|πιστοποιητ|certificat|documento|certificado|dokument|zeugnis|zertifikat|certificato|dokumenty|certyfikat|dokumenter|sertifikat|svjedodžb|документ|сертификат|свидетельств|свідоцтв|单证|文件|证书|مستند|وثائق|شهاد)|(belge|evrak|sertifika|document|certificate|έγγραφ|certificat|documento|certificado|dokument|zeugnis|zertifikat|certificato|dokumenty|certyfikat|dokumenter|sertifikat|svjedodžb|документ|сертификат|свидетельств|свідоцтв|单证|文件|证书|مستند|وثائق|شهاد).*(giriş|girmek|enter|entry|arrival|είσοδ|entrée|entrer|entrar|entrada|einfahrt|einlaufen|ingresso|entrare|wejści|wejść|innseiling|anløp|ulaz|uplov|заход|войти|вхід|зайти|进港|入港|进入|دخول|وصول)/i;
 export const IMO_NUMBER = /\b\d{7}\b/;
 
 /** Asks for the list itself, not whether one document is needed. */
-const ASKS_FOR_LIST = /(?<!\p{L})(hangi|neler|nelerdir|ne gerek\p{L}*|liste\p{L}*|which|what|list|ποια|τι|quels?|quelles?)(?!\p{L})/iu;
+const ASKS_FOR_LIST =
+  /(?<!\p{L})(hangi|neler|nelerdir|ne gerek\p{L}*|liste\p{L}*|which|what|list|ποια|τι|quels?|quelles?|qué|cuáles|lista|welche\p{L}*|was|liste|quali|cosa|elenco|jakie|co|lista|hvilke|hva|liste|koji|koje|što|popis|какие|что|список|які|що|перелік|ما|أية|قائمة)(?!\p{L})|(?:哪些|什么|清单|列表)/iu;
 /** Asks for something the list does not answer (permission to enter, dates, price, agents, reasons). */
 const ASKS_FOR_MORE =
-  /(?<!\p{L})(girebilir\p{L}*|m[ıiuü]|ne zaman|kaç|neden|niye|nasıl|acente\p{L}*|varır|biti\p{L}*|süre\p{L}*|allowed|can|may|when|why|how|expir\p{L}*|agents?|πότε|γιατί|quand|pourquoi|comment|expir\p{L}*)(?!\p{L})/iu;
+  /(?<!\p{L})(girebilir\p{L}*|m[ıiuü]|ne zaman|kaç|neden|niye|nasıl|acente\p{L}*|varır|biti\p{L}*|süre\p{L}*|allowed|can|may|when|why|how|expir\p{L}*|agents?|πότε|γιατί|quand|pourquoi|comment|cuándo|por qué|cómo|caduc\p{L}*|venc\p{L}*|agentes?|wann|warum|wie|ablauf\p{L}*|agenten?|quando|perché|come|scad\p{L}*|agenti|kiedy|dlaczego|jak|wygas\p{L}*|agenci|når|hvorfor|hvordan|utløp\p{L}*|agenter|kada|zašto|kako|istek\p{L}*|agenti|когда|почему|как|истек\p{L}*|агент\p{L}*|коли|чому|як|закінч\p{L}*|متى|لماذا|كيف|تنتهي|وكلاء)(?!\p{L})|(?:何时|为什么|怎么|过期|代理|允许进入)/iu;
 
 export function isEntryDocsListQuestion(query: string): boolean {
   return ENTRY_DOCS_QUESTION.test(query) && ASKS_FOR_LIST.test(query) && !ASKS_FOR_MORE.test(query) && detectRequestedPredicates(query).length === 0;
@@ -55,11 +56,86 @@ const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 
 /** Names of the ship particulars that leave an item open. */
 const MISSING_LABEL: Record<string, Record<PlannerLocale, string>> = {
-  category: { tr: 'gemi tipi', en: 'ship type', el: 'τύπος πλοίου', fr: 'type de navire' },
-  buildYear: { tr: 'yapım yılı', en: 'build year', el: 'έτος κατασκευής', fr: 'année de construction' },
-  grossTonnage: { tr: 'gros tonaj', en: 'gross tonnage', el: 'ολική χωρητικότητα', fr: 'jauge brute' },
-  lengthMeters: { tr: 'boy', en: 'length', el: 'μήκος', fr: 'longueur' },
-  flagIso2: { tr: 'bayrak', en: 'flag', el: 'σημαία', fr: 'pavillon' },
+  category: {
+    tr: 'gemi tipi',
+    en: 'ship type',
+    el: 'τύπος πλοίου',
+    fr: 'type de navire',
+    es: 'tipo de buque',
+    de: 'Schiffstyp',
+    it: 'tipo di nave',
+    pl: 'typ statku',
+    nb: 'skipstype',
+    hr: 'vrsta broda',
+    ru: 'тип судна',
+    uk: 'тип судна',
+    zh: '船型',
+    ar: 'نوع السفينة',
+  },
+  buildYear: {
+    tr: 'yapım yılı',
+    en: 'build year',
+    el: 'έτος κατασκευής',
+    fr: 'année de construction',
+    es: 'año de construcción',
+    de: 'Baujahr',
+    it: 'anno di costruzione',
+    pl: 'rok budowy',
+    nb: 'byggeår',
+    hr: 'godina gradnje',
+    ru: 'год постройки',
+    uk: 'рік побудови',
+    zh: '建造年份',
+    ar: 'سنة البناء',
+  },
+  grossTonnage: {
+    tr: 'gros tonaj',
+    en: 'gross tonnage',
+    el: 'ολική χωρητικότητα',
+    fr: 'jauge brute',
+    es: 'arqueo bruto',
+    de: 'Bruttoraumzahl',
+    it: 'stazza lorda',
+    pl: 'tonaż brutto',
+    nb: 'bruttotonnasje',
+    hr: 'bruto tonaža',
+    ru: 'валовая вместимость',
+    uk: 'валова місткість',
+    zh: '总吨位',
+    ar: 'الحمولة الإجمالية',
+  },
+  lengthMeters: {
+    tr: 'boy',
+    en: 'length',
+    el: 'μήκος',
+    fr: 'longueur',
+    es: 'eslora',
+    de: 'Länge',
+    it: 'lunghezza',
+    pl: 'długość',
+    nb: 'lengde',
+    hr: 'duljina',
+    ru: 'длина',
+    uk: 'довжина',
+    zh: '船长',
+    ar: 'الطول',
+  },
+  flagIso2: {
+    tr: 'bayrak',
+    en: 'flag',
+    el: 'σημαία',
+    fr: 'pavillon',
+    es: 'bandera',
+    de: 'Flagge',
+    it: 'bandiera',
+    pl: 'bandera',
+    nb: 'flagg',
+    hr: 'zastava',
+    ru: 'флаг',
+    uk: 'прапор',
+    zh: '船旗',
+    ar: 'العلم',
+  },
 };
 
 const ENTRY_COPY: Record<PlannerLocale, { head: (ship: string, port: string, n: number) => string; conditional: string; upcoming: string; unknown: (n: number, missing: string) => string }> = {
@@ -86,6 +162,66 @@ const ENTRY_COPY: Record<PlannerLocale, { head: (ship: string, port: string, n: 
     conditional: 'Requis selon le cas :',
     upcoming: 'Bientôt requis :',
     unknown: (n, missing) => `Pour ${n} autres, on ne sait pas s'ils s'appliquent${missing ? `. Information manquante : ${missing}` : ''}.`,
+  },
+  es: {
+    head: (ship, port, n) => `${n} documentos y notificaciones obligatorios para la entrada de ${ship} en ${port}:`,
+    conditional: 'Requeridos según las circunstancias:',
+    upcoming: 'Obligatorios próximamente:',
+    unknown: (n, missing) => `Para otros ${n} no se sabe si aplican${missing ? `. Falta: ${missing}` : ''}.`,
+  },
+  de: {
+    head: (ship, port, n) => `${n} erforderliche Dokumente und Meldungen für das Einlaufen von ${ship} in ${port}:`,
+    conditional: 'Je nach Umständen erforderlich:',
+    upcoming: 'Demnächst erforderlich:',
+    unknown: (n, missing) => `Für ${n} weitere ist unbekannt, ob sie gelten${missing ? `. Fehlend: ${missing}` : ''}.`,
+  },
+  it: {
+    head: (ship, port, n) => `${n} documenti e notifiche obbligatori per l'ingresso di ${ship} a ${port}:`,
+    conditional: 'Richiesti in base alle circostanze:',
+    upcoming: 'Obbligatori a breve:',
+    unknown: (n, missing) => `Per altri ${n} non è noto se si applichino${missing ? `. Dati mancanti: ${missing}` : ''}.`,
+  },
+  pl: {
+    head: (ship, port, n) => `${n} wymaganych dokumentów i zgłoszeń przy wejściu ${ship} do portu ${port}:`,
+    conditional: 'Wymagane zależnie od okoliczności:',
+    upcoming: 'Wymagane wkrótce:',
+    unknown: (n, missing) => `Dla kolejnych ${n} nie wiadomo, czy mają zastosowanie${missing ? `. Brakujące dane: ${missing}` : ''}.`,
+  },
+  nb: {
+    head: (ship, port, n) => `${n} påkrevde dokumenter og meldinger for at ${ship} kan anløpe ${port}:`,
+    conditional: 'Påkrevd avhengig av forholdene:',
+    upcoming: 'Påkrevd snart:',
+    unknown: (n, missing) => `For ${n} til er det ukjent om de gjelder${missing ? `. Mangler: ${missing}` : ''}.`,
+  },
+  hr: {
+    head: (ship, port, n) => `${n} obveznih dokumenata i prijava za uplovljavanje broda ${ship} u ${port}:`,
+    conditional: 'Potrebno ovisno o okolnostima:',
+    upcoming: 'Uskoro obvezno:',
+    unknown: (n, missing) => `Za još ${n} nije poznato primjenjuju li se${missing ? `. Nedostaje: ${missing}` : ''}.`,
+  },
+  ru: {
+    head: (ship, port, n) => `${n} обязательных документов и уведомлений для захода ${ship} в порт ${port}:`,
+    conditional: 'Требуются в зависимости от обстоятельств:',
+    upcoming: 'Станут обязательными вскоре:',
+    unknown: (n, missing) => `Для ещё ${n} неизвестно, применяются ли они${missing ? `. Не хватает данных: ${missing}` : ''}.`,
+  },
+  uk: {
+    head: (ship, port, n) => `${n} обов'язкових документів та повідомлень для заходу ${ship} у порт ${port}:`,
+    conditional: 'Потрібні залежно від обставин:',
+    upcoming: 'Невдовзі стануть обов\'язковими:',
+    unknown: (n, missing) => `Для ще ${n} невідомо, чи вони застосовуються${missing ? `. Бракує даних: ${missing}` : ''}.`,
+  },
+  zh: {
+    head: (ship, port, n) => `${ship} 进入 ${port} 港所需的 ${n} 项强制单证和申报：`,
+    conditional: '视情况需要：',
+    upcoming: '即将强制要求：',
+    unknown: (n, missing) => `另有 ${n} 项尚不确定是否适用${missing ? `。缺少信息：${missing}` : ''}。`,
+  },
+  ar: {
+    head: (ship, port, n) => `${n} من المستندات والإخطارات الإلزامية لدخول ${ship} إلى ميناء ${port}:`,
+    conditional: 'مطلوبة حسب الظروف:',
+    upcoming: 'ستصبح إلزامية قريباً:',
+    unknown: (n, missing) => `بالنسبة لـ ${n} أخرى غير معروف ما إذا كانت تنطبق${missing ? `. بيانات ناقصة: ${missing}` : ''}.`,
   },
 };
 
@@ -132,6 +268,46 @@ const COUNTRY_COPY: Record<PlannerLocale, { head: (port: string, country: string
   fr: {
     head: (port, country) => `Règles applicables à l'entrée à ${port} et documents demandés (${country}) :`,
     authority: 'Autorité',
+  },
+  es: {
+    head: (port, country) => `Normas aplicables al entrar en ${port} y documentos requeridos (${country}):`,
+    authority: 'Autoridad competente',
+  },
+  de: {
+    head: (port, country) => `Geltende Vorschriften beim Einlaufen in ${port} und verlangte Dokumente (${country}):`,
+    authority: 'Zuständige Behörde',
+  },
+  it: {
+    head: (port, country) => `Norme applicabili all'ingresso a ${port} e documenti richiesti (${country}):`,
+    authority: 'Autorità competente',
+  },
+  pl: {
+    head: (port, country) => `Przepisy obowiązujące przy wejściu do ${port} oraz wymagane dokumenty (${country}):`,
+    authority: 'Właściwy organ',
+  },
+  nb: {
+    head: (port, country) => `Regler som gjelder ved anløp til ${port} og dokumentene som kreves (${country}):`,
+    authority: 'Myndighet',
+  },
+  hr: {
+    head: (port, country) => `Pravila koja vrijede pri uplovljavanju u ${port} i traženi dokumenti (${country}):`,
+    authority: 'Nadležno tijelo',
+  },
+  ru: {
+    head: (port, country) => `Правила захода в ${port} и требуемые документы (${country}):`,
+    authority: 'Компетентный орган',
+  },
+  uk: {
+    head: (port, country) => `Правила заходу в ${port} та необхідні документи (${country}):`,
+    authority: 'Компетентний орган',
+  },
+  zh: {
+    head: (port, country) => `进入 ${port} 港适用的规则及所需单证（${country}）：`,
+    authority: '主管机关',
+  },
+  ar: {
+    head: (port, country) => `القواعد المطبقة عند دخول ${port} والمستندات المطلوبة (${country}):`,
+    authority: 'الجهة المختصة',
   },
 };
 
