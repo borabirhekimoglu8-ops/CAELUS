@@ -1,8 +1,10 @@
 [
 {"id":"21f8703e-25ca-49fd-a010-b4bcc40c96ae","name":"Ship Chandler and Duty Free Shopper","role":"supply","lat":42.1508,"lon":41.6593,"tel":"+995595595107","address":"Block 13, Port Restrict Area / Poti, 52 David Aghmashenebeli Street, ფოთი","country":"GE","seen":"2026-12-07"},
+{"id":"376e2066-9f57-47bc-bbe0-117aa33631e1","name":"Columbia Shipmanagement Georgia","role":"maritime","lat":41.6309,"lon":41.6136,"web":"http://csmge.ge/","tel":"+995422279040","address":"ნიჟარაძის ქუჩა 9, ბათუმი","country":"GE","seen":"2026-12-07"},
 {"id":"41fb5866-7f12-410a-a31d-19100ad6af8e","name":"MSF • Marine Shipping & Forwarding","role":"maritime","lat":42.1477,"lon":41.664,"web":"http://msf.ge/","tel":"+995322200080","address":"66 Vazha-Pshavela Str. , ფოთი","country":"GE","seen":"2026-12-07"},
 {"id":"4a5d0daa-2aaa-41cc-b88a-ee38332de92d","name":"Logos Shipping Ltd","role":"maritime","lat":42.1478,"lon":41.6641,"web":"http://logosshipping.com/","tel":"+995599531796","address":"Agmashenebeli str 24/14, ფოთი","country":"GE","seen":"2026-12-07"},
 {"id":"a880456c-ddb6-45d6-a778-5a338971e541","name":"Global Shipping Georgia","role":"maritime","lat":41.6862,"lon":44.8329,"web":"https://globalshipping.vip/","tel":"+995514004000","address":"50/18 Ketevan Tsamebuli Ave, თბილისი","country":"GE","seen":"2026-12-07"},
 {"id":"baf217da-6dff-48d7-a271-0b0d71c597ec","name":"Park Denizcilik Ve Hopa Liman İşletmeleri A.Ş.","role":"maritime","lat":41.4098,"lon":41.432,"tel":"+904663512259","address":"Hopa Limani Orta Hopa Hopa, Hopa","country":"TR","seen":"2026-12-07"},
+{"id":"da182d7d-b021-4db0-a743-1e3e6b584b25","name":"Mistral Maritime Agency","role":"agent","lat":41.6491,"lon":41.6342,"web":"http://mistralagen.com/","tel":"+995557701092","address":"ტბელ აბუსერისძის ქუჩა 2, ბათუმი","country":"GE","seen":"2026-12-07"},
 {"id":"fa7749b4-52f6-4f04-808e-88ed26b03454","name":"Kartal Shipping Agency","role":"agent","lat":41.0362,"lon":40.5068,"web":"http://Www.kartalship.com/","tel":"+904642236653","address":"KARTAL GEMİ ACENTELİĞİ, YAVUZ 2 APARTMANI NO 166 B ZEMİN KAT, Rize","country":"TR","seen":"2026-12-07"}
 ]

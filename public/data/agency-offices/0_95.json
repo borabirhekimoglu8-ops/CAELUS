@@ -1,0 +1,10 @@
+[
+{"id":"46904f72-8fcb-4128-95fa-91e6c4c89097","name":"Tri Daya L PT Pelayaran","role":"maritime","lat":3.5863,"lon":98.6719,"tel":"+62614517654","address":"Jalan Tumapel 16, Medan","country":"ID","seen":"2026-12-07"},
+{"id":"69018d9e-3d8e-4af6-b0b2-d96049b17380","name":"Maskapai Pelayaran Pulau Laut","role":"maritime","lat":3.5887,"lon":98.6606,"tel":"+62614157088","address":"Jalan Sei Bingei 15, Medan","country":"ID","seen":"2026-12-07"},
+{"id":"7defc52e-218a-4f0d-b00f-57d0e1834496","name":"Pelayaran Meratus PT","role":"maritime","lat":3.6281,"lon":98.6812,"tel":"+62616629386","address":"Jalan Krakatau 85, Medan","country":"ID","seen":"2026-12-07"},
+{"id":"b5836d08-ffa1-4bd6-bcc9-a72238fe0266","name":"Dewi Indah Raya Pelayaran","role":"maritime","lat":3.5978,"lon":98.6888,"tel":"+62614521465","address":"Jalan Prof HM Yamin SH 32, Medan","country":"ID","seen":"2026-12-07"},
+{"id":"c649735a-dfb0-4241-87cb-302eedf8e638","name":"Mediterranean Shipping Company","role":"maritime","lat":3.5839,"lon":98.6746,"web":"https://www.msc.com/en/local-information/asia-pacific/indonesia?utm_source=bingplaces&utm_medium=organic&utm_campaign=local&utm_office=MSC-BELAWAN-INDONESIA#Offices","address":"Mandiri Building, 6th Floor Jl. Imam Bonjol No. 16D, Petisah Tengah, MEDAN","country":"ID","seen":"2025-05-13"},
+{"id":"dcf38d9c-48db-4d60-8175-72285a10610f","name":"Djasa Bahari Shipping","role":"maritime","lat":3.5844,"lon":98.6912,"web":"http://www.djasabahari.com","tel":"+62617351368","address":"Jalan Lampung 9, Medan","country":"ID","seen":"2026-12-07","unsure":true},
+{"id":"e941b7cb-5f42-4e29-a7bd-6fe970eb2850","name":"Brosma Shipping PT","role":"maritime","lat":3.5991,"lon":98.6855,"tel":"+62614524726","address":"Jalan Perintis Kemerdekaan 3, Medan","country":"ID","seen":"2026-12-07"},
+{"id":"ef3cedc9-c030-4cec-934e-660d4f77f1e9","name":"Tanto Intim Line PT Pelayaran Nusantara","role":"maritime","lat":3.7811,"lon":98.6887,"web":"http://www.tantonet.com","tel":"+62616944878","address":"Jalan Raya Pelabuhan Gabion,Belawan II,Medan Belawan, Belawan, Medan","country":"ID","seen":"2026-12-07"}
+]

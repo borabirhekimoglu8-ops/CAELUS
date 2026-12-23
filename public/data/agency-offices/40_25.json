@@ -81,6 +81,7 @@
 {"id":"3ad74203-17b4-42cb-9f8f-5b8bce821d40","name":"Çi&Ta İç Mimari Ve Denizcilik","role":"maritime","lat":40.8733,"lon":29.3316,"address":"Tuzla","country":"TR","seen":"2026-12-07","unsure":true},
 {"id":"4016fa30-3755-4875-8227-8ca763d2f0ba","name":"Neta Denizcilik Gemideis Denizdeis","role":"maritime","lat":40.9879,"lon":28.7889,"web":"http://WWW.GEMIDEIS.COM/","tel":"+905353013535","address":"Gazi Osman Paşa Caddesi 11B, Küçükçekmece","country":"TR","seen":"2026-12-07"},
 {"id":"4058d197-7eb3-439a-a1db-8686d63842f6","name":"Adef Shipping Ltd.","role":"maritime","lat":40.7581,"lon":29.7951,"web":"http://www.adefshipping.com/","tel":"+902625280241","address":"Körfez","country":"TR","seen":"2026-12-07"},
+{"id":"424942ad-855f-4fd9-801a-27ba723e448c","name":"Gelba Denizcilik","role":"maritime","lat":40.4056,"lon":26.6749,"address":"Gelibolu","country":"TR","seen":"2026-12-07"},
 {"id":"429d5bd3-ae35-40ee-b959-d110683adf8e","name":"Speed Ship Agency Co. Ltd.","role":"agent","lat":40.3516,"lon":27.9687,"address":"Dere Mahallesi Ordu Caddesi No: 11/5, Bandirma","country":"TR","seen":"2026-01-07"},
 {"id":"43cc09bb-0ab3-43a8-8598-4bd9702a7c03","name":"İskenderun Denizcilik","role":"maritime","lat":40.9925,"lon":29.1254,"address":"Ataşehir","country":"TR","seen":"2026-12-07","unsure":true},
 {"id":"43d68bc2-848d-4b7a-a4b3-66a32f7bfd2c","name":"Arda Denizcilik","role":"maritime","lat":40.8534,"lon":29.2917,"tel":"+902164937340","address":"Tuzla","country":"TR","seen":"2026-12-07"},

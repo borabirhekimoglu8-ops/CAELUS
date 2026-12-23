@@ -1,4 +1,5 @@
 [
 {"id":"25ff901e-19b9-430c-ba20-9c02802e5d4b","name":"宮川海運(株)","role":"maritime","lat":32.7456,"lon":129.8704,"tel":"+81958265171","address":"17-1 Motofunamachi, 長崎市","country":"JP","seen":"2026-12-07","unsure":true},
+{"id":"4cdf6b9f-141e-4201-9eb6-4d9e7782009c","name":"崎永海運株式会社","role":"maritime","lat":32.7328,"lon":129.8652,"address":"長崎市","country":"JP","seen":"2026-10-12"},
 {"id":"8e874ef1-1a48-4966-8b3e-ba4f5537cc38","name":"崎永海運株式会社","role":"maritime","lat":32.7816,"lon":129.8914,"address":"長崎市","country":"JP","seen":"2026-12-07"}
 ]

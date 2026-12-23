@@ -1,3 +1,5 @@
 [
+{"id":"06e89dce-42ed-4e06-836c-38f8a594e5ba","name":"Jones Stevedoring Co","role":"supply","lat":43.4077,"lon":-124.2215,"web":"http://jonesstevedoring.com","tel":"+15417564113","address":"401 California Ave, North Bend","country":"US","seen":"2026-12-07"},
+{"id":"b60a35d0-7d64-4d59-8f8d-d5fef70ee5d5","name":"Day Ship Supply","role":"supply","lat":43.377,"lon":-124.2177,"web":"http://www.dayshipsupply.com","tel":"+15412673813","address":"602 Hemlock Ave, Coos Bay","country":"US","seen":"2026-12-07"},
 {"id":"e30ede6c-698d-4685-8766-5bf228ab768c","name":"Leadership Management Intl","role":"maritime","lat":42.3158,"lon":-122.8441,"web":"https://lmirv.com","address":"1910 E Barnett Rd, Medford","country":"US","seen":"2026-11-23"}
 ]
