@@ -76,7 +76,7 @@ describe('coastal places', () => {
 });
 
 describe('a facility on the port page', () => {
-  const place = (name: string, kind: 'port' | 'marina' | 'terminal', lat: number, lon: number, nm: number) => ({ name, kind, lat, lon, nm });
+  const place = (name: string, type: 'port' | 'marina' | 'terminal', lat: number, lon: number, nm: number) => ({ name, kind: type, lat, lon, nm });
   it('puts the view on the working waterfront, never between two shores', () => {
     const [a, b, c] = [place('A', 'terminal', 36.79, 34.63, 1), place('B', 'port', 36.8, 34.65, 1), place('C', 'terminal', 36.81, 34.66, 2)];
     expect(waterfront(at, [a, b, c, place('M', 'marina', 36.7, 34.5, 7)])).toEqual({ lat: 36.8, lon: 34.65 });

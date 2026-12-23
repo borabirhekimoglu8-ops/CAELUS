@@ -91,7 +91,7 @@ export function officeRole(listing: Pick<OfficeListing, 'name' | 'kind' | 'count
   if (OTHER.test(name)) return null;
   if (AGENT.test(name)) return 'agent';
   // In North America "marine supply" is a boat shop.
-  if (SUPPLY.test(name) && !/^boat/.test(kind)) return /marine suppl/.test(name) && PARCEL_COUNTRIES.has(listing.country ?? '') ? null : 'supply';
+  if (SUPPLY.test(name) && !kind.startsWith('boat')) return /marine suppl/.test(name) && PARCEL_COUNTRIES.has(listing.country ?? '') ? null : 'supply';
   if (OTHER_KIND.test(kind)) return null;
   if (!MARITIME.test(name)) return null;
   if (PLAIN_SHIPPING.test(name) && PARCEL_COUNTRIES.has(listing.country ?? '') && !FREIGHT_KIND.test(kind)) return null;
