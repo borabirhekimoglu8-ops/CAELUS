@@ -1,3 +1,5 @@
 [
-{"id":"3cca9b45-d4da-44d7-a0a1-68e79430cb6c","name":"Cabestiva, Estiva, Barcagem, Tránsitos e Navegação","role":"maritime","lat":-5.561,"lon":12.1897,"web":"http://www.cabestiva.com/","address":"Rua Gago Coutinho, Cabinda","country":"AO","seen":"2026-12-07"}
+{"id":"3cca9b45-d4da-44d7-a0a1-68e79430cb6c","name":"Cabestiva, Estiva, Barcagem, Tránsitos e Navegação","role":"maritime","lat":-5.561,"lon":12.1897,"web":"http://www.cabestiva.com/","address":"Rua Gago Coutinho, Cabinda","country":"AO","seen":"2026-12-07"},
+{"id":"4ae15dd8-ab48-4ddc-8334-15f4d28f359c","name":"Hawana Shipping","role":"maritime","lat":-8.881,"lon":13.3354,"web":"https://web.facebook.com/HawanaShipping","tel":"+244933010345","address":"Viana, estalagem, Viana","country":"AO","seen":"2026-11-16","unsure":true},
+{"id":"d2f01382-5c7a-45d6-a888-c6ab560aa696","name":"American Bureau of Shipping","role":"maritime","lat":-8.9244,"lon":13.1897,"address":"Samba","country":"AO","seen":"2026-12-07"}
 ]

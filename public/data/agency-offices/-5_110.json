@@ -1,3 +1,10 @@
 [
-{"id":"5b80282c-1eef-4277-a563-c5224e4dc133","name":"AGENCY,Pelayaran Haluan Segara Line Cabang Kumai,PT","role":"maritime","lat":-2.7333,"lon":111.7145,"web":"http://delangmakmurjaya.blogspot.com/","address":"Komp. Kumai Damai, Kotawaringin Barat","country":"ID","seen":"2026-12-07"}
+{"id":"2752e404-c116-467e-8de1-61c3e4a4ebb2","name":"Pelayaran Kartika Samudra Adijaya","role":"maritime","lat":-3.3281,"lon":114.5885,"tel":"+625113362226","address":"Jalan Djok Mentaya 27-28, Banjarmasin","country":"ID","seen":"2026-12-07","unsure":true},
+{"id":"4db62c26-4d75-404c-9899-325c930078a1","name":"PT. Pelayaran Sayusan Bahari","role":"maritime","lat":-3.2944,"lon":114.5879,"web":"http://www.sayusanbahari.com/","tel":"+625113302351","address":"Komplek Kayu Tangi 2 6, Banjarmasin","country":"ID","seen":"2026-12-07"},
+{"id":"5b80282c-1eef-4277-a563-c5224e4dc133","name":"AGENCY,Pelayaran Haluan Segara Line Cabang Kumai,PT","role":"maritime","lat":-2.7333,"lon":111.7145,"web":"http://delangmakmurjaya.blogspot.com/","address":"Komp. Kumai Damai, Kotawaringin Barat","country":"ID","seen":"2026-12-07"},
+{"id":"6c20acc7-233f-4af0-9896-985946220b07","name":"Meratus PT Pelayaran","role":"maritime","lat":-3.329,"lon":114.5842,"web":"http://www.meratusline.com","tel":"+625113357842","address":"Jalan Pelabuhan Timur 6, Banjarmasin","country":"ID","seen":"2026-12-07"},
+{"id":"acd02fc5-5ee4-449f-8e80-0a2f6dd9b59b","name":"Kantor PT. Hasnur Internasional Shipping","role":"maritime","lat":-3.2755,"lon":114.5886,"address":"Banjarmasin","country":"ID","seen":"2026-12-07"},
+{"id":"b40ab913-17c7-443a-9d5a-bad060ba990e","name":"Rusianto Bersaudara PT Pelayaran","role":"maritime","lat":-3.3327,"lon":114.6137,"tel":"+625113270407","address":"Jalan Jend A Yani 5, Banjarmasin","country":"ID","seen":"2026-12-07"},
+{"id":"be9f48f1-d4ff-4e81-8400-11ce2e17f47e","name":"Wahyu Buana CV Pelayaran Rakyat","role":"maritime","lat":-3.3244,"lon":114.5848,"tel":"+6251153055","address":"Jl. Mawar No.23, Banjarmasin","country":"ID","seen":"2026-12-07","unsure":true},
+{"id":"f7bbc1d3-caef-4b85-830a-b81b215cbd1a","name":"Pelayaran Bahtera Adhiguna","role":"maritime","lat":-3.3204,"lon":114.599,"tel":"+6251821255","address":"Jalan Veteran 193, Banjarmasin","country":"ID","seen":"2026-12-07","unsure":true}
 ]

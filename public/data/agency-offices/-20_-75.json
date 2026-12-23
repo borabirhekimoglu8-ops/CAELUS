@@ -1,3 +1,5 @@
 [
-{"id":"48b55dbc-da1e-448e-aea2-dbde7a417a44","name":"Agencia Maritima Marko Busonich","role":"agent","lat":-17.6462,"lon":-71.3466,"web":"https://www.paginasamarillas.com.pe/empresas/vale-peru/abancay-80639080","tel":"+5153482191","address":"Jirón Moquegua 104, Ilo","country":"PE","seen":"2026-12-07"}
+{"id":"26f1461d-3246-4786-9978-faae3dafac6e","name":"Parque Estibadores","role":"supply","lat":-17.0157,"lon":-72.0149,"address":"Urb. Estibadores, Mollendo","country":"PE","seen":"2026-12-07"},
+{"id":"48b55dbc-da1e-448e-aea2-dbde7a417a44","name":"Agencia Maritima Marko Busonich","role":"agent","lat":-17.6462,"lon":-71.3466,"web":"https://www.paginasamarillas.com.pe/empresas/vale-peru/abancay-80639080","tel":"+5153482191","address":"Jirón Moquegua 104, Ilo","country":"PE","seen":"2026-12-07"},
+{"id":"7bdb3ce2-5d9c-4595-b9be-d3bc9789d436","name":"Estibadores","role":"supply","lat":-17.0157,"lon":-72.0149,"address":"Urb. Estibadores, Mollendo","country":"PE","seen":"2026-11-16"}
 ]

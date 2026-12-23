@@ -18,10 +18,15 @@
 {"id":"ba057bb8-e60b-4a48-88ed-4ef3b7ac04cb","name":"Friendly Shipping Co., Ltd.（国際物流業務)","role":"maritime","lat":34.6545,"lon":135.4331,"tel":"+81665770086","address":"港区築港3-7-15　港振興ビル208号, 大阪市港区","country":"JP","seen":"2026-12-07"},
 {"id":"c1fc3d1e-409b-4abb-af22-9d43282903de","name":"兵機海運","role":"maritime","lat":34.6781,"lon":135.2111,"web":"http://www.hyoki.co.jp","tel":"+81789402353","address":"3 Chome-6-1 Minatojima, 神戸市中央区","country":"JP","seen":"2026-12-07"},
 {"id":"c4603016-883d-498b-aaa5-4287ff2465be","name":"愛知海運 蒲郡カンパニー","role":"maritime","lat":34.8185,"lon":137.2056,"tel":"+81533684646","address":"浜町21, Gamagori-shi, 愛知県","country":"JP","seen":"2025-07-15"},
+{"id":"c651efe4-86e7-47d1-957f-1a28885932cc","name":"四日市海運株式会社","role":"maritime","lat":34.9491,"lon":136.6393,"web":"http://www.y-kaiun.jp/","tel":"+81593538850","address":"千歳町5-6, 四日市市","country":"JP","seen":"2026-12-07"},
+{"id":"d37e55bc-80a7-43ff-bf49-b209f95f78b8","name":"清和海運 輸出入物流二部 村松センター","role":"maritime","lat":34.9995,"lon":138.4936,"tel":"+81543341751","address":"9-10 Saiwaicho, 静岡市清水区","country":"JP","seen":"2026-12-07","unsure":true},
+{"id":"d42a84bf-1bfa-4a74-8655-14fff95e94e8","name":"愛知海運産業(株) 緑が浜セルフステーション","role":"maritime","lat":34.6959,"lon":137.2929,"tel":"+81531375088","address":"緑が浜4丁目1-12, 田原市","country":"JP","seen":"2021-07-01"},
 {"id":"ddf9c00d-6336-4956-9309-a2b3d6a69d6b","name":"愛知海運 三河カンパニー","role":"maritime","lat":34.8709,"lon":136.9715,"tel":"+81566410698","address":"愛知県碧南市港本町１−１０, 碧南市","country":"JP","seen":"2026-10-22"},
 {"id":"e0a2b033-0b27-44ba-9073-24577abdcaae","name":"東西海運","role":"maritime","lat":34.6126,"lon":135.4302,"tel":"+81666120865","address":"住之江区南港南3丁目3-4, 大阪市","country":"JP","seen":"2025-07-21"},
 {"id":"e4bebd7d-89be-4a79-b152-a537b29c927a","name":"丸一海運株式会社化学品センター","role":"maritime","lat":34.6321,"lon":135.401,"tel":"+81666123371","address":"住之江区南港北3丁目4-99 , 大阪市住之江区","country":"JP","seen":"2026-12-07"},
+{"id":"f7ea1a28-0dce-45a5-87fe-a062e151d843","name":"豊橋臨海運動公園","role":"maritime","lat":34.7063,"lon":137.3252,"address":"明海町16-1, 豊橋市","country":"JP","seen":"2026-12-07"},
 {"id":"faf6f038-53a0-4740-889c-4ce8a78caafc","name":"田中海運","role":"maritime","lat":34.2238,"lon":135.1541,"address":"築港3-2, 和歌山市","country":"JP","seen":"2026-01-09"},
 {"id":"feb649dc-a2f3-4084-9d1e-d04dfb0c2ffd","name":"阪神陸海運輸","role":"maritime","lat":34.6976,"lon":135.4043,"tel":"+81664090175","address":"東海岸町, 尼崎市","country":"JP","seen":"2025-07-21"},
+{"id":"ff5258a2-489b-4332-a8f3-ace1ced1219b","name":"盛徳海運建設","role":"maritime","lat":34.4743,"lon":136.8461,"tel":"+81599253033","address":"鳥羽4丁目2388-10, 鳥羽市","country":"JP","seen":"2026-12-07"},
 {"id":"ffa13cc1-76fb-4d30-88b7-180fce6828a4","name":"大阪海運","role":"maritime","lat":34.6451,"lon":135.4644,"tel":"+81665540021","address":"小林西1-25-13, 大阪市大正区","country":"JP","seen":"2026-07-15"}
 ]

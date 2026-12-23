@@ -1,4 +1,6 @@
 [
+{"id":"111bfb59-9e2b-4cc2-b073-9bec66a3add0","name":"Eastern Line Shipping","role":"maritime","lat":-40.7672,"lon":145.3013,"web":"https://easternline.com.au/","tel":"+61436453605","address":"6 Wharf Rd, Stanley","country":"AU","seen":"2026-12-07"},
+{"id":"8837b576-57df-49b0-903b-bfc2a175d515","name":"Toll Shipping","role":"maritime","lat":-41.0504,"lon":145.9095,"web":"http://www.tollshipping.com.au","tel":"+61364314555","address":"Burnie Terminal, McGaw Wharf, Port Rd, Burnie","country":"AU","seen":"2026-12-07"},
 {"id":"d2071632-2eec-476c-ae7d-f32cf0e97afe","name":"Tas Ocean Shipping","role":"maritime","lat":-42.831,"lon":147.2998,"web":"http://www.tasocean.com.au","tel":"+61362726699","address":"49-55 Gepp Pde #49, Moonah","country":"AU","seen":"2025-07-29"},
 {"id":"ff7ad1a1-0282-4e23-9ccf-2578e7d1ad07","name":"Monson Shipping","role":"maritime","lat":-41.1329,"lon":146.8626,"tel":"+61364111044","address":"42/46 Mobil Rd, Bell Bay","country":"AU","seen":"2026-12-07"}
 ]

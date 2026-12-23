@@ -1,0 +1,7 @@
+[
+{"id":"42a763b1-76f1-4976-addd-d832f4e2b274","name":"Sutera Shipping Sdn Bhd","role":"maritime","lat":4.2481,"lon":117.9409,"tel":"+60103550095","address":"Grand Papa Kinabutan, 1 Jalan Apas, Tawau","country":"MY","seen":"2026-12-07"},
+{"id":"47418a42-963c-477f-8cc4-c2c5dcd03710","name":"Koperasi Pekerja Pekerja Stevedoring Pelabuhan Tawau","role":"supply","lat":4.2431,"lon":117.8895,"tel":"+6089704483","address":"452, Jalan Habib Sheikh, Tawau","country":"MY","seen":"2026-12-07"},
+{"id":"49edb980-bec1-40c6-bf22-fcaf585165fa","name":"F and I Forwarding and Shipping","role":"maritime","lat":4.2591,"lon":117.8978,"web":"https://glyphious.wixsite.com/fiforwards","tel":"+60198834663","address":"Lorong Anson, Tawau","country":"MY","seen":"2026-12-07","unsure":true},
+{"id":"677eda18-5265-47db-a555-4a81c8727a08","name":"Millennium Tyre Enterprise - Pelayaran","role":"maritime","lat":4.2472,"lon":117.8829,"tel":"+60162162377","address":"Tawau","country":"MY","seen":"2026-12-07"},
+{"id":"e7fedf79-ddc6-4994-9200-edae4b46ce76","name":"MDM Shipping Agency Sdn Bhd","role":"agent","lat":4.2546,"lon":117.8776,"tel":"+6089762423","address":"TB 2683, Taman Mosaic, Jalan Tanjung Batu, Tawau","country":"MY","seen":"2026-12-07"}
+]

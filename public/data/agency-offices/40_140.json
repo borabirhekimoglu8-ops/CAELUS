@@ -1,3 +1,10 @@
 [
-{"id":"2405b46a-f827-43fa-a4db-ebb1f76868e8","name":"富島海運 札幌営業所","role":"maritime","lat":43.1626,"lon":141.2798,"tel":"+81133725652","address":"新港西1丁目742-11, 石狩市","country":"JP","seen":"2025-12-18"}
+{"id":"221af4b7-4ded-4c8d-87e1-670cce20b53e","name":"十勝海運","role":"maritime","lat":42.2981,"lon":143.3235,"web":"http://www.tokachikaiun.co.jp","tel":"+81155822128","address":"広尾町会所前5丁目6, 広尾郡広尾町","country":"JP","seen":"2026-12-07"},
+{"id":"2405b46a-f827-43fa-a4db-ebb1f76868e8","name":"富島海運 札幌営業所","role":"maritime","lat":43.1626,"lon":141.2798,"tel":"+81133725652","address":"新港西1丁目742-11, 石狩市","country":"JP","seen":"2025-12-18"},
+{"id":"3062ba9d-12f6-4fe4-82b5-7d561ab69738","name":"セブンイレブン 釧路海運3丁目店","role":"maritime","lat":42.9912,"lon":144.3657,"web":"https://www.sej.co.jp","tel":"+81154245515","address":"海運3-1-19, 釧路市","country":"JP","seen":"2026-09-18"},
+{"id":"3e5a33ee-d87a-402e-812b-811956ff6f99","name":"ヤムヤム 海運店(yamyam)","role":"maritime","lat":42.9883,"lon":144.3713,"tel":"+81154215513","address":"海運1-1-11, 釧路市","country":"JP","seen":"2026-02-18"},
+{"id":"c0ef7355-d952-4fbe-a12a-85fa85440581","name":"マツダロジスティクス株式会社海運事務所","role":"maritime","lat":42.6553,"lon":141.7034,"tel":"+81144561115","address":"字勇払149-40, 苫小牧市","country":"JP","seen":"2025-07-18"},
+{"id":"c9381cd5-3f29-4702-aade-370fabd42046","name":"東西海運株式会社札幌支店","role":"maritime","lat":43.001,"lon":141.4545,"tel":"+81118871031","address":"清田区平岡3条3丁目30-7, 札幌市","country":"JP","seen":"2026-07-15"},
+{"id":"dda832f1-3149-40b3-a34f-cfdcec47a8f3","name":"八戸港湾運送株式会社本社船舶代理店部","role":"agent","lat":40.5538,"lon":141.496,"web":"http://www.hkowan.co.jp","tel":"+81178293114","address":"大字河原木字海岸16-4, 八戸市","country":"JP","seen":"2026-12-07"},
+{"id":"e756cdff-770c-46ea-a2fd-2a1ff427d4b2","name":"北海運輸苫小牧支店","role":"maritime","lat":42.6756,"lon":141.6614,"tel":"+81144558840","address":"あけぼの町2丁目4-7 , 苫小牧市","country":"JP","seen":"2026-12-07"}
 ]

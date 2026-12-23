@@ -13,5 +13,6 @@
 {"id":"bcd54e1b-540c-453f-8d7a-118c89259932","name":"TMX Shipping Co","role":"maritime","lat":34.7212,"lon":-76.7124,"web":"http://www.tmxship.com/","tel":"+12527261111","address":"727 Arendell St, Morehead City","country":"US","seen":"2026-12-07"},
 {"id":"c79a09a2-8ba1-4811-8c04-0304d472769a","name":"Maritime Services Of Charleston","role":"maritime","lat":32.8544,"lon":-79.955,"tel":"+18436098440","address":"1044 Pierside St, North Charleston","country":"US","seen":"2025-04-19"},
 {"id":"e5a1569e-ee48-4d50-bafd-1c3c5499709b","name":"Mediterranean Shipping Co","role":"maritime","lat":32.8096,"lon":-79.8473,"tel":"+18439714100","address":"700 Watermark Rd, Mt Pleasant","country":"US","seen":"2026-12-07"},
-{"id":"f5888669-de5f-4183-8970-4bfce3a50040","name":"American Shipping and Logistics","role":"maritime","lat":34.2123,"lon":-79.7731,"web":"https://www.shipag.com","tel":"+18436616144","address":"901 N Douglas St, Florence","country":"US","seen":"2026-12-07","unsure":true}
+{"id":"f5888669-de5f-4183-8970-4bfce3a50040","name":"American Shipping and Logistics","role":"maritime","lat":34.2123,"lon":-79.7731,"web":"https://www.shipag.com","tel":"+18436616144","address":"901 N Douglas St, Florence","country":"US","seen":"2026-12-07","unsure":true},
+{"id":"fc47cf51-cada-498c-bbb9-4254f7188171","name":"Gulf and Atlantic Maritime Services - GAMS LLC","role":"maritime","lat":33.3816,"lon":-79.3108,"web":"http://www.gamsllc.com/","tel":"+18435273552","address":"2735 Front St, Georgetown","country":"US","seen":"2016-07-12"}
 ]
