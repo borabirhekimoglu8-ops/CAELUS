@@ -240,7 +240,7 @@ export async function handleMarketplaceApi(
   try {
     // ── Part C: One-Port Beachhead Scoreboard (`GET /api/v1/marketplace/port-coverage`) ──
     if (pathname === '/api/v1/marketplace/port-coverage' && (method === 'GET' || method === 'HEAD')) {
-      const rawCode = (url.searchParams.get('unlocode') || 'TRMER').trim().toUpperCase();
+      const rawCode = (url.searchParams.get('unlocode') || '').trim().toUpperCase();
       if (!/^[A-Z]{2}[A-Z0-9]{3}$/.test(rawCode)) {
         return jsonResponse({ ok: false, error: 'INVALID_UNLOCODE' }, 422);
       }
@@ -431,7 +431,7 @@ export async function handleMarketplaceApi(
 
     // ── Anonymised Port Cost Benchmark (`GET /api/v1/marketplace/benchmarks`) ──
     if (pathname === '/api/v1/marketplace/benchmarks' && (method === 'GET' || method === 'HEAD')) {
-      const unlocode = normalizeUnlocode(url.searchParams.get('unlocode') || 'TRMER');
+      const unlocode = normalizeUnlocode(url.searchParams.get('unlocode') || '');
       const currency = (url.searchParams.get('currency') || 'USD').trim().toUpperCase();
       if (!ALLOWED_CURRENCIES.has(currency)) return jsonResponse({ ok: false, error: 'INVALID_CURRENCY' }, 422);
       const shipCategory = url.searchParams.get('ship_category');

@@ -646,7 +646,7 @@ function createFleetVaultStore() {
           imo: imoStr,
           companyId: cid,
           companyLegalName: comp?.legalName ?? existing?.companyLegalName ?? cid,
-          companyHomePortUnLocode: comp?.homePortUnLocode ?? existing?.companyHomePortUnLocode ?? 'TRIST',
+          companyHomePortUnLocode: comp?.homePortUnLocode ?? existing?.companyHomePortUnLocode ?? '',
           brandColorHex: comp?.brandColorHex ?? existing?.brandColorHex ?? '#312E81',
           accentColorHex: comp?.accentColorHex ?? existing?.accentColorHex ?? '#0369A1',
           companyLogoDataUrl: comp?.logoDataUrl ?? existing?.companyLogoDataUrl ?? null,

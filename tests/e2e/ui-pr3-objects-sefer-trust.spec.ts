@@ -86,6 +86,9 @@ test.describe('Task 11 PR 3 (`new_menu`) — Ship / Port / Voyage Pages, Sefer W
     await page.getByTestId('wizard-imo-input').fill('9074729');
     for (let i = 0; i < 4; i++) {
       await page.getByTestId('wizard-next-btn').click();
+      if (i === 0 && !(await page.getByTestId('wizard-origin-select').inputValue())) {
+        await page.getByTestId('wizard-origin-select').selectOption('NLRTM');
+      }
     }
     await page.getByTestId('wizard-launch-btn').click();
     await expect(page.getByTestId('canonical-voyage-page')).toBeVisible();

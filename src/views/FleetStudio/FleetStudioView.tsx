@@ -474,7 +474,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   const homePort = activeCompany ? getPortByUnlocode(activeCompany.homePortUnLocode) : null;
   const knownBerthDepth = activeBerthDepthMeters ?? homePort?.maxDepthMeters ?? null;
   const effectiveBerthDepth = knownBerthDepth ?? Math.max(10, draftMeters + 3.5);
-  const activePortUnlocode = activeCompany?.homePortUnLocode ?? 'TRIST';
+  const activePortUnlocode = activeCompany?.homePortUnLocode || undefined;
 
   // Live sea state for the digital twin's motion: at the ship's last AIS position, or (from the
   // port-entry step) at the chosen port. Without either the hull stays level; nothing is invented.

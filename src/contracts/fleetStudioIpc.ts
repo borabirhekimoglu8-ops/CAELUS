@@ -250,7 +250,7 @@ export function evaluateFormalVesselSafetyGate(params: {
   const beam = Number.isFinite(params.beamMeters) ? params.beamMeters : 0;
   const draft = Number.isFinite(params.draftMeters) ? params.draftMeters : 0;
   const berthDepth = Math.max(4.0, params.berthDepthMeters ?? Math.max(10.0, draft + 3.2));
-  const portUnlocode = (params.portUnlocode || 'TRIST').toUpperCase();
+  const portUnlocode = (params.portUnlocode || '—').toUpperCase();
 
   // Barrass / hydrostatic conservative squat + GM estimate
   const squatEstM = Number(Math.min(0.65, Math.max(0.18, draft * 0.08)).toFixed(2));
@@ -444,7 +444,7 @@ export async function verifyAdaSparkViaCarbonDaemon(
             berthMaxBeamMm: Math.round(params.berthMaxBeamMm ?? Math.max(params.vesselBeamMm + 8_000, 36_000)),
             portDepthMm: Math.round(params.portDepthMm),
             minUkcMm: Math.round(params.minUkcMm),
-            portUnLocode: params.portUnlocode ?? 'TRIST',
+            portUnLocode: params.portUnlocode,
             visibilityMilliNm: params.visibilityMilliNm,
             recSpeedCkn: params.recSpeedCkn,
             safeSpeedCkn: params.safeSpeedCkn,

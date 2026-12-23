@@ -207,8 +207,8 @@ export function extractIso2FromParams(
   const validLoc = /^[A-Z]{2}[A-Z0-9]{2,3}$/.test(loc) ? loc : '';
   const cty = (countryRaw || '').trim().toUpperCase();
   const validCty = /^[A-Z]{2}$/.test(cty) ? cty : '';
-  const iso2 = validCty || (validLoc ? validLoc.slice(0, 2) : '') || 'TR';
-  return { iso2, unlocode: validLoc || `${iso2}XXX` };
+  const iso2 = validCty || (validLoc ? validLoc.slice(0, 2) : '');
+  return { iso2, unlocode: validLoc || (iso2 ? `${iso2}XXX` : '') };
 }
 
 async function makeRegEntry(
@@ -395,8 +395,13 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
     reqUrl.searchParams.get('unlocode'),
     reqUrl.searchParams.get('country')
   );
+  if (!iso2) {
+    // Without a country there is nothing to list; no country is assumed.
+    return jsonResponse({ ok: false, error: 'COUNTRY_REQUIRED' }, 422);
+  }
   const vtype = (reqUrl.searchParams.get('vessel_type') || 'ALL').trim().toUpperCase();
-  const gt = Math.max(100, Number(reqUrl.searchParams.get('gt')) || 25_000);
+  const gtRaw = Number(reqUrl.searchParams.get('gt'));
+  const gt = Number.isFinite(gtRaw) && gtRaw > 0 ? gtRaw : null;
   const nowIso = new Date().toISOString();
 
   const pscRecord = lookupPscByIso2(iso2);
@@ -675,7 +680,9 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
       liveSourcesVerified.push('https://publications.europa.eu/webapi/rdf/sparql');
     }
     const gtNote =
-      gt >= 5000
+      gt === null
+        ? 'Applies to ships of 5,000 GT and above: 100% intra-EU/EEA and 50% extra-EU voyage CO2e allowances. The gross tonnage of this ship was not given.'
+        : gt >= 5000
         ? `DIRECTLY APPLICABLE to selected vessel (${gt} GT >= 5,000 GT threshold): 100% intra-EU/EEA and 50% extra-EU voyage CO2e allowances required.`
         : `Threshold check: vessel is ${gt} GT (< 5,000 GT threshold; monitor 400–5,000 GT MRV phase-in).`;
 
