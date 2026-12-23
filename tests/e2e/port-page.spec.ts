@@ -1,11 +1,22 @@
+import fs from "node:fs";
+import path from "node:path";
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+
+const SHIPPED_PORT_COUNT = (
+  JSON.parse(fs.readFileSync(path.resolve(process.cwd(), "public/data/ports_index.json"), "utf8")) as {
+    ports: unknown[];
+  }
+).ports.length;
+const PORT_COUNT_PATTERN = new RegExp(
+  String(SHIPPED_PORT_COUNT).replace(/\B(?=(\d{3})+(?!\d))/g, "[.,\\s\\u202f]?")
+);
 
 /** The port page on the built app: a port of any country opens by name, and every light is readable. */
 test("finds any port of the world by name and reads well in every light", async ({ page }) => {
   await page.addInitScript(() => window.sessionStorage.setItem("caelus:ocean_intro_seen_v1", "1"));
   await page.goto("/#/agencies");
-  await expect(page.getByTestId("port-headline")).toContainText(/11[.,\s\u202f]?938/, { timeout: 20_000 });
+  await expect(page.getByTestId("port-headline")).toContainText(PORT_COUNT_PATTERN, { timeout: 20_000 });
 
   // Valparaíso is not among the ports of the short list.
   await page.getByTestId("port-search-input").fill("valparaiso");
