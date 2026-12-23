@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { crestLight, waveNumbers } from '../src/screens/port/livingSea';
+import { isSameSea } from '../src/domain/seaState/sameSea';
 import { nearestSea } from '../src/screens/port/openSea';
 import { namesThatFit } from '../src/screens/port/placeLabels';
 import type { WaveGridFile } from '../src/domain/seaLayers/grid';
@@ -31,14 +32,19 @@ describe('the open sea next to a port', () => {
   const now = Date.parse('2026-12-23T03:40:00Z');
   const mersin = { lat: 36.8, lon: 34.63 };
   it('takes the nearest cell that has sea in it, and says how far it is', () => {
-    const sea = nearestSea(file({ '35_32.5': 1.4, '35_35': 0.9 }), mersin, now);
+    const sea = nearestSea(file({ '35_32.5': 1.4, '35_35': 0.9 }), mersin, now, isSameSea);
     expect(sea?.heightM).toBe(0.9);
     expect(sea!.nm).toBeGreaterThan(100);
   });
   it('says nothing far inland or outside the hours of the model', () => {
-    expect(nearestSea(file({}), mersin, now)).toBeNull();
-    expect(nearestSea(file({ '35_35': 0 }), mersin, now)).toBeNull();
-    expect(nearestSea(file({ '35_35': 0.9 }), mersin, now + 86_400_000)).toBeNull();
+    expect(nearestSea(file({}), mersin, now, isSameSea)).toBeNull();
+    expect(nearestSea(file({ '35_35': 0 }), mersin, now, isSameSea)).toBeNull();
+    expect(nearestSea(file({ '35_35': 0.9 }), mersin, now + 86_400_000, isSameSea)).toBeNull();
+  });
+  it('gives Marmara no wave of the Aegean', () => {
+    const tekirdag = { lat: 40.97, lon: 27.5 };
+    expect(nearestSea(file({ '40_25': 1.3 }), tekirdag, now, () => true)?.heightM).toBe(1.3); // near enough, but across land
+    expect(nearestSea(file({ '40_25': 1.3 }), tekirdag, now, isSameSea)).toBeNull();
   });
 });
 

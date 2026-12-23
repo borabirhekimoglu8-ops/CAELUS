@@ -28,6 +28,8 @@ export interface WeatherEvidenceMeta {
   trust_dot: WeatherTrustDot;
   attribution: string;
   source_url: string;
+  /** Only when the wave comes from a grid cell of the open sea: how far its middle lies from the point. */
+  wave_cell?: { lat: number; lon: number; distance_nm: number };
 }
 
 export interface SeaStateSample {

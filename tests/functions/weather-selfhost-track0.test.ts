@@ -419,6 +419,8 @@ describe('Task 13 Track 0 — Own Weather & Sea-State Service (`weather_selfhost
       expect(body.evidence.source_path, tc.name).toBe('fallback');
       expect(body.evidence.trust_dot, tc.name).toBe('amber');
       expect(body.evidence.model_name, tc.name).toContain('ncep_gfswave025');
+      expect(body.evidence.wave_cell.distance_nm, tc.name).toBeGreaterThan(0);
+      expect(body.evidence.wave_cell.distance_nm, tc.name).toBeLessThanOrEqual(180);
       expect(body.sources.some((s: string) => s.startsWith(SEA_LAYERS_WAVE_GRID_URL)), tc.name).toBe(true);
       expect(body.hourly.some((h: any) => h.waveHeightM === tc.expectedWave), tc.name).toBe(true);
     }
@@ -430,6 +432,7 @@ describe('Task 13 Track 0 — Own Weather & Sea-State Service (`weather_selfhost
     const unknownCases = [
       { name: 'Istanbul/Bosphorus (enclosed 0)', lat: 41.24, lon: 29.12 },
       { name: 'Mid-Sahara (inland null)', lat: 23.0, lon: 12.0 },
+      { name: 'Tekirdag (Marmara; the nearest cell is Aegean)', lat: 40.97, lon: 27.5 },
     ];
     const unknownResponses = await Promise.all(
       unknownCases.map(async (unknownCase) => {
@@ -450,6 +453,7 @@ describe('Task 13 Track 0 — Own Weather & Sea-State Service (`weather_selfhost
       expect(status, unknownCase.name).toBe(200);
       expect(body.current.windKn, unknownCase.name).toBeCloseTo(11.7, 1);
       expect(body.current.waveHeightM, unknownCase.name).toBeNull();
+      expect(body.evidence.wave_cell, unknownCase.name).toBeUndefined();
     }
   });
 

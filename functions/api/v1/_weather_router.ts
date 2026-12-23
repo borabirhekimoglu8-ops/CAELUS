@@ -83,6 +83,7 @@ interface CachedWeatherEntry {
   valid_utc: string;
   fetched_utc: string;
   source_url: string;
+  wave_cell?: WeatherEvidenceMeta['wave_cell'];
 }
 
 const memoryWeatherCache = new Map<string, CachedWeatherEntry>();
@@ -96,7 +97,8 @@ export function clearWeatherRouterCachesForTests(): void {
 }
 
 function coordCacheKey(lat: number, lon: number): string {
-  return `wx-cache:${(Math.round(lat * 4) / 4).toFixed(2)},${(Math.round(lon * 4) / 4).toFixed(2)}`;
+  // v2: entries written before the same-sea rule may hold the wave of another sea.
+  return `wx-cache:v2:${(Math.round(lat * 4) / 4).toFixed(2)},${(Math.round(lon * 4) / 4).toFixed(2)}`;
 }
 
 function deriveModelRunUtc(nowMs: number, fallbackTimeIso?: string | null): string {
@@ -218,6 +220,10 @@ async function loadFallbackTilePack(opts: WeatherRouterOptions, nowMs: number): 
 function isFallbackPackFresh(pack: WeatherFallbackTilePack, nowMs: number): boolean {
   const genMs = Date.parse(pack.generated_utc);
   return Number.isFinite(genMs) && Math.abs(nowMs - genMs) <= FALLBACK_TILE_MAX_AGE_MS;
+}
+
+function waveCellOf(sample: WaveGridMarineSample | null): Pick<WeatherEvidenceMeta, 'wave_cell'> {
+  return sample ? { wave_cell: { lat: sample.cellLat, lon: sample.cellLon, distance_nm: sample.distanceNm } } : {};
 }
 
 function hasMarineWaveHeight(marine: OpenMeteoMarineJson | null | undefined): boolean {
@@ -439,9 +445,10 @@ export async function fetchRoutedWeatherAndMarine(
       const sources = [`${pack.source_url}#node=${tileHit.node.id}`];
       let modelName = pack.model_name || DEFAULT_MODEL_NAME;
       let attribution = pack.attribution || WEATHER_ATTRIBUTION;
+      let gridSample: WaveGridMarineSample | null = null;
       if (!hasMarineWaveHeight(marine) && waveGridEnabled) {
         const grid = await loadSeaLayersWaveGrid(opts, nowMs, timeoutMs);
-        const gridSample = sampleWaveGridAsOpenMeteoMarine(grid, lat, lon, nowMs);
+        gridSample = sampleWaveGridAsOpenMeteoMarine(grid, lat, lon, nowMs);
         if (gridSample) {
           marine = gridSample.marine;
           sources.push(`${SEA_LAYERS_WAVE_GRID_URL}#cell=${gridSample.cellLat},${gridSample.cellLon}`);
@@ -464,6 +471,7 @@ export async function fetchRoutedWeatherAndMarine(
         valid_utc: validUtc,
         fetched_utc: pack.generated_utc,
         source_url: sourceUrl,
+        ...waveCellOf(gridSample),
       };
       await writeLastCache(cacheKey, entry, opts.env);
       return {
@@ -479,6 +487,7 @@ export async function fetchRoutedWeatherAndMarine(
           trust_dot: 'amber',
           attribution,
           source_url: sourceUrl,
+          ...waveCellOf(gridSample),
         },
       };
     }
@@ -521,6 +530,7 @@ export async function fetchRoutedWeatherAndMarine(
         valid_utc: validUtc,
         fetched_utc: nowIso,
         source_url: sourceUrl,
+        ...waveCellOf(gridSample),
       };
       await writeLastCache(cacheKey, entry, opts.env);
       return {
@@ -536,6 +546,7 @@ export async function fetchRoutedWeatherAndMarine(
           trust_dot: 'amber',
           attribution,
           source_url: sourceUrl,
+          ...waveCellOf(gridSample),
         },
       };
     }
@@ -557,6 +568,7 @@ export async function fetchRoutedWeatherAndMarine(
         trust_dot: 'grey',
         attribution: WEATHER_ATTRIBUTION,
         source_url: cached.source_url,
+        ...(cached.wave_cell ? { wave_cell: cached.wave_cell } : {}),
       },
     };
   }
