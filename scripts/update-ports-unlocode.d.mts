@@ -43,14 +43,17 @@ export interface IndexedWpiFeature {
   candidates: Set<string>;
 }
 
-export type SubdivisionPlaces = Map<string, Array<{ subdivision: string; lat: number; lon: number }>>;
+export interface Gazetteer {
+  places: Map<string, Array<{ subdivision: string; lat: number; lon: number }>>;
+  codesByName: Map<string, Set<string>>;
+}
 
 export interface MergeUnlocodeOptions {
   existingIndex: { ports: PortEntry[] };
   unlocodeRows: UnlocodeRow[];
   wpiFeatures?: WpiRawFeature[];
   searoutePorts?: Record<string, { name?: string; country?: string; coordinates?: number[]; coords?: number[] }> | null;
-  subdivisionPlaces?: SubdivisionPlaces | null;
+  gazetteer?: Gazetteer | null;
   onlyCodes?: Set<string> | null;
   meta?: {
     release?: string;
@@ -78,7 +81,7 @@ export interface MergeUnlocodeResult {
     };
     skippedNoCoords: number;
     skippedImplausibleCoords: number;
-    skippedOtherSubdivision: number;
+    skippedOtherPlace: number;
   };
   ports: PortEntry[];
   added: PortEntry[];
@@ -96,13 +99,13 @@ export declare function parseUnlocodeCoordToken(tok: string, isLat: boolean): nu
 export declare function isValidCoord(lat: number, lon: number): boolean;
 export declare function parseUnlocodeCoords(raw: string): { lat: number; lon: number } | null;
 export declare function parseUnlocodeCsv(csvText: string): UnlocodeRow[];
-export declare function placesBySubdivision(csvText: string): SubdivisionPlaces;
-export declare function fitsSubdivision(
-  row: Pick<UnlocodeRow, 'country' | 'subdivision'>,
+export declare function readGazetteer(csvText: string): Gazetteer;
+export declare function fitsGazetteer(
+  row: Pick<UnlocodeRow, 'country' | 'subdivision' | 'name' | 'nameWoDiacritics'>,
   lat: number,
   lon: number,
-  placesByCountry: SubdivisionPlaces | null
-): boolean | null;
+  gazetteer: Gazetteer | null
+): boolean;
 export declare function portNameCandidates(raw: string): Set<string>;
 export declare function indexWpiFeaturesByCountry(wpiFeatures: WpiRawFeature[]): Map<string, IndexedWpiFeature[]>;
 export declare function matchWpiFeature(

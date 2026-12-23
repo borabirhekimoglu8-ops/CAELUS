@@ -17,7 +17,8 @@
  *      places one entry.
  *   3. Installed `searoute-ts/ports` (MIT) exact 5-character UN/LOCODE lookup.
  *   (2) and (3) must also agree with the row's UN/LOCODE subdivision: Charleston in West Virginia
- *   is not Charleston in South Carolina. Ports without verified coordinates are left out.
+ *   is not Charleston in South Carolina. Positions that (3) gives to several codes are not used.
+ *   Ports without verified coordinates are left out.
  *
  * Usage:
  *   node scripts/update-ports-unlocode.mjs --fetch-unece --fetch-wpi [--dry-run]
@@ -172,42 +173,64 @@ export function parseUnlocodeCsv(csvText) {
   return Array.from(byCode.values()).sort((a, b) => (a.unlocode < b.unlocode ? -1 : a.unlocode > b.unlocode ? 1 : 0));
 }
 
+/** UNECE writes "X/Y" for a place X in the port area of Y; Y says nothing exact about where X lies. */
+const ownName = (name) => String(name || '').split('/')[0].trim();
+const areaName = (name) => String(name || '').split('/').slice(1).join('/').trim();
+const foldName = (name) =>
+  String(name || '')
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .replace(/ı/g, 'i')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+const nameKey = (country, name) => `${country}:${foldName(ownName(name).replace(/\([^)]*\)/g, ' '))}`;
+
 /**
- * Every UNECE place with its own coordinates (towns and airports too), by country. They show where a
- * subdivision lies, so no other source of state borders is needed.
+ * What the whole UNECE list (towns and airports too) says about its places: where each subdivision
+ * lies, so that no other source of state borders is needed, and which names stand for several places.
  */
-export function placesBySubdivision(csvText) {
-  const byCountry = new Map();
+export function readGazetteer(csvText) {
+  const places = new Map();
+  const codesByName = new Map();
   for (const line of String(csvText || '').split(/\r?\n/)) {
     const cols = splitCsvRow(line);
-    if (cols.length < 11 || cols[0] === 'X') continue;
+    if (cols.length < 11 || cols[0] === 'X' || cols[0] === '=') continue;
     const country = (cols[1] || '').toUpperCase();
+    if (!/^[A-Z]{2}$/.test(country) || !/^[A-Z0-9]{3}$/i.test(cols[2] || '')) continue;
+    const key = nameKey(country, cols[4] || cols[3]);
+    codesByName.set(key, (codesByName.get(key) ?? new Set()).add(cols[2].toUpperCase()));
     const subdivision = (cols[5] || '').toUpperCase();
     const coords = parseUnlocodeCoords(cols[10]);
-    if (!/^[A-Z]{2}$/.test(country) || !subdivision || !coords) continue;
-    const places = byCountry.get(country);
-    if (places) places.push({ subdivision, ...coords });
-    else byCountry.set(country, [{ subdivision, ...coords }]);
+    if (!subdivision || !coords) continue;
+    const list = places.get(country);
+    if (list) list.push({ subdivision, ...coords });
+    else places.set(country, [{ subdivision, ...coords }]);
   }
-  return byCountry;
+  return { places, codesByName };
 }
 
 /** A place of the row's own subdivision this near is enough, also where another one is nearer (borders). */
-const SAME_SUBDIVISION_KM = 50;
+const SAME_SUBDIVISION_KM = 60;
+/** The same for a name no other place of the country bears: small subdivisions have few places on the list. */
+const ONLY_ONE_OF_THE_NAME_KM = 150;
 
-/** `null` when the source does not say where the row's subdivision lies. */
-export function fitsSubdivision(row, lat, lon, placesByCountry) {
-  const places = row.subdivision ? placesByCountry?.get(row.country) : null;
-  if (!places) return null;
+/**
+ * Whether a position found by name can be the row's: it must lie in the row's subdivision. A row or
+ * list without subdivisions says nothing against it, unless other places of the country share the name.
+ */
+export function fitsGazetteer(row, lat, lon, gazetteer) {
+  if (!gazetteer) return true;
+  const namesakes = (gazetteer.codesByName.get(nameKey(row.country, row.nameWoDiacritics || row.name))?.size ?? 1) > 1;
   let own = Infinity;
   let other = Infinity;
-  for (const p of places) {
+  for (const p of (row.subdivision && gazetteer.places.get(row.country)) || []) {
     const km = haversineKm(lat, lon, p.lat, p.lon);
     if (p.subdivision === row.subdivision) own = Math.min(own, km);
     else other = Math.min(other, km);
   }
-  if (own === Infinity) return null;
-  return own <= SAME_SUBDIVISION_KM || own <= other;
+  if (own === Infinity) return !namesakes;
+  return own <= (namesakes ? SAME_SUBDIVISION_KM : ONLY_ONE_OF_THE_NAME_KM) || own <= other;
 }
 
 function cleanPortToken(raw) {
@@ -224,9 +247,6 @@ function cleanPortToken(raw) {
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 }
-
-/** UNECE writes "X/Y" for a place X in the port area of Y; Y says nothing about where X lies. */
-const ownName = (name) => String(name || '').split('/')[0].trim();
 
 export function portNameCandidates(raw) {
   const out = new Set();
@@ -348,15 +368,13 @@ export function matchWpiFeature(row, wpiByCountry) {
   return { lat: first.lat, lon: first.lon, indexNo: first.indexNo };
 }
 
-/** True when the row bears the very name of the index port, not a name found inside brackets or without "Port". */
-function bearsNameOf(row, feature) {
-  const own = cleanPortToken(ownName(row.nameWoDiacritics || row.name).replace(/\([^)]*\)/g, ' '));
-  return own !== '' && own === cleanPortToken(feature.portName);
-}
+/** The names the index itself writes for a port: "PUERTO SUCRE (CUMANA)" is both of them. */
+const writtenNames = (portName) =>
+  new Set([portName, portName.replace(/\([^)]*\)/g, ' '), ...portName.split(/[()/]/)].map(foldName).filter(Boolean));
 
 /**
- * One index port places one entry. When several rows ask for the same one, it goes to the row that
- * bears its name; when that does not settle it, to none of them.
+ * One index port places one entry. When several rows ask for the same one, it goes to those whose
+ * name the index writes for it; when that does not settle it, to none of them.
  */
 function claimWpiFeatures(rows, wpiByCountry, accepts) {
   const claims = new Map();
@@ -364,19 +382,35 @@ function claimWpiFeatures(rows, wpiByCountry, accepts) {
     const wpi = matchWpiFeature(row, wpiByCountry);
     if (!wpi || !accepts(row, wpi)) continue;
     const key = `${wpi.lat},${wpi.lon}`;
-    const feature = wpiByCountry.get(row.country).find((f) => f.lat === wpi.lat && f.lon === wpi.lon);
-    const claim = { row, wpi, named: bearsNameOf(row, feature) };
+    const written = wpiByCountry
+      .get(row.country)
+      .some((f) => f.lat === wpi.lat && f.lon === wpi.lon && writtenNames(f.portName).has(foldName(ownName(row.nameWoDiacritics || row.name))));
+    const claim = { row, wpi, written };
     const had = claims.get(key);
     if (had) had.push(claim);
     else claims.set(key, [claim]);
   }
   const placed = new Map();
   for (const claim of claims.values()) {
-    const named = claim.filter((c) => c.named);
-    const winner = claim.length === 1 ? claim[0] : named.length === 1 ? named[0] : null;
-    if (winner) placed.set(winner.row.unlocode, winner.wpi);
+    for (const c of claim.length === 1 ? claim : claim.filter((x) => x.written)) placed.set(c.row.unlocode, c.wpi);
   }
   return placed;
+}
+
+/** Farther than this from the port it belongs to, or from its namesake in the index, a position is a mix-up. */
+const PORT_AREA_KM = 100;
+
+/**
+ * searoute-ts took its positions from a geocoder. One that several codes share is the middle of a
+ * town or a country the geocoder fell back to, not the port's own.
+ */
+function ownSearoutePositions(searoutePorts) {
+  const codesAt = new Map();
+  for (const [code, port] of Object.entries(searoutePorts ?? {})) {
+    const at = String(port.coordinates || port.coords);
+    codesAt.set(at, [...(codesAt.get(at) ?? []), code]);
+  }
+  return new Set([...codesAt.values()].filter((codes) => codes.length === 1).flat());
 }
 
 /**
@@ -389,7 +423,7 @@ export function mergeUnlocodePorts({
   unlocodeRows,
   wpiFeatures = [],
   searoutePorts = null,
-  subdivisionPlaces = null,
+  gazetteer = null,
   onlyCodes = null,
   meta = {},
 }) {
@@ -408,21 +442,25 @@ export function mergeUnlocodePorts({
   const addedByCoordSource = { unece: 0, nga_wpi_pub150: 0, searoute_ts: 0 };
   let skippedNoCoords = 0;
   let skippedImplausibleCoords = 0;
-  let skippedOtherSubdivision = 0;
+  let skippedOtherPlace = 0;
 
   const missing = unlocodeRows.filter((row) => !existingCodes.has(row.unlocode) && (!onlyCodes || onlyCodes.has(row.unlocode)));
   const plausible = (row, at) => isPlausibleForCountry(row.country, at.lat, at.lon, peersByCountry);
-  // A name alone may be another town's, so it needs a subdivision that fits, or none to compare with.
   const wpiPlaced = claimWpiFeatures(
     missing.filter((row) => !(row.coords && isValidCoord(row.coords.lat, row.coords.lon) && plausible(row, row.coords))),
     wpiByCountry,
     (row, at) => {
       if (!plausible(row, at)) return false;
-      const fits = fitsSubdivision(row, at.lat, at.lon, subdivisionPlaces);
-      if (fits === false) skippedOtherSubdivision += 1;
-      return fits !== false;
+      return fitsGazetteer(row, at.lat, at.lon, gazetteer);
     }
   );
+  const ownInSearoute = ownSearoutePositions(searoutePorts);
+  /** The port area a row names, or the index port of its name, when either says where to look. */
+  const nearWhatIsKnown = (row, at) => {
+    const area = matchWpiFeature({ country: row.country, name: areaName(row.name), nameWoDiacritics: areaName(row.nameWoDiacritics) }, wpiByCountry);
+    const namesake = matchWpiFeature(row, wpiByCountry);
+    return [area, namesake].every((k) => !k || haversineKm(at.lat, at.lon, k.lat, k.lon) <= PORT_AREA_KM);
+  };
 
   for (const row of missing) {
     if (existingCodes.has(row.unlocode)) continue;
@@ -442,14 +480,14 @@ export function mergeUnlocodePorts({
       if (wpi) {
         coords = { lat: wpi.lat, lon: wpi.lon };
         coordSource = 'nga_wpi_pub150';
-      } else if (searoutePorts && searoutePorts[row.unlocode]) {
+      } else if (searoutePorts && ownInSearoute.has(row.unlocode)) {
         const raw = searoutePorts[row.unlocode].coordinates || searoutePorts[row.unlocode].coords;
         if (Array.isArray(raw) && raw.length >= 2) {
           const lon = Number(Number(raw[0]).toFixed(4));
           const lat = Number(Number(raw[1]).toFixed(4));
           if (isValidCoord(lat, lon)) {
-            if (fitsSubdivision(row, lat, lon, subdivisionPlaces) === false) {
-              skippedOtherSubdivision += 1;
+            if (!fitsGazetteer(row, lat, lon, gazetteer) || !nearWhatIsKnown(row, { lat, lon })) {
+              skippedOtherPlace += 1;
             } else if (isPlausibleForCountry(row.country, lat, lon, peersByCountry)) {
               coords = { lat, lon };
               coordSource = 'searoute_ts';
@@ -511,7 +549,7 @@ export function mergeUnlocodePorts({
       addedByCoordSource,
       skippedNoCoords,
       skippedImplausibleCoords,
-      skippedOtherSubdivision,
+      skippedOtherPlace,
     },
     ports: mergedPorts,
     added,
@@ -694,7 +732,7 @@ async function main() {
     unlocodeRows,
     wpiFeatures,
     searoutePorts,
-    subdivisionPlaces: placesBySubdivision(csv),
+    gazetteer: readGazetteer(csv),
     onlyCodes: opts.onlyCodes,
     meta: {
       release: opts.release,
@@ -716,7 +754,7 @@ async function main() {
         addedByCoordSource: result.meta.addedByCoordSource,
         skippedNoCoords: result.meta.skippedNoCoords,
         skippedImplausibleCoords: result.meta.skippedImplausibleCoords,
-        skippedOtherSubdivision: result.meta.skippedOtherSubdivision,
+        skippedOtherPlace: result.meta.skippedOtherPlace,
         sampleAdded: result.added.slice(0, 10).map((p) => `${p.unlocode} (${p.name})`),
       },
       null,

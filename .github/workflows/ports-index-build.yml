@@ -48,10 +48,8 @@ jobs:
       - name: Commit the list to this pull request's own branch
         env:
           BRANCH: ${{ github.head_ref }}
-          CODES: ARCNQ ARSLO ARXPD AUPSY AUPTD AUWYN CABKN CACLB CALIV CNCYH GBRSY IEROE IEROS INIXZ INKRK JPFKY JPHMD NOBER NOTRY USBTV USBZJ USCRW USDTT USDVN USRCH USSUW VECUM PHMLS VEPSU MGTMM NGTIN VGRAD VGTOV JPTHS JPKNU
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          node diag.mjs
-          git add public/data/ports_index.json diag.json
+          git add public/data/ports_index.json
           git diff --cached --quiet || { git commit -m "data(ports): list built from UNECE 2025-1 and NGA Pub 150"; git push origin "HEAD:$BRANCH"; }
