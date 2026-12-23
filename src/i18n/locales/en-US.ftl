@@ -657,4 +657,7 @@ caelus-sea-mic-failed = I could not hear you.
 caelus-sea-placeholder = Type your question
 caelus-sea-wave = Waves {$height} m
 caelus-sea-wave-unknown = Wave height unknown
+caelus-sea-wave-at = {$place} · {$height} m waves offshore
+caelus-sea-wave-unknown-at = {$place} · wave height unknown
+caelus-sea-roughest = Roughest sea right now, {$height} m · {$place}
 caelus-sea-more = Scroll for more

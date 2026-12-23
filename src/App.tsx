@@ -2660,7 +2660,7 @@ const AppInner: React.FC = () => {
                           context={assistantContext}
                           dispatchers={assistantDispatchers}
                           onOpenFull={() => setHomeTab('assistant')}
-                          waveM={activeRoute && Number.isFinite(liveWeather.waveHeightMeters) ? liveWeather.waveHeightMeters : null}
+                          place={originPort ?? destinationPort}
                         />
                       </Suspense>
                     ) : null

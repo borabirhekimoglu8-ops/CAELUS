@@ -5,19 +5,24 @@
 import { useEffect, useRef } from 'react';
 import { CaelusSea } from '../../components/caelus/CaelusSea';
 import { pickLocaleText } from '../../i18n/activeLocale';
+import { positionLabel } from '../../sea/useSeaHere';
 import type { AssistantActionDispatchers } from '../../voice/dualBrainAssistant';
 import type { StageShip } from '../data/ships';
 import { SCREEN_PATHS } from '../menu';
 
 interface Props {
   readonly ships: readonly StageShip[];
+  /** The point chosen on the world, or null when none is. */
+  readonly point: { readonly lat: number; readonly lon: number } | null;
   /** Wave height at the chosen point, or null when it is unknown. */
   readonly waveM: number | null;
+  /** Instant (ms UTC) of the world clock when opened. */
+  readonly timeMs?: number | null;
   readonly onShip: (ship: StageShip) => void;
   readonly onClose: () => void;
 }
 
-export default function CoreSea({ ships, waveM, onShip, onClose }: Props) {
+export default function CoreSea({ ships, point, waveM, timeMs = null, onShip, onClose }: Props) {
   const close = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     close.current?.focus();
@@ -46,7 +51,12 @@ export default function CoreSea({ ships, waveM, onShip, onClose }: Props) {
       <button ref={close} type="button" className="ws-sea-close" data-testid="world-sea-close" onClick={onClose}>
         {pickLocaleText({ tr: 'Dünyaya dön', en: 'Back to the world' })}
       </button>
-      <CaelusSea dispatchers={dispatchers} waveM={waveM} onOpenFull={() => (window.location.hash = SCREEN_PATHS.assistant)} />
+      <CaelusSea
+        dispatchers={dispatchers}
+        place={point ? { ...point, name: positionLabel(point.lat, point.lon) } : null}
+        waveM={point ? waveM : undefined}
+        timeMs={timeMs}
+        onOpenFull={() => (window.location.hash = SCREEN_PATHS.assistant)} />
     </div>
   );
 }

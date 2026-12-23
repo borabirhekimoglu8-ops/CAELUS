@@ -14,6 +14,7 @@ import { listen, type Listening } from '../../voice/listen';
 import { HorizonSea } from '../../sea/HorizonSea';
 import { seaInputs, UNKNOWN_SEA } from '../../sea/forecast';
 import { isDay } from '../../sea/sky';
+import { positionLabel, useSeaHere, type SeaPlace } from '../../sea/useSeaHere';
 import { useSpeech, useVoiceChoice } from './useSpeech';
 import './caelus-sea.css';
 
@@ -30,8 +31,12 @@ export interface CaelusSeaProps {
   dispatchers?: AssistantActionDispatchers;
   /** Opens the full CAELUS Core view (history, agents, briefing). */
   onOpenFull?: () => void;
-  /** Wave height in metres where the user is looking; the sea takes its swell from it. Unknown when left out. */
+  /** Where the user is looking: the light and the wave height are that place's. Without it the sea shown is the roughest in the model's world grid. */
+  place?: SeaPlace | null;
+  /** Wave height the caller already shows for that place; left out, it is read from the model's grid. */
   waveM?: number | null;
+  /** Instant (ms UTC) for which the place is viewed, such as the world time lever; left out, now is used. */
+  timeMs?: number | null;
 }
 
 /** Where the horizon stands before there is an answer, as a share of the height from the top. */
@@ -51,7 +56,7 @@ const plain = (text: string) => text.replace(/\*\*|__|`|^#+\s*/gm, '').replace(/
  * CAELUS itself: the speaking sea with the brain (CAELUS Core) behind it. It answers a typed or spoken
  * question aloud, sends what is on the screen along with it and shows where the answer came from.
  */
-export const CaelusSea: React.FC<CaelusSeaProps> = ({ context = NOTHING_OPEN, dispatchers, onOpenFull, waveM = null }) => {
+export const CaelusSea: React.FC<CaelusSeaProps> = ({ context = NOTHING_OPEN, dispatchers, onOpenFull, place = null, waveM: shownWaveM, timeMs = null }) => {
   const { tf, locale } = useI18n();
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
@@ -75,21 +80,43 @@ export const CaelusSea: React.FC<CaelusSeaProps> = ({ context = NOTHING_OPEN, di
   // Each word with its place in the text, so that it lights up when the voice reaches it.
   const words = useMemo(() => [...shown.matchAll(/\s*\S+/g)].map((m) => [m[0], m.index] as const), [shown]);
 
-  const forecast = useMemo(() => ({ ...UNKNOWN_SEA, waveM }), [waveM]);
+  const here = useSeaHere(place, timeMs);
+  const rawWaveM = shownWaveM === undefined ? here.waveM : shownWaveM;
+  // The model writes 0 for enclosed waters it does not compute; unknown is never shown as 0.
+  const waveM = rawWaveM !== null && Number.isFinite(rawWaveM) && rawWaveM > 0 ? rawWaveM : null;
+  const lat = here.place?.lat ?? null;
+  const lon = here.place?.lon ?? null;
+  const forecast = useMemo(
+    () => ({ ...UNKNOWN_SEA, waveM, place: lat === null || lon === null ? null : { lat, lon }, timeMs: here.atMs }),
+    [waveM, lat, lon, here.atMs],
+  );
   // The words in the sky take their colour from the same sun the sea is lit by.
   const day = useMemo(() => isDay(seaInputs(forecast).sky.sun), [forecast]);
+
+  // What stands on the water: how high the sea is, and where that is.
+  const height = waveM?.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const where = here.name ?? (here.place ? positionLabel(here.place.lat, here.place.lon) : null);
+  const waveLine =
+    height === undefined
+      ? where === null
+        ? tf('caelus-sea-wave-unknown')
+        : tf('caelus-sea-wave-unknown-at', { place: where })
+      : where === null
+        ? tf('caelus-sea-wave', { height })
+        : tf(here.roughest ? 'caelus-sea-roughest' : 'caelus-sea-wave-at', { height, place: where });
 
   // Where the words in the sky end, and where the horizon stands: with an answer just above what is on the water.
   const sectionRef = useRef<HTMLElement>(null);
   const skyRef = useRef<HTMLDivElement>(null);
   const waterRef = useRef<HTMLDivElement>(null);
+  const gapRef = useRef<HTMLDivElement>(null);
   const [{ horizon, words: skyFoot }, setLayout] = useState({ horizon: HORIZON, words: 0.3 });
   useEffect(() => {
     const section = sectionRef.current;
     const sky = skyRef.current;
     const water = waterRef.current;
     if (!section || !sky || !water || typeof ResizeObserver === 'undefined') return;
-    const place = () => {
+    const settle = () => {
       const box = section.getBoundingClientRect();
       if (box.height === 0) return;
       const share = (y: number) => Math.round(((y - box.top) / box.height) * 100) / 100;
@@ -99,9 +126,10 @@ export const CaelusSea: React.FC<CaelusSeaProps> = ({ context = NOTHING_OPEN, di
         words: share(sky.getBoundingClientRect().bottom),
       });
     };
-    place();
-    const sized = new ResizeObserver(place);
-    for (const el of [section, sky, water]) sized.observe(el);
+    settle();
+    const sized = new ResizeObserver(settle);
+    // The gap too: it is what gives way when something below the water line appears, which moves that line.
+    for (const el of [section, sky, water, gapRef.current]) if (el) sized.observe(el);
     return () => sized.disconnect();
   }, [answer]);
 
@@ -246,7 +274,7 @@ export const CaelusSea: React.FC<CaelusSeaProps> = ({ context = NOTHING_OPEN, di
           </div>
 
           {/* The words stand in the sky; below this gap, what is asked and known stands on the water. */}
-          <div className="caelus-sea-gap" />
+          <div ref={gapRef} className="caelus-sea-gap" />
           <div ref={waterRef}>
             {answer && !failed && !busy ? (
               <>
@@ -278,8 +306,15 @@ export const CaelusSea: React.FC<CaelusSeaProps> = ({ context = NOTHING_OPEN, di
               </>
             ) : null}
             <p className="caelus-sea-wave" data-testid="caelus-sea-wave">
-              {waveM === null ? tf('caelus-sea-wave-unknown') : tf('caelus-sea-wave', { height: waveM.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}
+              {waveLine}
             </p>
+            {here.source && waveM !== null ? (
+              <p className="caelus-sea-from" data-testid="caelus-sea-from">
+                {here.validUtc && (shownWaveM === undefined || timeMs !== null)
+                  ? `${here.source} · ${new Date(here.validUtc).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' })}`
+                  : here.source}
+              </p>
+            ) : null}
           </div>
 
           <form

@@ -655,7 +655,7 @@ export function WorldStage() {
       )}
       {sea && (
         <Suspense fallback={null}>
-          <CoreSea ships={list} waveM={pickedHeight} onShip={(ship) => goRef.current(shipStop(ship))} onClose={closeSea} />
+          <CoreSea ships={list} point={picked} waveM={pickedHeight} timeMs={worldClock.get().atMs} onShip={(ship) => goRef.current(shipStop(ship))} onClose={closeSea} />
         </Suspense>
       )}
       {mapReady && !narrow && (
