@@ -18,6 +18,7 @@
 
 import { jsonResponse, type PagesContext } from '../../_shared';
 import { CAELUS_EDGE_UA, fetchJsonWithTimeout, sha256Hex } from '../_live_maritime_edge';
+import { COUNTRY_AUTHORITIES } from '../../../../src/domain/regulations/countryAuthorities';
 import { lookupPscByIso2, PSC_DATA_VERSION } from '../../../../src/domain/regulations/pscRegimes';
 
 export type JurisdictionScope = 'NATIONAL' | 'PORT_LOCAL' | 'REGIONAL_EU_MOU' | 'IMO_GLOBAL';
@@ -28,7 +29,8 @@ export interface EdgeMaritimeRegulationEntry {
   jurisdiction_scope: JurisdictionScope;
   title: string;
   authority_name: string;
-  effective_date: string;
+  /** Date the official source or the act itself gives; null when none is known. */
+  effective_date: string | null;
   mandatory_filings: string[];
   applicability_notes: string;
   source_url: string;
@@ -40,154 +42,6 @@ const EU27_SET = new Set([
   'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE',
   'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE',
 ]);
-
-export interface CountryAuthorityMeta {
-  countryName: string;
-  authorityName: string;
-  portalUrl: string;
-  pscMou: string;
-}
-
-export const COUNTRY_AUTHORITIES: Record<string, CountryAuthorityMeta> = {
-  TR: {
-    countryName: 'Türkiye',
-    authorityName: 'T.C. Ulaştırma ve Altyapı Bakanlığı Denizcilik Genel Müdürlüğü & KEGM',
-    portalUrl: 'https://denizcilik.uab.gov.tr',
-    pscMou: 'Mediterranean & Black Sea MoU',
-  },
-  GR: {
-    countryName: 'Greece',
-    authorityName: 'Hellenic Ministry of Maritime Affairs & Insular Policy / Hellenic Coast Guard',
-    portalUrl: 'https://www.ynanp.gr',
-    pscMou: 'Paris MoU & Mediterranean MoU',
-  },
-  NL: {
-    countryName: 'Netherlands',
-    authorityName: 'Human Environment and Transport Inspectorate (ILT) — Ministry of Infrastructure and Water Management',
-    portalUrl: 'https://english.ilent.nl/themes/shipping',
-    pscMou: 'Paris MoU',
-  },
-  US: {
-    countryName: 'United States',
-    authorityName: 'United States Coast Guard (USCG) & U.S. Customs and Border Protection (CBP)',
-    portalUrl: 'https://www.dco.uscg.mil',
-    pscMou: 'USCG Port State Control Program',
-  },
-  GB: {
-    countryName: 'United Kingdom',
-    authorityName: 'Maritime and Coastguard Agency (MCA) — UK Department for Transport',
-    portalUrl: 'https://www.gov.uk/government/organisations/maritime-and-coastguard-agency',
-    pscMou: 'Paris MoU',
-  },
-  SG: {
-    countryName: 'Singapore',
-    authorityName: 'Maritime and Port Authority of Singapore (MPA)',
-    portalUrl: 'https://www.mpa.gov.sg',
-    pscMou: 'Tokyo MoU',
-  },
-  DE: {
-    countryName: 'Germany',
-    authorityName: 'Federal Maritime and Hydrographic Agency (BSH) & BG Verkehr Dienststelle Schiffssicherheit',
-    portalUrl: 'https://www.deutsche-flagge.de',
-    pscMou: 'Paris MoU',
-  },
-  FR: {
-    countryName: 'France',
-    authorityName: "Direction générale des affaires maritimes, de la pêche et de l'aquaculture (DGAMPA)",
-    portalUrl: 'https://www.mer.gouv.fr',
-    pscMou: 'Paris MoU',
-  },
-  IT: {
-    countryName: 'Italy',
-    authorityName: 'Corpo delle Capitanerie di Porto — Guardia Costiera (MIT)',
-    portalUrl: 'https://www.guardiacostiera.gov.it',
-    pscMou: 'Paris MoU & Mediterranean MoU',
-  },
-  ES: {
-    countryName: 'Spain',
-    authorityName: 'Dirección General de la Marina Mercante (DGMM)',
-    portalUrl: 'https://www.transportes.gob.es/marina-mercante',
-    pscMou: 'Paris MoU',
-  },
-  BE: {
-    countryName: 'Belgium',
-    authorityName: 'FPS Mobility and Transport — Directorate-General Shipping',
-    portalUrl: 'https://mobilit.belgium.be/en/shipping',
-    pscMou: 'Paris MoU',
-  },
-  MT: {
-    countryName: 'Malta',
-    authorityName: 'Transport Malta — Merchant Shipping Directorate',
-    portalUrl: 'https://www.transport.gov.mt/maritime',
-    pscMou: 'Paris MoU & Mediterranean MoU',
-  },
-  CY: {
-    countryName: 'Cyprus',
-    authorityName: 'Shipping Deputy Ministry of the Republic of Cyprus',
-    portalUrl: 'https://www.dms.gov.cy',
-    pscMou: 'Paris MoU & Mediterranean MoU',
-  },
-  NO: {
-    countryName: 'Norway',
-    authorityName: 'Norwegian Maritime Authority (Sjøfartsdirektoratet)',
-    portalUrl: 'https://www.sdir.no/en/',
-    pscMou: 'Paris MoU',
-  },
-  EG: {
-    countryName: 'Egypt',
-    authorityName: 'Egyptian Authority for Maritime Safety (EAMS) & Suez Canal Authority (SCA)',
-    portalUrl: 'https://www.suezcanal.gov.eg',
-    pscMou: 'Mediterranean MoU',
-  },
-  AE: {
-    countryName: 'United Arab Emirates',
-    authorityName: 'UAE Ministry of Energy and Infrastructure — Maritime Sector',
-    portalUrl: 'https://www.moei.gov.ae',
-    pscMou: 'Riyadh MoU',
-  },
-  JP: {
-    countryName: 'Japan',
-    authorityName: 'Ministry of Land, Infrastructure, Transport and Tourism (MLIT) — Maritime Bureau',
-    portalUrl: 'https://www.mlit.go.jp/maritime/',
-    pscMou: 'Tokyo MoU',
-  },
-  CN: {
-    countryName: 'China',
-    authorityName: 'China Maritime Safety Administration (China MSA)',
-    portalUrl: 'https://www.msa.gov.cn',
-    pscMou: 'Tokyo MoU',
-  },
-  KR: {
-    countryName: 'Republic of Korea',
-    authorityName: 'Ministry of Oceans and Fisheries (MOF)',
-    portalUrl: 'https://www.mof.go.kr',
-    pscMou: 'Tokyo MoU',
-  },
-  PA: {
-    countryName: 'Panama',
-    authorityName: 'Panama Maritime Authority (AMP) & Panama Canal Authority (ACP)',
-    portalUrl: 'https://amp.gob.pa',
-    pscMou: 'Viña del Mar Agreement',
-  },
-  AU: {
-    countryName: 'Australia',
-    authorityName: 'Australian Maritime Safety Authority (AMSA)',
-    portalUrl: 'https://www.amsa.gov.au',
-    pscMou: 'Tokyo MoU & Indian Ocean MoU',
-  },
-  CA: {
-    countryName: 'Canada',
-    authorityName: 'Transport Canada Marine Safety and Security',
-    portalUrl: 'https://tc.canada.ca/en/marine-transportation',
-    pscMou: 'Paris MoU & Tokyo MoU',
-  },
-  BR: {
-    countryName: 'Brazil',
-    authorityName: 'Diretoria de Portos e Costas (Marinha do Brasil) & ANTAQ',
-    portalUrl: 'https://www.marinha.mil.br/dpc/',
-    pscMou: 'Viña del Mar Agreement',
-  },
-};
 
 function stripHtml(s: string): string {
   return s
@@ -217,7 +71,7 @@ async function makeRegEntry(
   jurisdiction_scope: JurisdictionScope,
   title: string,
   authority_name: string,
-  effective_date: string,
+  effective_date: string | null,
   mandatory_filings: string[],
   applicability_notes: string,
   source_url: string,
@@ -258,7 +112,7 @@ async function queryEurLexCellarDates(): Promise<Record<string, string> | null> 
   const out: Record<string, string> = {};
   for (const b of bindings) {
     if (b.celex?.value) {
-      out[b.celex.value] = b.date?.value || '2023-05-10';
+      if (b.date?.value) out[b.celex.value] = b.date.value;
     }
   }
   return Object.keys(out).length > 0 ? out : null;
@@ -296,11 +150,8 @@ async function queryUsEcfrLive(fetchedAt: string): Promise<EdgeMaritimeRegulatio
         'NATIONAL',
         `${tNum} CFR § ${sNum} — ${heading}`,
         'United States Coast Guard (USCG) / eCFR Official Registry',
-        item.starts_on || '2024-01-01',
-        [
-          'USCG eNOAD (96-Hour Electronic Notice of Arrival/Departure via NVMC)',
-          'CBP Form 1300 / VECS Electronic Vessel Entrance',
-        ],
+        item.starts_on || null,
+        [], // a search hit does not say which filings it requires
         excerpt,
         `https://www.ecfr.gov/current/title-${tNum}/part-${pNum}/section-${sNum}`,
         fetchedAt
@@ -334,7 +185,7 @@ async function queryUkLegislationLive(fetchedAt: string): Promise<EdgeMaritimeRe
         /^http:\/\//,
         'https://'
       );
-      const updated = (tag('updated') || '2024-01-01').slice(0, 10);
+      const updated = tag('updated')?.slice(0, 10) ?? null;
       const summary =
         tag('summary') ||
         'UK Merchant Shipping Statutory Instrument enforced by the Maritime and Coastguard Agency (MCA).';
@@ -346,10 +197,7 @@ async function queryUkLegislationLive(fetchedAt: string): Promise<EdgeMaritimeRe
           title,
           'UK National Archives Legislation API / Maritime and Coastguard Agency (MCA)',
           updated,
-          [
-            'UK National Maritime Single Window (NMSW) Pre-Arrival Notification',
-            'UK Border Force Form C1331 / FAL General Declaration',
-          ],
+          [], // a search hit does not say which filings it requires
           summary,
           idUrl,
           fetchedAt
@@ -420,12 +268,6 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
   const entries: EdgeMaritimeRegulationEntry[] = [];
 
   if (iso2 === 'TR') {
-    liveSourcesVerified.push(
-      'https://www.mevzuat.gov.tr',
-      'https://denizcilik.uab.gov.tr',
-      'https://acente.uab.gov.tr',
-      'https://www.kiyiemniyeti.gov.tr'
-    );
     entries.push(
       await makeRegEntry(
         'TR-LAW-618-PORTS',
@@ -584,7 +426,6 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
       )
     );
   } else if (iso2 === 'SG') {
-    liveSourcesVerified.push('https://www.mpa.gov.sg', 'https://sso.agc.gov.sg/Act/MSA1995');
     entries.push(
       await makeRegEntry(
         'SG-MPA-PORT-REGS',
@@ -638,7 +479,7 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
               ? 'Norwegian Ship Safety and Security Act (Skipssikkerhetsloven) & SafeSeaNet Norway'
               : iso2 === 'PA'
                 ? 'Panama Canal Authority (ACP) Maritime Regulations for the Operation of the Panama Canal'
-                : 'National Merchant Shipping, Port Clearance & Maritime Single Window Regulations';
+                : 'National maritime and port rules: see the national authority';
 
     const nationalFilings =
       iso2 === 'GR'
@@ -651,10 +492,7 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
               'Portbase Maritime Single Window (MSW Netherlands) Pre-Arrival & Waste Notification',
               'Harbour Coordination Center (HCC) VHF Sector Maas Approach Reporting',
             ]
-          : [
-              'National Maritime Single Window / FAL 24h Pre-Arrival Notification',
-              'Customs Cargo Manifest, Crew/Passenger List & Maritime Declaration of Health',
-            ];
+          : [];
 
     entries.push(
       await makeRegEntry(
@@ -663,9 +501,9 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
         'NATIONAL',
         nationalTitle,
         authorityName,
-        '2023-01-01',
+        null,
         nationalFilings,
-        `Mandatory national maritime administration and port authority entry rules for ${profile.countryName}.`,
+        `National rules of ${profile.countryName} are not listed in detail here; the authority's own site is the source.`,
         portalUrl,
         nowIso
       )
@@ -780,7 +618,7 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
         'REGIONAL_EU_MOU',
         `${resolvedPscLabel} — Regional Port State Control Inspection & Detention Regime`,
         resolvedPscLabel,
-        '2024-01-01',
+        null,
         [
           'Statutory Class & Flag Certificates Readiness (SOLAS/MARPOL/STCW/MLC)',
           'Continuous Synopsis Record (CSR) & Last PSC Form A/B Rectification Log',
@@ -863,8 +701,8 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
     gross_tonnage: gt,
     regulation_count: entries.length,
     live_sources_verified: liveSourcesVerified,
-    source_mode: 'CANLI',
-    freshness: 'live',
+    source_mode: liveSourcesVerified.length > 0 ? 'CANLI' : 'KAYITLI',
+    freshness: liveSourcesVerified.length > 0 ? 'live' : 'recorded',
     source_url: primarySource,
     fetched_at: nowIso,
     sha256: payloadDigest,

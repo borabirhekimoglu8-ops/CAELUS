@@ -8,21 +8,28 @@ import {
   Pill,
   ScreenRoot,
   Section,
-  Segmented,
 } from '../../ui/primitives';
 import {
+  AUTHORITY_COUNTRIES,
   PORT_AUTHORITIES,
   filterAuthorities,
   type PortAuthorityEntry,
 } from '../../engines/suppliersLegal/authorities';
 import { localizeAuthority } from '../screenLocale';
 
+/** Every row cites an official site, so all start equal; the badge then falls with the record's age. */
+const OFFICIAL_SOURCE_RELIABILITY = 90;
+
 export const AuthoritiesScreen: React.FC = () => {
   const { t, locale } = useI18n();
   const ctx = useCaelus();
-  const [country, setCountry] = useState<'ALL' | 'TR' | 'GR'>('ALL');
+  const [country, setCountry] = useState('ALL');
   const [query, setQuery] = useState('');
 
+  const countryName = useMemo(() => {
+    const names = new Intl.DisplayNames([locale], { type: 'region' });
+    return (iso2: string) => names.of(iso2) ?? iso2;
+  }, [locale]);
   const rows = useMemo(() => {
     const q = query.trim();
     if (!q) return filterAuthorities({ country, query: '' });
@@ -31,11 +38,19 @@ export const AuthoritiesScreen: React.FC = () => {
       if (country !== 'ALL' && a.country !== country) return false;
       if (filterAuthorities({ country, query: q }).some((m) => m.id === a.id)) return true;
       const loc = localizeAuthority(a, locale);
-      return `${loc.name} ${loc.role} ${loc.trigger} ${a.officialDomain}`
+      return `${loc.name} ${loc.role} ${loc.trigger} ${a.officialDomain} ${countryName(a.country)}`
         .toLowerCase()
         .includes(qLower);
     });
-  }, [country, query, locale]);
+  }, [country, query, locale, countryName]);
+
+  const countryOptions = useMemo(
+    () =>
+      AUTHORITY_COUNTRIES.map((iso2) => ({ iso2, name: countryName(iso2) })).sort((a, b) =>
+        a.name.localeCompare(b.name, locale)
+      ),
+    [countryName, locale]
+  );
 
   const toProv = (a: PortAuthorityEntry): Provenance => ({
     kind: 'cache',
@@ -47,7 +62,7 @@ export const AuthoritiesScreen: React.FC = () => {
       locale
     ),
     asOfIso: a.asOfIso,
-    reliability: a.reliability,
+    reliability: OFFICIAL_SOURCE_RELIABILITY,
   });
 
   const originLabel = ctx.route?.origin
@@ -74,34 +89,21 @@ export const AuthoritiesScreen: React.FC = () => {
         )}
       >
         <Note>{t('screens.authorities.disclaimer')}</Note>
-        <Segmented<'ALL' | 'TR' | 'GR'>
-          label={pickLocaleText({ tr: 'Ülke filtresi', en: 'Country filter' }, locale)}
-          value={country}
-          options={[
-            {
-              value: 'ALL',
-              labelTr: pickLocaleText(
-                { tr: 'Tümü (TR + GR)', en: 'All (TR + GR)', el: 'Όλα (TR + GR)', fr: 'Tous (TR + GR)' },
-                locale
-              ),
-            },
-            {
-              value: 'TR',
-              labelTr: pickLocaleText(
-                { tr: 'Türkiye', en: 'Turkey', el: 'Τουρκία', fr: 'Turquie' },
-                locale
-              ),
-            },
-            {
-              value: 'GR',
-              labelTr: pickLocaleText(
-                { tr: 'Yunanistan', en: 'Greece', el: 'Ελλάδα', fr: 'Grèce' },
-                locale
-              ),
-            },
-          ]}
-          onChange={setCountry}
-        />
+        <div className="cx-field">
+          <label className="cx-label" htmlFor="auth-country">
+            {pickLocaleText({ tr: 'Ülke', en: 'Country', el: 'Χώρα', fr: 'Pays' }, locale)}
+          </label>
+          <select id="auth-country" value={country} onChange={(e) => setCountry(e.target.value)}>
+            <option value="ALL">
+              {pickLocaleText({ tr: 'Tüm ülkeler', en: 'All countries', el: 'Όλες οι χώρες', fr: 'Tous les pays' }, locale)}
+            </option>
+            {countryOptions.map((o) => (
+              <option key={o.iso2} value={o.iso2}>
+                {o.name}
+              </option>
+            ))}
+          </select>
+        </div>
         <div className="cx-field">
           <label className="cx-label" htmlFor="auth-search">
             {t('screens.authorities.searchLabel')}
@@ -152,7 +154,7 @@ export const AuthoritiesScreen: React.FC = () => {
               key: 'country',
               headerTr: pickLocaleText({ tr: 'Ülke', en: 'Country' }, locale),
               widthPct: 14,
-              render: (a) => <Pill tone="info">{a.country}</Pill>,
+              render: (a) => <Pill tone="info">{countryName(a.country)}</Pill>,
             },
             {
               key: 'trigger',
@@ -167,7 +169,10 @@ export const AuthoritiesScreen: React.FC = () => {
                   <div style={{ fontSize: 12 }}>
                     <div>{loc.trigger}</div>
                     <div className="cx-muted" style={{ fontSize: 12 }}>
-                      {`${a.officialDomain} · ${loc.contactNote}`}
+                      <a href={`https://${a.officialDomain}`} target="_blank" rel="noreferrer">
+                        {a.officialDomain}
+                      </a>
+                      {` · ${loc.contactNote} · ${a.asOfIso.slice(0, 10)}`}
                     </div>
                   </div>
                 );
@@ -208,12 +213,12 @@ export const AuthoritiesScreen: React.FC = () => {
                   value: loc.contactNote,
                 },
               ],
-              resultLabelTr: pickLocaleText({ tr: 'Güvenilirlik', en: 'Reliability' }, locale),
-              resultValue: `${a.reliability}/100`,
+              resultLabelTr: pickLocaleText({ tr: 'Kayıt tarihi', en: 'Record date' }, locale),
+              resultValue: a.asOfIso.slice(0, 10),
               basisTr: pickLocaleText(
                 {
-                  tr: `Kayıt tarihi: ${a.asOfIso.slice(0, 10)}`,
-                  en: `Record date: ${a.asOfIso.slice(0, 10)}`,
+                  tr: `Kaynak: ${a.officialDomain}`,
+                  en: `Source: ${a.officialDomain}`,
                 },
                 locale
               ),

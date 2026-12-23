@@ -23,6 +23,7 @@ import { portView, type PortShape } from '../data/portShape';
 import { PortSheet } from './PortSheet';
 import { drawPorts } from '../layers/ports';
 import { PortSearch } from './PortSearch';
+import { WorldMenu } from './WorldMenu';
 import { fetchMyShips, type MyShip } from '../data/myShips';
 import { openingSentence } from '../sentence';
 import { createFlights, FLIGHT_MS } from '../flight';
@@ -492,6 +493,7 @@ export function WorldStage() {
     <main data-testid="world-stage" data-ready={mapReady} data-stop={stop.kind} style={{ position: 'fixed', inset: 0, background: 'var(--sea-bg)', color: 'var(--sea-text)' }}>
       <div ref={container} style={{ position: 'absolute', inset: 0 }} />
       <div className="ws-scrim" />
+      <WorldMenu ships={list} ports={ports} onShip={(ship) => goRef.current(shipStop(ship))} onPort={(p) => goRef.current(portStop(p))} />
       <section className="ws-panel" data-stop={stop.kind} data-more={more}>
         {stop.kind === 'planet' && sentence && (
           <p data-testid="world-stage-sentence" className="ws-headline">
@@ -614,7 +616,7 @@ export function WorldStage() {
         </div>
       </section>
       {mapReady && !narrow && (
-        <div style={{ position: 'absolute', right: 16, top: 96, bottom: 96 }}>
+        <div style={{ position: 'absolute', right: 16, top: 104, bottom: 96 }}>
           <HeightScale map={mapRef.current} onHold={() => haltRef.current()} />
         </div>
       )}

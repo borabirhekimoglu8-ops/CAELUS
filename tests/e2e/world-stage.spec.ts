@@ -331,6 +331,29 @@ test.describe('world stage (world_stage)', () => {
     expect(errors).toEqual([]);
   });
 
+  test('reaches a screen from the slim menu, and Back returns to the world', async ({ page }) => {
+    const errors = await open(page, 'world_stage');
+    await page.getByTestId('world-menu-sefer').click();
+    await page.getByRole('link', { name: /Liman, Acente|Ports, Agents/ }).click();
+    await expect(page).toHaveURL(/#\/agencies/);
+    // Leaving the stage loads the app afresh, which a slow runner takes more than 5 s to do.
+    await expect(page.getByTestId('world-stage')).toHaveCount(0, { timeout: 30_000 });
+    await page.goBack();
+    await expect(page.getByTestId('world-stage')).toBeVisible({ timeout: 20_000 });
+    expect(errors).toEqual([]);
+  });
+
+  test('searches with Ctrl+K and flies to the port typed', async ({ page }) => {
+    const errors = await open(page, 'world_stage');
+    await page.keyboard.press('Control+k');
+    const search = page.getByTestId('world-search');
+    await search.getByRole('searchbox').fill('rotterdam');
+    await search.getByRole('button', { name: /NLRTM/ }).click();
+    await expect(page.getByTestId('world-stage')).toHaveAttribute('data-stop', 'port');
+    await expect(search).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
   test('lists all 24 chokepoints as unknown when the feed has no counts', async ({ page }) => {
     const errors = await open(page, 'world_stage');
     const list = page.getByTestId('world-stage-straits');

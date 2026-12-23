@@ -812,6 +812,7 @@
                "speedVoyageOptTitle":  "Speed \u0026 Voyage Optimization",
                "recommendedSpeedDur":  "Recommended Speed / Duration",
                "optDataMissingStatus":  "Data missing",
+               "optPendingEmpty": "The calculation is running.",
                "optNoSpeedEmpty":  "This vessel has no speed, capacity or fuel record. Speed, duration and cost were not calculated.",
                "optNoVesselEmpty":  "No vessel selected. Choose a vessel to see speed, duration and cost.",
                "redTeamNeedsVesselData":  "The Red Team analysis needs the vessel's speed, capacity and fuel record. No figures are shown without it.",

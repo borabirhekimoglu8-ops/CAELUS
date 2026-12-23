@@ -1,5 +1,7 @@
 import { fromDayNumber, isoOfDay, toDayNumber } from './dateUtil';
 import { pickLocaleText } from '../../i18n/activeLocale';
+import { EU_EEA_COUNTRIES } from '../commercial/whatif';
+import type { HolidayPack, HolidayPackDay } from '../../services/holidayPacks';
 
 /**
  * Resmî tatil ve talep takvimi — deterministik.
@@ -8,15 +10,20 @@ import { pickLocaleText } from '../../i18n/activeLocale';
  *  - Türkiye sabit tatiller: 2429 sayılı Ulusal Bayram ve Genel Tatiller Hakkında Kanun.
  *  - Dinî bayramlar (2026–2027): Diyanet İşleri Başkanlığı Dinî Günler Takvimi (tahmini: resmî ilan/köprü günü ile değişebilir).
  *  - Yunanistan: sabit resmî tatiller + Ortodoks Paskalya (Meeus Jülyen algoritması + Jülyen→Miladi farkı).
- *  - AB/kaynak pazarlar: Avrupa Günü (9 Mayıs), Almanya Birlik Günü (3 Ekim), Fransa (14 Temmuz, 15 Ağustos), İtalya Cumhuriyet Bayramı (2 Haziran).
+ *  - AB: Avrupa Günü (9 Mayıs), yalnızca seçili ülkelerden biri AB üyesiyse.
+ *  - Diğer bütün ülkeler ve tablo dışı yıllar: `date-holidays` paketinden üretilen ülke takvimleri
+ *    (`scripts/build-holidays-pack.ts`). Hiçbir ülke varsayılmaz; takvimi okunamayan ülke `missing` olarak döner.
  */
 
-export type HolidayScope = 'TR' | 'GR' | 'EU' | 'DE' | 'FR' | 'IT';
+/** ISO 3166-1 alpha-2 country, or 'EU'. */
+export type HolidayScope = string;
 export type HolidayKind = 'fixed' | 'religious' | 'movable' | 'observance';
 
 export interface HolidayEntry {
   id: string;
   nameTr: string;
+  /** Names from a country calendar; the hand-kept TR, GR and EU entries have none. */
+  names?: HolidayPackDay['names'];
   scope: HolidayScope;
   kind: HolidayKind;
   multiplier: number;
@@ -32,7 +39,9 @@ export const HOLIDAY_MULTIPLIERS = {
   trNational: 1.15,
   grNational: 1.15,
   grEasterWeek: 1.2,
-  sourceMarket: 1.08,
+  /** Any other country's public holiday, and its half days. */
+  national: 1.15,
+  halfDay: 1.1,
   euDay: 1.03,
   /** Aynı gün birden çok tatil: en yüksek + (adet−1) × bu değer. */
   stackBonus: 0.03,
@@ -54,8 +63,8 @@ const SRC_GR = {
   en: 'Greece public holidays (Orthodox Easter: Meeus Julian algorithm)',
 };
 const SRC_EU = {
-  tr: 'Avrupa Birliği ve kaynak pazar resmî tatil takvimleri',
-  en: 'European Union and source-market public holiday calendars',
+  tr: 'Avrupa Birliği takvimi',
+  en: 'European Union calendar',
 };
 
 /** Jülyen → Miladi gün farkı (1900–2099: 13). Genel formül: ⌊y/100⌋ − ⌊y/400⌋ − 2. */
@@ -135,34 +144,8 @@ const GR_FIXED: ReadonlyArray<[number, number, string, { tr: string; en: string 
   [12, 26, 'gr-noel2', { tr: 'Noel ertesi (Synaxis)', en: 'Synaxis of the Mother of God' }],
 ];
 
-const EU_FIXED: ReadonlyArray<[number, number, HolidayScope, string, { tr: string; en: string }, number]> = [
-  [5, 9, 'EU', 'eu-avrupa-gunu', { tr: 'Avrupa Günü', en: 'Europe Day' }, HOLIDAY_MULTIPLIERS.euDay],
-  [10, 3, 'DE', 'de-birlik', { tr: 'Almanya Birlik Günü', en: 'German Unity Day' }, HOLIDAY_MULTIPLIERS.sourceMarket],
-  [
-    7,
-    14,
-    'FR',
-    'fr-14temmuz',
-    { tr: 'Fransa Ulusal Günü (14 Temmuz)', en: 'Bastille Day (France, 14 July)' },
-    HOLIDAY_MULTIPLIERS.sourceMarket,
-  ],
-  [
-    8,
-    15,
-    'FR',
-    'fr-15agustos',
-    { tr: 'Fransa Assomption (15 Ağustos)', en: 'Assumption Day (France, 15 August)' },
-    HOLIDAY_MULTIPLIERS.sourceMarket,
-  ],
-  [
-    6,
-    2,
-    'IT',
-    'it-2haziran',
-    { tr: 'İtalya Cumhuriyet Bayramı', en: 'Republic Day (Italy, 2 June)' },
-    HOLIDAY_MULTIPLIERS.sourceMarket,
-  ],
-];
+/** EFTA states in the ETS set do not mark Europe Day. */
+const isEuMember = (country: string): boolean => EU_EEA_COUNTRIES.has(country) && !['IS', 'LI', 'NO'].includes(country);
 
 function push(map: Map<number, HolidayEntry[]>, dn: number, e: HolidayEntry): void {
   const list = map.get(dn);
@@ -170,15 +153,9 @@ function push(map: Map<number, HolidayEntry[]>, dn: number, e: HolidayEntry): vo
   else map.set(dn, [e]);
 }
 
-/** All holidays for a calendar year (day number → entries). */
-export function holidaysOfYear(year: number): Map<number, HolidayEntry[]> {
-  const map = new Map<number, HolidayEntry[]>();
+function addTurkey(map: Map<number, HolidayEntry[]>, year: number): void {
   const srcTrLaw = pickLocaleText(SRC_TR_LAW);
   const srcDiyanet = pickLocaleText(SRC_DIYANET);
-  const srcGr = pickLocaleText(SRC_GR);
-  const srcEu = pickLocaleText(SRC_EU);
-  const grSuffix = pickLocaleText({ tr: ' (Yunanistan)', en: ' (Greece)' });
-
   for (const [m, d, id, name] of TR_FIXED) {
     push(map, toDayNumber(year, m, d), {
       ...fixed(`${id}`, pickLocaleText(name), 'TR', HOLIDAY_MULTIPLIERS.trNational, srcTrLaw),
@@ -245,6 +222,11 @@ export function holidaysOfYear(year: number): Map<number, HolidayEntry[]> {
       });
     }
   }
+}
+
+function addGreece(map: Map<number, HolidayEntry[]>, year: number): void {
+  const srcGr = pickLocaleText(SRC_GR);
+  const grSuffix = pickLocaleText({ tr: ' (Yunanistan)', en: ' (Greece)' });
   for (const [m, d, id, name] of GR_FIXED) {
     push(map, toDayNumber(year, m, d), {
       ...fixed(id, `${pickLocaleText(name)}${grSuffix}`, 'GR', HOLIDAY_MULTIPLIERS.grNational, srcGr),
@@ -271,28 +253,73 @@ export function holidaysOfYear(year: number): Map<number, HolidayEntry[]> {
       estimated: false,
     });
   }
-  for (const [m, d, scope, id, name, mult] of EU_FIXED) {
-    push(map, toDayNumber(year, m, d), {
-      ...fixed(id, pickLocaleText(name), scope, mult, srcEu),
-      kind: scope === 'EU' ? 'observance' : 'fixed',
-      estimated: false,
-    });
-  }
-  return map;
 }
 
-/** [startDayNumber, startDayNumber+days) aralığı için tatil haritası. */
-export function buildHolidayMap(startDayNumber: number, days: number): Map<number, HolidayEntry[]> {
+/** The official Turkish table wins while it covers the year; Greek dates are computed for any year. */
+function addOfficialTable(map: Map<number, HolidayEntry[]>, country: string, year: number): boolean {
+  if (country === 'TR' && TR_RELIGIOUS_TABLE[year]) addTurkey(map, year);
+  else if (country === 'GR') addGreece(map, year);
+  else return false;
+  return true;
+}
+
+function addPackYear(map: Map<number, HolidayEntry[]>, pack: HolidayPack, year: number): void {
+  for (const day of pack.days) {
+    const [y, m, d] = day.date.split('-').map(Number);
+    if (y !== year) continue;
+    push(map, toDayNumber(y, m, d), {
+      id: `${pack.country}-${day.date}-${day.names.own}`,
+      nameTr: `${day.names.tr ?? day.names.en ?? day.names.own} (${pack.country})`,
+      names: day.names,
+      scope: pack.country,
+      kind: day.estimated ? 'religious' : 'movable',
+      multiplier: day.half ? HOLIDAY_MULTIPLIERS.halfDay : HOLIDAY_MULTIPLIERS.national,
+      sourceTr: pack.source,
+      estimated: day.estimated,
+    });
+  }
+}
+
+export interface HolidayCalendar {
+  map: Map<number, HolidayEntry[]>;
+  /** Asked-for countries whose calendar is not loaded or does not reach the whole period. */
+  missing: string[];
+}
+
+/** [startDayNumber, startDayNumber+days) aralığında yalnızca istenen ülkelerin tatilleri. */
+export function buildHolidayMap(
+  startDayNumber: number,
+  days: number,
+  countries: readonly string[],
+  packs: readonly HolidayPack[]
+): HolidayCalendar {
   const y0 = fromDayNumber(startDayNumber).y;
   const y1 = fromDayNumber(startDayNumber + days - 1).y;
-  const out = new Map<number, HolidayEntry[]>();
-  for (let y = y0 - 0; y <= y1; y += 1) {
-    for (const [dn, list] of holidaysOfYear(y)) {
-      if (dn < startDayNumber || dn >= startDayNumber + days) continue;
-      for (const e of list) push(out, dn, e);
+  const all = new Map<number, HolidayEntry[]>();
+  const missing = new Set<string>();
+  for (let y = y0; y <= y1; y += 1) {
+    for (const country of new Set(countries)) {
+      if (addOfficialTable(all, country, y)) continue;
+      const pack = packs.find((p) => p.country === country && p.years.includes(y));
+      if (pack) addPackYear(all, pack, y);
+      else missing.add(country);
+    }
+    if (countries.some(isEuMember)) {
+      push(all, toDayNumber(y, 5, 9), {
+        ...fixed(
+          'eu-avrupa-gunu',
+          pickLocaleText({ tr: 'Avrupa Günü', en: 'Europe Day' }),
+          'EU',
+          HOLIDAY_MULTIPLIERS.euDay,
+          pickLocaleText(SRC_EU)
+        ),
+        kind: 'observance',
+        estimated: false,
+      });
     }
   }
-  return out;
+  const map = new Map([...all].filter(([dn]) => dn >= startDayNumber && dn < startDayNumber + days));
+  return { map, missing: [...missing] };
 }
 
 export function combinedHolidayMultiplier(list: readonly HolidayEntry[]): number {

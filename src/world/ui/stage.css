@@ -1,5 +1,5 @@
 /* The world stage's words sit on the sea itself: no boxes, a soft shade behind them for reading. */
-.ws-panel { position: absolute; left: 16px; top: 16px; max-width: min(360px, calc(100vw - 32px)); max-height: calc(100vh - 64px); overflow-y: auto; padding: 8px 12px 8px 4px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: var(--sea-text); text-shadow: 0 0 6px var(--sea-bg); }
+.ws-panel { position: absolute; left: 16px; top: 68px; max-width: min(360px, calc(100vw - 32px)); max-height: calc(100vh - 116px); overflow-y: auto; padding: 8px 12px 8px 4px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: var(--sea-text); text-shadow: 0 0 6px var(--sea-bg); }
 .ws-scrim { position: absolute; top: 0; bottom: 0; left: 0; width: min(520px, 100%); pointer-events: none; background: linear-gradient(90deg, color-mix(in srgb, var(--sea-bg) 92%, transparent) 0, color-mix(in srgb, var(--sea-bg) 80%, transparent) 62%, transparent 100%); }
 .ws-headline { margin: 0; font-size: 26px; line-height: 1.2; font-weight: 300; }
 .ws-source { display: block; font-size: 14px; line-height: 1.4; font-weight: 400; color: var(--sea-quiet); }
@@ -8,6 +8,21 @@
 .ws-credit { font-size: 14px; }
 .ws-credit > span { background: color-mix(in srgb, var(--sea-bg) 72%, transparent); padding: 0 4px; }
 .ws-more-toggle { display: none; }
+.ws-menu { position: absolute; left: 0; right: 0; top: 0; z-index: 3; display: flex; align-items: center; gap: 4px; padding: max(8px, env(safe-area-inset-top)) 12px 8px; color: var(--sea-text); font-size: 14px; background: linear-gradient(180deg, color-mix(in srgb, var(--sea-bg) 90%, transparent), transparent); }
+.ws-emblem { display: grid; place-items: center; min-width: 44px; min-height: 44px; }
+.ws-menu-group { position: relative; }
+.ws-menu button, .ws-menu-core { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; background: transparent; color: inherit; border: 0; border-radius: 0; font: inherit; text-decoration: none; cursor: pointer; }
+.ws-menu-group button { border-bottom: 2px solid transparent; }
+.ws-menu-group button[aria-expanded='true'] { border-bottom-color: var(--sea-live); }
+.ws-menu-search { margin-left: auto; border: 1px solid var(--sea-line) !important; }
+.ws-menu kbd { font: inherit; color: var(--sea-quiet); }
+.ws-menu ul { margin: 0; padding: 0; list-style: none; }
+.ws-menu-group ul, .ws-search { position: absolute; background: var(--sea-raised); border: 1px solid var(--sea-line); }
+.ws-menu-group ul { left: 0; top: 100%; min-width: 240px; }
+.ws-menu li > a, .ws-menu li > button { display: flex; width: 100%; box-sizing: border-box; min-height: 44px; align-items: center; padding: 0 12px; color: inherit; text-decoration: none; text-align: left; }
+.ws-search { right: 12px; top: 100%; width: min(420px, calc(100vw - 24px)); max-height: 70vh; overflow-y: auto; }
+.ws-search input { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 12px; background: transparent; color: inherit; border: 0; border-bottom: 1px solid var(--sea-line); border-radius: 0; font: inherit; font-size: 16px; }
+.ws-search p { margin: 0; padding: 12px; color: var(--sea-quiet); }
 .ws-light { display: flex; align-items: center; gap: 8px; color: var(--sea-quiet); }
 .ws-light select, .ws-panel input { background: var(--sea-raised); color: var(--sea-text); border: 1px solid var(--sea-line); border-radius: 0; font: inherit; padding: 4px 6px; }
 
@@ -20,6 +35,11 @@
   .ws-actions { flex-wrap: nowrap; overflow-x: auto; }
   .ws-actions > * { flex: 0 0 auto; }
   .ws-more-toggle { display: inline-block; }
+  .ws-menu { gap: 0; padding-inline: 4px; }
+  .ws-menu button, .ws-menu-core { padding: 0 8px; }
+  .ws-menu-core, .ws-menu kbd { display: none; }
+  .ws-menu-group { position: static; }
+  .ws-menu-group ul { left: 8px; right: 8px; min-width: 0; }
   /* On the planet only the headline, one number and one row of actions show until "details". */
   .ws-panel[data-stop='planet']:not([data-more='true']) > .ws-extra,
   .ws-panel[data-stop='planet']:not([data-more='true']) .ws-headline > .ws-source { display: none; }

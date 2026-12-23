@@ -812,6 +812,7 @@
                "speedVoyageOptTitle":  "Hız ve Sefer Optimizasyonu",
                "recommendedSpeedDur":  "Önerilen Hız / Süre",
                "optDataMissingStatus":  "Veri eksik",
+               "optPendingEmpty": "Hesap sürüyor.",
                "optNoSpeedEmpty":  "Bu geminin hız, kapasite veya yakıt kaydı yok. Hız, süre ve maliyet hesaplanmadı.",
                "optNoVesselEmpty":  "Gemi seçilmedi. Hız, süre ve maliyet için bir gemi seçin.",
                "redTeamNeedsVesselData":  "Kırmızı Takım analizi için geminin hız, kapasite ve yakıt kaydı gerekiyor. Bu kayıt olmadan rakam gösterilmiyor.",

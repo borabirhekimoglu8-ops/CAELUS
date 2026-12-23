@@ -6,7 +6,8 @@ import {
   WEEKEND_MULTIPLIERS,
   type HolidayEntry,
 } from './holidays';
-import { seasonIndexAt } from './seasonCurve';
+import { seasonIndexAt, type SeasonProfile } from './seasonCurve';
+import type { HolidayPack } from '../../services/holidayPacks';
 
 /** 365 günlük sezon ve ek sefer ısı haritası — saf motor. */
 
@@ -23,6 +24,10 @@ export interface SeasonInputs {
   baseLoadFactorPct: number;
   thresholdPct: number;
   secondTripStepPct?: number;
+  /** Countries whose holidays count; none are assumed. */
+  countries?: readonly string[];
+  holidayPacks?: readonly HolidayPack[];
+  seasonProfile?: SeasonProfile;
 }
 
 export interface DayCell {
@@ -64,6 +69,8 @@ export interface SeasonResult {
   daysAboveThreshold: number;
   peak: DayCell;
   gridColumns: number;
+  /** Countries whose holiday calendar could not be counted. */
+  missingCountries: string[];
 }
 
 export function weekendMultiplierOf(weekday: number): number {
@@ -83,14 +90,22 @@ export function extraTripsFor(
 export function computeSeasonHeatmap(input: SeasonInputs): SeasonResult {
   const days = input.days ?? HEATMAP_DAYS;
   const step = input.secondTripStepPct ?? DEFAULT_SECOND_TRIP_STEP_PCT;
-  const holidays = buildHolidayMap(input.startDayNumber, days);
+  const countries = input.countries ?? [];
+  const holidayPacks = input.holidayPacks ?? [];
+  const seasonProfile = input.seasonProfile ?? 'flat';
+  const { map: holidays, missing: missingCountries } = buildHolidayMap(
+    input.startDayNumber,
+    days,
+    countries,
+    holidayPacks
+  );
   const offset = weekdayMon0(input.startDayNumber);
   const cells: DayCell[] = [];
   for (let i = 0; i < days; i += 1) {
     const dn = input.startDayNumber + i;
     const wd = weekdayMon0(dn);
     const hol = holidays.get(dn) ?? [];
-    const seasonIndex = seasonIndexAt(dn);
+    const seasonIndex = seasonIndexAt(dn, seasonProfile);
     const holidayMultiplier = combinedHolidayMultiplier(hol);
     const weekendMultiplier = weekendMultiplierOf(wd);
     const score = seasonIndex * holidayMultiplier * weekendMultiplier;
@@ -148,6 +163,9 @@ export function computeSeasonHeatmap(input: SeasonInputs): SeasonResult {
       baseLoadFactorPct: input.baseLoadFactorPct,
       thresholdPct: input.thresholdPct,
       secondTripStepPct: step,
+      countries,
+      holidayPacks,
+      seasonProfile,
     },
     cells,
     months,
@@ -155,5 +173,6 @@ export function computeSeasonHeatmap(input: SeasonInputs): SeasonResult {
     daysAboveThreshold: cells.filter((c) => c.extraTrips > 0).length,
     peak,
     gridColumns: cells[cells.length - 1].col + 1,
+    missingCountries,
   };
 }
