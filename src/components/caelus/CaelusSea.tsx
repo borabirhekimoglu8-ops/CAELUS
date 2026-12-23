@@ -11,7 +11,8 @@ import {
 import { SPEECH_LANG_CODES, type AssistantLocale } from '../../voice/whisperOfflineAssistant';
 import { answerModeLabel } from '../../core/offlineCore';
 import { listen, type Listening } from '../../voice/listen';
-import { SeaCanvas } from './SeaCanvas';
+import { HorizonSea } from '../../sea/HorizonSea';
+import { UNKNOWN_SEA } from '../../sea/forecast';
 import { useSpeech, useVoiceChoice } from './useSpeech';
 import './caelus-sea.css';
 
@@ -154,9 +155,8 @@ export const CaelusSea: React.FC<CaelusSeaProps> = ({ context = NOTHING_OPEN, di
 
   return (
     <section className="caelus-sea" data-testid="home-ask" aria-labelledby="home-ask-title">
-      <div className={answer ? 'caelus-sea-grid is-answered' : 'caelus-sea-grid'}>
-        <SeaCanvas state={{ waveM, depthM: null, draftM: null, alarm: 0 }} letter={speech.letter} thinking={busy || listening !== null} />
-        <div className="caelus-sea-talk">
+      <HorizonSea forecast={{ ...UNKNOWN_SEA, waveM }} letter={speech.letter} thinking={busy || listening !== null} />
+      <div className={answer ? 'caelus-sea-talk is-answered' : 'caelus-sea-talk'}>
           <div className="caelus-sea-head">
             <h2 id="home-ask-title" translate="no">{NAME}</h2>
             <div className="caelus-sea-tools">
@@ -218,6 +218,12 @@ export const CaelusSea: React.FC<CaelusSeaProps> = ({ context = NOTHING_OPEN, di
             ) : null}
           </div>
 
+          {/* The words stand in the sky; below this gap, what is asked and known stands on the water. */}
+          <div className="caelus-sea-gap" />
+          <p className="caelus-sea-wave" data-testid="caelus-sea-wave">
+            {waveM === null ? tf('caelus-sea-wave-unknown') : tf('caelus-sea-wave', { height: waveM.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}
+          </p>
+
           <form
             className="caelus-sea-form"
             onSubmit={(e) => {
@@ -262,7 +268,6 @@ export const CaelusSea: React.FC<CaelusSeaProps> = ({ context = NOTHING_OPEN, di
             ))}
           </div>
           {route ? <p className="caelus-sea-note">{tf('home-ask-lead-route', { from: route.origin.name, to: route.destination.name })}</p> : null}
-        </div>
       </div>
     </section>
   );

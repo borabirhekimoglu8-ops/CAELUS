@@ -655,3 +655,5 @@ caelus-sea-mic-title = Your browser may use its own server to turn your voice in
 caelus-sea-mic-none = This browser cannot take spoken questions. Please type yours.
 caelus-sea-mic-failed = I could not hear you.
 caelus-sea-placeholder = Type your question
+caelus-sea-wave = Waves {$height} m
+caelus-sea-wave-unknown = Wave height unknown
