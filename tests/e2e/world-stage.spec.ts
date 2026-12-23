@@ -337,8 +337,9 @@ test.describe('world stage (world_stage)', () => {
     const errors = await open(page, 'world_stage');
     await page.getByTestId('world-menu-sefer').click();
     await page.getByRole('link', { name: /Liman, Acente|Ports, Agents/ }).click();
-    await expect(page).toHaveURL(/#\/agencies/);
-    // Leaving the stage loads the app afresh, which a slow runner takes more than 5 s to do.
+    // Leaving the stage loads the app afresh, which a slow runner takes more than 5 s to do. While that
+    // page loads the address reads empty, so the address check gets the same 30 s as the checks below.
+    await expect(page).toHaveURL(/#\/agencies/, { timeout: 30_000 });
     await expect(page.getByTestId('world-stage')).toHaveCount(0, { timeout: 30_000 });
     // Back is pressed on a page that has arrived, which is when a person presses it.
     await expect(page.getByTestId('neon-top-telemetry-bar')).toBeVisible({ timeout: 30_000 });
