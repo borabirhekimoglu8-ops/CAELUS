@@ -216,8 +216,8 @@ const SAME_SUBDIVISION_KM = 60;
 const ONLY_ONE_OF_THE_NAME_KM = 150;
 
 /**
- * Whether a position found by name can be the row's: it must lie in the row's subdivision. A row or
- * list without subdivisions says nothing against it, unless other places of the country share the name.
+ * Whether a position found by name can be the row's: it must lie in the row's subdivision. Where the
+ * row or the list names no subdivision, nothing speaks against it.
  */
 export function fitsGazetteer(row, lat, lon, gazetteer) {
   if (!gazetteer) return true;
@@ -229,7 +229,7 @@ export function fitsGazetteer(row, lat, lon, gazetteer) {
     if (p.subdivision === row.subdivision) own = Math.min(own, km);
     else other = Math.min(other, km);
   }
-  if (own === Infinity) return !namesakes;
+  if (own === Infinity) return true;
   return own <= (namesakes ? SAME_SUBDIVISION_KM : ONLY_ONE_OF_THE_NAME_KM) || own <= other;
 }
 
