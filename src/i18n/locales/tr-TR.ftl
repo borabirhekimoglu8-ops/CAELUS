@@ -655,3 +655,6 @@ caelus-sea-mic-title = Tarayıcınız sesinizi yazıya çevirirken kendi sunucus
 caelus-sea-mic-none = Bu tarayıcı sesle soru almıyor. Sorunuzu yazın.
 caelus-sea-mic-failed = Sesinizi alamadım.
 caelus-sea-placeholder = Sorunuzu yazın
+caelus-sea-wave = Dalga {$height} m
+caelus-sea-wave-unknown = Dalga bilinmiyor
+caelus-sea-more = Devamı için kaydırın

@@ -7,21 +7,27 @@
 .caelus-sea-mark.is-keel { color: #e2c68e; }
 .caelus-sea-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* CAELUS on the home screen: the sea on one side, the talk on the other; one above the other on a phone. */
+/* CAELUS on the home screen: the sea to the horizon, the words in its sky and the question box on the water. */
 .caelus-sea {
-  --k-text: #eef3f7;
-  --k-quiet: #a9bccb;
+  --k-text: #f3f5f8;
+  --k-quiet: #c4ced9;
   --k-live: #57e0d2;
   --k-line: rgba(169, 188, 203, 0.24);
   container-type: inline-size;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  /* One screen of sea on a phone, leaving the page's own header in sight. */
+  min-height: clamp(520px, 78svh, 820px);
   background: #040b14;
   color: var(--k-text);
   font-size: 15px;
   line-height: 1.5;
 }
-.caelus-sea-grid { display: grid; grid-template-columns: minmax(0, 1fr); max-width: 1240px; margin: 0 auto; }
-.caelus-sea-grid > .caelus-sea-stage { height: clamp(280px, 88cqi, 420px); }
-.caelus-sea-talk { padding: 0 20px 28px; min-width: 0; }
+.caelus-sea > .horizon-sea { z-index: -1; }
+.caelus-sea-talk { display: flex; flex-direction: column; flex: 1; width: 100%; max-width: 760px; margin: 0 auto; box-sizing: border-box; padding: 4px 20px 24px; min-width: 0; text-shadow: 0 1px 8px rgba(4, 11, 20, 0.85); }
+.caelus-sea-gap { flex: 1; min-height: 72px; }
+.caelus-sea-wave { margin: 0; color: var(--k-quiet); font-size: 14px; font-variant-numeric: tabular-nums; }
 .caelus-sea-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 20px; }
 .caelus-sea-head h2 { margin: 0; font-size: 15px; font-weight: 500; }
 .caelus-sea-tools { display: flex; flex-wrap: wrap; gap: 0 20px; }
@@ -30,8 +36,15 @@
 .caelus-sea-plain { padding: 0; background: transparent; color: var(--k-quiet); text-decoration: underline; text-underline-offset: 4px; }
 .caelus-sea-says { position: relative; margin: 4px 0 0; font-size: clamp(21px, 5.4cqi, 30px); font-weight: 400; line-height: 1.28; letter-spacing: -0.015em; text-wrap: pretty; white-space: pre-line; }
 .caelus-sea-says.is-long { font-size: 17px; line-height: 1.5; letter-spacing: 0; max-height: 42vh; overflow-y: auto; }
-.caelus-sea-says .unsaid { color: #7f95a6; }
-.caelus-sea-form { display: flex; align-items: flex-end; gap: 12px; margin: 20px 0 0; }
+.caelus-sea-says .unsaid { color: #b4c3d0; }
+/* By day the words in the sky are dark; those on the water stay light. Without a drawn sea the ground is night. */
+.caelus-sea.is-day:has(.horizon-sea canvas) :is(.caelus-sea-head, [data-testid='home-ask-answer']) { --k-text: #0a1f30; --k-quiet: #1f394b; --k-live: #06433f; color: var(--k-text); text-shadow: 0 0 8px rgba(238, 243, 247, 0.8); }
+.caelus-sea.is-day:has(.horizon-sea canvas) .caelus-sea-says .unsaid { color: #1f394b; }
+.caelus-sea.is-day:has(.horizon-sea canvas) .caelus-sea-more { color: #0a1f30; font-weight: 600; }
+.caelus-sea-says:focus-visible { outline: 2px solid var(--k-live); outline-offset: 2px; }
+.caelus-sea-says[data-more] { -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 48px), transparent); }
+.caelus-sea-more { margin: 4px 0 0; color: var(--k-live); font-size: 13px; }
+.caelus-sea-form { display: flex; align-items: flex-end; gap: 12px; margin: 8px 0 0; }
 .caelus-sea-form textarea {
   flex: 1; min-width: 0; box-sizing: border-box; min-height: 48px; padding: 10px 0; resize: none; border: 0; border-bottom: 1px solid var(--k-quiet); border-radius: 0;
   background: transparent; color: var(--k-text); font: inherit; font-size: 18px; field-sizing: content; max-height: 160px;
@@ -52,13 +65,13 @@
 .caelus-sea-why summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
 .caelus-sea-why p { margin: 0; overflow-wrap: anywhere; }
 
-@container (min-width: 760px) {
-  .caelus-sea-grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: center; gap: 24px; }
-  .caelus-sea-grid > .caelus-sea-stage { height: clamp(380px, 42cqi, 540px); }
-  .caelus-sea-talk { padding: 24px 28px 24px 0; }
-}
-
-/* On a phone the sea makes room for the answer, so the next question stays on the screen. */
 @container (max-width: 759px) {
-  .caelus-sea-grid.is-answered > .caelus-sea-stage { height: 200px; }
+  /* One line of suggestions that slides, so the sea stays in view. */
+  .caelus-sea-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .caelus-sea-chips button { flex: none; white-space: nowrap; }
+  /* An answer takes its room from the sea, so the next question stays on the screen. */
+  /* The answer ends above the bright band of the horizon and scrolls when it has to. */
+  .caelus-sea.is-answered .caelus-sea-says.is-long { max-height: calc(0.54 * clamp(520px, 78svh, 820px) - 140px); }
+  /* The bright band above the horizon stays clear of words. */
+  .caelus-sea.is-answered .caelus-sea-gap { min-height: 80px; }
 }

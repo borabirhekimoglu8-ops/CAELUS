@@ -15,6 +15,8 @@ export interface HorizonSeaProps {
   thinking?: boolean;
   /** Where the horizon stands, as a share of the height from the top. */
   horizon?: number;
+  /** Where the words in the sky end, as a share of the height from the top; the sky is shaded down to there. */
+  words?: number;
 }
 
 /**
@@ -23,18 +25,18 @@ export interface HorizonSeaProps {
  * without a graphics chip, and fewer pixels on a slow device. The last frame times are left on the element
  * (data-frame-ms), for measuring on a real phone without showing anything.
  */
-export function HorizonSea({ forecast, letter, thinking = false, horizon = 0.54 }: HorizonSeaProps) {
+export function HorizonSea({ forecast, letter, thinking = false, horizon = 0.54, words = 0.3 }: HorizonSeaProps) {
   const place = useRef<HTMLDivElement>(null);
-  const now = useRef({ forecast, thinking, horizon });
+  const now = useRef({ forecast, thinking, horizon, words });
   const redraw = useRef<() => void>(() => {});
   const changed = useRef(true);
 
   const { waveM, periodS, waveFromDeg, windMs, windFromDeg, cloud, place: at, timeMs } = forecast;
   useEffect(() => {
     changed.current = true;
-  }, [waveM, periodS, waveFromDeg, windMs, windFromDeg, cloud?.join(), at?.lat, at?.lon, timeMs, horizon]);
+  }, [waveM, periodS, waveFromDeg, windMs, windFromDeg, cloud?.join(), at?.lat, at?.lon, timeMs, horizon, words]);
   useEffect(() => {
-    now.current = { forecast, thinking, horizon };
+    now.current = { forecast, thinking, horizon, words };
     redraw.current();
   });
 
@@ -75,7 +77,7 @@ export function HorizonSea({ forecast, letter, thinking = false, horizon = 0.54 
         sea.set(now.current.forecast);
         changed.current = false;
       }
-      sea.draw(dt, { horizon: now.current.horizon, voice, voiceTime, ...look });
+      sea.draw(dt, { horizon: now.current.horizon, words: now.current.words, voice, voiceTime, ...look });
     };
     const tick = (t: number) => {
       frame = requestAnimationFrame(tick);

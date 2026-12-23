@@ -69,9 +69,10 @@ vec2 pu(vec3 d){return vec2(atan(d.x,d.z)/(2.*PI),sqrt(max(asin(clamp(d.y,0.,1.)
 vec4 sky(vec3 d,float l){vec2 u=pu(d);return textureLod(pano,vec2(u.x,max(u.y,.012)),l);}
 vec3 tone(vec3 c){c*=ex;c=mat3(.8425,.0423,.0424,.0784,.8785,.0784,.0792,.0792,.8791)*c;c=clamp((log2(max(c,1e-8))+12.47)/16.5,0.,1.);vec3 x2=c*c,x4=x2*x2;c=15.5*x4*x2-40.14*x4*c+31.96*x4-6.868*x2*c+.4298*x2+.1191*c-.00232;
  c=pow(max(c,0.),vec3(1.28));float l=dot(c,vec3(.21,.72,.07));c=l+(c-l)*1.30;c=mat3(1.1969,-.0529,-.0530,-.0980,1.1519,-.0980,-.0990,-.0990,1.1511)*c;c=clamp(c,0.,1.);return c;}
-uniform vec2 res;uniform vec4 gg;uniform vec3 alt;
-/* yazının okunması için: altta koyulaşan su, solda hafif açılan gök */
-vec3 fin(vec3 q){vec2 p=gl_FragCoord.xy/res;float b=alt.x*pow(clamp(1.-p.y/alt.y,0.,1.),.62);q=mix(q,vec3(.012,.05,.09),b);vec2 e=(p-vec2(.12,.84))/vec2(.62,.50);return mix(q,gg.rgb,gg.a*max(0.,1.-length(e))*step(alt.z,p.y));}
+uniform vec2 res;uniform vec4 gg;uniform vec3 alt;uniform float deep;
+/* For the words: the water deepens from the horizon towards the foot, and the sky is lifted by day or deepened by
+   night only down to where its words end (alt.z), so the sky over the horizon stays as it is. */
+vec3 fin(vec3 q){vec2 p=gl_FragCoord.xy/res;float b=alt.x*pow(clamp(1.-p.y/alt.y,0.,1.),deep);q=mix(q,vec3(.012,.05,.09),b);return mix(q,gg.rgb,gg.a*smoothstep(alt.z-.07,alt.z,p.y));}
 float dit(vec2 p){return(fract(52.98*fract(dot(p,vec2(.0671,.00584))))-.5)/200.;}`;
 export const SFS=HEAD+COM+SKYF+`in vec3 W;in vec2 X;in float R;in vec3 fade;out vec4 o;uniform sampler2D g0,g1,g2,d0;uniform float U,Hs,voice,vt,vis,T;uniform vec3 vc;uniform sampler3D nz;
 void main(){vec3 E=vec3(0,eye,0),V=normalize(W-E);vec4 a=texture(g0,X/LL.x),b=texture(g1,X/LL.y),c=texture(g2,X/LL.z),c2=texture(g2,X.yx/LL.z*.37+.31);vec2 s=a.xy+b.xy+c.xy+c2.yx*.35*smoothstep(400.,30.,R);

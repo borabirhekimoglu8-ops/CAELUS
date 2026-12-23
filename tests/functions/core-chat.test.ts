@@ -542,4 +542,15 @@ describe('Prompt 18.4: one log line per Çekirdek answer', () => {
     expect(typeof entry.duration_ms).toBe('number');
     expect(lines[0]).not.toContain('SOLAS');
   });
+
+  it('names the sea asked about and the corridors left out when no live weather is available', async () => {
+    const result = await rankCorridors({
+      included: ['MARMARA'],
+      fetchWeather: async () => ({ waveHeightM: null, windKnots: null, sourceUrl: 'x' }),
+    });
+    const tr = formatCorridorAnswer(result, 'tr');
+    expect(tr).toContain('Marmara Denizi');
+    for (const name of result.skippedNoLiveWeather) expect(tr).toContain(name);
+    expect(formatCorridorAnswer(result, 'en')).toContain('Sea of Marmara');
+  });
 });

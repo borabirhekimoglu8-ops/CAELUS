@@ -11,7 +11,9 @@ import {
 import { SPEECH_LANG_CODES, type AssistantLocale } from '../../voice/whisperOfflineAssistant';
 import { answerModeLabel } from '../../core/offlineCore';
 import { listen, type Listening } from '../../voice/listen';
-import { SeaCanvas } from './SeaCanvas';
+import { HorizonSea } from '../../sea/HorizonSea';
+import { seaInputs, UNKNOWN_SEA } from '../../sea/forecast';
+import { isDay } from '../../sea/sky';
 import { useSpeech, useVoiceChoice } from './useSpeech';
 import './caelus-sea.css';
 
@@ -31,6 +33,9 @@ export interface CaelusSeaProps {
   /** Wave height in metres where the user is looking; the sea takes its swell from it. Unknown when left out. */
   waveM?: number | null;
 }
+
+/** Where the horizon stands before there is an answer, as a share of the height from the top. */
+const HORIZON = 0.54;
 
 /** The name is the same in every language. */
 const NAME = 'CAELUS';
@@ -69,6 +74,50 @@ export const CaelusSea: React.FC<CaelusSeaProps> = ({ context = NOTHING_OPEN, di
 
   // Each word with its place in the text, so that it lights up when the voice reaches it.
   const words = useMemo(() => [...shown.matchAll(/\s*\S+/g)].map((m) => [m[0], m.index] as const), [shown]);
+
+  const forecast = useMemo(() => ({ ...UNKNOWN_SEA, waveM }), [waveM]);
+  // The words in the sky take their colour from the same sun the sea is lit by.
+  const day = useMemo(() => isDay(seaInputs(forecast).sky.sun), [forecast]);
+
+  // Where the words in the sky end, and where the horizon stands: with an answer just above what is on the water.
+  const sectionRef = useRef<HTMLElement>(null);
+  const skyRef = useRef<HTMLDivElement>(null);
+  const waterRef = useRef<HTMLDivElement>(null);
+  const [{ horizon, words: skyFoot }, setLayout] = useState({ horizon: HORIZON, words: 0.3 });
+  useEffect(() => {
+    const section = sectionRef.current;
+    const sky = skyRef.current;
+    const water = waterRef.current;
+    if (!section || !sky || !water || typeof ResizeObserver === 'undefined') return;
+    const place = () => {
+      const box = section.getBoundingClientRect();
+      if (box.height === 0) return;
+      const share = (y: number) => Math.round(((y - box.top) / box.height) * 100) / 100;
+      const top = water.getBoundingClientRect().top - 44;
+      setLayout({
+        horizon: Math.min(answer ? 0.62 : HORIZON, Math.max(0.3, share(top))),
+        words: share(sky.getBoundingClientRect().bottom),
+      });
+    };
+    place();
+    const sized = new ResizeObserver(place);
+    for (const el of [section, sky, water]) sized.observe(el);
+    return () => sized.disconnect();
+  }, [answer]);
+
+  // A long answer scrolls in its own box; while there is more below, the box says so.
+  const saysRef = useRef<HTMLParagraphElement>(null);
+  const [more, setMore] = useState(false);
+  const measure = useCallback(() => {
+    const el = saysRef.current;
+    if (el) setMore(el.scrollHeight - el.clientHeight - el.scrollTop > 2);
+  }, []);
+  useEffect(() => {
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [measure, shown]);
+  const long = shown.length > 160;
 
   // "/" tuşu: başka bir alana yazılmıyorsa soru kutusuna odaklanır.
   useEffect(() => {
@@ -153,10 +202,9 @@ export const CaelusSea: React.FC<CaelusSeaProps> = ({ context = NOTHING_OPEN, di
   useEffect(() => () => listening?.stop(), [listening]);
 
   return (
-    <section className="caelus-sea" data-testid="home-ask" aria-labelledby="home-ask-title">
-      <div className={answer ? 'caelus-sea-grid is-answered' : 'caelus-sea-grid'}>
-        <SeaCanvas state={{ waveM, depthM: null, draftM: null, alarm: 0 }} letter={speech.letter} thinking={busy || listening !== null} />
-        <div className="caelus-sea-talk">
+    <section ref={sectionRef} className={`caelus-sea${answer ? ' is-answered' : ''}${day ? ' is-day' : ''}`} data-testid="home-ask" aria-labelledby="home-ask-title">
+      <HorizonSea forecast={forecast} letter={speech.letter} thinking={busy || listening !== null} horizon={horizon} words={skyFoot} />
+      <div className="caelus-sea-talk">
           <div className="caelus-sea-head">
             <h2 id="home-ask-title" translate="no">{NAME}</h2>
             <div className="caelus-sea-tools">
@@ -176,8 +224,15 @@ export const CaelusSea: React.FC<CaelusSeaProps> = ({ context = NOTHING_OPEN, di
             </div>
           </div>
 
-          <div data-testid="home-ask-answer">
-            <p className={shown.length > 160 ? 'caelus-sea-says is-long' : 'caelus-sea-says'} data-testid={busy ? 'home-ask-live' : undefined}>
+          <div ref={skyRef} data-testid="home-ask-answer">
+            <p
+              ref={saysRef}
+              className={long ? 'caelus-sea-says is-long' : 'caelus-sea-says'}
+              data-testid={busy ? 'home-ask-live' : undefined}
+              data-more={long && more ? 'true' : undefined}
+              tabIndex={long ? 0 : undefined}
+              onScroll={measure}
+            >
               <span className="caelus-sea-hidden" aria-live="polite">{busy ? '' : shown}</span>
               <span aria-hidden="true">
                 {words.map(([word, at]) => (
@@ -187,6 +242,12 @@ export const CaelusSea: React.FC<CaelusSeaProps> = ({ context = NOTHING_OPEN, di
                 ))}
               </span>
             </p>
+            {long && more ? <p className="caelus-sea-more">{tf('caelus-sea-more')}</p> : null}
+          </div>
+
+          {/* The words stand in the sky; below this gap, what is asked and known stands on the water. */}
+          <div className="caelus-sea-gap" />
+          <div ref={waterRef}>
             {answer && !failed && !busy ? (
               <>
                 <div className="caelus-sea-source" data-testid="home-ask-source">
@@ -216,6 +277,9 @@ export const CaelusSea: React.FC<CaelusSeaProps> = ({ context = NOTHING_OPEN, di
                 </details>
               </>
             ) : null}
+            <p className="caelus-sea-wave" data-testid="caelus-sea-wave">
+              {waveM === null ? tf('caelus-sea-wave-unknown') : tf('caelus-sea-wave', { height: waveM.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}
+            </p>
           </div>
 
           <form
@@ -262,7 +326,6 @@ export const CaelusSea: React.FC<CaelusSeaProps> = ({ context = NOTHING_OPEN, di
             ))}
           </div>
           {route ? <p className="caelus-sea-note">{tf('home-ask-lead-route', { from: route.origin.name, to: route.destination.name })}</p> : null}
-        </div>
       </div>
     </section>
   );
