@@ -27,7 +27,7 @@ import {
   type PortCallProof,
   type PortEntityRecord,
 } from '../../../../src/domain/entities/evidenceChain';
-import { COUNTRY_AUTHORITIES } from '../regulations/country';
+import { COUNTRY_AUTHORITIES } from '../../../../src/domain/regulations/countryAuthorities';
 import { CAELUS_EDGE_UA, resolvePortCoordinate, sha256Hex } from '../_live_maritime_edge';
 import { ensureEntitiesSchema } from './_schema';
 import { buildEntitiesFromAisDwell } from './_sources/aisDwell';

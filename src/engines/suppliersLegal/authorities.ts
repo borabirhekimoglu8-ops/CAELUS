@@ -1,14 +1,18 @@
 /**
- * Liman Otoriteleri Dizini (Türkiye ve Yunanistan denizcilik/sınır makamları).
+ * Liman Otoriteleri Dizini: TR ve GR'de makam ayrıntısı, diğer ülkelerde ulusal denizcilik idaresi
+ * ya da liman devleti kontrolü üyeliği (141 ülke, kaynak ve tarihleriyle).
  * İlke: Telefon, e-posta veya sokak adresi UYDURULMAZ ("Doğrulanacak" bırakılır);
  * yalnızca bilinen resmi kurum adları, görev alanları ve resmi kurumsal alan adları listelenir.
  */
 
 import { getActiveIntlLocale, pickLocaleText } from '../../i18n/activeLocale';
+import { COUNTRY_AUTHORITIES, COUNTRY_AUTHORITIES_AS_OF } from '../../domain/regulations/countryAuthorities';
+import { PSC_ALL_COUNTRIES, PSC_UPDATED_UTC, lookupPscByIso2 } from '../../domain/regulations/pscRegimes';
 
 export interface PortAuthorityEntry {
   id: string;
-  country: 'TR' | 'GR';
+  /** ISO 3166-1 alpha-2. */
+  country: string;
   nameTr: string;
   localName: string;
   roleTr: string;
@@ -16,21 +20,19 @@ export interface PortAuthorityEntry {
   officialDomain: string;
   /** Local branch contact info is never fabricated. */
   contactNoteTr: string;
-  /** Authority verification reliability (0–100). */
-  reliability: number;
   asOfIso: string;
 }
 
 interface LocalizedAuthoritySpec {
   id: string;
-  country: 'TR' | 'GR';
+  /** ISO 3166-1 alpha-2. */
+  country: string;
   name: { tr: string; en: string };
   localName: { tr: string; en: string };
   role: { tr: string; en: string };
   trigger: { tr: string; en: string };
   officialDomain: string;
   contactNote: { tr: string; en: string };
-  reliability: number;
   asOfIso: string;
 }
 
@@ -68,12 +70,11 @@ function makeAuthority(spec: LocalizedAuthoritySpec): PortAuthorityEntry {
     get contactNoteTr() {
       return pickLocaleText(spec.contactNote);
     },
-    reliability: spec.reliability,
     asOfIso: spec.asOfIso,
   };
 }
 
-export const PORT_AUTHORITIES: readonly PortAuthorityEntry[] = [
+const DETAILED_AUTHORITIES: readonly PortAuthorityEntry[] = [
   makeAuthority({
     id: 'tr-liman-baskanligi',
     country: 'TR',
@@ -98,7 +99,6 @@ export const PORT_AUTHORITIES: readonly PortAuthorityEntry[] = [
       tr: 'Doğrulanacak — ilgili ilçe Liman Başkanlığı rehberinden ekleyin',
       en: 'To be verified — enter contact from the local Harbour Master directory',
     },
-    reliability: 92,
     asOfIso: '2026-11-01T00:00:00Z',
   }),
   makeAuthority({
@@ -125,7 +125,6 @@ export const PORT_AUTHORITIES: readonly PortAuthorityEntry[] = [
       tr: 'Doğrulanacak — bölge kılavuzluk istasyonu numarasını SMS planından ekleyin',
       en: 'To be verified — add regional pilot station contact from SMS plan',
     },
-    reliability: 94,
     asOfIso: '2026-11-01T00:00:00Z',
   }),
   makeAuthority({
@@ -152,7 +151,6 @@ export const PORT_AUTHORITIES: readonly PortAuthorityEntry[] = [
       tr: 'Doğrulanacak — yerel komutanlık hattını acil planınızdan ekleyin',
       en: 'To be verified — add regional command hotline from emergency plan',
     },
-    reliability: 94,
     asOfIso: '2026-11-01T00:00:00Z',
   }),
   makeAuthority({
@@ -179,7 +177,6 @@ export const PORT_AUTHORITIES: readonly PortAuthorityEntry[] = [
       tr: 'Doğrulanacak — liman gümrük müdürlüğü iletişimini ekleyin',
       en: 'To be verified — add port customs office contact details',
     },
-    reliability: 90,
     asOfIso: '2026-11-01T00:00:00Z',
   }),
   makeAuthority({
@@ -206,7 +203,6 @@ export const PORT_AUTHORITIES: readonly PortAuthorityEntry[] = [
       tr: 'Doğrulanacak — hudut kapısı şube numarasını ekleyin',
       en: 'To be verified — add maritime border checkpoint office contact',
     },
-    reliability: 88,
     asOfIso: '2026-11-01T00:00:00Z',
   }),
   makeAuthority({
@@ -233,7 +229,6 @@ export const PORT_AUTHORITIES: readonly PortAuthorityEntry[] = [
       tr: 'Doğrulanacak — liman sağlık denetleme merkezi numarasını ekleyin',
       en: 'To be verified — add port health inspection office contact',
     },
-    reliability: 90,
     asOfIso: '2026-11-01T00:00:00Z',
   }),
   makeAuthority({
@@ -260,7 +255,6 @@ export const PORT_AUTHORITIES: readonly PortAuthorityEntry[] = [
       tr: 'Doğrulanacak — ada Limenarcheio iletişimini yerel acenteden teyit edin',
       en: 'To be verified — confirm island Limenarcheio contact via local agent',
     },
-    reliability: 92,
     asOfIso: '2026-11-01T00:00:00Z',
   }),
   makeAuthority({
@@ -287,7 +281,6 @@ export const PORT_AUTHORITIES: readonly PortAuthorityEntry[] = [
       tr: 'Doğrulanacak — resmi bakanlık iletişim kanallarından teyit edin',
       en: 'To be verified — confirm through official ministry channels',
     },
-    reliability: 92,
     asOfIso: '2026-11-01T00:00:00Z',
   }),
   makeAuthority({
@@ -314,7 +307,6 @@ export const PORT_AUTHORITIES: readonly PortAuthorityEntry[] = [
       tr: 'Doğrulanacak — ilgili ada gümrük ofisini acenteden teyit edin',
       en: 'To be verified — confirm island customs office via local agent',
     },
-    reliability: 90,
     asOfIso: '2026-11-01T00:00:00Z',
   }),
   makeAuthority({
@@ -341,13 +333,57 @@ export const PORT_AUTHORITIES: readonly PortAuthorityEntry[] = [
       tr: 'Doğrulanacak — ada pasaport kontrol bürosunu yerel acenteden teyit edin',
       en: 'To be verified — confirm island passport control desk via local agent',
     },
-    reliability: 90,
     asOfIso: '2026-11-01T00:00:00Z',
   }),
 ];
 
+const CONTACT_NOTE = {
+  tr: 'İletişim bilgisi kurumun kendi sitesindedir',
+  en: 'Contact details are on the institution’s own site',
+};
+
+const domainOf = (url: string) => new URL(url).hostname.replace(/^www\./, '');
+
+/** One entry per country not covered above: its maritime administration, else its port state control regime. */
+function worldAuthorities(): PortAuthorityEntry[] {
+  const detailed = new Set(DETAILED_AUTHORITIES.map((a) => a.country));
+  const countries = new Map(PSC_ALL_COUNTRIES.map((c) => [c.iso2, c.countryName]));
+  for (const [iso2, meta] of Object.entries(COUNTRY_AUTHORITIES)) countries.set(iso2, meta.countryName);
+
+  return [...countries]
+    .filter(([iso2]) => !detailed.has(iso2))
+    .sort((a, b) => a[1].localeCompare(b[1], 'en'))
+    .map(([iso2, countryName]) => {
+      const administration = COUNTRY_AUTHORITIES[iso2];
+      const psc = lookupPscByIso2(iso2);
+      const regime = psc?.regimeLabel ?? '';
+      const localName = administration ? countryName : `${countryName} · ${regime}`;
+      return makeAuthority({
+        id: `world-${iso2.toLowerCase()}`,
+        country: iso2,
+        name: administration
+          ? { tr: administration.authorityName, en: administration.authorityName }
+          : { tr: `${countryName}: liman devleti kontrolü üyesi`, en: `${countryName}: port state control member` },
+        localName: { tr: localName, en: localName },
+        role: administration
+          ? { tr: 'Ulusal denizcilik idaresi', en: 'National maritime administration' }
+          : { tr: 'Liman devleti kontrolü', en: 'Port state control' },
+        trigger: regime
+          ? { tr: `Liman devleti kontrolü: ${regime}`, en: `Port state control: ${regime}` }
+          : { tr: 'Liman devleti kontrolü rejimi bilinmiyor', en: 'Port state control regime not known' },
+        officialDomain: domainOf(administration?.portalUrl ?? psc?.sourceUrl ?? 'https://www.imo.org'),
+        contactNote: CONTACT_NOTE,
+        asOfIso: administration ? `${COUNTRY_AUTHORITIES_AS_OF}T00:00:00Z` : PSC_UPDATED_UTC,
+      });
+    });
+}
+
+export const PORT_AUTHORITIES: readonly PortAuthorityEntry[] = [...DETAILED_AUTHORITIES, ...worldAuthorities()];
+
+export const AUTHORITY_COUNTRIES: readonly string[] = [...new Set(PORT_AUTHORITIES.map((a) => a.country))];
+
 export function filterAuthorities(params: {
-  country: 'ALL' | 'TR' | 'GR';
+  country: string;
   query: string;
 }): PortAuthorityEntry[] {
   const intl = getActiveIntlLocale();
