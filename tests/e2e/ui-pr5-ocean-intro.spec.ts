@@ -82,6 +82,10 @@ test.describe('Task 11 PR 5 (`ocean_intro`) — Deep-Ocean Intro, Living Logo, A
 
     // Reduced motion shows static intro version
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    // The overlay lives for 3 s. A slow runner can be busy for longer than that after a reload, so
+    // its clock is held while it is checked; the automatic dissolve is checked above on a running one.
+    await page.clock.install();
+    await page.clock.pauseAt(Date.now() + 1000);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('ocean-intro-overlay')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId('ocean-intro-overlay')).toHaveAttribute(
@@ -90,6 +94,7 @@ test.describe('Task 11 PR 5 (`ocean_intro`) — Deep-Ocean Intro, Living Logo, A
     );
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('ocean-intro-overlay')).toBeHidden({ timeout: 5_000 });
+    await page.clock.resume();
     await page.emulateMedia({ reducedMotion: 'no-preference' });
 
     // 3. Logo as Çekirdek's face: core:thinking -> core:answering -> core:idle
