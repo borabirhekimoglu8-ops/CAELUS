@@ -1,0 +1,43 @@
+name: CAELUS World Data — Port list (UN/LOCODE)
+
+# Builds public/data/ports_index.json from the official UNECE UN/LOCODE release and the NGA World Port
+# Index whenever the importer or the list changes, and keeps it as an artifact of the run. It never
+# commits or publishes: the list in the repository changes only through a reviewed pull request.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/ports-index-build.yml"
+      - "scripts/update-ports-unlocode.mjs"
+      - "public/data/ports_index.json"
+
+permissions:
+  contents: read
+
+jobs:
+  ports-index:
+    name: Port list from UNECE and NGA
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+
+      - name: Build the list
+        run: |
+          set -o pipefail
+          node scripts/update-ports-unlocode.mjs --fetch-unece --fetch-wpi | tee -a "$GITHUB_STEP_SUMMARY"
+          git diff --stat -- public/data/ports_index.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ports-index
+          path: public/data/ports_index.json
+          retention-days: 7

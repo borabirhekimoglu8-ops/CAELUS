@@ -6,14 +6,18 @@
  * CC BY 4.0 per https://unlocode.unece.org/publications/) either from a local CSV/directory/ZIP
  * (`--input <path>`) or from UNECE's official GitLab REST API (`--fetch-unece`), and ADDS
  * missing seaport entries (`Function` contains `1`) without ever dropping or altering any
- * existing entry in `public/data/ports_index.json`.
+ * existing entry in `public/data/ports_index.json`. Entries it added earlier carry `coordSource`
+ * and are worked out again on every run.
  *
  * Coordinate resolution priority (zero hand-typed coordinates):
  *   1. Official UNECE UN/LOCODE `Coordinates` column (`DDMM[N/S] DDDMM[E/W]`).
  *   2. Official NGA World Port Index (Pub 150, U.S. Government Public Domain) matched
  *      deterministically by identical ISO-2 country + normalized port name (`--fetch-wpi`).
+ *      A UNECE name "X/Y" is X in the port area of Y: only X may place it. One index port
+ *      places one entry.
  *   3. Installed `searoute-ts/ports` (MIT) exact 5-character UN/LOCODE lookup.
- *   Ports without verified coordinates from any of (1)-(3) are skipped.
+ *   (2) and (3) must also agree with the row's UN/LOCODE subdivision: Charleston in West Virginia
+ *   is not Charleston in South Carolina. Ports without verified coordinates are left out.
  *
  * Usage:
  *   node scripts/update-ports-unlocode.mjs --fetch-unece --fetch-wpi [--dry-run]
@@ -117,6 +121,7 @@ export function parseUnlocodeCsv(csvText) {
     const location = (cols[2] || '').trim().toUpperCase();
     const name = (cols[3] || '').trim();
     const nameWoDiacritics = (cols[4] || '').trim();
+    const subdivision = (cols[5] || '').trim().toUpperCase();
     const col6 = (cols[6] || '').trim();
     const col7 = (cols[7] || '').trim();
     // Official UNECE Recommendation 16 CSV places Function in col[6] and Status in col[7];
@@ -141,6 +146,7 @@ export function parseUnlocodeCsv(csvText) {
       name: displayName,
       nameWoDiacritics: nameWoDiacritics || displayName,
       country,
+      subdivision,
       functionCode,
       status,
       coords,
@@ -166,6 +172,44 @@ export function parseUnlocodeCsv(csvText) {
   return Array.from(byCode.values()).sort((a, b) => (a.unlocode < b.unlocode ? -1 : a.unlocode > b.unlocode ? 1 : 0));
 }
 
+/**
+ * Every UNECE place with its own coordinates (towns and airports too), by country. They show where a
+ * subdivision lies, so no other source of state borders is needed.
+ */
+export function placesBySubdivision(csvText) {
+  const byCountry = new Map();
+  for (const line of String(csvText || '').split(/\r?\n/)) {
+    const cols = splitCsvRow(line);
+    if (cols.length < 11 || cols[0] === 'X') continue;
+    const country = (cols[1] || '').toUpperCase();
+    const subdivision = (cols[5] || '').toUpperCase();
+    const coords = parseUnlocodeCoords(cols[10]);
+    if (!/^[A-Z]{2}$/.test(country) || !subdivision || !coords) continue;
+    const places = byCountry.get(country);
+    if (places) places.push({ subdivision, ...coords });
+    else byCountry.set(country, [{ subdivision, ...coords }]);
+  }
+  return byCountry;
+}
+
+/** A place of the row's own subdivision this near is enough, also where another one is nearer (borders). */
+const SAME_SUBDIVISION_KM = 50;
+
+/** `null` when the source does not say where the row's subdivision lies. */
+export function fitsSubdivision(row, lat, lon, placesByCountry) {
+  const places = row.subdivision ? placesByCountry?.get(row.country) : null;
+  if (!places) return null;
+  let own = Infinity;
+  let other = Infinity;
+  for (const p of places) {
+    const km = haversineKm(lat, lon, p.lat, p.lon);
+    if (p.subdivision === row.subdivision) own = Math.min(own, km);
+    else other = Math.min(other, km);
+  }
+  if (own === Infinity) return null;
+  return own <= SAME_SUBDIVISION_KM || own <= other;
+}
+
 function cleanPortToken(raw) {
   return String(raw || '')
     .normalize('NFD')
@@ -180,6 +224,9 @@ function cleanPortToken(raw) {
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 }
+
+/** UNECE writes "X/Y" for a place X in the port area of Y; Y says nothing about where X lies. */
+const ownName = (name) => String(name || '').split('/')[0].trim();
 
 export function portNameCandidates(raw) {
   const out = new Set();
@@ -200,7 +247,7 @@ export function portNameCandidates(raw) {
   for (const m of text.matchAll(/\(([^)]+)\)/g)) {
     add(m[1]);
   }
-  // Split slash-separated alternate names, e.g. "JABAL AZ ZANNAH/RUWAYS".
+  // The World Port Index separates two names of one port with a slash, e.g. "JABAL AZ ZANNAH/RUWAYS".
   if (text.includes('/')) {
     for (const part of text.split('/')) add(part);
   }
@@ -279,8 +326,8 @@ export function matchWpiFeature(row, wpiByCountry) {
   if (!bucket || bucket.length === 0) return null;
 
   const rowNames = new Set([
-    ...portNameCandidates(row.name),
-    ...portNameCandidates(row.nameWoDiacritics),
+    ...portNameCandidates(ownName(row.name)),
+    ...portNameCandidates(ownName(row.nameWoDiacritics)),
   ]);
   if (rowNames.size === 0) return null;
 
@@ -294,9 +341,6 @@ export function matchWpiFeature(row, wpiByCountry) {
     }
   }
   if (exactMatches.length === 0) return null;
-  if (exactMatches.length === 1) {
-    return { lat: exactMatches[0].lat, lon: exactMatches[0].lon, indexNo: exactMatches[0].indexNo };
-  }
   // Allow multiple WPI features only if they describe the exact same port basin (<= 5 NM apart).
   const first = exactMatches[0];
   const allSameBasin = exactMatches.every((m) => haversineNm(first.lat, first.lon, m.lat, m.lon) <= 5);
@@ -304,20 +348,53 @@ export function matchWpiFeature(row, wpiByCountry) {
   return { lat: first.lat, lon: first.lon, indexNo: first.indexNo };
 }
 
+/** True when the row bears the very name of the index port, not a name found inside brackets or without "Port". */
+function bearsNameOf(row, feature) {
+  const own = cleanPortToken(ownName(row.nameWoDiacritics || row.name).replace(/\([^)]*\)/g, ' '));
+  return own !== '' && own === cleanPortToken(feature.portName);
+}
+
+/**
+ * One index port places one entry. When several rows ask for the same one, it goes to the row that
+ * bears its name; when that does not settle it, to none of them.
+ */
+function claimWpiFeatures(rows, wpiByCountry, accepts) {
+  const claims = new Map();
+  for (const row of rows) {
+    const wpi = matchWpiFeature(row, wpiByCountry);
+    if (!wpi || !accepts(row, wpi)) continue;
+    const key = `${wpi.lat},${wpi.lon}`;
+    const feature = wpiByCountry.get(row.country).find((f) => f.lat === wpi.lat && f.lon === wpi.lon);
+    const claim = { row, wpi, named: bearsNameOf(row, feature) };
+    const had = claims.get(key);
+    if (had) had.push(claim);
+    else claims.set(key, [claim]);
+  }
+  const placed = new Map();
+  for (const claim of claims.values()) {
+    const named = claim.filter((c) => c.named);
+    const winner = claim.length === 1 ? claim[0] : named.length === 1 ? named[0] : null;
+    if (winner) placed.set(winner.row.unlocode, winner.wpi);
+  }
+  return placed;
+}
+
 /**
  * Pure merge: preserves every existing entry in `existingIndex.ports` identically (zero dropped,
- * zero altered) and adds missing UNECE seaport entries that have verified coordinates.
+ * zero altered) and adds missing UNECE seaport entries that have verified coordinates. Entries with a
+ * `coordSource` were added by an earlier run; they are worked out anew.
  */
 export function mergeUnlocodePorts({
   existingIndex,
   unlocodeRows,
   wpiFeatures = [],
   searoutePorts = null,
+  subdivisionPlaces = null,
   onlyCodes = null,
   meta = {},
 }) {
   const existingPorts = Array.isArray(existingIndex?.ports) ? existingIndex.ports : [];
-  const preserved = existingPorts.slice();
+  const preserved = existingPorts.filter((p) => !p.coordSource);
   const existingCodes = new Set(preserved.map((p) => p.unlocode));
   const wpiByCountry = indexWpiFeaturesByCountry(wpiFeatures);
   const peersByCountry = new Map();
@@ -331,10 +408,24 @@ export function mergeUnlocodePorts({
   const addedByCoordSource = { unece: 0, nga_wpi_pub150: 0, searoute_ts: 0 };
   let skippedNoCoords = 0;
   let skippedImplausibleCoords = 0;
+  let skippedOtherSubdivision = 0;
 
-  for (const row of unlocodeRows) {
+  const missing = unlocodeRows.filter((row) => !existingCodes.has(row.unlocode) && (!onlyCodes || onlyCodes.has(row.unlocode)));
+  const plausible = (row, at) => isPlausibleForCountry(row.country, at.lat, at.lon, peersByCountry);
+  // A name alone may be another town's, so it needs a subdivision that fits, or none to compare with.
+  const wpiPlaced = claimWpiFeatures(
+    missing.filter((row) => !(row.coords && isValidCoord(row.coords.lat, row.coords.lon) && plausible(row, row.coords))),
+    wpiByCountry,
+    (row, at) => {
+      if (!plausible(row, at)) return false;
+      const fits = fitsSubdivision(row, at.lat, at.lon, subdivisionPlaces);
+      if (fits === false) skippedOtherSubdivision += 1;
+      return fits !== false;
+    }
+  );
+
+  for (const row of missing) {
     if (existingCodes.has(row.unlocode)) continue;
-    if (onlyCodes && !onlyCodes.has(row.unlocode)) continue;
 
     let coords = null;
     let coordSource = null;
@@ -347,8 +438,8 @@ export function mergeUnlocodePorts({
       coords = row.coords;
       coordSource = 'unece';
     } else {
-      const wpi = matchWpiFeature(row, wpiByCountry);
-      if (wpi && isPlausibleForCountry(row.country, wpi.lat, wpi.lon, peersByCountry)) {
+      const wpi = wpiPlaced.get(row.unlocode);
+      if (wpi) {
         coords = { lat: wpi.lat, lon: wpi.lon };
         coordSource = 'nga_wpi_pub150';
       } else if (searoutePorts && searoutePorts[row.unlocode]) {
@@ -357,7 +448,9 @@ export function mergeUnlocodePorts({
           const lon = Number(Number(raw[0]).toFixed(4));
           const lat = Number(Number(raw[1]).toFixed(4));
           if (isValidCoord(lat, lon)) {
-            if (isPlausibleForCountry(row.country, lat, lon, peersByCountry)) {
+            if (fitsSubdivision(row, lat, lon, subdivisionPlaces) === false) {
+              skippedOtherSubdivision += 1;
+            } else if (isPlausibleForCountry(row.country, lat, lon, peersByCountry)) {
               coords = { lat, lon };
               coordSource = 'searoute_ts';
             } else {
@@ -384,6 +477,7 @@ export function mergeUnlocodePorts({
       lat: coords.lat,
       lon: coords.lon,
       functionCode: row.functionCode,
+      coordSource,
     });
   }
 
@@ -417,6 +511,7 @@ export function mergeUnlocodePorts({
       addedByCoordSource,
       skippedNoCoords,
       skippedImplausibleCoords,
+      skippedOtherSubdivision,
     },
     ports: mergedPorts,
     added,
@@ -450,7 +545,7 @@ async function fetchText(url) {
   return res.text();
 }
 
-export async function fetchUneceReleaseRows(release = UNECE_DEFAULT_RELEASE) {
+export async function fetchUneceReleaseCsv(release = UNECE_DEFAULT_RELEASE) {
   const paths = [];
   let page = 1;
   for (;;) {
@@ -484,7 +579,7 @@ export async function fetchUneceReleaseRows(release = UNECE_DEFAULT_RELEASE) {
   }
 
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, paths.length) }, () => worker()));
-  return parseUnlocodeCsv(chunks.join('\n'));
+  return chunks.join('\n');
 }
 
 export async function fetchAllNgaWpiFeatures() {
@@ -513,7 +608,7 @@ export async function fetchAllNgaWpiFeatures() {
   return features;
 }
 
-async function readLocalInputRows(inputPath) {
+async function readLocalInputCsv(inputPath) {
   const resolved = path.resolve(inputPath);
   const stat = fs.statSync(resolved);
   if (stat.isDirectory()) {
@@ -521,8 +616,7 @@ async function readLocalInputRows(inputPath) {
       .readdirSync(resolved)
       .filter((f) => f.toLowerCase().endsWith('.csv'))
       .sort();
-    const text = files.map((f) => fs.readFileSync(path.join(resolved, f), 'utf8')).join('\n');
-    return parseUnlocodeCsv(text);
+    return files.map((f) => fs.readFileSync(path.join(resolved, f), 'utf8')).join('\n');
   }
   if (resolved.toLowerCase().endsWith('.zip')) {
     const { default: JSZip } = await import('jszip');
@@ -534,9 +628,9 @@ async function readLocalInputRows(inputPath) {
     for (const name of names) {
       parts.push(await zip.files[name].async('string'));
     }
-    return parseUnlocodeCsv(parts.join('\n'));
+    return parts.join('\n');
   }
-  return parseUnlocodeCsv(fs.readFileSync(resolved, 'utf8'));
+  return fs.readFileSync(resolved, 'utf8');
 }
 
 function parseCliArgs(argv) {
@@ -574,9 +668,8 @@ async function main() {
   }
 
   const existingIndex = JSON.parse(fs.readFileSync(opts.out, 'utf8'));
-  const unlocodeRows = opts.input
-    ? await readLocalInputRows(opts.input)
-    : await fetchUneceReleaseRows(opts.release);
+  const csv = opts.input ? await readLocalInputCsv(opts.input) : await fetchUneceReleaseCsv(opts.release);
+  const unlocodeRows = parseUnlocodeCsv(csv);
 
   let wpiFeatures = [];
   if (opts.wpiJson) {
@@ -601,6 +694,7 @@ async function main() {
     unlocodeRows,
     wpiFeatures,
     searoutePorts,
+    subdivisionPlaces: placesBySubdivision(csv),
     onlyCodes: opts.onlyCodes,
     meta: {
       release: opts.release,
@@ -621,6 +715,8 @@ async function main() {
         totalPorts: result.ports.length,
         addedByCoordSource: result.meta.addedByCoordSource,
         skippedNoCoords: result.meta.skippedNoCoords,
+        skippedImplausibleCoords: result.meta.skippedImplausibleCoords,
+        skippedOtherSubdivision: result.meta.skippedOtherSubdivision,
         sampleAdded: result.added.slice(0, 10).map((p) => `${p.unlocode} (${p.name})`),
       },
       null,
