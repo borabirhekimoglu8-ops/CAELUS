@@ -8,7 +8,7 @@
 .ws-credit { font-size: 14px; }
 .ws-credit > span { background: color-mix(in srgb, var(--sea-bg) 72%, transparent); padding: 0 4px; }
 .ws-more-toggle { display: none; }
-.ws-menu { position: absolute; left: 0; right: 0; top: 0; z-index: 3; display: flex; align-items: center; gap: 4px; padding: max(8px, env(safe-area-inset-top)) 12px 8px; color: var(--sea-text); font-size: 14px; background: linear-gradient(180deg, color-mix(in srgb, var(--sea-bg) 90%, transparent), transparent); }
+.ws-menu { position: absolute; left: 0; right: 0; top: 0; z-index: 3; display: flex; align-items: center; gap: 4px; padding: max(8px, env(safe-area-inset-top)) 12px 8px; color: var(--sea-text); font-size: 14px; background: linear-gradient(180deg, color-mix(in srgb, var(--sea-bg) 90%, transparent), color-mix(in srgb, var(--sea-bg) 78%, transparent) 72%, transparent); }
 .ws-emblem { display: grid; place-items: center; min-width: 44px; min-height: 44px; }
 .ws-menu-group { position: relative; }
 .ws-menu button, .ws-menu-core { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; background: transparent; color: inherit; border: 0; border-radius: 0; font: inherit; text-decoration: none; cursor: pointer; }
