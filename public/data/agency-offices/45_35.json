@@ -1,4 +1,4 @@
 [
-{"id":"0cc37dbd-b3bf-4a39-9c68-a689529df289","name":"RiverSea shipping company","role":"maritime","lat":47.2149,"lon":39.7158,"web":"http://www.riversea.ru/","address":"переулок Семашко 3, Ростов-на-Дону","seen":"2026-12-07"},
-{"id":"154ad4b1-4b43-43ec-a834-0a1313375fd3","name":"ВОЯЖ СУДОХОДНАЯ КОМПАНИЯ","role":"maritime","lat":47.2147,"lon":39.7181,"tel":"+78632694375","address":"Береговая Ул., д. 29, Ростов-на-Дону","seen":"2025-07-22"}
+{"id":"0cc37dbd-b3bf-4a39-9c68-a689529df289","name":"RiverSea shipping company","role":"maritime","lat":47.2149,"lon":39.7158,"web":"http://www.riversea.ru/","address":"переулок Семашко 3, Ростов-на-Дону","country":"RU","seen":"2026-12-07"},
+{"id":"154ad4b1-4b43-43ec-a834-0a1313375fd3","name":"ВОЯЖ СУДОХОДНАЯ КОМПАНИЯ","role":"maritime","lat":47.2147,"lon":39.7181,"tel":"+78632694375","address":"Береговая Ул., д. 29, Ростов-на-Дону","country":"RU","seen":"2025-07-22"}
 ]

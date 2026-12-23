@@ -1,6 +1,6 @@
 [
-{"id":"05cff046-f31d-4333-8863-c83471641966","name":"Agência Marítima Sanvictor","role":"agent","lat":-9.6719,"lon":-35.7219,"tel":"+558232234407","address":"R. Barão de Jaraguá, 176, Maceió","seen":"2026-12-07","unsure":true},
-{"id":"142a7d7b-a0b4-4167-8988-945c039fc394","name":"Agencia Brasil Turismo e Navegacao","role":"maritime","lat":-9.6477,"lon":-35.7054,"web":"http://www.agenciabrasiltn.com.br/","tel":"+558241010014","address":"R. Dr. José Afonso de Melo, 68, Maceió","seen":"2026-12-07"},
-{"id":"769dd780-71b7-4cc2-8e34-cfc990ed745c","name":"North Star Shipping","role":"maritime","lat":-9.6728,"lon":-35.7169,"tel":"+558233172052","address":"Av. Dr. Antônio Gouveia, 61 - Sala 301, Maceió","seen":"2026-12-07"},
-{"id":"8dff3bd5-7bf0-4685-8575-a99af9e84e49","name":"Agência Marítima","role":"agent","lat":-5.8178,"lon":-35.2048,"tel":"+558432066481","address":"Rua Des Carlos Augusto, 90, Natal","seen":"2026-12-07","unsure":true}
+{"id":"05cff046-f31d-4333-8863-c83471641966","name":"Agência Marítima Sanvictor","role":"agent","lat":-9.6719,"lon":-35.7219,"tel":"+558232234407","address":"R. Barão de Jaraguá, 176, Maceió","country":"BR","seen":"2026-12-07","unsure":true},
+{"id":"142a7d7b-a0b4-4167-8988-945c039fc394","name":"Agencia Brasil Turismo e Navegacao","role":"maritime","lat":-9.6477,"lon":-35.7054,"web":"http://www.agenciabrasiltn.com.br/","tel":"+558241010014","address":"R. Dr. José Afonso de Melo, 68, Maceió","country":"BR","seen":"2026-12-07"},
+{"id":"769dd780-71b7-4cc2-8e34-cfc990ed745c","name":"North Star Shipping","role":"maritime","lat":-9.6728,"lon":-35.7169,"tel":"+558233172052","address":"Av. Dr. Antônio Gouveia, 61 - Sala 301, Maceió","country":"BR","seen":"2026-12-07"},
+{"id":"8dff3bd5-7bf0-4685-8575-a99af9e84e49","name":"Agência Marítima","role":"agent","lat":-5.8178,"lon":-35.2048,"tel":"+558432066481","address":"Rua Des Carlos Augusto, 90, Natal","country":"BR","seen":"2026-12-07","unsure":true}
 ]

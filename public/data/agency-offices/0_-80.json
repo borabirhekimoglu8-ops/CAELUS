@@ -1,6 +1,6 @@
 [
-{"id":"67403e3d-eace-4627-b341-45050111d91b","name":"Consignataria Autos Mp","role":"agent","lat":3.4537,"lon":-76.5512,"web":"https://www.facebook.com/profile.php?id=100093414795575","tel":"+573176862810","address":"Av. 4 Oe. #7-105, Cali","seen":"2026-12-07","unsure":true},
-{"id":"7332036f-d7f1-462c-80ed-5c20c0333ca5","name":"Consignataria La 28","role":"agent","lat":3.5419,"lon":-76.2964,"tel":"+573174249410","address":"Cra. 28 #46 78, Palmira","seen":"2026-12-07"},
-{"id":"803a4ee5-048c-4dab-adc7-d478943cf547","name":"Consignataria Y Compraventa De Motos Andresmotos","role":"agent","lat":3.4341,"lon":-76.5264,"tel":"+573246199392","address":"Calle 16 19, Cali","seen":"2026-12-07"},
-{"id":"cebd1089-a0ff-491e-846e-be43c0544b87","name":"Consignataria de motos Sanchéz","role":"agent","lat":3.436,"lon":-76.5124,"tel":"+573107213122","address":"Tv. 29 #23-41, Cali","seen":"2026-12-07"}
+{"id":"67403e3d-eace-4627-b341-45050111d91b","name":"Consignataria Autos Mp","role":"agent","lat":3.4537,"lon":-76.5512,"web":"https://www.facebook.com/profile.php?id=100093414795575","tel":"+573176862810","address":"Av. 4 Oe. #7-105, Cali","country":"CO","seen":"2026-12-07","unsure":true},
+{"id":"7332036f-d7f1-462c-80ed-5c20c0333ca5","name":"Consignataria La 28","role":"agent","lat":3.5419,"lon":-76.2964,"tel":"+573174249410","address":"Cra. 28 #46 78, Palmira","country":"CO","seen":"2026-12-07"},
+{"id":"803a4ee5-048c-4dab-adc7-d478943cf547","name":"Consignataria Y Compraventa De Motos Andresmotos","role":"agent","lat":3.4341,"lon":-76.5264,"tel":"+573246199392","address":"Calle 16 19, Cali","country":"CO","seen":"2026-12-07"},
+{"id":"cebd1089-a0ff-491e-846e-be43c0544b87","name":"Consignataria de motos Sanchéz","role":"agent","lat":3.436,"lon":-76.5124,"tel":"+573107213122","address":"Tv. 29 #23-41, Cali","country":"CO","seen":"2026-12-07"}
 ]

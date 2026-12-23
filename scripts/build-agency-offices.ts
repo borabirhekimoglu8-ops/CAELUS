@@ -68,6 +68,7 @@ for (const o of best.values()) {
     ...(o.web && /^https?:\/\//i.test(o.web) ? { web: o.web } : {}),
     ...(o.tel ? { tel: o.tel } : {}),
     ...(address ? { address } : {}),
+    ...(o.country ? { country: o.country } : {}),
     ...(o.seen ? { seen: o.seen } : {}),
     ...(o.confidence < 0.5 ? { unsure: true as const } : {}),
   };

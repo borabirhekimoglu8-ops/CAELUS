@@ -1,5 +1,5 @@
 [
-{"id":"064caac5-f82c-437e-bf0b-9fe91c36f0a7","name":"Inchcape Shipping Services","role":"maritime","lat":-19.2483,"lon":146.7929,"web":"http://www.iss-shipping.com","tel":"+61747242477","address":"90A Bundock St, Townsville","seen":"2026-12-07"},
-{"id":"78349543-7713-469f-8281-2d295e416bf1","name":"Swire Shipping","role":"maritime","lat":-19.2582,"lon":146.8162,"tel":"+61747242156","address":"73 Sturt St #61, Townsville","seen":"2026-06-01"},
-{"id":"880c6798-e2ee-48ab-9194-86f86fb3247b","name":"Northern Stevedoring Services","role":"supply","lat":-19.258,"lon":146.8347,"web":"http://www.nsspl.com.au/","tel":"+61747224800","address":"91 Hubert St, Townsville","seen":"2026-12-07"}
+{"id":"064caac5-f82c-437e-bf0b-9fe91c36f0a7","name":"Inchcape Shipping Services","role":"maritime","lat":-19.2483,"lon":146.7929,"web":"http://www.iss-shipping.com","tel":"+61747242477","address":"90A Bundock St, Townsville","country":"AU","seen":"2026-12-07"},
+{"id":"78349543-7713-469f-8281-2d295e416bf1","name":"Swire Shipping","role":"maritime","lat":-19.2582,"lon":146.8162,"tel":"+61747242156","address":"73 Sturt St #61, Townsville","country":"AU","seen":"2026-06-01"},
+{"id":"880c6798-e2ee-48ab-9194-86f86fb3247b","name":"Northern Stevedoring Services","role":"supply","lat":-19.258,"lon":146.8347,"web":"http://www.nsspl.com.au/","tel":"+61747224800","address":"91 Hubert St, Townsville","country":"AU","seen":"2026-12-07"}
 ]

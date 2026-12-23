@@ -1,4 +1,4 @@
 [
-{"id":"68ddf0fc-ee92-4b2c-98c9-d5af6a8741a6","name":"Shipping House","role":"maritime","lat":-4.6222,"lon":55.4513,"address":"Victoria","seen":"2026-12-07","unsure":true},
-{"id":"6a798018-1400-413e-a9f3-65a8ece915b3","name":"99 Shipchandler","role":"supply","lat":-4.6168,"lon":55.4607,"tel":"+2484324747","address":"Ile Du Port\\n, Victoria","seen":"2026-12-07"}
+{"id":"68ddf0fc-ee92-4b2c-98c9-d5af6a8741a6","name":"Shipping House","role":"maritime","lat":-4.6222,"lon":55.4513,"address":"Victoria","country":"SC","seen":"2026-12-07","unsure":true},
+{"id":"6a798018-1400-413e-a9f3-65a8ece915b3","name":"99 Shipchandler","role":"supply","lat":-4.6168,"lon":55.4607,"tel":"+2484324747","address":"Ile Du Port\\n, Victoria","country":"SC","seen":"2026-12-07"}
 ]

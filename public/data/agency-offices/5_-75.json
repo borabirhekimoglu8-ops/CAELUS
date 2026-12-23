@@ -1,8 +1,8 @@
 [
-{"id":"0914a509-b228-4d59-8ae1-e20c78a935a8","name":"Consignataria K&A","role":"agent","lat":7.8894,"lon":-72.5017,"tel":"+573107822354","address":"Cl. 8 #2-55, Cúcuta","seen":"2026-10-12"},
-{"id":"2a5b6c77-e7aa-4b54-8f6e-4198bb028d18","name":"Consignataria Autoracer","role":"agent","lat":7.8895,"lon":-72.5015,"tel":"+573209702824","address":"Cl. 8 #2-42, Cúcuta","seen":"2026-12-07"},
-{"id":"6cb7fba4-1cb8-4e80-8eeb-c28d8dd8545f","name":"Monomotors Consignataria","role":"agent","lat":7.9165,"lon":-72.4908,"tel":"+573053364422","address":"Libertadores #18N, Cúcuta","seen":"2026-12-07","unsure":true},
-{"id":"c55d4c20-34ad-4813-b5e6-43107e93a03b","name":"Consignataria Stunt Motos","role":"agent","lat":7.8903,"lon":-72.5022,"tel":"+573228080313","address":"Calle 7 #2-87, Latino, Cúcuta","seen":"2026-12-07","unsure":true},
-{"id":"e8a6e21a-0f9e-4564-8c02-67cd4dd7d15e","name":"Consignataria Motocross Cúcuta","role":"agent","lat":7.8895,"lon":-72.5012,"tel":"+573124448774","address":"Latino, Cl. 8 #2-06 esquina, Cúcuta","seen":"2026-12-07"},
-{"id":"ff35d1e0-8905-40be-b254-928db915826c","name":"Naviera sport Cucuta","role":"maritime","lat":7.9124,"lon":-72.5095,"web":"https://www.instagram.com/pantalonetasmarcas?igsh=MWQxNmUxcmhubTF2ZQ%3D%3D","tel":"+573178582506","address":"Calle 1A S-64, Cúcuta","seen":"2026-12-07"}
+{"id":"0914a509-b228-4d59-8ae1-e20c78a935a8","name":"Consignataria K&A","role":"agent","lat":7.8894,"lon":-72.5017,"tel":"+573107822354","address":"Cl. 8 #2-55, Cúcuta","country":"CO","seen":"2026-10-12"},
+{"id":"2a5b6c77-e7aa-4b54-8f6e-4198bb028d18","name":"Consignataria Autoracer","role":"agent","lat":7.8895,"lon":-72.5015,"tel":"+573209702824","address":"Cl. 8 #2-42, Cúcuta","country":"CO","seen":"2026-12-07"},
+{"id":"6cb7fba4-1cb8-4e80-8eeb-c28d8dd8545f","name":"Monomotors Consignataria","role":"agent","lat":7.9165,"lon":-72.4908,"tel":"+573053364422","address":"Libertadores #18N, Cúcuta","country":"CO","seen":"2026-12-07","unsure":true},
+{"id":"c55d4c20-34ad-4813-b5e6-43107e93a03b","name":"Consignataria Stunt Motos","role":"agent","lat":7.8903,"lon":-72.5022,"tel":"+573228080313","address":"Calle 7 #2-87, Latino, Cúcuta","country":"CO","seen":"2026-12-07","unsure":true},
+{"id":"e8a6e21a-0f9e-4564-8c02-67cd4dd7d15e","name":"Consignataria Motocross Cúcuta","role":"agent","lat":7.8895,"lon":-72.5012,"tel":"+573124448774","address":"Latino, Cl. 8 #2-06 esquina, Cúcuta","country":"CO","seen":"2026-12-07"},
+{"id":"ff35d1e0-8905-40be-b254-928db915826c","name":"Naviera sport Cucuta","role":"maritime","lat":7.9124,"lon":-72.5095,"web":"https://www.instagram.com/pantalonetasmarcas?igsh=MWQxNmUxcmhubTF2ZQ%3D%3D","tel":"+573178582506","address":"Calle 1A S-64, Cúcuta","country":"CO","seen":"2026-12-07"}
 ]

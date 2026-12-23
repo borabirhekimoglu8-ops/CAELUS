@@ -1,7 +1,7 @@
 [
-{"id":"3cc64f00-18dc-4451-be51-b37b8ea705b1","name":"Salt Lake Shipping & Fulfillment Llc","role":"maritime","lat":40.6959,"lon":-111.8994,"web":"http://source-logistics.com","tel":"+18016620306","address":"3573 S 300 W, South Salt Lake","seen":"2026-11-23"},
-{"id":"633db34d-6ec4-4678-9fd3-f1cca9d6e1ef","name":"United Shipping Solutions Llc","role":"maritime","lat":40.6235,"lon":-111.8574,"web":"http://webship.intuiship.com/bol/130924949630","tel":"+18013520012","address":"6985 S Union Park Ctr  Ste 565, Midvale","seen":"2026-11-23"},
-{"id":"86522de6-bf2e-4d36-b43a-77cbe9e6a5cf","name":"Orion Shipping","role":"maritime","lat":40.603,"lon":-112.055,"web":"http://orionshipping.us/","tel":"+18019232117","address":"6876 W 8150 S, West Jordan","seen":"2026-11-02","unsure":true},
-{"id":"8ad81c2c-e80b-4e09-9a24-ce241956f82c","name":"Momentum Shipping Or Moshipco 3pl","role":"maritime","lat":41.0448,"lon":-111.9597,"web":"https://moshipco.com","tel":"+13854447447","address":"553 N Kays Dr, Kaysville","seen":"2026-11-23"},
-{"id":"8c7f51a4-9de4-447f-865b-c5e9d496d4bb","name":"Shipping Connections","role":"maritime","lat":40.7624,"lon":-111.8792,"tel":"+18884577447","address":"406 E 300 S Suite 1000, Salt Lake City","seen":"2026-12-07"}
+{"id":"3cc64f00-18dc-4451-be51-b37b8ea705b1","name":"Salt Lake Shipping & Fulfillment Llc","role":"maritime","lat":40.6959,"lon":-111.8994,"web":"http://source-logistics.com","tel":"+18016620306","address":"3573 S 300 W, South Salt Lake","country":"US","seen":"2026-11-23"},
+{"id":"633db34d-6ec4-4678-9fd3-f1cca9d6e1ef","name":"United Shipping Solutions Llc","role":"maritime","lat":40.6235,"lon":-111.8574,"web":"http://webship.intuiship.com/bol/130924949630","tel":"+18013520012","address":"6985 S Union Park Ctr  Ste 565, Midvale","country":"US","seen":"2026-11-23"},
+{"id":"86522de6-bf2e-4d36-b43a-77cbe9e6a5cf","name":"Orion Shipping","role":"maritime","lat":40.603,"lon":-112.055,"web":"http://orionshipping.us/","tel":"+18019232117","address":"6876 W 8150 S, West Jordan","country":"US","seen":"2026-11-02","unsure":true},
+{"id":"8ad81c2c-e80b-4e09-9a24-ce241956f82c","name":"Momentum Shipping Or Moshipco 3pl","role":"maritime","lat":41.0448,"lon":-111.9597,"web":"https://moshipco.com","tel":"+13854447447","address":"553 N Kays Dr, Kaysville","country":"US","seen":"2026-11-23"},
+{"id":"8c7f51a4-9de4-447f-865b-c5e9d496d4bb","name":"Shipping Connections","role":"maritime","lat":40.7624,"lon":-111.8792,"tel":"+18884577447","address":"406 E 300 S Suite 1000, Salt Lake City","country":"US","seen":"2026-12-07"}
 ]

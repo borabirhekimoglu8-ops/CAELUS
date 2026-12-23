@@ -1,4 +1,4 @@
 [
-{"id":"937d3f5f-a0c4-4c04-a050-314addb1fef2","name":"CR Shipping - Palmares","role":"maritime","lat":10.0207,"lon":-84.2131,"tel":"+50687145222","address":"Palmares Alajuela, Alajuela","seen":"2026-12-07","unsure":true},
-{"id":"a25ebe01-4857-45d1-bc67-a2dab83ba5c0","name":"West Tech Shipping - Costa Rica","role":"maritime","lat":10.0171,"lon":-84.2163,"web":"http://www.westtechshipping.com/","tel":"+50662029378","address":"Barrio San José, Urbanización La Trinidad, Costado este de autos San Marino, Edificio West Tech Shipping, Alajuela","seen":"2026-12-07","unsure":true}
+{"id":"937d3f5f-a0c4-4c04-a050-314addb1fef2","name":"CR Shipping - Palmares","role":"maritime","lat":10.0207,"lon":-84.2131,"tel":"+50687145222","address":"Palmares Alajuela, Alajuela","country":"CR","seen":"2026-12-07","unsure":true},
+{"id":"a25ebe01-4857-45d1-bc67-a2dab83ba5c0","name":"West Tech Shipping - Costa Rica","role":"maritime","lat":10.0171,"lon":-84.2163,"web":"http://www.westtechshipping.com/","tel":"+50662029378","address":"Barrio San José, Urbanización La Trinidad, Costado este de autos San Marino, Edificio West Tech Shipping, Alajuela","country":"CR","seen":"2026-12-07","unsure":true}
 ]

@@ -1,6 +1,6 @@
 [
-{"id":"06beea52-9ccd-4714-bbbb-1869d672b9c4","name":"LSO - Regional Shipping Services","role":"maritime","lat":36.1071,"lon":-95.8936,"web":"http://www.lso.com","tel":"+18008008984","address":"7332 E 38th St, Tulsa","seen":"2026-12-07","unsure":true},
-{"id":"5577ec84-74d9-495b-aacf-a4ded1d72975","name":"A2 Global Shipping","role":"maritime","lat":37.6046,"lon":-97.3193,"address":"4949 S Victoria St, Wichita","seen":"2025-12-15"},
-{"id":"d482ad47-b390-445d-b1f2-2b342246716c","name":"Itgs Shipping","role":"maritime","lat":37.8222,"lon":-96.9119,"web":"http://www.amundsen-ruppert.com","tel":"+13163223000","address":"420 N Industrial Rd, El Dorado","seen":"2026-12-07","unsure":true},
-{"id":"e3e0e209-b04f-4a12-a430-9615afc1d300","name":"Stork Shipping","role":"maritime","lat":36.0322,"lon":-95.9239,"address":"4785 E. 91st St. Ste. A, Tulsa","seen":"2026-08-18"}
+{"id":"06beea52-9ccd-4714-bbbb-1869d672b9c4","name":"LSO - Regional Shipping Services","role":"maritime","lat":36.1071,"lon":-95.8936,"web":"http://www.lso.com","tel":"+18008008984","address":"7332 E 38th St, Tulsa","country":"US","seen":"2026-12-07","unsure":true},
+{"id":"5577ec84-74d9-495b-aacf-a4ded1d72975","name":"A2 Global Shipping","role":"maritime","lat":37.6046,"lon":-97.3193,"address":"4949 S Victoria St, Wichita","country":"US","seen":"2025-12-15"},
+{"id":"d482ad47-b390-445d-b1f2-2b342246716c","name":"Itgs Shipping","role":"maritime","lat":37.8222,"lon":-96.9119,"web":"http://www.amundsen-ruppert.com","tel":"+13163223000","address":"420 N Industrial Rd, El Dorado","country":"US","seen":"2026-12-07","unsure":true},
+{"id":"e3e0e209-b04f-4a12-a430-9615afc1d300","name":"Stork Shipping","role":"maritime","lat":36.0322,"lon":-95.9239,"address":"4785 E. 91st St. Ste. A, Tulsa","country":"US","seen":"2026-08-18"}
 ]

@@ -9,6 +9,8 @@ import { VERIFIED_MARITIME_PORTS } from '../../data/portsRegistry';
 import { readBrowserFeatureFlags } from '../../domain/flags/featureFlags';
 import { AGENCY_PREFILL_COPY, requestAgencyPrefill } from '../../domain/marketplace/agencyRequestPrefill';
 import { OBJECTS_COPY_BY_LOCALE } from '../../domain/objects/objectsCopy';
+import type { CoastalPlace } from '../../domain/coast/coastalPlaces';
+import { haversineNm } from '../../domain/math/geo';
 import { lookupWpiPort } from '../../domain/ports/wpiIndex';
 import { formatUserDepth, formatUserDistance, formatUserSpeed, formatUserTimestamp } from '../../domain/preferences/userRegionalPrefs';
 import { useUserRegionalPrefs } from '../../domain/preferences/useUserRegionalPrefs';
@@ -18,8 +20,12 @@ import { fetchPorts, searchPorts } from '../../world/data/ports';
 import type { StageShip } from '../../world/data/ships';
 import { AGENT_COPY } from './agentCopy';
 import { AgentList } from './AgentList';
-import { Out, Rows } from './parts';
+import { COAST_COPY } from './coastCopy';
+import { CoastList } from './CoastList';
+import { Out, Phone, Rows } from './parts';
+import { PlaceCard } from './PlaceCard';
 import { mergeAgents, type PortAgent } from './portAgents';
+import { AROUND_NM, agentsAtBerth, fetchAgentsNear, findPlaces, type NearAgent } from './portCoast';
 import { PORT_COPY } from './portCopy';
 import { portHeadline, seaTrend } from './portFacts';
 import { dayLater, nearestStrait, type PagePort, type SeaHour } from './portLive';
@@ -70,6 +76,7 @@ export const PortPage: React.FC<PortPageProps> = ({ port, live, shipImo, focus, 
   const { prefs } = useUserRegionalPrefs();
   const t = PORT_COPY[locale] ?? PORT_COPY.en;
   const ta = AGENT_COPY[locale] ?? AGENT_COPY.en;
+  const tc = COAST_COPY[locale] ?? COAST_COPY.en;
   const old = OBJECTS_COPY_BY_LOCALE[locale] ?? OBJECTS_COPY_BY_LOCALE.en;
   const agency = AGENCY_PREFILL_COPY[locale] ?? AGENCY_PREFILL_COPY.en;
   const agencyOneClickOn = useMemo(() => readBrowserFeatureFlags().agency_one_click, []);
@@ -77,6 +84,11 @@ export const PortPage: React.FC<PortPageProps> = ({ port, live, shipImo, focus, 
   const [query, setQuery] = useState('');
   const [ship, setShip] = useState<StageShip | null>(null);
   const [agent, setAgent] = useState<PortAgent | null>(null);
+  const [place, setPlace] = useState<CoastalPlace | null>(null);
+  const [placeAgents, setPlaceAgents] = useState<readonly NearAgent[] | null | undefined>(undefined);
+  const [foundPlaces, setFoundPlaces] = useState<readonly CoastalPlace[]>([]);
+  /** A facility found by name opens the page of the port nearest to it, and then itself. */
+  const comingPlace = useRef<CoastalPlace | null>(null);
   const stage = useRef<HTMLDivElement | null>(null);
   const [credit, setCredit] = useState<string | null>(null);
   const [wpi, setWpi] = useState<Wpi>(null);
@@ -95,6 +107,8 @@ export const PortPage: React.FC<PortPageProps> = ({ port, live, shipImo, focus, 
   useEffect(() => {
     setShip(null);
     setAgent(null);
+    setPlace(comingPlace.current);
+    comingPlace.current = null;
     setWpi(null);
     if (!unlocode || !drawn) return;
     let alive = true;
@@ -104,11 +118,47 @@ export const PortPage: React.FC<PortPageProps> = ({ port, live, shipImo, focus, 
     };
   }, [unlocode, drawn]);
 
+  useEffect(() => {
+    setPlaceAgents(undefined);
+    if (!place) return;
+    let alive = true;
+    void fetchAgentsNear(place, 4).then((near) => alive && setPlaceAgents(near));
+    return () => {
+      alive = false;
+    };
+  }, [place]);
+
+  useEffect(() => {
+    setFoundPlaces([]);
+    if (!drawn || query.trim().length < 3) return;
+    let alive = true;
+    const wait = setTimeout(() => void findPlaces(query, 6).then((list) => alive && setFoundPlaces(list)), 180);
+    return () => {
+      alive = false;
+      clearTimeout(wait);
+    };
+  }, [query, drawn]);
+
   const found = useMemo(() => searchPorts(ports, query, 8), [ports, query]);
   const choose = useCallback((p: PagePort) => {
     setQuery('');
     onChoose(p);
   }, [onChoose]);
+  const choosePlace = useCallback((p: CoastalPlace | null) => {
+    setPlace(p);
+    setAgent(null);
+    setShip(null);
+  }, []);
+  const goToPlace = (p: CoastalPlace) => {
+    setQuery('');
+    const nearest = ports.reduce<{ port: PagePort | null; nm: number }>((best, q) => {
+      const nm = haversineNm(p.lat, p.lon, q.lat, q.lon);
+      return nm < best.nm ? { port: q, nm } : best;
+    }, { port: null, nm: Infinity }).port;
+    if (!nearest || nearest.unlocode === unlocode) return choosePlace(p);
+    comingPlace.current = p;
+    onChoose(nearest);
+  };
   const quickPorts = useMemo<readonly PagePort[]>(
     () => (port && !VERIFIED_MARITIME_PORTS.some((p) => p.unlocode === port.unlocode) ? [port, ...VERIFIED_MARITIME_PORTS] : VERIFIED_MARITIME_PORTS),
     [port]
@@ -116,7 +166,7 @@ export const PortPage: React.FC<PortPageProps> = ({ port, live, shipImo, focus, 
 
   const count = (n: number) => n.toLocaleString(locale);
   const clock = (iso: string | null | undefined) => (iso ? formatUserTimestamp(iso, locale, prefs.timeZoneMode, port) : '—');
-  const { ships, sea, entry, agents, working, offices, mapped, activity, straits, warnings } = live;
+  const { ships, sea, entry, agents, working, offices, mapped, places, nearby, openSea, activity, straits, warnings } = live;
   const shown = ships && ship ? (ships.ships.find((s) => s.mmsi === ship.mmsi) ?? ship) : ship;
   const firms = useMemo(() => (port ? mergeAgents(port, working ?? null, offices?.offices ?? [], mapped ?? []) : []), [port, working, offices, mapped]);
   const chosenAgent = agent ? (firms.find((a) => a.id === agent.id) ?? agent) : null;
@@ -126,7 +176,13 @@ export const PortPage: React.FC<PortPageProps> = ({ port, live, shipImo, focus, 
   const chooseAgent = useCallback((a: PortAgent | null) => {
     setAgent(a);
     setShip(null);
+    setPlace(null);
   }, []);
+  const motion = useMemo(() => {
+    const heightM = sea?.now.waveM ?? openSea?.heightM ?? null;
+    const fromDeg = sea?.now.waveFrom ?? sea?.now.windFrom ?? null;
+    return heightM === null || fromDeg === null ? null : { heightM, fromDeg, periodS: sea?.now.wavePeriodS ?? null };
+  }, [sea, openSea]);
   const strait = port && straits ? nearestStrait(straits, port) : null;
   const tomorrow = dayLater(sea ?? null);
   const seaWords = (waveM: number | null, windKn: number | null) => `${formatUserDepth(waveM, prefs)} · ${formatUserSpeed(windKn, prefs)}`;
@@ -144,10 +200,11 @@ export const PortPage: React.FC<PortPageProps> = ({ port, live, shipImo, focus, 
 
   const numbers: ReadonlyArray<{ id: string; label: string; value: string; note: string }> = [
     { id: 'ships', label: t.ships, value: ships ? count(ships.ships.length) : '—', note: ships?.partial ? t.partial : ships?.unknownSpeed ? t.speedUnknown(ships.unknownSpeed) : t.shipsNote },
-    { id: 'wave', label: t.wave, value: formatUserDepth(sea?.now.waveM, prefs), note: t.now },
+    { id: 'wave', label: t.wave, value: formatUserDepth(sea?.now.waveM ?? openSea?.heightM, prefs), note: sea?.now.waveM == null && openSea ? tc.openSea(`${Math.round(prefs.distance === 'km' ? openSea.nm * 1.852 : openSea.nm)} ${prefs.distance === 'km' ? 'km' : 'nm'}`) : t.now },
     { id: 'wind', label: t.wind, value: formatUserSpeed(sea?.now.windKn, prefs), note: t.now },
     { id: 'warnings', label: t.warnings, value: warnings ? count(warnings.count) : '—', note: warnings?.partial ? t.partial : prefs.distance === 'km' ? `463 km ${t.within}` : `250 nm ${t.within}` },
     { id: 'agents', label: ta.number, value: workingAgents || officeAgents ? count(workingAgents || officeAgents) : '—', note: workingAgents ? ta.numberWorking : ta.numberOffices },
+    { id: 'places', label: tc.number, value: places ? count(places.length) : '—', note: prefs.distance === 'km' ? `${formatUserDistance(AROUND_NM, prefs)} ${t.within}` : tc.numberNote },
     // What a port asks for depends on the ship, so without one there is no number to show.
     ...(shipImo ? [{ id: 'papers', label: t.papers, value: entry?.required != null ? count(entry.required) : '—', note: `IMO ${shipImo}` }] : []),
   ];
@@ -174,9 +231,16 @@ export const PortPage: React.FC<PortPageProps> = ({ port, live, shipImo, focus, 
               chosenAgent={chosenAgent}
               chosenMmsi={shown ? [shown.mmsi] : agentShips.map((s) => s.mmsi)}
               onPickPort={choose}
+              motion={motion}
+              places={places}
+              place={place}
+              placeAgents={placeAgents ?? []}
+              onPickPlace={choosePlace}
+              unnamed={tc.unnamed}
               onPickShip={(s) => {
                 setShip(s);
                 setAgent(null);
+                setPlace(null);
               }}
               onPickAgent={chooseAgent}
               onCredit={setCredit}
@@ -197,6 +261,7 @@ export const PortPage: React.FC<PortPageProps> = ({ port, live, shipImo, focus, 
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && found[0]) choose(found[0]);
+                else if (e.key === 'Enter' && foundPlaces[0]) goToPlace(foundPlaces[0]);
                 if (e.key === 'Escape') setQuery('');
               }}
             />
@@ -215,12 +280,21 @@ export const PortPage: React.FC<PortPageProps> = ({ port, live, shipImo, focus, 
             </select>
             {query.trim().length > 1 && (
               <ul className="port-found" data-testid="port-search-results">
-                {found.length === 0 && <li>{t.searchNone}</li>}
+                {found.length === 0 && foundPlaces.length === 0 && <li>{t.searchNone}</li>}
                 {found.map((p) => (
                   <li key={p.unlocode}>
                     <button type="button" onClick={() => choose(p)}>
                       {p.name}
                       <span>{`${p.country} · ${p.unlocode}`}</span>
+                    </button>
+                  </li>
+                ))}
+                {foundPlaces.length > 0 && <li className="port-found-head">{tc.inWorld}</li>}
+                {foundPlaces.map((p) => (
+                  <li key={`${p.name}-${p.lat}-${p.lon}`}>
+                    <button type="button" data-testid="place-result" onClick={() => goToPlace(p)}>
+                      {p.name}
+                      <span>{tc.kind[p.kind]}</span>
                     </button>
                   </li>
                 ))}
@@ -271,12 +345,26 @@ export const PortPage: React.FC<PortPageProps> = ({ port, live, shipImo, focus, 
           <p className="port-ship" data-testid="port-agent-line" role="status">
             <strong>{chosenAgent.name}</strong>
             <span>{ta.showing(agentShips.length, chosenAgent.ships.length)}</span>
-            {chosenAgent.tel && <a href={`tel:${chosenAgent.tel.replace(/[^\d+]/g, '')}`}>{chosenAgent.tel}</a>}
+            {chosenAgent.tel && <Phone number={chosenAgent.tel} />}
             <button type="button" aria-label={t.close} onClick={() => setAgent(null)}>×</button>
           </p>
         )}
+        {place && port && (
+          <PlaceCard
+            locale={locale}
+            country={port.country}
+            place={place}
+            fromPort={tc.fromPort(formatUserDistance(haversineNm(place.lat, place.lon, port.lat, port.lon), prefs), port.name)}
+            near={placeAgents}
+            atBerth={agentsAtBerth(place, firms)}
+            loadingText={t.loading}
+            closeText={t.close}
+            distance={(nm) => formatUserDistance(nm, prefs)}
+            onClose={() => setPlace(null)}
+          />
+        )}
         <p className="port-credit">
-          {['Natural Earth · UN/LOCODE', credit, port && !hasShape(port.unlocode) ? t.rings : null, ships?.newest ? `AIS ${clock(ships.newest)}` : null].filter(Boolean).join(' · ')}
+          {['Natural Earth · UN/LOCODE', credit, port && !hasShape(port.unlocode) ? t.rings : null, sea?.now.waveM == null ? openSea?.source : null, ships?.newest ? `AIS ${clock(ships.newest)}` : null].filter(Boolean).join(' · ')}
         </p>
       </div>
 
@@ -347,6 +435,32 @@ export const PortPage: React.FC<PortPageProps> = ({ port, live, shipImo, focus, 
                 </>
               }
             />
+          </Section>
+
+          <Section
+            testId="port-coast-card"
+            title={tc.title}
+            wide
+            evidence={evidence(places, offices ? `${offices.release.slice(0, 10)}T00:00:00Z` : null, { sourceLabel: 'Overture Maps', sourceUrl: 'https://docs.overturemaps.org/guides/base/', method: tc.note, officialSource: false })}
+            source={places ? '© OpenStreetMap, Overture Maps' : old.unknownText}
+          >
+            {places ? (
+              <CoastList
+                key={port.unlocode}
+                locale={locale}
+                country={port.country}
+                places={places}
+                offices={nearby ?? []}
+                chosen={place}
+                onChoose={(p) => {
+                  choosePlace(p);
+                  stage.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+                distance={(nm) => formatUserDistance(nm, prefs)}
+              />
+            ) : (
+              <p className="port-lead">{orUnknown(null, places)}</p>
+            )}
           </Section>
 
           <Section

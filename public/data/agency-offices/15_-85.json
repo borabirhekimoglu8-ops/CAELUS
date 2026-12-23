@@ -1,5 +1,5 @@
 [
-{"id":"0fd7cc43-78ce-4e59-ada5-220ae9ff445e","name":"Cayman Shipping Solutions","role":"maritime","lat":19.2992,"lon":-81.3692,"web":"http://www.caymanshipping.ky/","address":"2022 Cannon Place . Industrial Park, George Town","seen":"2026-12-07"},
-{"id":"553f57fb-720d-4fce-b71a-2a70168c3aa8","name":"ASL Shipping & Logistics","role":"maritime","lat":19.2996,"lon":-81.376,"web":"https://www.aslcourier.com/","tel":"+13456407447","address":"137 Eastern Ave, George Town","seen":"2026-12-07","unsure":true},
-{"id":"92f28ebb-d33c-4da0-97a8-521bab149573","name":"Thompson Shipping Co Ltd","role":"maritime","lat":19.2979,"lon":-81.3679,"tel":"+13459498044","address":"10 Shipping Lane Industrial Park, George Town","seen":"2025-07-21"}
+{"id":"0fd7cc43-78ce-4e59-ada5-220ae9ff445e","name":"Cayman Shipping Solutions","role":"maritime","lat":19.2992,"lon":-81.3692,"web":"http://www.caymanshipping.ky/","address":"2022 Cannon Place . Industrial Park, George Town","country":"KY","seen":"2026-12-07"},
+{"id":"553f57fb-720d-4fce-b71a-2a70168c3aa8","name":"ASL Shipping & Logistics","role":"maritime","lat":19.2996,"lon":-81.376,"web":"https://www.aslcourier.com/","tel":"+13456407447","address":"137 Eastern Ave, George Town","country":"KY","seen":"2026-12-07","unsure":true},
+{"id":"92f28ebb-d33c-4da0-97a8-521bab149573","name":"Thompson Shipping Co Ltd","role":"maritime","lat":19.2979,"lon":-81.3679,"tel":"+13459498044","address":"10 Shipping Lane Industrial Park, George Town","country":"KY","seen":"2025-07-21"}
 ]

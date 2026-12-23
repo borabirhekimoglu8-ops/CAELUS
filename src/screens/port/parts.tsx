@@ -17,3 +17,5 @@ export function Rows<T>({ items, first, more, row, className = 'port-rows' }: { 
     </>
   );
 }
+
+export const Phone: React.FC<{ number: string }> = ({ number }) => <a href={`tel:${number.replace(/[^\d+]/g, '')}`}>{number}</a>;

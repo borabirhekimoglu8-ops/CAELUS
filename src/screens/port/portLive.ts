@@ -57,6 +57,10 @@ export interface SeaHour {
   readonly waveM: number | null;
   readonly windKn: number | null;
   readonly visibilityNm: number | null;
+  /** Where the waves and the wind come from, degrees. */
+  readonly waveFrom: number | null;
+  readonly wavePeriodS: number | null;
+  readonly windFrom: number | null;
 }
 
 export interface PortSea {
@@ -68,7 +72,7 @@ export interface PortSea {
 
 const seaHour = (raw: unknown): SeaHour => {
   const o = obj(raw) ?? {};
-  return { timeUtc: text(o.timeUtc), waveM: num(o.waveHeightM), windKn: num(o.windKn), visibilityNm: num(o.visibilityNm) };
+  return { timeUtc: text(o.timeUtc), waveM: num(o.waveHeightM), windKn: num(o.windKn), visibilityNm: num(o.visibilityNm), waveFrom: num(o.waveFromDeg), wavePeriodS: num(o.wavePeriodS), windFrom: num(o.windFromDeg) };
 };
 
 export function parseSea(body: unknown): PortSea | null {

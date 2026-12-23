@@ -6,7 +6,7 @@ import React, { useMemo, useState } from 'react';
 import type { CaelusLocale } from '../../i18n';
 import { AGENT_COPY } from './agentCopy';
 import { filterAgents, type AgentView, type PortAgent, type Working } from './portAgents';
-import { Rows } from './parts';
+import { Phone, Rows } from './parts';
 
 const SHIPS_NAMED = 3;
 const FIRST_ROWS = 12;
@@ -109,7 +109,7 @@ export const AgentList: React.FC<AgentListProps> = ({ locale, agents, working, o
               {a.unsure && a.ships.length === 0 && <p className="agent-unsure">{t.unsure}</p>}
               <div className="agent-acts">
                 {(a.lat !== null || a.ships.length > 0) && <button type="button" aria-label={t.showAria(a.name)} onClick={() => onChoose(a)}>{t.show}</button>}
-                {a.tel && <a href={`tel:${a.tel.replace(/[^\d+]/g, '')}`}>{a.tel}</a>}
+                {a.tel && <Phone number={a.tel} />}
                 {a.web && <a href={a.web} target="_blank" rel="noreferrer noopener">{a.web.replace(/^https?:\/\/(www\.)?/i, '').replace(/[/?#].*$/, '')}</a>}
               </div>
             </li>

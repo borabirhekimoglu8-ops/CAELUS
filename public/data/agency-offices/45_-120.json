@@ -1,4 +1,4 @@
 [
-{"id":"ecf7b937-e47a-4385-8987-cff335a9e782","name":"Shipping Solutions","role":"maritime","lat":45.672,"lon":-118.7864,"web":"http://www.shippingsolutionsplus.com","tel":"+15412768730","address":"25 SE Dorion Ave, Pendleton","seen":"2026-09-09"},
-{"id":"f79f0596-afda-49c5-8f44-2f0193b6b9ce","name":"Oroville Shipping Company","role":"maritime","lat":48.9704,"lon":-119.4502,"web":"http://www.shiptooroville.com","tel":"+15094762089","address":"33436 US Highway 97 Ste B, Oroville","seen":"2026-09-09"}
+{"id":"ecf7b937-e47a-4385-8987-cff335a9e782","name":"Shipping Solutions","role":"maritime","lat":45.672,"lon":-118.7864,"web":"http://www.shippingsolutionsplus.com","tel":"+15412768730","address":"25 SE Dorion Ave, Pendleton","country":"US","seen":"2026-09-09"},
+{"id":"f79f0596-afda-49c5-8f44-2f0193b6b9ce","name":"Oroville Shipping Company","role":"maritime","lat":48.9704,"lon":-119.4502,"web":"http://www.shiptooroville.com","tel":"+15094762089","address":"33436 US Highway 97 Ste B, Oroville","country":"US","seen":"2026-09-09"}
 ]

@@ -37,6 +37,8 @@ export interface Office {
   readonly web?: string;
   readonly tel?: string;
   readonly address?: string;
+  /** ISO 3166 code from the listing's address. */
+  readonly country?: string;
   readonly seen?: string;
   /** Overture gives the listing less than an even chance of being a real, open place. */
   readonly unsure?: true;

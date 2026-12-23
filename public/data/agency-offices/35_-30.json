@@ -1,4 +1,4 @@
 [
-{"id":"ef33b93c-ace6-485e-ad7c-a816aec98614","name":"Transportes Marítimos Graciosenses","role":"maritime","lat":38.7118,"lon":-27.0551,"tel":"+351295545420","address":"Zona industrial, Porto de, 9760, Cabo da Praia","seen":"2026-12-07"},
-{"id":"efba4097-db7f-4abf-95a9-209cdd386b25","name":"Agência de Navegação e Comércio Oceânica","role":"agent","lat":38.7324,"lon":-27.0577,"tel":"+351295512077","address":"Av. Álvaro Martins Homem 15, Praia da Vitória","seen":"2026-12-07","unsure":true}
+{"id":"ef33b93c-ace6-485e-ad7c-a816aec98614","name":"Transportes Marítimos Graciosenses","role":"maritime","lat":38.7118,"lon":-27.0551,"tel":"+351295545420","address":"Zona industrial, Porto de, 9760, Cabo da Praia","country":"PT","seen":"2026-12-07"},
+{"id":"efba4097-db7f-4abf-95a9-209cdd386b25","name":"Agência de Navegação e Comércio Oceânica","role":"agent","lat":38.7324,"lon":-27.0577,"tel":"+351295512077","address":"Av. Álvaro Martins Homem 15, Praia da Vitória","country":"PT","seen":"2026-12-07","unsure":true}
 ]

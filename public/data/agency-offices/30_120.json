@@ -1,8 +1,8 @@
 [
-{"id":"2c683128-9a30-44a7-acae-6a637133c63e","name":"太倉海運堤公園","role":"maritime","lat":31.4378,"lon":121.1175,"address":"Taicang","seen":"2026-12-07"},
-{"id":"41651766-2bf0-4e3a-ab04-1ef1ff732cf3","name":"COSCO Shipping Lines","role":"maritime","lat":31.2491,"lon":121.4917,"web":"http://lines.coscoshipping.com/","tel":"+862135124888","address":"378 Dong Da Ming Road, Shanghai","seen":"2026-12-07"},
-{"id":"5823254d-d421-41e3-91c8-9f5c5b245e61","name":"COSCO Shipping","role":"maritime","lat":31.1934,"lon":121.4719,"web":"http://www.en.coscoshipping.com/","tel":"+862165966666","address":"5299 Binjiang Dadao, Shanghai","seen":"2026-11-30"},
-{"id":"7bfa58da-8e45-4fa5-af74-05453b85e431","name":"海运大楼","role":"maritime","lat":31.2499,"lon":121.5028,"address":"东大名路700号","seen":"2026-12-07"},
-{"id":"d4034f44-8e10-4864-a7ce-1714bb048e0e","name":"China Shipping Air Cargo Co.,Ltd","role":"maritime","lat":31.176,"lon":121.7822,"address":"浦东机场海天一路618号, Pudong","seen":"2026-07-20"},
-{"id":"df318fba-2884-4052-a49d-0cf77a9332da","name":"Cosco (Nantong) Shipyard Co., Ltd 南通中远船务工程有限公司","role":"maritime","lat":31.9963,"lon":120.8295,"address":"No. 1 Zhongyuan Road, Nantong","seen":"2026-12-07"}
+{"id":"2c683128-9a30-44a7-acae-6a637133c63e","name":"太倉海運堤公園","role":"maritime","lat":31.4378,"lon":121.1175,"address":"Taicang","country":"CN","seen":"2026-12-07"},
+{"id":"41651766-2bf0-4e3a-ab04-1ef1ff732cf3","name":"COSCO Shipping Lines","role":"maritime","lat":31.2491,"lon":121.4917,"web":"http://lines.coscoshipping.com/","tel":"+862135124888","address":"378 Dong Da Ming Road, Shanghai","country":"CN","seen":"2026-12-07"},
+{"id":"5823254d-d421-41e3-91c8-9f5c5b245e61","name":"COSCO Shipping","role":"maritime","lat":31.1934,"lon":121.4719,"web":"http://www.en.coscoshipping.com/","tel":"+862165966666","address":"5299 Binjiang Dadao, Shanghai","country":"CN","seen":"2026-11-30"},
+{"id":"7bfa58da-8e45-4fa5-af74-05453b85e431","name":"海运大楼","role":"maritime","lat":31.2499,"lon":121.5028,"address":"东大名路700号","country":"CN","seen":"2026-12-07"},
+{"id":"d4034f44-8e10-4864-a7ce-1714bb048e0e","name":"China Shipping Air Cargo Co.,Ltd","role":"maritime","lat":31.176,"lon":121.7822,"address":"浦东机场海天一路618号, Pudong","country":"CN","seen":"2026-07-20"},
+{"id":"df318fba-2884-4052-a49d-0cf77a9332da","name":"Cosco (Nantong) Shipyard Co., Ltd 南通中远船务工程有限公司","role":"maritime","lat":31.9963,"lon":120.8295,"address":"No. 1 Zhongyuan Road, Nantong","country":"CN","seen":"2026-12-07"}
 ]

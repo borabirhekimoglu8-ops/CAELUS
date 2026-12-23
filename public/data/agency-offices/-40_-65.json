@@ -1,5 +1,5 @@
 [
-{"id":"798498b9-1421-4911-bb39-7e1fc4eb0c7c","name":"Consignataria Ferrari y Cia","role":"agent","lat":-38.3786,"lon":-60.2716,"tel":"+542983426306","address":"Domingo Faustino Sarmiento 334, Tres Arroyos","seen":"2026-12-07"},
-{"id":"98000ad9-700f-4583-a26f-65dfe96db1cf","name":"Ignacio Andréu Consignataria","role":"agent","lat":-36.9,"lon":-60.3222,"tel":"+542284498137","address":"9 de Julio 2337, Olavarría","seen":"2026-12-07","unsure":true},
-{"id":"bfff2252-48d2-4d60-aa90-14bdbcedb5b2","name":"VS Ship Supplier","role":"supply","lat":-38.7442,"lon":-62.2598,"web":"http://www.vsshipsupplier.com.ar/","tel":"+542914137886","address":"Brickman 1763, Bahía Blanca","seen":"2026-12-07","unsure":true}
+{"id":"798498b9-1421-4911-bb39-7e1fc4eb0c7c","name":"Consignataria Ferrari y Cia","role":"agent","lat":-38.3786,"lon":-60.2716,"tel":"+542983426306","address":"Domingo Faustino Sarmiento 334, Tres Arroyos","country":"AR","seen":"2026-12-07"},
+{"id":"98000ad9-700f-4583-a26f-65dfe96db1cf","name":"Ignacio Andréu Consignataria","role":"agent","lat":-36.9,"lon":-60.3222,"tel":"+542284498137","address":"9 de Julio 2337, Olavarría","country":"AR","seen":"2026-12-07","unsure":true},
+{"id":"bfff2252-48d2-4d60-aa90-14bdbcedb5b2","name":"VS Ship Supplier","role":"supply","lat":-38.7442,"lon":-62.2598,"web":"http://www.vsshipsupplier.com.ar/","tel":"+542914137886","address":"Brickman 1763, Bahía Blanca","country":"AR","seen":"2026-12-07","unsure":true}
 ]

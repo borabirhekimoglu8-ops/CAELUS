@@ -1,4 +1,4 @@
 [
-{"id":"1ed6ae9d-8b5d-4926-94fe-71e9ce8fcbbd","name":"UFE Shipping","role":"maritime","lat":40.419,"lon":49.8451,"web":"http://www.ufeshipping.com/","tel":"+994125636058","address":"19A Jafar Khandan St, Bakı","seen":"2026-12-07"},
-{"id":"e73aa45d-264a-413c-adfc-a726872992f8","name":"ASCO - Azerbaijan Caspian Shipping Company","role":"maritime","lat":40.4417,"lon":49.7647,"web":"http://www.asco.az/","tel":"+994124043700","address":"Mikayıl Useynov Küçəsi 6, Bakı","seen":"2026-12-07"}
+{"id":"1ed6ae9d-8b5d-4926-94fe-71e9ce8fcbbd","name":"UFE Shipping","role":"maritime","lat":40.419,"lon":49.8451,"web":"http://www.ufeshipping.com/","tel":"+994125636058","address":"19A Jafar Khandan St, Bakı","country":"AZ","seen":"2026-12-07"},
+{"id":"e73aa45d-264a-413c-adfc-a726872992f8","name":"ASCO - Azerbaijan Caspian Shipping Company","role":"maritime","lat":40.4417,"lon":49.7647,"web":"http://www.asco.az/","tel":"+994124043700","address":"Mikayıl Useynov Küçəsi 6, Bakı","country":"AZ","seen":"2026-12-07"}
 ]

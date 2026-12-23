@@ -1,5 +1,5 @@
 [
-{"id":"7d609d51-fc93-4112-ad44-6a7a95d741fa","name":"Stornoway Shipping Services","role":"maritime","lat":58.2076,"lon":-6.3914,"web":"http://www.stornowayshippingservices.scot/","tel":"+441851704050","address":"3 South Beach, Stornoway","seen":"2026-12-07"},
-{"id":"ce024c05-e655-4fe9-9d5e-1ade926b0c7c","name":"CMC Ship Chandlers","role":"supply","lat":55.4242,"lon":-5.607,"web":"http://www.cmcshipchandlers.co.uk","tel":"+441586551441","address":"Old Bakehouse, Burnside St, Campbeltown","seen":"2025-07-04"},
-{"id":"db07e40e-f06d-462b-abf0-a518a9aef5dd","name":"Ferguson Transport & Shipping","role":"maritime","lat":56.8496,"lon":-5.1665,"tel":"+441397773840","address":"Integrated Freight Facility, Annat, Fort William","seen":"2017-01-18"}
+{"id":"7d609d51-fc93-4112-ad44-6a7a95d741fa","name":"Stornoway Shipping Services","role":"maritime","lat":58.2076,"lon":-6.3914,"web":"http://www.stornowayshippingservices.scot/","tel":"+441851704050","address":"3 South Beach, Stornoway","country":"GB","seen":"2026-12-07"},
+{"id":"ce024c05-e655-4fe9-9d5e-1ade926b0c7c","name":"CMC Ship Chandlers","role":"supply","lat":55.4242,"lon":-5.607,"web":"http://www.cmcshipchandlers.co.uk","tel":"+441586551441","address":"Old Bakehouse, Burnside St, Campbeltown","country":"GB","seen":"2025-07-04"},
+{"id":"db07e40e-f06d-462b-abf0-a518a9aef5dd","name":"Ferguson Transport & Shipping","role":"maritime","lat":56.8496,"lon":-5.1665,"tel":"+441397773840","address":"Integrated Freight Facility, Annat, Fort William","country":"GB","seen":"2017-01-18"}
 ]

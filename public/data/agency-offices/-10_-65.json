@@ -1,4 +1,4 @@
 [
-{"id":"004baa8d-a44f-411f-ae89-bd32ce16d7f5","name":"Barbosa Navegação","role":"maritime","lat":-8.7697,"lon":-63.9089,"address":"Rua João Alfredo, 145, Porto Velho","seen":"2026-12-07"},
-{"id":"7a9b6a8a-0c03-4381-8756-e630a092618d","name":"Sabino de Oliveira Comércio e Navegação SA","role":"maritime","lat":-8.746,"lon":-63.9154,"tel":"+556932238441","address":"Estrada Terminal, 400, Porto Velho","seen":"2026-12-07","unsure":true}
+{"id":"004baa8d-a44f-411f-ae89-bd32ce16d7f5","name":"Barbosa Navegação","role":"maritime","lat":-8.7697,"lon":-63.9089,"address":"Rua João Alfredo, 145, Porto Velho","country":"BR","seen":"2026-12-07"},
+{"id":"7a9b6a8a-0c03-4381-8756-e630a092618d","name":"Sabino de Oliveira Comércio e Navegação SA","role":"maritime","lat":-8.746,"lon":-63.9154,"tel":"+556932238441","address":"Estrada Terminal, 400, Porto Velho","country":"BR","seen":"2026-12-07","unsure":true}
 ]

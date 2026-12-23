@@ -1,4 +1,4 @@
 [
-{"id":"6d88bdb4-c884-4f6b-8cb6-8fab18739914","name":"BEST Shipping","role":"maritime","lat":32.3002,"lon":-64.7993,"web":"http://www.best.bm/","tel":"+14412928080","address":"1 Canal Ln, Hamilton","seen":"2026-12-07"},
-{"id":"e5160454-b788-4142-a143-2a26dc38da70","name":"Somers Isles Shipping","role":"maritime","lat":32.2944,"lon":-64.7826,"web":"http://www.somers-isles-shipping.com/","tel":"+14412969798","address":"35 Church St, Hamilton","seen":"2026-12-07","unsure":true}
+{"id":"6d88bdb4-c884-4f6b-8cb6-8fab18739914","name":"BEST Shipping","role":"maritime","lat":32.3002,"lon":-64.7993,"web":"http://www.best.bm/","tel":"+14412928080","address":"1 Canal Ln, Hamilton","country":"BM","seen":"2026-12-07"},
+{"id":"e5160454-b788-4142-a143-2a26dc38da70","name":"Somers Isles Shipping","role":"maritime","lat":32.2944,"lon":-64.7826,"web":"http://www.somers-isles-shipping.com/","tel":"+14412969798","address":"35 Church St, Hamilton","country":"BM","seen":"2026-12-07","unsure":true}
 ]

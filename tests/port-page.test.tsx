@@ -9,7 +9,7 @@ import { parseWorking } from '../src/screens/port/portAgents';
 import { LOADING, type PortLive } from '../src/screens/port/usePortLive';
 
 const PORT = { unlocode: 'NLRTM', name: 'Rotterdam', country: 'NL', lat: 51.95, lon: 4.13 };
-const SILENT: PortLive = { ships: null, sea: null, entry: null, agents: null, working: null, offices: null, mapped: null, activity: null, straits: null, warnings: null };
+const SILENT: PortLive = { ships: null, sea: null, entry: null, agents: null, working: null, offices: null, mapped: null, places: null, nearby: null, openSea: null, activity: null, straits: null, warnings: null };
 const show = (live: PortLive, port: typeof PORT | null = PORT, shipImo: string | null = null, onChoose = vi.fn()) => {
   render(
     <I18nProvider initialLocale="en">
@@ -112,5 +112,33 @@ describe('port page', () => {
     expect(screen.getByTestId('canonical-voyage-page')).toBeTruthy();
     fireEvent.click(screen.getByTestId('sefer-tab-wizard'));
     expect(screen.getByTestId('sefer-baslat-wizard')).toBeTruthy();
+  });
+
+  it('gives every facility on the coast its nearest agent, and never calls it the facility\'s own', () => {
+    const office = (id: string, name: string, lat: number): Office => ({ id, name, role: 'agent', lat, lon: 4.1, tel: '+31 10 111' }) as Office;
+    const nearby = [office('far', 'Far Agency', 53), office('near', 'Near Agency', 51.9)].map((o) => ({ ...o, nm: 0 }));
+    const places = [
+      { name: 'Stenaterminal', kind: 'terminal' as const, lat: 51.97, lon: 4.12, nm: 1.2 },
+      { name: 'Kleine Steiger', kind: 'pier' as const, lat: 51.9, lon: 4.1, nm: 3 },
+    ];
+    show({ ...SILENT, places, nearby });
+    const card = within(screen.getByTestId('port-coast-card'));
+    expect(screen.getByTestId('port-number-places')).toHaveTextContent('2');
+    expect(card.getAllByTestId('coast-row')).toHaveLength(2);
+    for (const row of card.getAllByTestId('coast-row')) expect(row).toHaveTextContent('Near Agency');
+    expect(screen.getByTestId('port-coast-card')).toHaveTextContent('does not mean that the agent works for the facility');
+    fireEvent.click(card.getByTestId('coast-kind-pier'));
+    expect(card.getAllByTestId('coast-row')).toHaveLength(1);
+    fireEvent.change(card.getByTestId('coast-search'), { target: { value: 'stena' } });
+    fireEvent.click(card.getByRole('button', { name: 'Show Stenaterminal on the map' }));
+    expect(screen.getByTestId('port-place-card')).toHaveTextContent('Stenaterminal');
+    fireEvent.click(within(screen.getByTestId('port-place-card')).getByRole('button', { name: /close/i }));
+    expect(screen.queryByTestId('port-place-card')).toBeNull();
+  });
+
+  it('falls back to the open sea for the wave height, and says how far away that is', () => {
+    show({ ...SILENT, openSea: { heightM: 0.8, nm: 104.8, source: 'NOAA GFS-Wave' } });
+    expect(screen.getByTestId('port-number-wave')).toHaveTextContent('0.8 m');
+    expect(screen.getByTestId('port-number-wave')).toHaveTextContent('open sea, 105 nm away');
   });
 });

@@ -1,5 +1,5 @@
 [
-{"id":"3006dae8-0bf1-484f-a240-930e80d98fd7","name":"Blue Water Shipping Inc","role":"maritime","lat":47.5576,"lon":-52.7814,"web":"https://www.bws.net/contact/canada/st-johns","tel":"+17095766345","address":"145 Kelsey, St. John's","seen":"2026-12-10"},
-{"id":"a935c000-0743-4e41-9f6a-61ce7336991d","name":"HORIZON MARITIME SERVICES","role":"maritime","lat":47.5671,"lon":-52.7038,"web":"https://horizonmaritime.com/","tel":"+17097570183","address":"87 Water St, St. John's","seen":"2024-05-09"},
-{"id":"c51b2bfc-7b38-4074-addc-392c3c303299","name":"Coastal Shipping Limited","role":"maritime","lat":47.5144,"lon":-52.9775,"web":"https://woodwardgroup.ca/coastal-shipping-limited/","tel":"+17095356944","address":"115 Terminal Road, Conception Bay South","seen":"2026-11-02"}
+{"id":"3006dae8-0bf1-484f-a240-930e80d98fd7","name":"Blue Water Shipping Inc","role":"maritime","lat":47.5576,"lon":-52.7814,"web":"https://www.bws.net/contact/canada/st-johns","tel":"+17095766345","address":"145 Kelsey, St. John's","country":"CA","seen":"2026-12-10"},
+{"id":"a935c000-0743-4e41-9f6a-61ce7336991d","name":"HORIZON MARITIME SERVICES","role":"maritime","lat":47.5671,"lon":-52.7038,"web":"https://horizonmaritime.com/","tel":"+17097570183","address":"87 Water St, St. John's","country":"CA","seen":"2024-05-09"},
+{"id":"c51b2bfc-7b38-4074-addc-392c3c303299","name":"Coastal Shipping Limited","role":"maritime","lat":47.5144,"lon":-52.9775,"web":"https://woodwardgroup.ca/coastal-shipping-limited/","tel":"+17095356944","address":"115 Terminal Road, Conception Bay South","country":"CA","seen":"2026-11-02"}
 ]

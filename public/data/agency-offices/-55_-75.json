@@ -1,5 +1,5 @@
 [
-{"id":"79539991-0f9b-467e-aa4d-2bf9e4f64e92","name":"Agencias Maritimas Christophersen Chile y CIA. Ltda","role":"agent","lat":-53.162,"lon":-70.9065,"tel":"+56612228119","address":"Hernando De Magallanes 974, Punta Arenas","seen":"2025-12-15"},
-{"id":"8221f19c-d703-4d4d-afb5-7217d25b9728","name":"Servicios marítimos isla magdalena","role":"maritime","lat":-53.1745,"lon":-70.9191,"web":"https://www.socomyl.com/","tel":"+56961970269","address":"Ruta 9 Nte, Kilómetro 10.5, Punta Arenas","seen":"2025-03-31"},
-{"id":"da6a24d0-1bef-4ac6-887c-cf3b24a41d8f","name":"Servicios Maritimos Cacid Spa","role":"maritime","lat":-53.1456,"lon":-70.896,"tel":"+56612217612","address":"El Ovejero 298, Punta Arenas","seen":"2026-12-07","unsure":true}
+{"id":"79539991-0f9b-467e-aa4d-2bf9e4f64e92","name":"Agencias Maritimas Christophersen Chile y CIA. Ltda","role":"agent","lat":-53.162,"lon":-70.9065,"tel":"+56612228119","address":"Hernando De Magallanes 974, Punta Arenas","country":"CL","seen":"2025-12-15"},
+{"id":"8221f19c-d703-4d4d-afb5-7217d25b9728","name":"Servicios marítimos isla magdalena","role":"maritime","lat":-53.1745,"lon":-70.9191,"web":"https://www.socomyl.com/","tel":"+56961970269","address":"Ruta 9 Nte, Kilómetro 10.5, Punta Arenas","country":"CL","seen":"2025-03-31"},
+{"id":"da6a24d0-1bef-4ac6-887c-cf3b24a41d8f","name":"Servicios Maritimos Cacid Spa","role":"maritime","lat":-53.1456,"lon":-70.896,"tel":"+56612217612","address":"El Ovejero 298, Punta Arenas","country":"CL","seen":"2026-12-07","unsure":true}
 ]

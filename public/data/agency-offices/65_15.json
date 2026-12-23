@@ -1,9 +1,9 @@
 [
-{"id":"686ddcbf-96e1-45ae-b789-5f73ddf780d5","name":"Torson Shipping As","role":"maritime","lat":69.655,"lon":18.9633,"tel":"+4777611057","address":"ELVEGATA 1, TROMSØ","seen":"2026-11-23"},
-{"id":"757c2117-98db-4ccd-a971-09c84b922ccd","name":"Marine Supply As","role":"supply","lat":69.6489,"lon":18.9614,"web":"http://www.msupply.no/","tel":"+4777601470","address":"SAMUEL ARNESENS GATE 10, TROMSØ","seen":"2026-11-23"},
-{"id":"a4b3d565-bffa-446a-84e6-3410ffc33069","name":"Lars Holm Shipping","role":"maritime","lat":69.6784,"lon":18.9859,"web":"http://www.holmshipping.no/","tel":"+4777621050","address":"TERMINALGATA 58, TROMSØ","seen":"2026-11-23"},
-{"id":"ae318ce5-91eb-4d10-a255-916bedb94fc6","name":"Eimskip Shipping","role":"maritime","lat":68.7006,"lon":15.418,"web":"http://eimskip.no","tel":"+4776111550","address":"Havnegata 21, Sortland","seen":"2026-12-07"},
-{"id":"c7b0b6c4-7339-4286-b2a4-0f8f541c49a2","name":"Northern Norwegian Shipping As","role":"maritime","lat":68.8009,"lon":16.544,"web":"http://www.nskshipping.no/","tel":"+4797161973","address":"SJØGATA 5, HARSTAD","seen":"2026-11-23"},
-{"id":"cce8fe21-41de-41e3-ae9d-d67e49e9efd4","name":"Nor Maritime Service As","role":"maritime","lat":68.6615,"lon":15.8854,"web":"https://norms.no/","tel":"+4797781770","address":"FLESNESVEIEN 203, GULLESFJORD","seen":"2026-11-23"},
-{"id":"ef9e7c18-4232-4bd9-ac21-ec132696db79","name":"Kjell Hansen Shipping","role":"maritime","lat":68.5561,"lon":17.5517,"web":"http://khshipping.no","tel":"+4776963050","address":"SALOMONS VEI 37, BJERKVIK","seen":"2026-11-23"}
+{"id":"686ddcbf-96e1-45ae-b789-5f73ddf780d5","name":"Torson Shipping As","role":"maritime","lat":69.655,"lon":18.9633,"tel":"+4777611057","address":"ELVEGATA 1, TROMSØ","country":"NO","seen":"2026-11-23"},
+{"id":"757c2117-98db-4ccd-a971-09c84b922ccd","name":"Marine Supply As","role":"supply","lat":69.6489,"lon":18.9614,"web":"http://www.msupply.no/","tel":"+4777601470","address":"SAMUEL ARNESENS GATE 10, TROMSØ","country":"NO","seen":"2026-11-23"},
+{"id":"a4b3d565-bffa-446a-84e6-3410ffc33069","name":"Lars Holm Shipping","role":"maritime","lat":69.6784,"lon":18.9859,"web":"http://www.holmshipping.no/","tel":"+4777621050","address":"TERMINALGATA 58, TROMSØ","country":"NO","seen":"2026-11-23"},
+{"id":"ae318ce5-91eb-4d10-a255-916bedb94fc6","name":"Eimskip Shipping","role":"maritime","lat":68.7006,"lon":15.418,"web":"http://eimskip.no","tel":"+4776111550","address":"Havnegata 21, Sortland","country":"NO","seen":"2026-12-07"},
+{"id":"c7b0b6c4-7339-4286-b2a4-0f8f541c49a2","name":"Northern Norwegian Shipping As","role":"maritime","lat":68.8009,"lon":16.544,"web":"http://www.nskshipping.no/","tel":"+4797161973","address":"SJØGATA 5, HARSTAD","country":"NO","seen":"2026-11-23"},
+{"id":"cce8fe21-41de-41e3-ae9d-d67e49e9efd4","name":"Nor Maritime Service As","role":"maritime","lat":68.6615,"lon":15.8854,"web":"https://norms.no/","tel":"+4797781770","address":"FLESNESVEIEN 203, GULLESFJORD","country":"NO","seen":"2026-11-23"},
+{"id":"ef9e7c18-4232-4bd9-ac21-ec132696db79","name":"Kjell Hansen Shipping","role":"maritime","lat":68.5561,"lon":17.5517,"web":"http://khshipping.no","tel":"+4776963050","address":"SALOMONS VEI 37, BJERKVIK","country":"NO","seen":"2026-11-23"}
 ]

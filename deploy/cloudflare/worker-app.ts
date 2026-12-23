@@ -8,6 +8,7 @@ import * as ports from '../../functions/api/ports';
 import * as slmStatus from '../../functions/api/slm-status';
 import * as slmTranslate from '../../functions/api/slm-translate';
 import * as basemapPmtiles from '../../functions/api/tiles/basemap.pmtiles';
+import { handleEarthTiles } from '../../functions/api/tiles/_earth';
 import * as v1Agencies from '../../functions/api/v1/agencies';
 import * as v1CoreAgents from '../../functions/api/v1/core/agents';
 import * as v1CoreChat from '../../functions/api/v1/core/chat';
@@ -231,6 +232,11 @@ async function routeApiRequest(
     if (method === 'GET' || method === 'HEAD') {
       return finishMethodResponse(method, await health.onRequestGet(ctx));
     }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  if (pathname === '/api/tiles/earth' || pathname.startsWith('/api/tiles/earth/')) {
+    if (method === 'GET') return handleEarthTiles(request, fetch, ctx.waitUntil);
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
 

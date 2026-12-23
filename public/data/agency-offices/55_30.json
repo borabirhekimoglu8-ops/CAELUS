@@ -1,7 +1,7 @@
 [
-{"id":"4d00c16d-56ba-4753-ba55-2eb8e6cccaef","name":"Судоходная компания \"Нева Тревел Компани\"","role":"maritime","lat":59.9263,"lon":30.2341,"web":"http://neva.travel","tel":"+78123271415","address":"Площадь Морской Славы д.1 А, Санкт-Петербург","seen":"2026-06-16"},
-{"id":"5570456d-3cef-4dcd-adc8-50c3ee1c091f","name":"Судоходная компания «Маяк»","role":"maritime","lat":59.9425,"lon":30.3242,"web":"http://Skmayak.ru/","tel":"+79531623282","address":"набережная Реки Мойки 11, Санкт-Петербург","seen":"2026-12-07"},
-{"id":"82e54904-da66-43d9-aaae-245070734464","name":"Судоходная компания \"Пурга\"","role":"maritime","lat":59.9369,"lon":30.3427,"web":"http://korablpurga.ru/","tel":"+78127770181","address":"набережная Реки Фонтанки 11, Санкт-Петербург","seen":"2026-12-07"},
-{"id":"b71e1f82-f000-433d-a1f6-72a2b73c30ff","name":"New Wave shipping","role":"maritime","lat":59.9339,"lon":30.2966,"web":"http://spbnewwave.ru/","tel":"+78126480050","address":"Галерная улица 20, Санкт-Петербург","seen":"2026-12-07"},
-{"id":"bae1be64-dece-4ded-b4f4-99024ccb38e2","name":"Cyrion Shipping & Catering Company","role":"maritime","lat":59.939,"lon":30.3578,"tel":"+78125799545","address":"Басков пер.,д.21, Санкт-Петербург","seen":"2025-10-16"}
+{"id":"4d00c16d-56ba-4753-ba55-2eb8e6cccaef","name":"Судоходная компания \"Нева Тревел Компани\"","role":"maritime","lat":59.9263,"lon":30.2341,"web":"http://neva.travel","tel":"+78123271415","address":"Площадь Морской Славы д.1 А, Санкт-Петербург","country":"RU","seen":"2026-06-16"},
+{"id":"5570456d-3cef-4dcd-adc8-50c3ee1c091f","name":"Судоходная компания «Маяк»","role":"maritime","lat":59.9425,"lon":30.3242,"web":"http://Skmayak.ru/","tel":"+79531623282","address":"набережная Реки Мойки 11, Санкт-Петербург","country":"RU","seen":"2026-12-07"},
+{"id":"82e54904-da66-43d9-aaae-245070734464","name":"Судоходная компания \"Пурга\"","role":"maritime","lat":59.9369,"lon":30.3427,"web":"http://korablpurga.ru/","tel":"+78127770181","address":"набережная Реки Фонтанки 11, Санкт-Петербург","country":"RU","seen":"2026-12-07"},
+{"id":"b71e1f82-f000-433d-a1f6-72a2b73c30ff","name":"New Wave shipping","role":"maritime","lat":59.9339,"lon":30.2966,"web":"http://spbnewwave.ru/","tel":"+78126480050","address":"Галерная улица 20, Санкт-Петербург","country":"RU","seen":"2026-12-07"},
+{"id":"bae1be64-dece-4ded-b4f4-99024ccb38e2","name":"Cyrion Shipping & Catering Company","role":"maritime","lat":59.939,"lon":30.3578,"tel":"+78125799545","address":"Басков пер.,д.21, Санкт-Петербург","country":"RU","seen":"2025-10-16"}
 ]

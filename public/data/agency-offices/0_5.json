@@ -1,4 +1,4 @@
 [
-{"id":"7e2ae863-e274-403b-9fcb-2e4027d88058","name":"Golden Maritime & Shipping Agency Nig LTD.","role":"agent","lat":4.834,"lon":6.9792,"web":"http://www.goldenmaritime-ng.com/","address":"#2 faith Avenue Rumuomasi, Port Harcourt","seen":"2026-11-02"},
-{"id":"94ab422b-5b88-4488-8c63-c75ba7f58b80","name":"Glory Shipping and Logistics Ltd","role":"maritime","lat":4.7698,"lon":7.0122,"tel":"+2348038939403","address":"11 Industry Road, Opposite NPA, Port Harcourt","seen":"2026-12-07"}
+{"id":"7e2ae863-e274-403b-9fcb-2e4027d88058","name":"Golden Maritime & Shipping Agency Nig LTD.","role":"agent","lat":4.834,"lon":6.9792,"web":"http://www.goldenmaritime-ng.com/","address":"#2 faith Avenue Rumuomasi, Port Harcourt","country":"NG","seen":"2026-11-02"},
+{"id":"94ab422b-5b88-4488-8c63-c75ba7f58b80","name":"Glory Shipping and Logistics Ltd","role":"maritime","lat":4.7698,"lon":7.0122,"tel":"+2348038939403","address":"11 Industry Road, Opposite NPA, Port Harcourt","country":"NG","seen":"2026-12-07"}
 ]

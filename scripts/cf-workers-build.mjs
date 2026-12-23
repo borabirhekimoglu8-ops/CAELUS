@@ -9,6 +9,7 @@ import path from 'node:path';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { refreshAgencyOffices } from './refresh-agency-offices.mjs';
+import { refreshCoastalPlaces } from './refresh-coastal-places.mjs';
 import { ensureNotaryKey } from './notary-ensure-key.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -27,7 +28,10 @@ const hasFreshDist =
 
 if (!hasFreshDist) {
   // Offline or refused, the list in the repository is built in as it is.
-  if (inWorkersCi) console.log(`[cf-workers-build] ${await refreshAgencyOffices(root)}`);
+  if (inWorkersCi) {
+    console.log(`[cf-workers-build] ${await refreshAgencyOffices(root)}`);
+    console.log(`[cf-workers-build] ${await refreshCoastalPlaces(root)}`);
+  }
   execSync('node scripts/stage-z3-wasm.mjs', { cwd: root, stdio: 'inherit' });
   execSync('npx vite build', { cwd: root, stdio: 'inherit' });
 } else if (inWorkersCi) {

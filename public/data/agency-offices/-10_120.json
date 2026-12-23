@@ -1,4 +1,4 @@
 [
-{"id":"b49c5074-edf5-46a3-b095-f9e06401f80f","name":"Pelayaran Nasional Indonesia Pesero PT","role":"maritime","lat":-5.4604,"lon":122.6202,"web":"http://www.pelni.co.id","tel":"+624022821905","address":"Jl. Pahlawan No.1, Bau-Bau","seen":"2026-12-07"},
-{"id":"d1128385-9391-4718-9df3-1bb0c6078aca","name":"PT. Zahcifa Indonesia Stevedoring","role":"supply","lat":-5.4614,"lon":122.5967,"tel":"+6285232503606","address":"Jl. Erlangga No.77A, Bau-Bau","seen":"2026-12-07","unsure":true}
+{"id":"b49c5074-edf5-46a3-b095-f9e06401f80f","name":"Pelayaran Nasional Indonesia Pesero PT","role":"maritime","lat":-5.4604,"lon":122.6202,"web":"http://www.pelni.co.id","tel":"+624022821905","address":"Jl. Pahlawan No.1, Bau-Bau","country":"ID","seen":"2026-12-07"},
+{"id":"d1128385-9391-4718-9df3-1bb0c6078aca","name":"PT. Zahcifa Indonesia Stevedoring","role":"supply","lat":-5.4614,"lon":122.5967,"tel":"+6285232503606","address":"Jl. Erlangga No.77A, Bau-Bau","country":"ID","seen":"2026-12-07","unsure":true}
 ]

@@ -1,7 +1,7 @@
 [
-{"id":"5ccc8c5a-08e8-4f77-b95c-e6c8fd728de4","name":"Agencia Maritima Maya","role":"agent","lat":21.2854,"lon":-89.6631,"web":"http://agenciamaritimamayasa.miadn.mx","tel":"+529699350029","address":"Calle 27 76, Progreso","seen":"2026-03-18"},
-{"id":"9e66909e-8dca-4fd7-9a7e-32ce0b82789f","name":"MAGAPA – Servicios Marítimos y Portuarios","role":"maritime","lat":21.2842,"lon":-89.6676,"tel":"+529991385457","address":"88, int depto c por 27 y 29, Progreso","seen":"2026-12-07","unsure":true},
-{"id":"e0013fbc-06da-4f4a-ab8b-2c0d36d18c94","name":"Equimar, Naviera Mexicana de Servicios Marítimos y Portuarios","role":"maritime","lat":21.2858,"lon":-89.6656,"web":"http://www.grupoequimar.com.mx/","tel":"+529699350054","address":"Calle 25 158, Progreso","seen":"2026-12-07"},
-{"id":"fa6ae8a7-76a4-483e-a12c-b251cadc00a8","name":"Pemex Refinacion Transporte Maritimo","role":"maritime","lat":21.3017,"lon":-89.56,"tel":"+529699351072","address":"Crr Km 3 39, Progreso","seen":"2026-12-07","unsure":true},
-{"id":"fc980497-9cb4-474c-9eca-7199dc9673ea","name":"Consignataria JBB","role":"agent","lat":21.2847,"lon":-89.6673,"tel":"+529992761405","address":"27 186 86-y 88, Progreso","seen":"2026-12-07","unsure":true}
+{"id":"5ccc8c5a-08e8-4f77-b95c-e6c8fd728de4","name":"Agencia Maritima Maya","role":"agent","lat":21.2854,"lon":-89.6631,"web":"http://agenciamaritimamayasa.miadn.mx","tel":"+529699350029","address":"Calle 27 76, Progreso","country":"MX","seen":"2026-03-18"},
+{"id":"9e66909e-8dca-4fd7-9a7e-32ce0b82789f","name":"MAGAPA – Servicios Marítimos y Portuarios","role":"maritime","lat":21.2842,"lon":-89.6676,"tel":"+529991385457","address":"88, int depto c por 27 y 29, Progreso","country":"MX","seen":"2026-12-07","unsure":true},
+{"id":"e0013fbc-06da-4f4a-ab8b-2c0d36d18c94","name":"Equimar, Naviera Mexicana de Servicios Marítimos y Portuarios","role":"maritime","lat":21.2858,"lon":-89.6656,"web":"http://www.grupoequimar.com.mx/","tel":"+529699350054","address":"Calle 25 158, Progreso","country":"MX","seen":"2026-12-07"},
+{"id":"fa6ae8a7-76a4-483e-a12c-b251cadc00a8","name":"Pemex Refinacion Transporte Maritimo","role":"maritime","lat":21.3017,"lon":-89.56,"tel":"+529699351072","address":"Crr Km 3 39, Progreso","country":"MX","seen":"2026-12-07","unsure":true},
+{"id":"fc980497-9cb4-474c-9eca-7199dc9673ea","name":"Consignataria JBB","role":"agent","lat":21.2847,"lon":-89.6673,"tel":"+529992761405","address":"27 186 86-y 88, Progreso","country":"MX","seen":"2026-12-07","unsure":true}
 ]

@@ -55,3 +55,17 @@ test("lists the small agencies around a port and shows one on the map", async ({
   await card.getByTestId("agent-view-records").click();
   await expect(card.getByTestId("agent-row")).toHaveCount(0);
 });
+
+test("shows the nearest agents of the smallest pier, found by its name from anywhere", async ({ page }) => {
+  await page.addInitScript(() => window.sessionStorage.setItem("caelus:ocean_intro_seen_v1", "1"));
+  await page.goto("/#/agencies");
+  await page.getByTestId("port-search-input").fill("port bozburun");
+  await page.getByTestId("place-result").first().click();
+  const card = page.getByTestId("port-place-card");
+  await expect(card).toContainText("Bozburun", { timeout: 20_000 });
+  await expect(card.getByTestId("place-agent").first()).toBeVisible();
+  await expect(page.getByTestId("canonical-port-page")).toHaveAttribute("data-port-unlocode", /^TR/);
+  await expect(page.getByTestId("port-coast-card").getByTestId("coast-row").first()).toBeVisible();
+  await card.getByRole("button").click();
+  await expect(card).toHaveCount(0);
+});

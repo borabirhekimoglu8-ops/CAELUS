@@ -1,8 +1,8 @@
 [
-{"id":"0659ac41-0530-4324-937f-240cf462bc8a","name":"Inchcape Shipping Services","role":"maritime","lat":-33.0422,"lon":-71.6239,"tel":"+56322373400","address":"Blanco 1131, Valparaíso","seen":"2026-12-07","unsure":true},
-{"id":"116b8f19-af54-492a-8e48-89fdb23f823d","name":"Transporte Maritimo Fidas America","role":"maritime","lat":-33.0423,"lon":-71.6247,"web":"http://www.fidasamerica.cl/","tel":"+56964349141","address":"Esmeralda 1074, Valparaíso","seen":"2026-12-07","unsure":true},
-{"id":"5353240b-6407-4b12-b37f-0c9edb719a10","name":"Sindicato de Estibadores","role":"supply","lat":-33.037,"lon":-71.6289,"address":"Almte. Goñi 49, Valparaíso","seen":"2026-12-07"},
-{"id":"57fa1b00-d12e-4dd5-853d-2eb79ea8c7c3","name":"Naviera GV S.A.","role":"maritime","lat":-33.0403,"lon":-71.4747,"tel":"+56322721148","address":"Av. Los Carrera 01948, Quilpué","seen":"2026-12-07","unsure":true},
-{"id":"5e10c1f2-95c0-4ff9-b4f3-d4b35b2aee5c","name":"Servicios Marítimos El Faro","role":"maritime","lat":-33.0456,"lon":-71.6165,"web":"http://www.farochile.cl","tel":"+56322218299","address":"Yungay 1942, Valparaíso","seen":"2025-12-15"},
-{"id":"eeda505d-db5b-4baa-9f3f-c9520be00df4","name":"South Trade Shipmanagement","role":"maritime","lat":-33.0388,"lon":-71.6269,"web":"https://stship.net/","tel":"+56322609600","address":"Errázuriz 755, Ofi 505, Valparaíso","seen":"2026-12-07"}
+{"id":"0659ac41-0530-4324-937f-240cf462bc8a","name":"Inchcape Shipping Services","role":"maritime","lat":-33.0422,"lon":-71.6239,"tel":"+56322373400","address":"Blanco 1131, Valparaíso","country":"CL","seen":"2026-12-07","unsure":true},
+{"id":"116b8f19-af54-492a-8e48-89fdb23f823d","name":"Transporte Maritimo Fidas America","role":"maritime","lat":-33.0423,"lon":-71.6247,"web":"http://www.fidasamerica.cl/","tel":"+56964349141","address":"Esmeralda 1074, Valparaíso","country":"CL","seen":"2026-12-07","unsure":true},
+{"id":"5353240b-6407-4b12-b37f-0c9edb719a10","name":"Sindicato de Estibadores","role":"supply","lat":-33.037,"lon":-71.6289,"address":"Almte. Goñi 49, Valparaíso","country":"CL","seen":"2026-12-07"},
+{"id":"57fa1b00-d12e-4dd5-853d-2eb79ea8c7c3","name":"Naviera GV S.A.","role":"maritime","lat":-33.0403,"lon":-71.4747,"tel":"+56322721148","address":"Av. Los Carrera 01948, Quilpué","country":"CL","seen":"2026-12-07","unsure":true},
+{"id":"5e10c1f2-95c0-4ff9-b4f3-d4b35b2aee5c","name":"Servicios Marítimos El Faro","role":"maritime","lat":-33.0456,"lon":-71.6165,"web":"http://www.farochile.cl","tel":"+56322218299","address":"Yungay 1942, Valparaíso","country":"CL","seen":"2025-12-15"},
+{"id":"eeda505d-db5b-4baa-9f3f-c9520be00df4","name":"South Trade Shipmanagement","role":"maritime","lat":-33.0388,"lon":-71.6269,"web":"https://stship.net/","tel":"+56322609600","address":"Errázuriz 755, Ofi 505, Valparaíso","country":"CL","seen":"2026-12-07"}
 ]

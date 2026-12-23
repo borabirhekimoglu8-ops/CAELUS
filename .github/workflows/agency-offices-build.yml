@@ -1,8 +1,9 @@
-name: CAELUS World Data — Agency offices (monthly)
+name: CAELUS World Data — Agency offices and coastal places (monthly)
 
 # Reads the newest Overture Maps places release (public, no key) and publishes the shipping offices
-# around the world's ports as `world-data-latest/agency-offices.json`. The site build takes it when it
-# is newer than the list in the repository. A failed or thin run publishes nothing.
+# around the world's ports as `world-data-latest/agency-offices.json` and the piers, marinas, shipyards
+# and terminals of the world's coasts as `coastal-places.json`. The site build takes a list when it is
+# newer than the one in the repository. A failed or thin run publishes nothing.
 
 on:
   schedule:
@@ -14,7 +15,12 @@ on:
       - "scripts/extract-overture-places.py"
       - "scripts/build-agency-offices.ts"
       - "scripts/refresh-agency-offices.mjs"
+      - "scripts/overture_parquet.py"
+      - "scripts/extract-overture-coast.py"
+      - "scripts/build-coastal-places.ts"
+      - "scripts/refresh-coastal-places.mjs"
       - "src/domain/agents/officeRules.ts"
+      - "src/domain/coast/coastalPlaces.ts"
 
 permissions:
   contents: read
@@ -27,7 +33,7 @@ jobs:
   agency-offices:
     name: Agency offices from Overture Maps
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     permissions:
       contents: write
     steps:
@@ -59,6 +65,15 @@ jobs:
           npx tsx scripts/build-agency-offices.ts --in /tmp/candidates.ndjson --release "$RELEASE" \
             --out /tmp/agency-offices --pack /tmp/agency-offices.json | tee -a "$GITHUB_STEP_SUMMARY"
 
+      - name: Read and build the coastal places
+        env:
+          RELEASE: ${{ steps.read.outputs.release }}
+        run: |
+          set -o pipefail
+          python scripts/extract-overture-coast.py --out /tmp/coast.ndjson --release "$RELEASE"
+          npx tsx scripts/build-coastal-places.ts --in /tmp/coast.ndjson --release "$RELEASE" \
+            --out /tmp/coastal-places --pack /tmp/coastal-places.json | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Publish (world-data-latest)
         if: github.event_name != 'pull_request'
         env:
@@ -68,4 +83,4 @@ jobs:
             gh release create world-data-latest --title "CAELUS world data packs" \
               --notes "Scheduled world-data JSON packs. Failed runs publish nothing, so earlier packs stay live."
           fi
-          gh release upload world-data-latest /tmp/agency-offices.json --clobber
+          gh release upload world-data-latest /tmp/agency-offices.json /tmp/coastal-places.json --clobber

@@ -1,4 +1,4 @@
 [
-{"id":"d2071632-2eec-476c-ae7d-f32cf0e97afe","name":"Tas Ocean Shipping","role":"maritime","lat":-42.831,"lon":147.2998,"web":"http://www.tasocean.com.au","tel":"+61362726699","address":"49-55 Gepp Pde #49, Moonah","seen":"2025-07-29"},
-{"id":"ff7ad1a1-0282-4e23-9ccf-2578e7d1ad07","name":"Monson Shipping","role":"maritime","lat":-41.1329,"lon":146.8626,"tel":"+61364111044","address":"42/46 Mobil Rd, Bell Bay","seen":"2026-12-07"}
+{"id":"d2071632-2eec-476c-ae7d-f32cf0e97afe","name":"Tas Ocean Shipping","role":"maritime","lat":-42.831,"lon":147.2998,"web":"http://www.tasocean.com.au","tel":"+61362726699","address":"49-55 Gepp Pde #49, Moonah","country":"AU","seen":"2025-07-29"},
+{"id":"ff7ad1a1-0282-4e23-9ccf-2578e7d1ad07","name":"Monson Shipping","role":"maritime","lat":-41.1329,"lon":146.8626,"tel":"+61364111044","address":"42/46 Mobil Rd, Bell Bay","country":"AU","seen":"2026-12-07"}
 ]

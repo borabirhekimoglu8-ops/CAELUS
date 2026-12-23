@@ -1,6 +1,6 @@
 [
-{"id":"26132f04-346c-4be7-8289-72ec9c9b02a8","name":"Maicon Shipping - The moving expert","role":"maritime","lat":4.1771,"lon":73.5038,"web":"https://www.maiconshipping.com/","tel":"+9609993805","address":"M.Amazon, Fareedhee Goalhi, Malé","seen":"2026-12-07"},
-{"id":"5f80b068-6c92-4272-9083-a16e75106f0d","name":"Ocean Shipping & Logistics Maldives Pvt Ltd","role":"maritime","lat":4.1736,"lon":73.5149,"web":"http://www.oceanshipmv.com/","tel":"+9607213443","address":"Malé","seen":"2026-12-07"},
-{"id":"80b23ce6-a424-4c70-9bc7-285a6bb02685","name":"Maldives State Shipping - MSS","role":"maritime","lat":4.179,"lon":73.5095,"web":"http://stateshipping.mv/","tel":"+9603333333","address":"STO Trade Centre, Malé","seen":"2026-12-07"},
-{"id":"969ad930-24c8-4d35-af13-2a18b3660596","name":"Coral Shipping & Logistics","role":"maritime","lat":4.1752,"lon":73.5092,"tel":"+9607846978","address":"2nd Floor, M. Bunberuge (Pearl Clinic Building)Shaariu Varudhee Magu, Malé","seen":"2026-12-07"}
+{"id":"26132f04-346c-4be7-8289-72ec9c9b02a8","name":"Maicon Shipping - The moving expert","role":"maritime","lat":4.1771,"lon":73.5038,"web":"https://www.maiconshipping.com/","tel":"+9609993805","address":"M.Amazon, Fareedhee Goalhi, Malé","country":"MV","seen":"2026-12-07"},
+{"id":"5f80b068-6c92-4272-9083-a16e75106f0d","name":"Ocean Shipping & Logistics Maldives Pvt Ltd","role":"maritime","lat":4.1736,"lon":73.5149,"web":"http://www.oceanshipmv.com/","tel":"+9607213443","address":"Malé","country":"MV","seen":"2026-12-07"},
+{"id":"80b23ce6-a424-4c70-9bc7-285a6bb02685","name":"Maldives State Shipping - MSS","role":"maritime","lat":4.179,"lon":73.5095,"web":"http://stateshipping.mv/","tel":"+9603333333","address":"STO Trade Centre, Malé","country":"MV","seen":"2026-12-07"},
+{"id":"969ad930-24c8-4d35-af13-2a18b3660596","name":"Coral Shipping & Logistics","role":"maritime","lat":4.1752,"lon":73.5092,"tel":"+9607846978","address":"2nd Floor, M. Bunberuge (Pearl Clinic Building)Shaariu Varudhee Magu, Malé","country":"MV","seen":"2026-12-07"}
 ]
