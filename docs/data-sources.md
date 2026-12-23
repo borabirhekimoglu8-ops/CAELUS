@@ -212,3 +212,18 @@ This document records every external public dataset and feed used by the global 
 - **Ships:** `layer=ships` is the hourly AIS snapshot inside the same box from the sea twin run (Open Waters, keyless). It holds no MMSI or name. Since 21 Dec 2026 (owner's decision) it carries the IMO number when AIS sends one that passes the check digit, so the 3D view can draw a ship with its own model from the browser's model vault. A ship with no believable AIS length is drawn at its type's usual size and marked `lengthFromType`.
 - **3D models:** on request ("show nearby ships as models"), up to 24 shown ships within 4 km of the view's centre are drawn as their own vault model, else their type's model from `public/assets/models`; ships of type "other" keep the drawn hull.
 - **Time control:** the view moves ships only to horizons the port's sea twin area has measured, each with its measured p90 error ring; ships without a measured band stay where they were seen, faded.
+
+## Liman giriş kurallarının resmî kaynakları (günlük denetim)
+
+`.github/workflows/rule-sources-build.yml` her gün resmî metinlerin son değişiklik tarihini okur ve
+`world-data-latest/rule-sources.json` dosyasını yayımlar. Anahtar, D1 ve yapay zekâ kullanmaz.
+
+| Kaynak | Uç | Okunan |
+| --- | --- | --- |
+| ABD eCFR | `https://www.ecfr.gov/api/versioner/v1/versions/title-33.json` | `meta.latest_amendment_date` |
+| AB Yayın Ofisi | `https://publications.europa.eu/webapi/rdf/sparql` | Son birleştirilmiş metnin tarihi ve yürürlük durumu |
+
+- Resmî metin kuraldan yeniyse uygulama "Gözden geçirilmeli" yazar. Kural kendiliğinden değişmez.
+- Bir kişi kuralı yeni metinle karşılaştırınca `src/domain/regulations/ruleReviews.json` dosyasına
+  PR ile kayıt ekler: `source`, `version`, `reviewed_on`, `reviewed_by`, `note`. Eski kurallar Git geçmişinde durur.
+- IMO, ILO, WHO ve KEGM sayfaları otomatik denetlenmez; uygulama bunu ve kuralın yazıldığı tarihi gösterir.

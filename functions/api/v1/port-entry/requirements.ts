@@ -22,6 +22,13 @@ import {
   type VesselFacts,
 } from '../../../../src/domain/portEntry/requirementsEngine';
 import { COUNTRY_AUTHORITIES } from '../regulations/country';
+import {
+  isRuleSourcesPack,
+  RULE_PACK_URL,
+  ruleSourceState,
+  type RuleSourcesPack,
+} from '../../../../src/domain/regulations/ruleSources';
+import { withReleaseMirror } from '../_release_mirror';
 import { lookupPscByIso2 } from '../../../../src/domain/regulations/pscRegimes';
 import {
   queryDigitrafficByMmsi,
@@ -104,6 +111,20 @@ function portFacts(unlocode: string, row: Awaited<ReturnType<typeof lookupPort>>
   };
 }
 
+/** The daily source check, or null when it cannot be read: every rule then says "unknown". */
+async function loadRuleSources(context: PagesContext): Promise<RuleSourcesPack | null> {
+  try {
+    const res = await withReleaseMirror(context.env, fetch)(RULE_PACK_URL, {
+      signal: AbortSignal.timeout(3_000),
+      cf: { cacheTtlByStatus: { '200-299': 3600, '404': 60, '500-599': 0 }, cacheEverything: true },
+    } as RequestInit);
+    const body: unknown = res.ok ? await res.json() : null;
+    return isRuleSourcesPack(body) ? body : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function onRequestGet(context: PagesContext): Promise<Response> {
   const url = new URL(context.request.url);
   const q = url.searchParams;
@@ -137,7 +158,11 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
   }
   const imo = check.imo;
 
-  const [wd, portRow] = await Promise.all([queryWikidataImo(imo).catch(() => null), lookupPort(context, unlocode)]);
+  const [wd, portRow, ruleSources] = await Promise.all([
+    queryWikidataImo(imo).catch(() => null),
+    lookupPort(context, unlocode),
+    loadRuleSources(context),
+  ]);
   const mmsi = wd?.mmsi ?? null;
   const dtRaw = mmsi ? await queryDigitrafficByMmsi(mmsi).catch(() => null) : null;
   const dt = dtRaw && (!dtRaw.imo || dtRaw.imo === imo) ? dtRaw : null;
@@ -207,7 +232,10 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
     internationalVoyage: result.internationalVoyage,
     eca: result.eca,
     notes: result.notes,
-    requirements: result.items,
+    requirements: result.items.map((item) => ({
+      ...item,
+      sourceCheck: ruleSourceState(item.sourceUrl, ruleSources, now.getTime()),
+    })),
     summary: {
       required: result.items.filter((i) => i.status === 'required').length,
       conditional: result.items.filter((i) => i.status === 'conditional').length,
