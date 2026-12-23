@@ -25,9 +25,13 @@ jobs:
       - name: Sync Selective Maritime Models from Keyless AWS Open Data (s3://openmeteo, CC BY 4.0)
         run: |
           mkdir -p /tmp/openmeteo-data
+          docker pull ghcr.io/open-meteo/open-meteo:latest
+          OM_UID=$(docker run --rm --entrypoint id ghcr.io/open-meteo/open-meteo:latest -u)
+          OM_GID=$(docker run --rm --entrypoint id ghcr.io/open-meteo/open-meteo:latest -g)
+          sudo chown -R "$OM_UID:$OM_GID" /tmp/openmeteo-data
           docker run --rm -v /tmp/openmeteo-data:/app/data ghcr.io/open-meteo/open-meteo:latest \
             sync ncep_gfs025,ncep_gfswave025 \
-            temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility,weather_code,wave_height,wave_direction,wave_period,swell_wave_height,sea_surface_temperature,ocean_current_velocity \
+            temperature_2m,wind_u_component_10m,wind_v_component_10m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility,weather_code,wave_height,wave_direction,wave_period,swell_wave_height \
             --past-days 1 || echo "[WARN] Open-Meteo S3 sync partial; builder will fall back to MET Norway CC BY 4.0"
 
       - name: Extract Compact 48h Global Tiles
@@ -35,7 +39,7 @@ jobs:
           if [ -n "$(ls -A /tmp/openmeteo-data 2>/dev/null)" ]; then
             docker run -d --name om-tile-gen -p 127.0.0.1:8080:8080 -v /tmp/openmeteo-data:/app/data \
               ghcr.io/open-meteo/open-meteo:latest serve --hostname 0.0.0.0 --port 8080
-            sleep 4
+            for i in $(seq 1 30); do curl -fsS 'http://127.0.0.1:8080/v1/marine?latitude=37.9&longitude=23.6&hourly=wave_height&models=ncep_gfswave025' >/dev/null && break; sleep 2; done
             node scripts/build-weather-fallback-tiles.mjs --source-origin http://127.0.0.1:8080 --out /tmp/weather_fallback_tiles.json \
               || node scripts/build-weather-fallback-tiles.mjs --out /tmp/weather_fallback_tiles.json
             docker rm -f om-tile-gen || true

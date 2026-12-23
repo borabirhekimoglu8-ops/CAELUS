@@ -6,9 +6,12 @@
  *      default `https://wx.caelusmaritime.dev`) -> `source_path: 'self-host'`, `trust_dot: 'green'`
  *      when within one model cycle (<= 6 h), `'amber'` if older.
  *   2. Fallback:
- *      (a) Hourly compact global tile pack (`public/data/weather_fallback_tiles.json` or
+ *      (a) Fresh hourly compact tile pack (`public/data/weather_fallback_tiles.json` or
  *          `CAELUS_WEATHER_FALLBACK_URL`, built from keyless AWS Open Data `s3://openmeteo` CC BY 4.0)
- *      (b) Commercially usable keyless MET Norway (`api.met.no`, CC BY 4.0) when outside tile coverage
+ *      (b) Live commercially usable keyless MET Norway (`api.met.no`, CC BY 4.0) for global wind/air
+ *          temp + Northern European coastal marine, combined with CAELUS's own 3-hourly global NOAA
+ *          GFS-Wave 2.5° grid (`sea_layers_waves.json` via KV mirror / GitHub Release `sea-layers-latest`)
+ *          for global open-sea wave height outside Northern Europe
  *      -> `source_path: 'fallback'`, `trust_dot: 'amber'`.
  *   3. Last real cached value (isolate LRU + Workers KV SWR when bound) -> returned with original
  *      timestamp and `source_path: 'cache'`, `trust_dot: 'grey'`.
@@ -28,10 +31,22 @@ import {
   lookupFallbackTileNode,
   type WeatherFallbackTilePack,
 } from '../../../src/domain/seaState/fallbackTiles';
+import type { WaveGridFile } from '../../../src/domain/seaLayers/grid';
+import {
+  isWaveGridFile,
+  sampleWaveGridAsOpenMeteoMarine,
+  type WaveGridMarineSample,
+} from '../../../src/domain/seaState/waveGridMarine';
+import { withReleaseMirror } from './_release_mirror';
 
 const ONE_MODEL_CYCLE_MS = 6 * 3_600_000;
+const FALLBACK_TILE_MAX_AGE_MS = 36 * 3_600_000;
+const WAVE_GRID_CACHE_OK_MS = 15 * 60_000;
+const WAVE_GRID_CACHE_MISS_MS = 60_000;
 const DEFAULT_MODEL_NAME = 'NOAA GFS 0.25° + WaveWatch III / ECMWF IFS (Open-Meteo Open Data)';
 const MET_NO_USER_AGENT = 'CAELUS-Maritime/25.0 (https://caelusmaritime.dev; ops@caelusmaritime.dev)';
+export const SEA_LAYERS_WAVE_GRID_URL =
+  'https://github.com/borabirhekimoglu8-ops/CAELUS/releases/download/sea-layers-latest/sea_layers_waves.json';
 
 export interface RoutedWeatherResult {
   marine: OpenMeteoMarineJson | null;
@@ -49,10 +64,14 @@ export interface WeatherRouterOptions {
   tunnelTimeoutMs?: number;
   /** Optional preloaded tile pack (for deterministic tests or pre-fetched isolates). */
   fallbackPack?: WeatherFallbackTilePack | null;
-  /** Explicitly disable fallback tiles + MET Norway (e.g. kill-both resilience tests). */
+  /** Optional preloaded global GFS-Wave grid (for deterministic tests). */
+  waveGrid?: WaveGridFile | null;
+  /** Explicitly disable fallback tiles, MET Norway, and global wave grid (e.g. kill-both resilience tests). */
   disableFallback?: boolean;
   /** Explicitly skip live MET Norway secondary fallback (tile pack still checked unless disableFallback=true). */
   disableMetNoFallback?: boolean;
+  /** Explicitly skip global sea-layers GFS-Wave grid fallback. */
+  disableWaveGridFallback?: boolean;
 }
 
 interface CachedWeatherEntry {
@@ -68,10 +87,12 @@ interface CachedWeatherEntry {
 
 const memoryWeatherCache = new Map<string, CachedWeatherEntry>();
 let cachedTilePack: { loadedAtMs: number; pack: WeatherFallbackTilePack | null } | null = null;
+let cachedWaveGrid: { loadedAtMs: number; grid: WaveGridFile | null } | null = null;
 
 export function clearWeatherRouterCachesForTests(): void {
   memoryWeatherCache.clear();
   cachedTilePack = null;
+  cachedWaveGrid = null;
 }
 
 function coordCacheKey(lat: number, lon: number): string {
@@ -155,7 +176,7 @@ async function writeLastCache(key: string, entry: CachedWeatherEntry, env?: Page
 
 async function loadFallbackTilePack(opts: WeatherRouterOptions, nowMs: number): Promise<WeatherFallbackTilePack | null> {
   if (opts.fallbackPack !== undefined) return opts.fallbackPack;
-  if (cachedTilePack && nowMs - cachedTilePack.loadedAtMs < 15 * 60_000) {
+  if (cachedTilePack && nowMs >= cachedTilePack.loadedAtMs && nowMs - cachedTilePack.loadedAtMs < 15 * 60_000) {
     return cachedTilePack.pack;
   }
 
@@ -174,10 +195,14 @@ async function loadFallbackTilePack(opts: WeatherRouterOptions, nowMs: number): 
   }
 
   // 2. Workers static ASSETS `/data/weather_fallback_tiles.json`
+  // Keep `env.ASSETS.fetch` bound to `env.ASSETS` so Cloudflare Workers does not throw Illegal invocation.
   if (!pack && (opts.assetsFetch || opts.env?.ASSETS?.fetch)) {
     try {
-      const fetcher = opts.assetsFetch ?? opts.env!.ASSETS!.fetch;
-      const resp = await fetcher(new Request('https://app.caelusmaritime.dev/data/weather_fallback_tiles.json'));
+      const req = new Request('https://app.caelusmaritime.dev/data/weather_fallback_tiles.json');
+      const resp =
+        opts.env?.ASSETS && (!opts.assetsFetch || opts.assetsFetch === opts.env.ASSETS.fetch)
+          ? await opts.env.ASSETS.fetch(req)
+          : await opts.assetsFetch!(req);
       if (resp.ok) {
         pack = (await resp.json()) as WeatherFallbackTilePack;
       }
@@ -188,6 +213,36 @@ async function loadFallbackTilePack(opts: WeatherRouterOptions, nowMs: number): 
 
   cachedTilePack = { loadedAtMs: nowMs, pack };
   return pack;
+}
+
+function isFallbackPackFresh(pack: WeatherFallbackTilePack, nowMs: number): boolean {
+  const genMs = Date.parse(pack.generated_utc);
+  return Number.isFinite(genMs) && Math.abs(nowMs - genMs) <= FALLBACK_TILE_MAX_AGE_MS;
+}
+
+function hasMarineWaveHeight(marine: OpenMeteoMarineJson | null | undefined): boolean {
+  const cur = marine?.current?.wave_height;
+  return (typeof cur === 'number' && Number.isFinite(cur)) || hasHourlyValues(marine, 'wave_height');
+}
+
+async function loadSeaLayersWaveGrid(opts: WeatherRouterOptions, nowMs: number, timeoutMs: number): Promise<WaveGridFile | null> {
+  if (opts.waveGrid !== undefined) return opts.waveGrid;
+  if (cachedWaveGrid && nowMs >= cachedWaveGrid.loadedAtMs) {
+    const ttl = cachedWaveGrid.grid ? WAVE_GRID_CACHE_OK_MS : WAVE_GRID_CACHE_MISS_MS;
+    if (nowMs - cachedWaveGrid.loadedAtMs < ttl) return cachedWaveGrid.grid;
+  }
+
+  const baseFetch = opts.fetchFn ?? fetch;
+  const mirroredFetch = withReleaseMirror(opts.env, baseFetch);
+  const raw = await fetchJsonAbortable<unknown>(
+    SEA_LAYERS_WAVE_GRID_URL,
+    mirroredFetch,
+    { Accept: 'application/json', 'User-Agent': MET_NO_USER_AGENT },
+    timeoutMs
+  );
+  const grid = isWaveGridFile(raw) ? raw : null;
+  cachedWaveGrid = { loadedAtMs: nowMs, grid };
+  return grid;
 }
 
 interface MetNoForecastJson {
@@ -372,18 +427,39 @@ export async function fetchRoutedWeatherAndMarine(
     };
   }
 
-  // ── Tier 2: Hourly Fallback Tiles (+ commercial-safe MET Norway CC BY 4.0) ──
+  // ── Tier 2: Fresh Fallback Tiles -> Live MET Norway + Global CAELUS GFS-Wave Grid ──
   if (!opts.disableFallback) {
+    const waveGridEnabled =
+      !opts.disableWaveGridFallback && !(opts.disableMetNoFallback && opts.waveGrid === undefined);
+
     const pack = await loadFallbackTilePack(opts, nowMs);
-    const tileHit = lookupFallbackTileNode(pack, lat, lon, 650);
+    const tileHit = pack && isFallbackPackFresh(pack, nowMs) ? lookupFallbackTileNode(pack, lat, lon, 650) : null;
     if (tileHit && pack) {
-      const validUtc = extractValidUtc(tileHit.node.marine, tileHit.node.weather, pack.generated_utc);
-      const sourceUrl = `${pack.source_url}#node=${tileHit.node.id}`;
+      let marine = tileHit.node.marine;
+      const sources = [`${pack.source_url}#node=${tileHit.node.id}`];
+      let modelName = pack.model_name || DEFAULT_MODEL_NAME;
+      let attribution = pack.attribution || WEATHER_ATTRIBUTION;
+      if (!hasMarineWaveHeight(marine) && waveGridEnabled) {
+        const grid = await loadSeaLayersWaveGrid(opts, nowMs, timeoutMs);
+        const gridSample = sampleWaveGridAsOpenMeteoMarine(grid, lat, lon, nowMs);
+        if (gridSample) {
+          marine = gridSample.marine;
+          sources.push(`${SEA_LAYERS_WAVE_GRID_URL}#cell=${gridSample.cellLat},${gridSample.cellLon}`);
+          if (!/gfswave|wavewatch/i.test(modelName)) {
+            modelName = `${modelName} + NOAA GFS-Wave 2.5° (${gridSample.model})`;
+          }
+          if (!/noaa/i.test(attribution)) {
+            attribution = `${attribution} · NOAA NCEP GFS-Wave (Public Domain)`;
+          }
+        }
+      }
+      const validUtc = extractValidUtc(marine, tileHit.node.weather, pack.generated_utc);
+      const sourceUrl = sources[0]!;
       const entry: CachedWeatherEntry = {
-        marine: tileHit.node.marine,
+        marine,
         weather: tileHit.node.weather,
-        sources: [sourceUrl],
-        model_name: pack.model_name || DEFAULT_MODEL_NAME,
+        sources,
+        model_name: modelName,
         model_run_utc: pack.model_run_utc,
         valid_utc: validUtc,
         fetched_utc: pack.generated_utc,
@@ -391,56 +467,77 @@ export async function fetchRoutedWeatherAndMarine(
       };
       await writeLastCache(cacheKey, entry, opts.env);
       return {
-        marine: tileHit.node.marine,
+        marine,
         weather: tileHit.node.weather,
-        sources: [sourceUrl],
+        sources,
         evidence: {
-          model_name: pack.model_name || DEFAULT_MODEL_NAME,
+          model_name: modelName,
           model_run_utc: pack.model_run_utc,
           valid_utc: validUtc,
           fetched_utc: pack.generated_utc,
           source_path: 'fallback',
           trust_dot: 'amber',
-          attribution: pack.attribution || WEATHER_ATTRIBUTION,
+          attribution,
           source_url: sourceUrl,
         },
       };
     }
 
-    if (!opts.disableMetNoFallback) {
-      const metNo = await fetchMetNoAsOpenMeteoShape(lat, lon, fetchFn, timeoutMs);
-      if (metNo) {
-        const validUtc = extractValidUtc(metNo.marine, metNo.weather, nowIso);
-        const modelRunUtc = metNo.modelRunUtc ?? deriveModelRunUtc(nowMs, validUtc);
-        const sourceUrl = metNo.sources[0] ?? 'https://api.met.no/weatherapi/locationforecast/2.0/compact';
-        const metAttribution = `MET Norway Location/Oceanforecast (CC BY 4.0) · ${WEATHER_ATTRIBUTION}`;
-        const entry: CachedWeatherEntry = {
-          marine: metNo.marine,
-          weather: metNo.weather,
-          sources: metNo.sources,
-          model_name: 'MET Norway Locationforecast + Oceanforecast 2.0 (ECMWF/Barents)',
+    const metNo = !opts.disableMetNoFallback ? await fetchMetNoAsOpenMeteoShape(lat, lon, fetchFn, timeoutMs) : null;
+    let gridSample: WaveGridMarineSample | null = null;
+    if (!hasMarineWaveHeight(metNo?.marine) && waveGridEnabled) {
+      const grid = await loadSeaLayersWaveGrid(opts, nowMs, timeoutMs);
+      gridSample = sampleWaveGridAsOpenMeteoMarine(grid, lat, lon, nowMs);
+    }
+
+    if (metNo || gridSample) {
+      const marine = hasMarineWaveHeight(metNo?.marine) ? metNo!.marine : (gridSample?.marine ?? metNo?.marine ?? null);
+      const weather = metNo?.weather ?? null;
+      const sources = [...(metNo?.sources ?? [])];
+      if (gridSample) {
+        sources.push(`${SEA_LAYERS_WAVE_GRID_URL}#cell=${gridSample.cellLat},${gridSample.cellLon}`);
+      }
+      const validUtc = extractValidUtc(marine, weather, gridSample?.validUtc ?? nowIso);
+      const modelRunUtc = metNo?.modelRunUtc ?? deriveModelRunUtc(nowMs, gridSample?.generatedUtc ?? validUtc);
+      const sourceUrl = sources[0] ?? SEA_LAYERS_WAVE_GRID_URL;
+      const modelName =
+        metNo && gridSample
+          ? `MET Norway Locationforecast 2.0 + NOAA GFS-Wave 2.5° (${gridSample.model})`
+          : metNo
+            ? 'MET Norway Locationforecast + Oceanforecast 2.0 (ECMWF/Barents)'
+            : `NOAA GFS-Wave 2.5° (${gridSample!.model}, Open-Meteo Open Data)`;
+      const attribution =
+        metNo && gridSample
+          ? `MET Norway Locationforecast (CC BY 4.0) · NOAA NCEP GFS-Wave (Public Domain) · ${WEATHER_ATTRIBUTION}`
+          : metNo
+            ? `MET Norway Location/Oceanforecast (CC BY 4.0) · ${WEATHER_ATTRIBUTION}`
+            : `NOAA NCEP GFS-Wave (Public Domain) · ${WEATHER_ATTRIBUTION}`;
+      const entry: CachedWeatherEntry = {
+        marine,
+        weather,
+        sources,
+        model_name: modelName,
+        model_run_utc: modelRunUtc,
+        valid_utc: validUtc,
+        fetched_utc: nowIso,
+        source_url: sourceUrl,
+      };
+      await writeLastCache(cacheKey, entry, opts.env);
+      return {
+        marine,
+        weather,
+        sources,
+        evidence: {
+          model_name: modelName,
           model_run_utc: modelRunUtc,
           valid_utc: validUtc,
           fetched_utc: nowIso,
+          source_path: 'fallback',
+          trust_dot: 'amber',
+          attribution,
           source_url: sourceUrl,
-        };
-        await writeLastCache(cacheKey, entry, opts.env);
-        return {
-          marine: metNo.marine,
-          weather: metNo.weather,
-          sources: metNo.sources,
-          evidence: {
-            model_name: entry.model_name,
-            model_run_utc: modelRunUtc,
-            valid_utc: validUtc,
-            fetched_utc: nowIso,
-            source_path: 'fallback',
-            trust_dot: 'amber',
-            attribution: metAttribution,
-            source_url: sourceUrl,
-          },
-        };
-      }
+        },
+      };
     }
   }
 

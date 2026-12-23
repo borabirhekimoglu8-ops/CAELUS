@@ -47,8 +47,15 @@ const GLOBAL_NODES = [
   { id: 'GBDOV', label: 'Dover Strait / English Channel', continent: 'Europe', lat: 51.05, lon: 1.5 },
 ];
 
-const MARINE_VARS = 'wave_height,wave_direction,wave_period,swell_wave_height,sea_surface_temperature,ocean_current_velocity';
+const MARINE_VARS = 'wave_height,wave_direction,wave_period,swell_wave_height';
 const WX_VARS = 'wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility,weather_code,temperature_2m';
+const SELFHOST_MARINE_MODEL = 'ncep_gfswave025';
+const SELFHOST_FORECAST_MODEL = 'ncep_gfs025';
+
+function hasNumericSeries(json, key) {
+  const arr = json?.hourly?.[key];
+  return Array.isArray(arr) && arr.some((v) => typeof v === 'number' && Number.isFinite(v));
+}
 
 function parseArgs(argv) {
   let sourceOrigin = null;
@@ -76,10 +83,12 @@ async function fetchJson(url, timeoutMs = 8000) {
 
 async function fetchFromSelfHost(origin, node) {
   const ll = `latitude=${node.lat.toFixed(4)}&longitude=${node.lon.toFixed(4)}`;
-  const [marine, weather] = await Promise.all([
-    fetchJson(`${origin}/v1/marine?${ll}&current=${MARINE_VARS}&hourly=${MARINE_VARS}&forecast_days=2&timezone=GMT&cell_selection=sea`),
-    fetchJson(`${origin}/v1/forecast?${ll}&current=${WX_VARS}&hourly=${WX_VARS}&forecast_days=2&timezone=GMT&wind_speed_unit=kn`),
+  const [rawMarine, rawWeather] = await Promise.all([
+    fetchJson(`${origin}/v1/marine?${ll}&current=${MARINE_VARS}&hourly=${MARINE_VARS}&forecast_days=2&timezone=GMT&cell_selection=sea&models=${SELFHOST_MARINE_MODEL}`),
+    fetchJson(`${origin}/v1/forecast?${ll}&current=${WX_VARS}&hourly=${WX_VARS}&forecast_days=2&timezone=GMT&wind_speed_unit=kn&models=${SELFHOST_FORECAST_MODEL}`),
   ]);
+  const marine = hasNumericSeries(rawMarine, 'wave_height') ? rawMarine : null;
+  const weather = hasNumericSeries(rawWeather, 'wind_speed_10m') ? rawWeather : null;
   return { marine, weather };
 }
 
@@ -173,8 +182,11 @@ async function main() {
   );
 
   const validNodes = nodes.filter((n) => n.marine || n.weather);
-  if (validNodes.length === 0) {
-    process.stderr.write('[build-weather-fallback-tiles] No upstream nodes returned data.\n');
+  const marineCount = validNodes.filter((n) => n.marine).length;
+  if (validNodes.length === 0 || (sourceOrigin && marineCount === 0)) {
+    process.stderr.write(
+      `[build-weather-fallback-tiles] Insufficient upstream data (valid=${validNodes.length}, marine=${marineCount}).\n`
+    );
     process.exit(1);
   }
 
