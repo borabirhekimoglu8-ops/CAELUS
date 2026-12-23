@@ -377,6 +377,16 @@ test.describe('world stage (world_stage)', () => {
     expect(errors).toEqual([]);
   });
 
+  test('opens CAELUS in the middle of the world and comes back', async ({ page }) => {
+    const errors = await open(page, 'world_stage');
+    await page.getByTestId('world-stage-core').click();
+    await expect(page.getByTestId('world-sea').getByTestId('home-ask-input')).toBeVisible({ timeout: 30_000 });
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('world-sea')).toHaveCount(0);
+    await expect(page.getByTestId('world-stage')).toHaveAttribute('data-stop', 'planet');
+    expect(errors).toEqual([]);
+  });
+
   test('lists all 24 chokepoints as unknown when the feed has no counts', async ({ page }) => {
     const errors = await open(page, 'world_stage');
     const list = page.getByTestId('world-stage-straits');
