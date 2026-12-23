@@ -18,7 +18,7 @@ import {
   routeAisPositions,
   type AisPositionWithFreshness,
 } from '../ais/_providers';
-import { loadChokepointsPackPayload } from '../traffic/chokepoints';
+import { buildChokepointsPayload } from '../traffic/chokepoints';
 import {
   findTopAttentionStrait,
   loadAttentionScope,
@@ -210,11 +210,7 @@ export const trafficAgent: CaelusAgent = {
             {
               source: TRAFFIC_SOURCES[3],
               execute: async () => {
-                const pw = await loadChokepointsPackPayload(strait.id, {
-                  env: ctx.env,
-                  fetchFn,
-                  nowFn: () => nowMs,
-                });
+                const pw = await buildChokepointsPayload(strait.id, { fetchFn, nowFn: () => nowMs });
                 const cp = pw.chokepoints[0];
                 const latestTransits = cp?.daily30d?.[cp.daily30d.length - 1]?.transits ?? cp?.avg7d ?? null;
                 if (!pw.ok || !cp || latestTransits === null) return null;
