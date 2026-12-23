@@ -115,7 +115,13 @@ test.describe('CAELUS Task 11 PR 6 — Mobile Tabs, Card Stack & Swipe, Reusable
 
     // Axe WCAG 2.1 AA check inside Bridge Night Mode (zero contrast violations)
     // The pressed button fades to its night colours for 90 ms; measured midway it is neither one nor the other.
-    await page.getByTestId('settings-bridge-night-btn').evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+    // A fade that a newer style change replaces is cancelled, and its `finished` promise then rejects with
+    // AbortError, so a cancelled one counts as done; the colour check below still waits for the end state.
+    await page
+      .getByTestId('settings-bridge-night-btn')
+      .evaluate((el) =>
+        Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined)))
+      );
     await expect(page.getByTestId('settings-bridge-night-btn')).toHaveCSS('background-color', 'rgb(255, 77, 77)');
     const bridgeAxe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
     expect(bridgeAxe.violations, JSON.stringify(bridgeAxe.violations, null, 2)).toEqual([]);
