@@ -1,0 +1,139 @@
+# Gemini Carbon: handoff & progress ledger (Prompt 34)
+
+Programme: finish the Ufuk horizon sea (`K1`), porthole emblem (`K2`), Kâhin on the sea (`K3`), world-to-sea descent (`K4`), the 32 work screens (`K5`), world parity (`K6`), the remaining One World phases 6–10 (`K7`), and the civilian GNSS interference warning (`K8`).
+
+Rules:
+- Read `CLAUDE.md`, `AGENTS.md`, `.agents/rules/*`, `docs/roadmap/world-progress.md`, and **this file** first in every session.
+- One item = one branch from latest `origin/main` = one small PR. Do not start the next item until **every** check on the current PR is green and the owner has merged any PR it depends on.
+- **The owner merges every PR** and is the only one who adds `visual-change-approved` after comparing `360×640`, `390×844`, and `1440×900` screenshots side by side with `c:/Users/Lenovo/Desktop/tasarim-paketi/goruntuler/`.
+- Design reference package lives permanently outside the repository at `c:/Users/Lenovo/Desktop/tasarim-paketi/` (`TASARIM-NOTU.md`, `YAPIM-PLANI.md`, `site/`, `goruntuler/`). Always read it by that absolute path (inside `.worktrees/*`, `../tasarim-paketi` resolves to the wrong directory) and never commit it.
+- Stay inside Carbon's file boundary: `src/sea/**`, `src/world/**`, `src/map/**`, `src/three/**`, `src/components/**`, `src/views/**`, `src/ui/**`, `src/App.tsx`, `src/domain/notary/**`, `src/domain/waitKiller/**`, `functions/api/v1/notary/**`, plus `docs/roadmap/handoff-carbon.md` and `docs/roadmap/world-progress.md` (and `tr`/`en`/`el`/`fr` locale strings for Carbon's own UI changes, refreshing `MANIFEST.sha256` whenever a manifest-tracked file changes). Do not touch Neon's worktree, branch, `docs/roadmap/handoff-neon.md`, `src/i18n/extra/**`, `src/views/PortEntry/kahin/lang/{es,de,ar,ru,zh,uk,pl,nb,it,hr}.ts`, port data builders, `functions/api/v1/sea-state*`, or rule sources.
+
+Status values: `todo`, `in progress`, `PR #n`, `merged (PR #n)`, `blocked: reason`.
+
+---
+
+## 1. Queue (`K0`–`K8`)
+
+| Item | Scope | Status | Notes |
+|---|---|---|---|
+| `K0` | Ground: fetch, read ledgers, list open PRs, run typecheck/lint/tests, write this ledger (no product code) | in progress | Branch `docs/carbon-k0-ground` from `origin/main` `d2d664ee` |
+| `K1` | Finish "the sea on screen is a real place" from `origin/claude/project-thread-nrsuev` (`f5c301be`) | todo | Review `f5c301be` as untrusted WIP; fix 1440 px daylight answered `.caelus-sea-source` contrast (`4.39` → `>= 4.5`) without darkening the horizon; coordinate with Neon `N1` on `CaelusSea.tsx` & 4 `.ftl` files; needs `visual-change-approved` |
+| `K2` | Porthole emblem in top bar and opening (`CaelusBrandMark.tsx`, `OceanIntroOverlay.tsx`, `src/sea/`) | todo | `public/brand/caelus-logo.svg` stays byte-identical (`fa306955bd197c650ff1a8714579b8866f62b961c21b9998db68f629b378c416`); print/reports use original SVG; ECDIS day/dusk/night variants stay; record owner's 23 Dec 2026 dated exception under `AGENTS.md` rule 7 |
+| `K3` | Kâhin on the sea ("Planımı ne bozar?") from CAELUS and route screen | todo | Arrival-port sea at arrival-time light & wave, ending by raising sea to plan-breaking wave; rules only in `src/rattle/kahin.ts` (`public/rattle/kahin.elf`), sentences in `src/views/PortEntry/kahin/words.ts`; `src/views/PortEntry/KahinCard.tsx` stays on port page; device voice only, no added sound |
+| `K4` | The descent: world screen sea tap lowers & tilts MapLibre camera into `src/sea` horizon at matching horizon height; rising reverses | todo | Extend `src/world/ui/HeightScale.tsx` (no new control); waves from `waveHeightAt` (`src/world/data/seaGrid.ts`); direct switch under `prefers-reduced-motion` |
+| `K5` | Redesign the 32 work screens (1 screen, or 2–3 tightly linked screens, per PR) + remove invented Çeşme–Chios route in `src/App.tsx:2016–2025` | todo | Keep live sources, `0` deleted functions/`data-testid`s, before → after function parity table & `360`/`390`/`1440` side-by-side screenshots in every PR |
+| `K6` | World parity: day/night check on every stop + row-by-row parity against `docs/roadmap/world-function-inventory.md`; opening on world screen only after owner phone speed check & yes | todo | Blocked on `K1`–`K5` completion and owner's real-phone speed measurement |
+| `K7` | Remaining One World phases (`6.3`, `6.5`, `6.6`; `7.1–7.6` screens & storage; `8.1–8.4`; `9.1–9.3`; `10`) | todo | Details in Section 3 below |
+| `K8` | Civilian AIS GNSS jamming/spoofing safety warning (from `docs/research/gnss-interference.md`) | blocked: after K1–K7 + owner design-note approval | Bring short design note and wait for owner's written yes before coding; strictly civilian safety warning |
+
+---
+
+## 2. Work Screens Ledger (`K5` — Neon Translation Gate)
+
+Neon waits until a screen's line below is updated to `- screen <id>: redesign merged (PR #n)` before translating that screen (`N4`). Do not mark any screen as merged until its redesign PR is actually merged into `main`.
+
+- screen filo: todo (K5.01 · Filo › Filo Stüdyosu · `#/fleet`, `src/views/FleetStudio/`)
+- screen belge: todo (K5.02 · Filo › Klas, sertifika ve filo uyumu · `M06`, `src/screens/classFleet/`, `src/views/PortEntry/CertificateTracker.tsx`)
+- screen vardiya: todo (K5.03 · Filo › Mürettebat ve dinlenme saatleri · `M09`, `src/screens/financeCrewSeason/`)
+- screen gecit: todo (K5.04 · Filo › Boğazlar ve deniz izleme · `#/worldmonitor`, `#/straits`, `src/views/Straits/`, `src/components/WorldMonitorTab.tsx`)
+- screen harita: todo (K5.05 · Filo › Harita ve deniz sahnesi · `#/world`, `#/passage`, `src/world/`, `src/map/MaritimeMapScene.tsx`)
+- screen derinlik: todo (K5.06 · Sefer › Rota ve derinlik senaryoları · `M01`, `src/components/RouteSafetyOptimizationDrawer.tsx`, `src/components/BathymetryUkcProfileStrip.tsx`)
+- screen acil: todo (K5.07 · Sefer › Acil durum kartları · `M13`, `src/screens/wave2Emergency/`, `src/engines/emergency/cards.ts` — 6 real cards only)
+- screen acente: todo (K5.08 · Sefer › Liman, acente ve otoriteler · `M03`, `#/agencies`, `#/marketplace`, `#/inbox`, `src/components/agency/`, `src/views/PortEntry/`)
+- screen rihtim: todo (K5.09 · Sefer › Liman operasyonu ve rıhtım · `M04`, `src/screens/operations/`)
+- screen tedarik: todo (K5.10 · Sefer › Tedarikçi, otorite ve hukuk · `M07`, `src/screens/suppliersLegal/`)
+- screen fal: todo (K5.11 · Sefer › Liman ziyareti dosyası FAL 1–7 · `M05`, `src/screens/operations/DossierScreen.tsx`)
+- screen rota: todo (K5.12 · Sefer › Rota haritası · `src/components/PassageSimulatorShell.tsx`, `src/world/route/shipRoute.ts`, `src/world/ui/ShipRoute.tsx`)
+- screen yakit: todo (K5.13 · Sefer › Yakıt ve emisyon · `fuel_emissions`, `src/components/routing/`)
+- screen secenek: todo (K5.14 · Sefer › Rota seçenekleri · `route_alternatives`, `src/components/routing/RouteAlternativesDrawer.tsx`)
+- screen karsilastir: todo (K5.15 · Sefer › Karşılaştır · `compare_mode`, `src/components/compare/CompareDrawer.tsx`)
+- screen sezon: todo (K5.16 · Sefer › Sezon ve ek sefer · `M10`, `src/screens/financeCrewSeason/`)
+- screen satis: todo (K5.17 · Şirket › Satış, fiyat ve altı kanal · `M02`, `src/screens/commercial/`)
+- screen nakit: todo (K5.18 · Şirket › 52 haftalık nakit akışı · `M08`, `src/screens/financeCrewSeason/`, `src/screens/wave2FinanceRisk/`)
+- screen yatirim: todo (K5.19 · Şirket › Filo yatırımı ve dönüşüm · `M11`, `src/screens/wave2FinanceStudio/`)
+- screen ag: todo (K5.20 · Şirket › Hat ağı ve filo stratejisi · `M12`, `src/screens/wave2Strategy/`)
+- screen kurul: todo (K5.21 · Şirket › Yönetici raporu ve kurul paketi · `M15`, `#/executive`, `src/screens/executive/BoardPackScreen.tsx`, `src/components/ExecutiveFeasibilityReportView.tsx`)
+- screen piyasa: todo (K5.22 · Şirket › Piyasa ve navlun · `#/market`, `src/views/MarketWatch/MarketWatchView.tsx`)
+- screen kasa: todo (K5.23 · Şirket › Belgeler ve kasa · `#/vault`, `src/components/GBrainCorporateTab.tsx`)
+- screen defter: todo (K5.24 · Şirket / Sefer › Bilgi defteri ve güverte jurnali · `M14`, `src/components/KnowledgeNotebookDrawer.tsx`, `src/components/DeckLogbookDrawer.tsx`)
+- screen veri: todo (K5.25 · CAELUS › Veri durumu · `data-status-btn`, source freshness & telemetry drawer)
+- screen dogrulama: todo (K5.26 · CAELUS › Doğrulama ve yazılım envanteri · `src/components/security/SystemSecurityAuditPanel.tsx`; `v7_edge.ts` fixed lock hashes must say unverified / `"doğrulanmadı"`)
+- screen gorunum: todo (K5.27 · Menü › Görünüm, ışık ve erişilebilirlik · `settings-theme`, `bridge-night-mode`, `regional-user-prefs`)
+- screen disa: todo (K5.28 · Menü › Dışa aktar · `src/components/ui/ScreenExportMenu.tsx`, `src/screens/wave2Exports/`)
+- screen saha: todo (K5.29 · CAELUS › Saha modu · `field-mode-btn`, glove-sized controls)
+- screen sunum: todo (K5.30 · CAELUS › Üç dakikalık sunum · `src/components/GuidedDemoOverlay.tsx`)
+- screen nasil: todo (K5.31 · CAELUS › Nasıl çalışır · `how-it-works-btn`, methodology & formulas sheet)
+- screen tasarim: todo (K5.32 · CAELUS › Tasarım sistemi · `design-system-btn`)
+
+---
+
+## 3. Remaining One World Phases (`K7`)
+
+| Phase | Already on `main` | Remaining for Carbon (`K7`) | Status |
+|---|---|---|---|
+| **6 · Port-call Notary** | `6.1`, `6.2`, `6.4` core in `src/domain/notary/{timeline,laytime,portClock,record,schema,seal,publishedKeys,api}.ts` (PR `#270`); `6.4` server in `functions/api/v1/notary/{router,_signer,[[path]]}.ts` + build-time signing key `scripts/notary-ensure-key.mjs` & published public key (PRs `#274`, `#275`, `#276`) | `6.3` split view (single line while clocks agree, parting at disagreement, gap as the single gold area); `6.5` accountless browser-only verification page (no file upload); `6.6` PDF & JSON export; on-screen legal/integrity limit statement; Windows fix for `tests/functions/notary-seals.test.ts:182` (`sh`/`/tmp`) | todo |
+| **7 · Wait Killer** | `7.1–7.6` pure core in `src/domain/waitKiller/{gate,speedOptions,contract,safety,advice,ledger,index}.ts` + queue/accuracy inputs in `src/domain/seaTwin/` (PR `#271`) | World UI (honest queue-only state until gate passes in >=2 areas; never lower gate), red virtual-arrival contract warning & counterparty consent check, single-sentence decision + single gold button (drafts message, never auto-sends), immutable company-scoped savings ledger storage & API | todo |
+| **8 · Self-drawing screen** | Approved domain components & tool results | `8.1` closed Zod layout schema; `8.2` tool-result-by-reference numbers only (hide layout on unresolved ref); `8.3` model-free resolution & shape cache for common questions; `8.4` pin/rename/remove (world + 2 scenarios + 1 decision); 30-question manual eval set (>=25 right screen, 0 unsourced numbers) | todo |
+| **9 · Two sides, one room** | Marketplace foundation PRs `#202` and `#214` (both merged 21 Dec 2026) | `9.1` code-enforced private limits (never leaked to counterparty, prompt, logs, or browser — adversarial tests); `9.2` single-use expiring link copied by user (never sent outside automatically); `9.3` dual human confirmation of identical final text SHA-256 hash | todo |
+| **10 · Second eye from space** | Research pipeline `scripts/research/s1_cfar*.py` & `docs/research/sentinel1-dark-vessels.md` | Ghost lights at image timestamp labelled `"denizde parlak cisim"` until human sample check & false-alarm rate are published (never `"dark ship"`), explicit non-live timestamp & no-image state; owner views checked sample before flag opens | todo |
+
+---
+
+## 4. `K0` Findings (`23 December 2026`, `origin/main` `d2d664ee`)
+
+### 4.1 Prompt vs. repository discrepancies verified from code
+
+1. **PR `#316` and PR `#317` (Prompt 34 `<repo_traps>`):** Both were merged into `origin/main` right before `K0` (`#316` `e61005bb` at `2026-12-23T13:42:00Z`; `#317` `d2d664ee` at `2026-12-23T13:45:33Z`). The freeze on `src/voice/dualBrainAssistant.ts`, `src/core/offlineCore.ts`, and `core-eval.yml` is lifted.
+2. **Phase 6.4 server signing key (Prompt 34 `<phases_6_to_10>` 6.4 vs. `<queue>` K7):** The phase text says to find out where a server signing key would live and ask the owner before creating one, while `<queue>` K7 notes 6.4 server is already merged. Verified in code that `functions/api/v1/notary/_signer.ts`, `scripts/notary-ensure-key.mjs`, and `src/domain/notary/publishedKeys.ts` are **already merged and live** (`PR #274`, `PR #275`, `PR #276`). No new signing key will be created without owner instruction.
+3. **Phase 9 prerequisites (`PR #202` and `PR #214`):** Both are already merged (`#202` on `2026-12-21T21:11:33Z`; `#214` on `2026-12-21T21:18:26Z`).
+4. **Stale rows in `docs/roadmap/world-progress.md`:** Rows `2.w` (Tauranga measured port), `5.3` (44 px phone controls), and `7.1–7.6 (core)` (`src/domain/waitKiller/`) were still marked `in review` on `main`; verified merged in `PR #293`, `PR #303`, and `PR #271` respectively, alongside `PR #304` (speaking CAELUS from world), `PR #305` (Phase 5.5 operational modules in world search), `PR #307` (Back returns to world), `PR #308` (Ufuk horizon sea engine), and `PR #311` (CAELUS on the horizon sea). Updated in `docs/roadmap/world-progress.md` in `K0`.
+
+### 4.2 Open pull requests & unmerged handoff branches (`2026-12-23T14:17Z`)
+
+- **Open PRs (`1`):**
+  - `PR #318` (`docs/neon-n0-ground` — `docs(roadmap): N0 ground ledger for 10 languages and global remainder`): touches only `docs/roadmap/handoff-neon.md` (`+101/-0`). Zero file overlap with Carbon.
+- **Unmerged branches for Carbon:**
+  - `origin/claude/project-thread-nrsuev` at `f5c301be` (parent `027bc930` / PR `#313`, no PR): `wip(caelus): the sea on screen is a real place (handed over, not reviewed)`. Touches 12 files (`src/App.tsx`, `src/components/caelus/CaelusSea.tsx`, `src/components/caelus/caelus-sea.css`, `src/i18n/locales/{el-GR,en-US,fr-FR,tr-TR}.ftl`, `src/sea/shaders.ts`, `src/sea/useSeaHere.ts`, `src/world/ui/CoreSea.tsx`, `src/world/ui/WorldStage.tsx`, `tests/sea-here.test.ts`; `+190/-14`). Neither `#316` nor `#317` touched these 12 files, so it rebases cleanly onto `d2d664ee`, while Neon's upcoming `N1` (`origin/claude/project-thread-oglrbg`) also touches `CaelusSea.tsx` and the 4 `.ftl` files.
+
+### 4.3 Code traps & `K1` root cause verified in `origin/main` (`d2d664ee`)
+
+- **`K1` daylight contrast failure (`4.39 < 4.5` at 1440 px, answered state, "Source" line) & `< 14 px` text in `f5c301be`:** In `src/components/caelus/caelus-sea.css:13, 41, 62`, `--k-quiet` is `#c4ced9`, and `.caelus-sea.is-day:has(.horizon-sea canvas) :is(.caelus-sea-head, [data-testid='home-ask-answer'])` switches only the sky header and answer block to dark ink (`#0a1f30` / `#1f394b`). `[data-testid='caelus-sea-source']` (`.caelus-sea-source`, inside `waterRef`) keeps light `--k-quiet: #c4ced9` right below the bright daylight horizon band (`settle()` places the horizon at the top of `waterRef`), dropping contrast to `4.39`. Additionally, `f5c301be` adds `.caelus-sea-from` with `font-size: 0.75rem` (`12 px`), which violates the `<visual_system>` `>= 14 px` floor and must be raised to `14 px` (`0.875rem`). Per `K1` rules, do **not** darken the horizon; keep water below the horizon and sky painted only down to the sky text, fixing contrast on the water-side text/gradient backing instead.
+- **Fake integrity lock in `functions/api/v1/core/v7_edge.ts:122–129, 542–543, 1142–1143, 1554, 1579–1580`:** `KERNEL_LOCK` returns hardcoded SHA-256 strings and `immutable_kernel_intact: true`. Must be labelled `"doğrulanmadı"` (unverified) on UI surfaces until wired to a real check.
+- **Emergency cards inventory in `src/engines/emergency/cards.ts:230–580`:** Only 6 cards exist (`sopep`, `sar`, `yangin`, `catma`, `kirlilik`, `lof`). Grounding (`karaya oturma`) and steering failure (`dümen arızası`) do **not** exist and must never be promised on any screen.
+- **Invented route in `src/App.tsx:2016–2025`:** `onOpenOnGlobe` sets `TRCES`/`TRIST` → `GRJKL`/`GRPIR` whenever `!activeRoute`; remove in `K5` when touching `App.tsx`.
+- **Sacred logo hash (`AGENTS.md` rule 7):** `public/brand/caelus-logo.svg` SHA-256 verified as `fa306955bd197c650ff1a8714579b8866f62b961c21b9998db68f629b378c416` in `MANIFEST.sha256` and `scripts/build-brand-assets.mjs --verify`.
+
+### 4.4 CI status on `origin/main` (`d2d664ee`)
+
+- **Primary CI (`caelus-ci.yml`, run `51347372372` on `d2d664ee`):** **Green (`completed/success`)** across all jobs: `Static checks`, `Rust checks (fmt, clippy, tests, cargo deny)`, `Build (daemon, signed SBOM, web app)`, `Vitest and benchmark`, `Playwright E2E (1..4)`, `caelus-full-verification`, and `Dual-Domain Cloudflare Workers Deploy & Smoke Test`.
+- **Active scheduled & data workflows on `main`:** `desktop.yml` (`51221260189`), `navwarnings-build.yml` (`51330238544`), `port-twin-osm.yml` (`50912409555`), `rule-sources-build.yml` (`51287610526`), `sea-layers-build.yml` (`51332878478`), `sea-twin-hourly.yml` (`51347078142`), `ship3d-blender.yml` (`51348577212`), `ship3d-kaggle.yml` (`51347625830`), `source-contracts.yml` (`51244346602`), and `weather-fallback-tiles.yml` (`51343028867`) are all **green (`completed/success`)** on their latest `main` run.
+- **`core-eval.yml` (`CAELUS Core answer check`):** Failed earlier today on `f8649080` (`51326008452`) when shared free daily Workers AI quota hit error `4006`; `PR #317` (`d2d664ee`) narrowed push triggers to `functions/api/v1/core/**` and `scripts/core-eval.mjs` plus the nightly `23:00 UTC` run so ordinary app pushes leave the daily allowance to live users.
+
+### 4.5 Local checks executed in `.worktrees/carbon-k0-ground` (`Windows 11`, `Node v24.14.0`, `cargo`)
+
+| Command | Result | Summary |
+|---|---|---|
+| `npm run typecheck` (`tsc --noEmit`) | **PASS (`exit 0`)** | 0 TypeScript errors |
+| `npm run lint` (`oxlint src`) | **PASS (`exit 0`)** | 0 errors, 126 warnings across 786 files |
+| `npx oxlint src tests scripts` | **PASS (`exit 0`)** | 0 errors, 565 warnings across 1,192 files |
+| `npx knip` | **PASS (`exit 0`)** | 0 unused files/exports/dependencies |
+| `npm run audit:i18n` | **PASS (`exit 0`)** | 4 JSON locales (1,055 keys) & 4 FTL locales (566 keys) at 100% parity |
+| `npm run gate:zero-fake` | **PASS (`exit 0`)** | 782 source files AST-audited, 0 violations |
+| `node scripts/build-brand-assets.mjs --verify` | **PASS (`exit 0`)** | 24 brand assets SHA-256 verified |
+| `node scripts/build-d1-migrations.mjs --check` | **PASS (`exit 0`)** | D1 migrations bundle up to date |
+| `MANIFEST.sha256` SHA-256 check | **PASS (`0 mismatches`)** | All manifest-listed files match SHA-256 |
+| `cargo fmt --all -- --check` | **PASS (`exit 0`)** | Rust workspace formatting clean |
+| `cargo deny check licenses` | **PASS (`exit 0`)** | `licenses ok` |
+| `npm test` (`vitest run`, 305 files / 1,888 tests) | **300/305 files passed locally on Windows** (all 305 pass on Ubuntu CI `51347372372`) | 2 full-suite CPU-contention timeouts (`neon-default-english-zero-tr-leak.test.tsx`, `domain/notary/laytime.test.ts`) **passed (`12/12`)** when re-run without contention; remaining 3 Windows-local failures explained below |
+
+**Root causes of the 3 Windows-local `vitest` failures (all green on Ubuntu CI `51347372372`):**
+1. `tests/carbon/global-agencies-sof-v1.test.ts`: requires a compiled `caelus_daemon` binary (unpacked from `native-build` in CI); automatic `cargo build -p caelus_daemon` on this Windows machine fails in `z3-sys v0.14.2` (`HTTP 403` downloading prebuilt Z3 without `READ_ONLY_GITHUB_TOKEN`, and native `gnatprove`/`gprbuild`/`lake` are not installed on Windows).
+2. `tests/functions/notary-seals.test.ts:182`: spawns POSIX `execFileSync('sh', ['-c', ...])` and writes to `/tmp/notary-key-test-...`, throwing `spawnSync sh ENOENT` in Windows PowerShell (to be made cross-platform with `node` + `os.tmpdir()` in `K7` Phase 6).
+3. `tests/verificationGate.test.tsx:66`: `waitFor(..., { timeout: 6000 })` hits the 6 s ceiling on cold Windows NTFS Vite transform of lazy `StraitsTrafficView` + `maplibre-gl` (passes on Ubuntu CI).
+
+### 4.6 Not verified locally in `K0`
+
+- Local native Ada SPARK (`gnatprove` / `gprbuild`), Lean 4 (`lake build`), Z3-linked `caelus_daemon` build, and live-daemon Playwright E2E on Windows (`gnatprove`, `gprbuild`, and `lake` are absent on this host; verified green on `origin/main` `d2d664ee` in GitHub Actions run `51347372372` and executed by CI on the `K0` PR).
+- Real phone frame rate, Safari, and iOS speech synthesis.
+- `core:eval` was intentionally **not** run locally so zero shared daily Workers AI allowance was spent.
