@@ -76,6 +76,7 @@ export interface RuleSourceState {
   officialVersion: string | null;
   /** The version a person last compared the rule with. */
   reviewedVersion: string;
+  /** When the source was last read; kept when that is too long ago to say anything about today. */
   checkedUtc: string | null;
 }
 
@@ -105,7 +106,7 @@ export function ruleSourceState(
   const seen = pack?.sources.find((s) => s.id === id);
   const checkedMs = Date.parse(seen?.checked_utc ?? '');
   if (!seen || seen.status !== 'ok' || !seen.version || !(nowMs - checkedMs <= RULE_PACK_MAX_AGE_MS)) {
-    return { state: 'unknown', ...base };
+    return { state: 'unknown', ...base, checkedUtc: seen?.status === 'ok' ? seen.checked_utc : null };
   }
   const changed = seen.version > reviewedVersion || seen.in_force === false;
   return {

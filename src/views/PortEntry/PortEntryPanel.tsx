@@ -71,13 +71,13 @@ function ruleSourceText(check: RuleSourceState, lang: Lang): string {
       return `Gözden geçirilmeli: resmî metin ${officialVersion} tarihinde değişti, kural ${reviewedVersion} tarihli hâline göre.`;
     if (state === 'current') return `Resmî metin son kez ${officialVersion} tarihinde değişti (denetim ${checked}).`;
     if (state === 'manual_only') return `Kaynak otomatik denetlenemiyor. Kuralın yazıldığı tarih: ${reviewedVersion}.`;
-    return `Kaynağın güncel olup olmadığı şu an bilinmiyor. Kuralın yazıldığı tarih: ${reviewedVersion}.`;
+    return `Kaynağın güncel olup olmadığı şu an bilinmiyor.${checked ? ` Kaynak en son ${checked} tarihinde okunabildi.` : ''} Kuralın yazıldığı tarih: ${reviewedVersion}.`;
   }
   if (state === 'needs_review')
     return `Needs review: the official text changed on ${officialVersion}; this rule follows the text as of ${reviewedVersion}.`;
   if (state === 'current') return `The official text last changed on ${officialVersion} (checked ${checked}).`;
   if (state === 'manual_only') return `This source cannot be checked automatically. Rule written on ${reviewedVersion}.`;
-  return `Whether the source has changed is not known right now. Rule written on ${reviewedVersion}.`;
+  return `Whether the source has changed is not known right now.${checked ? ` It was last read on ${checked}.` : ''} Rule written on ${reviewedVersion}.`;
 }
 
 type AgencyRow = PortAgentRow;

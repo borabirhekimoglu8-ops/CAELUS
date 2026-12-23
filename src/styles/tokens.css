@@ -303,19 +303,19 @@ input[type="number"],
   color: var(--caelus-ink-primary);
 }
 
-html[data-lighting="day"] .caelus-glass-float {
+html[data-lighting="day"]:not([data-bridge-night="true"]) .caelus-glass-float {
   background: rgba(255, 255, 255, 0.94);
   border-color: #CBD5E1;
   color: #071729;
 }
 
-html[data-lighting="day"] .caelus-btn-primary {
+html[data-lighting="day"]:not([data-bridge-night="true"]) .caelus-btn-primary {
   background: #071729;
   color: #F5E7C6;
   border-color: #071729;
 }
 
-html[data-lighting="day"] .caelus-btn-primary:hover:not(:disabled) {
+html[data-lighting="day"]:not([data-bridge-night="true"]) .caelus-btn-primary:hover:not(:disabled) {
   background: #0E2B4B;
   color: #FFFFFF;
   border-color: #071729;

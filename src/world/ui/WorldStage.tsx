@@ -39,6 +39,7 @@ import { ShipList } from './ShipList';
 import { ShipSheet } from './ShipSheet';
 import { ShipTime, type ShipView } from './ShipTime';
 import { cellLines } from './cellLines';
+import { MeasuredNote } from './MeasuredNote';
 import { DayTour } from './DayTour';
 import { HeightScale } from './HeightScale';
 import { ShipRoute } from './ShipRoute';
@@ -47,6 +48,8 @@ import { mountLayers, type LayerStack } from '../layers/layer';
 import { createQualityLadder } from '../layers/quality';
 import { computePhysicalSolarAngleCore } from '../../three/solarAngle';
 import { createGroundLayer } from '../layers/ground';
+import { createMeasuredPortLayer, measuredPort, type MeasuredPortLayer } from '../layers/measuredPort';
+import type { PortManifest } from '../port/pack';
 import { createSunLayer, daylightAt } from '../layers/sun';
 import { createWindLayer, windAt, type Bracket, type WindLayer } from '../layers/wind';
 import { createWaveLayer, type WaveLayer } from '../layers/waves';
@@ -68,7 +71,8 @@ const shipStop = (ship: StageShip): WorldStop => ({
 const portStop = (port: Port): WorldStop => ({
   kind: 'port',
   id: port.unlocode,
-  camera: { ...portView(port), pitch: 0, bearing: 0 },
+  // A port that stands on the map in full is seen from its quays; any other from above.
+  camera: measuredPort(port.unlocode)?.view ?? { ...portView(port), pitch: 0, bearing: 0 },
 });
 
 const regionStop = (lon: number, lat: number): WorldStop => ({
@@ -146,6 +150,7 @@ export function WorldStage() {
   const [stop, setStop] = useState<WorldStop>(PLANET);
   const [mapReady, setMapReady] = useState(false);
   const [ground, setGround] = useState(false);
+  const [measured, setMeasured] = useState<PortManifest | null>(null);
   const [waves, setWaves] = useState<SeaGrid<WaveGridFile> | null>(null);
   const [picked, setPicked] = useState<{ lon: number; lat: number } | null>(null);
   const [waveStep, setWaveStep] = useState<number | null>(null);
@@ -153,6 +158,7 @@ export function WorldStage() {
   const [wind, setWind] = useState<SeaGrid<WindGridFile> | null>(null);
   const [windShown, setWindShown] = useState<Bracket | null>(null);
   const windRef = useRef<WindLayer | null>(null);
+  const measuredRef = useRef<MeasuredPortLayer | null>(null);
   const [myShips, setMyShips] = useState<readonly MyShip[]>([]);
   const [ports, setPorts] = useState<readonly Port[]>([]);
   const [cyclones, setCyclones] = useState<Cyclones | null>(null);
@@ -219,9 +225,11 @@ export function WorldStage() {
     map?.on('load', () => {
       const wave = createWaveLayer('land');
       const windLayer = createWindLayer('ships');
-      stack = mountLayers(map, [wave, createGroundLayer('coast-light', () => setGround(true)), createSunLayer('ships'), windLayer], ladder.step(), (id, error) => console.warn(`[world] layer ${id}`, error));
+      const measuredLayer = createMeasuredPortLayer('wakes', setMeasured);
+      stack = mountLayers(map, [wave, createGroundLayer('coast-light', () => setGround(true)), createSunLayer('ships'), windLayer, measuredLayer], ladder.step(), (id, error) => console.warn(`[world] layer ${id}`, error));
       waveRef.current = wave;
       windRef.current = windLayer;
+      measuredRef.current = measuredLayer;
       worldClock.goLive();
       redraw();
       const unfollow = worldClock.subscribe(redraw);
@@ -264,6 +272,7 @@ export function WorldStage() {
       stack?.dispose();
       waveRef.current = null;
       windRef.current = null;
+      measuredRef.current = null;
       mapRef.current = null;
       host.release();
     };
@@ -394,7 +403,7 @@ export function WorldStage() {
     ? `${pickLocaleText(daylight === 'day' ? { tr: 'Gündüz', en: 'Daylight' } : daylight === 'twilight' ? { tr: 'Alacakaranlık', en: 'Twilight' } : { tr: 'Gece', en: 'Night' })}, ${pickLocaleText({ tr: 'güneş', en: 'sun' })} ${elevation.toFixed(0)}°`
     : null;
   // On a phone the words sit at the bottom, so the camera's centre moves up out of their way.
-  const under = !narrow ? 0 : stop.kind === 'ship' ? 0.5 : stop.kind === 'planet' ? 0.3 : 0;
+  const under = !narrow ? 0 : stop.kind === 'ship' ? 0.5 : stop.kind === 'planet' ? 0.3 : port && measuredPort(port.unlocode) ? 0.45 : 0;
   useEffect(() => {
     mapRef.current?.setPadding({ top: 0, left: 0, right: 0, bottom: window.innerHeight * under });
   }, [under, mapReady]);
@@ -477,6 +486,7 @@ export function WorldStage() {
     const map = mapRef.current;
     if (!map || !mapReady) return;
     paintMapLight(map, light);
+    measuredRef.current?.setLook(light);
     waveRef.current?.setLook(light === 'day' || light === 'bridge' ? light : 'dark');
   }, [light, mapReady, ports, straits, cyclones, wind, ground]);
   useEffect(() => () => void delete document.documentElement.dataset.lighting, []);
@@ -534,7 +544,8 @@ export function WorldStage() {
         </div>
         {mapReady && <DayTour waves={waves} ships={list} myShips={myShips} straits={straits} ports={ports} onShip={(ship) => goRef.current(shipStop(ship))} onPlace={(place) => goRef.current(place)} />}
         {mapReady && stop.kind !== 'ship' && <WorldTimeBar waves={waves} />}
-        {stop.kind === 'port' && <PortSheet key={stop.id} id={stop.id ?? ''} port={port} feed={ships} onShape={setPortShape} onPick={(ship) => goRef.current(shipStop(ship))} />}
+        {stop.kind === 'port' && <PortSheet key={stop.id} id={stop.id ?? ''} port={port} feed={ships} measured={measured !== null} onShape={setPortShape} onPick={(ship) => goRef.current(shipStop(ship))} />}
+        {measured && <MeasuredNote port={measured} />}
         {region && ships?.status === 'ok' && view && <RegionFacts counts={region} feed={ships} view={view} />}
         {region && region.ships.length > 0 && <ShipList ships={region.ships} onPick={(ship) => goRef.current(shipStop(ship))} />}
         <div className="ws-extra">
@@ -639,8 +650,10 @@ export function WorldStage() {
         </div>
       )}
       <span className="ws-credit" style={{ position: 'absolute', left: 8, right: 8, bottom: 6, textAlign: 'right', pointerEvents: 'none', color: 'var(--sea-quiet)' }}>
-        {ground && <span data-testid="world-stage-ground">{pickLocaleText({ tr: 'Kara görüntüsü: NASA Blue Marble, MODIS 2004, GIBS/ESDIS', en: 'Land imagery: NASA Blue Marble, MODIS 2004, GIBS/ESDIS' })} · </span>}
-        Natural Earth · UNECE UN/LOCODE
+        <span>
+          {ground && <span data-testid="world-stage-ground">{pickLocaleText({ tr: 'Kara görüntüsü: NASA Blue Marble, MODIS 2004, GIBS/ESDIS', en: 'Land imagery: NASA Blue Marble, MODIS 2004, GIBS/ESDIS' })} · </span>}
+          Natural Earth · UNECE UN/LOCODE
+        </span>
       </span>
     </main>
   );

@@ -20,6 +20,9 @@ export function heightText(m: number): string {
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 18.5;
 
+/** Keeps the words readable over a bright photo of land or sea. */
+const SHADE: React.CSSProperties = { background: 'color-mix(in srgb, var(--sea-bg) 72%, transparent)', padding: '0 4px' };
+
 export function HeightScale({ map, onHold }: { map: maplibregl.Map | null; onHold?: () => void }) {
   const [at, setAt] = useState<{ zoom: number; heightM: number } | null>(null);
 
@@ -44,10 +47,10 @@ export function HeightScale({ map, onHold }: { map: maplibregl.Map | null; onHol
   return (
     <div data-testid="world-stage-height" style={{ position: 'relative', height: '100%', width: 96, fontSize: 14, color: 'var(--sea-quiet)' }}>
       <strong data-testid="world-stage-height-value" style={{ position: 'absolute', right: 0, bottom: '100%', paddingBottom: 14, color: 'var(--sea-text)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-        {heightText(at.heightM)}
+        <span style={SHADE}>{heightText(at.heightM)}</span>
       </strong>
       {marks.map((m) => (
-        <span key={m.zoom} aria-hidden="true" style={{ position: 'absolute', right: 28, top: down(m.zoom), transform: 'translateY(-50%)' }}>
+        <span key={m.zoom} aria-hidden="true" style={{ position: 'absolute', right: 28, top: down(m.zoom), transform: 'translateY(-50%)', ...SHADE }}>
           {m.label}
         </span>
       ))}

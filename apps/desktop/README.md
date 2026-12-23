@@ -56,7 +56,7 @@ Kabul ölçütü: Windows kurulum paketi 25 MB altında (isteğe bağlı yerel m
 1. Z3 WebAssembly'yi gzip yerine ham koyar; Tauri her dosyayı brotli ile sıkıştırdığı için 8,85 MiB
    yerine yaklaşık 6,2 MiB yer tutar.
 2. Fotoğraftan 3B gemi maskesi modelini (`u2netp.onnx`, 4,4 MiB) ve ONNX Runtime WebAssembly'sini
-   (14,2 MiB) pakete koymaz. Uygulama bunları ilk kullanımda canlı siteden indirir, SHA-256 ile
+   (14,2 MiB) pakete koymaz; ölçülmüş limanların modeli ve fotoğrafı (`ports/`) da öyle. Uygulama bunları ilk kullanımda canlı siteden indirir, SHA-256 ile
    doğrular ve önbellekte tutar. İnternet hiç yokken bu özellik ilk kez kullanılamaz; bir kez
    indirildikten sonra çevrimdışı çalışır.
 
