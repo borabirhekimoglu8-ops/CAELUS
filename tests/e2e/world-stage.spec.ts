@@ -335,8 +335,9 @@ test.describe('world stage (world_stage)', () => {
     const errors = await open(page, 'world_stage');
     await page.getByTestId('world-menu-sefer').click();
     await page.getByRole('link', { name: /Liman, Acente|Ports, Agents/ }).click();
-    await expect(page.getByTestId('world-stage')).toHaveCount(0);
     await expect(page).toHaveURL(/#\/agencies/);
+    // Leaving the stage loads the app afresh, which a slow runner takes more than 5 s to do.
+    await expect(page.getByTestId('world-stage')).toHaveCount(0, { timeout: 30_000 });
     await page.goBack();
     await expect(page.getByTestId('world-stage')).toBeVisible({ timeout: 20_000 });
     expect(errors).toEqual([]);
