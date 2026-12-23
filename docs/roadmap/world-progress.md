@@ -25,7 +25,8 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 | 2.8 | The opening sentence | merged (PR 248) |
 | 2.x | Waves, wind and storms reach the world stage with `sea_layers` off | merged (PR 250) |
 | 2.y | The sea light is one smooth image, not a circle per cell | merged (PR 254) |
-| 2.z | The land as a satellite sees it, under the sea light and the ships | in review |
+| 2.z | The land as a satellite sees it, under the sea light and the ships | merged (PR 280, route PR 286) |
+| 2.w | A port as it was measured, solid and at its own size, first Tauranga (owner, 22 Dec) | in review |
 | 3.1 | Region: ships by state, counts with their time | merged (PR 253) |
 | 3.4 | An unknown hull type is never drawn as ropax | merged (PR 251) |
 | 3.2 | Ship: the hull fills the view; facts with trust dots; certificates and ship functions beside it | merged (PR 256) |

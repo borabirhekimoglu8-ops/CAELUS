@@ -6,6 +6,7 @@
 .ws-extra { display: contents; }
 .ws-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .ws-credit { font-size: 14px; }
+.ws-credit > span { background: color-mix(in srgb, var(--sea-bg) 72%, transparent); padding: 0 4px; }
 .ws-more-toggle { display: none; }
 .ws-light { display: flex; align-items: center; gap: 8px; color: var(--sea-quiet); }
 .ws-light select, .ws-panel input { background: var(--sea-raised); color: var(--sea-text); border: 1px solid var(--sea-line); border-radius: 0; font: inherit; padding: 4px 6px; }

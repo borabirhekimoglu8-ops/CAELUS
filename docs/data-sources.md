@@ -194,6 +194,14 @@ This document records every external public dataset and feed used by the global 
 - **On the map (`src/world/layers/ground.ts`):** cut at the Natural Earth coast, so the sea stays the live wave light; full to zoom 8, gone at zoom 11 with the coarse coast. When a tile cannot be read, the plain land stays.
 - **Looked at and left out:** EOX Sentinel-2 cloudless (10 m) needs a paid licence for commercial use.
 
+### 6c. LINZ airborne laser survey and air photo — measured port of Tauranga (NZTRG)
+
+- **Source (keyless, open):** Toitū Te Whenua Land Information New Zealand (LINZ), flown by BOPLASS and Woolpert: 1 m surface and ground heights (`https://registry.opendata.aws/nz-elevation/`) and 0.1 m air photo (`https://registry.opendata.aws/nz-imagery/`), both flown 11 February to 1 March 2025.
+- **Licence:** CC BY 4.0. Source, licence and survey days are named on the screen while the port is drawn.
+- **What:** `public/ports/NZTRG`: ground, buildings, containers, cranes and trees as solids (`port.pack`, its SHA-256 in `port.json`) and the photo in tiles. It is built once from the survey, not fetched live, and nothing goes to an outside service.
+- **Measured and estimated:** places, heights and the colour of tops are measured. The colour of sides and of lower containers, and the shape of crane beams and leaves, are estimates and the screen says so. Ships that lay alongside that day are left out and the water under them is filled with the colour around it.
+- **On the map (`src/world/layers/measuredPort.ts`):** fetched only from zoom 12.5 over the port, dropped below zoom 11. A further port is a new folder and one line in `MEASURED_PORTS`.
+
 ---
 
 ## 7. Port twin geometry: OpenStreetMap through Overpass (prompt 13, Track A4)
