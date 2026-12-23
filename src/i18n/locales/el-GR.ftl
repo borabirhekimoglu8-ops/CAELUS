@@ -657,3 +657,4 @@ caelus-sea-mic-failed = Δεν σας άκουσα.
 caelus-sea-placeholder = Γράψτε την ερώτησή σας
 caelus-sea-wave = Κύμα {$height} m
 caelus-sea-wave-unknown = Άγνωστο ύψος κύματος
+caelus-sea-more = Κυλήστε για τη συνέχεια

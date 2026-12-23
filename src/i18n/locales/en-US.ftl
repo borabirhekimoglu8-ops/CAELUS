@@ -657,3 +657,4 @@ caelus-sea-mic-failed = I could not hear you.
 caelus-sea-placeholder = Type your question
 caelus-sea-wave = Waves {$height} m
 caelus-sea-wave-unknown = Wave height unknown
+caelus-sea-more = Scroll for more

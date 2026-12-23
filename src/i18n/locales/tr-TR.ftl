@@ -657,3 +657,4 @@ caelus-sea-mic-failed = Sesinizi alamadım.
 caelus-sea-placeholder = Sorunuzu yazın
 caelus-sea-wave = Dalga {$height} m
 caelus-sea-wave-unknown = Dalga bilinmiyor
+caelus-sea-more = Devamı için kaydırın

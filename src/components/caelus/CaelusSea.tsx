@@ -71,6 +71,20 @@ export const CaelusSea: React.FC<CaelusSeaProps> = ({ context = NOTHING_OPEN, di
   // Each word with its place in the text, so that it lights up when the voice reaches it.
   const words = useMemo(() => [...shown.matchAll(/\s*\S+/g)].map((m) => [m[0], m.index] as const), [shown]);
 
+  // A long answer scrolls in its own box; while there is more below, the box says so.
+  const saysRef = useRef<HTMLParagraphElement>(null);
+  const [more, setMore] = useState(false);
+  const measure = useCallback(() => {
+    const el = saysRef.current;
+    if (el) setMore(el.scrollHeight - el.clientHeight - el.scrollTop > 2);
+  }, []);
+  useEffect(() => {
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [measure, shown]);
+  const long = shown.length > 160;
+
   // "/" tuşu: başka bir alana yazılmıyorsa soru kutusuna odaklanır.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -154,9 +168,10 @@ export const CaelusSea: React.FC<CaelusSeaProps> = ({ context = NOTHING_OPEN, di
   useEffect(() => () => listening?.stop(), [listening]);
 
   return (
-    <section className="caelus-sea" data-testid="home-ask" aria-labelledby="home-ask-title">
-      <HorizonSea forecast={{ ...UNKNOWN_SEA, waveM }} letter={speech.letter} thinking={busy || listening !== null} />
-      <div className={answer ? 'caelus-sea-talk is-answered' : 'caelus-sea-talk'}>
+    <section className={answer ? 'caelus-sea is-answered' : 'caelus-sea'} data-testid="home-ask" aria-labelledby="home-ask-title">
+      {/* With an answer the horizon sinks, so what is read stays against the sky. */}
+      <HorizonSea forecast={{ ...UNKNOWN_SEA, waveM }} letter={speech.letter} thinking={busy || listening !== null} horizon={answer ? 0.8 : 0.54} />
+      <div className="caelus-sea-talk">
           <div className="caelus-sea-head">
             <h2 id="home-ask-title" translate="no">{NAME}</h2>
             <div className="caelus-sea-tools">
@@ -177,7 +192,14 @@ export const CaelusSea: React.FC<CaelusSeaProps> = ({ context = NOTHING_OPEN, di
           </div>
 
           <div data-testid="home-ask-answer">
-            <p className={shown.length > 160 ? 'caelus-sea-says is-long' : 'caelus-sea-says'} data-testid={busy ? 'home-ask-live' : undefined}>
+            <p
+              ref={saysRef}
+              className={long ? 'caelus-sea-says is-long' : 'caelus-sea-says'}
+              data-testid={busy ? 'home-ask-live' : undefined}
+              data-more={long && more ? 'true' : undefined}
+              tabIndex={long ? 0 : undefined}
+              onScroll={measure}
+            >
               <span className="caelus-sea-hidden" aria-live="polite">{busy ? '' : shown}</span>
               <span aria-hidden="true">
                 {words.map(([word, at]) => (
@@ -187,6 +209,7 @@ export const CaelusSea: React.FC<CaelusSeaProps> = ({ context = NOTHING_OPEN, di
                 ))}
               </span>
             </p>
+            {long && more ? <p className="caelus-sea-more">{tf('caelus-sea-more')}</p> : null}
             {answer && !failed && !busy ? (
               <>
                 <div className="caelus-sea-source" data-testid="home-ask-source">
