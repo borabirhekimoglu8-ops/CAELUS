@@ -49,6 +49,11 @@ export function HorizonSea({ forecast, letter, thinking = false, horizon = 0.54 
     let free: (() => void) | null = null;
     let wanted = false;
     let gone = false;
+    let inSight = false;
+    /** Which start is the current one; a slow or failed load of an older one is ignored. */
+    let attempt = 0;
+    /** Graphics memory taken back in a row; after a few the sea stays dark instead of looping. */
+    let losses = 0;
     let scale = software ? 0.5 : Math.min(window.devicePixelRatio || 1, 1.5);
     let frame = 0;
     let last = 0;
@@ -83,6 +88,7 @@ export function HorizonSea({ forecast, letter, thinking = false, horizon = 0.54 
       if (times.length >= 24) {
         const mean = times.reduce((a, b) => a + b, 0) / times.length;
         box.dataset.frameMs = mean.toFixed(1);
+        losses = 0;
         if (mean > 34 && scale > 0.45) scale = Math.max(0.45, scale * 0.85);
         times = [];
       }
@@ -110,31 +116,50 @@ export function HorizonSea({ forecast, letter, thinking = false, horizon = 0.54 
       free?.();
       el = sea = free = null;
     };
+    // The phone may take the graphics memory back, for one in a tab left in the background.
+    const lost = (event: Event) => {
+      if (event.target !== el) return;
+      event.preventDefault();
+      stop();
+      losses += 1;
+      if (inSight && losses <= 3 && document.visibilityState === 'visible') void start();
+    };
     const start = async () => {
       wanted = true;
       free = seaDraws();
-      const { createHorizonSea } = await import('./engine');
-      if (gone || !wanted || el) return;
-      // A canvas of its own each time: one whose context was given back can't get another.
-      el = document.createElement('canvas');
-      box.prepend(el);
+      const mine = ++attempt;
+      const stale = () => gone || !wanted || mine !== attempt;
       try {
+        const { createHorizonSea } = await import('./engine');
+        if (stale()) return;
+        // A canvas of its own each time: one whose context was given back can't get another.
+        el = document.createElement('canvas');
+        el.addEventListener('webglcontextlost', lost);
+        box.prepend(el);
         sea = createHorizonSea(el, tier);
+        if (!sea) return stop();
+        changed.current = true;
+        if (still) {
+          hold();
+          // Only a new forecast or size draws the still picture again.
+          redraw.current = () => changed.current && hold();
+        } else frame = requestAnimationFrame(tick);
       } catch (error) {
+        // The engine did not download, or cannot draw here: the page's other scene gets its turn back.
+        if (stale()) return;
         box.dataset.error = String(error).slice(0, 300);
+        stop();
       }
-      if (!sea) return stop();
-      wanted = true;
-      changed.current = true;
-      if (still) {
-        hold();
-        // Only a new forecast or size draws the still picture again.
-        redraw.current = () => changed.current && hold();
-      } else frame = requestAnimationFrame(tick);
     };
+    const shownAgain = () => {
+      if (document.visibilityState !== 'visible') return;
+      losses = 0;
+      if (inSight && !wanted) void start();
+    };
+    document.addEventListener('visibilitychange', shownAgain);
     const seen = new IntersectionObserver(
       (all) => {
-        const inSight = all[all.length - 1].intersectionRatio >= IN_SIGHT;
+        inSight = all[all.length - 1].intersectionRatio >= IN_SIGHT;
         if (inSight && !wanted) void start();
         else if (!inSight && wanted) stop();
       },
@@ -156,6 +181,7 @@ export function HorizonSea({ forecast, letter, thinking = false, horizon = 0.54 
       seen.disconnect();
       sized.disconnect();
       window.removeEventListener('pointermove', move);
+      document.removeEventListener('visibilitychange', shownAgain);
     };
   }, [letter]);
 
