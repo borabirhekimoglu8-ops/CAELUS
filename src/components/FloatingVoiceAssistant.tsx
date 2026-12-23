@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { SeaCanvas } from './caelus/SeaCanvas';
 import { useSpeech } from './caelus/useSpeech';
+import { isKahinQuestion } from '../sea/kahinSea';
 import {
   Mic,
   MicOff,
@@ -88,6 +89,7 @@ interface FloatingVoiceAssistantProps {
   dispatchers?: AssistantActionDispatchers;
   externalOpenRequest?: number;
   externalContextPrompt?: { nonce: number; prompt: string } | null;
+  onOpenKahin?: () => void;
 }
 
 const VOICE_COMMAND_PRESETS: Record<AssistantLocale, Array<{ label: string; command: string }>> = {
@@ -267,6 +269,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
   dispatchers,
   externalOpenRequest = 0,
   externalContextPrompt = null,
+  onOpenKahin,
 }) => {
   const { locale, setLocale } = useI18n();
   const daemonState = useCarbonDaemonStore();
@@ -422,6 +425,11 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
   ) => {
     const clean = rawText.trim();
     if (!clean) return;
+    if (onOpenKahin && isKahinQuestion(clean)) {
+      setInput('');
+      onOpenKahin();
+      return;
+    }
 
     let voiceSnrDb: number | undefined;
     let voiceRms: number | undefined;

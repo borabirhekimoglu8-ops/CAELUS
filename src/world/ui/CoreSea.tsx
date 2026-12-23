@@ -5,6 +5,7 @@
 import { useEffect, useRef } from 'react';
 import { CaelusSea } from '../../components/caelus/CaelusSea';
 import { pickLocaleText } from '../../i18n/activeLocale';
+import type { KahinArrivalPort } from '../../sea/kahinSea';
 import { positionLabel } from '../../sea/useSeaHere';
 import type { AssistantActionDispatchers } from '../../voice/dualBrainAssistant';
 import type { StageShip } from '../data/ships';
@@ -18,11 +19,24 @@ interface Props {
   readonly waveM: number | null;
   /** Instant (ms UTC) of the world clock when opened. */
   readonly timeMs?: number | null;
+  readonly arrivalPort?: KahinArrivalPort | null;
+  readonly arrivalEtaMs?: number | null;
+  readonly openKahinNonce?: number;
   readonly onShip: (ship: StageShip) => void;
   readonly onClose: () => void;
 }
 
-export default function CoreSea({ ships, point, waveM, timeMs = null, onShip, onClose }: Props) {
+export default function CoreSea({
+  ships,
+  point,
+  waveM,
+  timeMs = null,
+  arrivalPort,
+  arrivalEtaMs = null,
+  openKahinNonce = 0,
+  onShip,
+  onClose,
+}: Props) {
   const close = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     close.current?.focus();
@@ -54,6 +68,9 @@ export default function CoreSea({ ships, point, waveM, timeMs = null, onShip, on
       <CaelusSea
         dispatchers={dispatchers}
         place={point ? { ...point, name: positionLabel(point.lat, point.lon) } : null}
+        arrivalPort={arrivalPort}
+        arrivalEtaMs={arrivalEtaMs}
+        openKahinNonce={openKahinNonce}
         waveM={point ? waveM : undefined}
         timeMs={timeMs}
         onOpenFull={() => (window.location.hash = SCREEN_PATHS.assistant)} />

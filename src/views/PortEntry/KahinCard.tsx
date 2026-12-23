@@ -44,7 +44,9 @@ export function endingCertificates(all: ShipCertificate[]): ShipCertificate[] {
     .filter((cert): cert is ShipCertificate => cert !== null && (isIsoDate(cert.expiresOn) || !certificateKind(cert.kind)?.noExpiry));
 }
 
-const endOfDay = (cert: ShipCertificate) => (isIsoDate(cert.expiresOn) ? Date.parse(`${cert.expiresOn}T23:59:00Z`) : null);
+/** Last UTC minute of a certificate's expiry day, or null when undated; shared by every Kâhin view. */
+export const certificateEndOfDayMs = (cert: ShipCertificate): number | null =>
+  isIsoDate(cert.expiresOn) ? Date.parse(`${cert.expiresOn}T23:59:00Z`) : null;
 
 type Result = { answer: KahinAnswer } | { problem: 'failed' | 'badInput' | 'tooMany' };
 
@@ -80,7 +82,7 @@ export function KahinCard(props: { imo: string; lang: Lang; etaUtc: string | nul
       depthM: number(form.depth),
       waveM,
       waveLimitM: number(form.waveLimit),
-      certificateEndsMs: certs.map(endOfDay),
+      certificateEndsMs: certs.map(certificateEndOfDayMs),
     };
   }, [etaUtc, waveM, form, certs]);
 
@@ -108,7 +110,7 @@ export function KahinCard(props: { imo: string; lang: Lang; etaUtc: string | nul
   };
   const certTitle = (cert: ShipCertificate) => certificateKind(cert.kind)?.title[lang === 'tr' ? 'tr' : 'en'] ?? cert.customTitle ?? c.other;
   const first = answer?.firstCertificate != null ? certs[answer.firstCertificate] : null;
-  const undated = certs.filter((cert) => endOfDay(cert) === null);
+  const undated = certs.filter((cert) => certificateEndOfDayMs(cert) === null);
 
   const missing = (...fields: Array<[unknown, string]>) => fields.filter(([v]) => v === null).map(([, name]) => name);
   const certsKnown = certs.length > 0 && undated.length === 0 ? true : null;
