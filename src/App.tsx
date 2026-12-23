@@ -762,6 +762,8 @@ const AppInner: React.FC = () => {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const syncFromLocation = () => {
+      // Back to the world is the stage's to load; reading it here would push a route over its address.
+      if (/^#\/world($|[/?])/.test(window.location.hash) && readBrowserFeatureFlags().world_stage) return;
       const next = readInitialUrlBootState();
       setCommandShellMode(next.commandShellMode);
       if (next.launchDemo) {
