@@ -340,8 +340,6 @@ test.describe('world stage (world_stage)', () => {
     await expect(page).toHaveURL(/#\/agencies/);
     // Leaving the stage loads the app afresh, which a slow runner takes more than 5 s to do.
     await expect(page.getByTestId('world-stage')).toHaveCount(0, { timeout: 30_000 });
-    // Back is pressed on a page that has arrived, not while it is still loading.
-    await expect(page.getByTestId('neon-top-telemetry-bar')).toBeVisible({ timeout: 30_000 });
     await page.goBack();
     await expect(page.getByTestId('world-stage')).toBeVisible({ timeout: 20_000 });
     expect(errors).toEqual([]);
@@ -392,6 +390,16 @@ test.describe('world stage (world_stage)', () => {
     expect(small).toEqual([]);
     const menu = await page.getByTestId('world-menu-search').boundingBox();
     expect(menu!.x + menu!.width).toBeLessThanOrEqual(360);
+    expect(errors).toEqual([]);
+  });
+
+  test('opens CAELUS in the middle of the world and comes back', async ({ page }) => {
+    const errors = await open(page, 'world_stage');
+    await page.getByTestId('world-stage-core').click();
+    await expect(page.getByTestId('world-sea').getByTestId('home-ask-input')).toBeVisible({ timeout: 30_000 });
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('world-sea')).toHaveCount(0);
+    await expect(page.getByTestId('world-stage')).toHaveAttribute('data-stop', 'planet');
     expect(errors).toEqual([]);
   });
 

@@ -2,7 +2,7 @@
  * The world stage (tek dünya Phase 1.6), behind `world_stage`: the planet, the live ships, and
  * one flight down to a ship. Back flies back. It replaces nothing while the flag is off.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { pickLocaleText } from '../../i18n/activeLocale';
@@ -59,6 +59,9 @@ import { mountWorldMap } from '../mapHost';
 import './stage.css';
 import '../../styles/sea-palette.css';
 import { keepLightChoice, lightAt, paintMapLight, readLightChoice, type LightChoice } from '../light';
+
+// The speaking sea and the Core behind it load when they are first opened.
+const CoreSea = lazy(() => import('./CoreSea'));
 
 const PLANET: WorldStop = { kind: 'planet', id: null, camera: { lon: 27, lat: 30, zoom: 1.6, pitch: 0, bearing: 0 } };
 
@@ -178,6 +181,8 @@ export function WorldStage() {
     setFinding(false);
   }, []);
   const [lastFix, setLastFix] = useState<FoundFix | null>(null);
+  const [sea, setSea] = useState(false);
+  const closeSea = useCallback(() => setSea(false), []);
   const [lightChoice, setLightChoice] = useState<LightChoice>(readLightChoice);
   const [sunHere, setSunHere] = useState<number>(0);
 
@@ -313,9 +318,10 @@ export function WorldStage() {
 
   useEffect(() => {
     if (!mapReady) return;
-    windRef.current?.setGrid(wind?.status === 'ok' ? wind.file : null);
+    // One live scene at a time: the wind stands still while the sea is open over the map.
+    windRef.current?.setGrid(!sea && wind?.status === 'ok' ? wind.file : null);
     setWindShown(windRef.current?.bracket() ?? null);
-  }, [wind, mapReady]);
+  }, [wind, mapReady, sea]);
 
   useEffect(() => {
     const abort = new AbortController();
@@ -608,6 +614,9 @@ export function WorldStage() {
           </label>
         </div>
         <div className="ws-actions">
+          <button type="button" className="ws-ask" data-testid="world-stage-core" onClick={() => setSea(true)} style={button}>
+            {pickLocaleText({ tr: 'CAELUS’a sor', en: 'Ask CAELUS' })}
+          </button>
           {stop.kind === 'planet' && mapReady && (
             <button type="button" data-testid="world-stage-region-go" onClick={goHere} style={button}>
               {picked ? pickLocaleText({ tr: 'Seçilen bölgeye yaklaş', en: 'Go to the chosen region' }) : pickLocaleText({ tr: 'Görünen bölgeye yaklaş', en: 'Go to the region in view' })}
@@ -643,6 +652,11 @@ export function WorldStage() {
           }}
           onClose={closeFind}
         />
+      )}
+      {sea && (
+        <Suspense fallback={null}>
+          <CoreSea ships={list} waveM={pickedHeight} onShip={(ship) => goRef.current(shipStop(ship))} onClose={closeSea} />
+        </Suspense>
       )}
       {mapReady && !narrow && (
         <div style={{ position: 'absolute', right: 16, top: 104, bottom: 96 }}>

@@ -16,10 +16,6 @@
   font-size: 14px;
   line-height: 1.45;
 }
-.kahin-sea { position: relative; overflow: hidden; height: clamp(300px, 98cqi, 460px); background: #040b14; }
-.kahin-sea canvas { display: block; width: 100%; height: 100%; }
-.kahin-mark { position: absolute; top: 0; left: 0; color: #a9bccb; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; text-shadow: 0 0 4px #040b14, 0 0 4px #040b14, 0 0 8px #040b14; }
-.kahin-mark.is-keel { color: #e2c68e; }
 .kahin-head { position: absolute; z-index: 1; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 8px 16px; }
 .kahin-head h4 { margin: 0; padding: 2px 0; color: #eef3f7; font-size: 15px; font-weight: 500; line-height: 28px; }
 .kahin-body { padding: 0 16px 16px; }
@@ -68,3 +64,4 @@ html:not([data-lighting='day']) .kahin input { color-scheme: dark; }
 .kahin-fields label { color: var(--k-quiet); min-width: 0; }
 .kahin-fields label.is-time { grid-column: 1 / -1; }
 .kahin-fields input { font-size: 16px; }
+.kahin > .caelus-sea-stage { height: clamp(300px, 98cqi, 460px); }

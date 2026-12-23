@@ -633,11 +633,25 @@ home-ask-chip-straits = Bu rotada hangi boğazlardan geçiyorum?
 home-ask-chip-entry = { $port } limanına giriş için ne gerekir?
 home-ask-chip-weather = { $port } çevresinde deniz durumu nasıl?
 home-ask-chip-entry-generic = Bir limana giriş için hangi belgeler gerekir?
-home-ask-chip-weather-generic = Ege'de bugün deniz durumu nasıl?
-home-ask-chip-agents-generic = İzmir'de hangi gemi acenteleri var?
+home-ask-chip-weather-generic = Rotterdam çevresinde bugün deniz durumu nasıl?
+home-ask-chip-agents-generic = Singapur'da hangi gemi acenteleri var?
 home-ask-failed = Şu an yanıt alınamadı. Biraz sonra yeniden deneyin.
 home-ask-source = Kaynak:
 home-ask-ungrounded = Doğrulanmış veri kullanılmadı, genel bilgiye dayanıyor
 home-ask-from-app = CAELUS'un kendi hesabı
 home-ask-why = Neden bu cevap?
 home-ask-why-body = Sorunla birlikte şu ekran bilgisi gönderildi: { $context }
+
+# CAELUS, the speaking sea
+caelus-sea-greeting = Ben CAELUS. Denizde ne merak ediyorsanız sorun.
+caelus-sea-listen = Dinle
+caelus-sea-voice-off = Sesini kapat
+caelus-sea-voice-on = Sesini aç
+caelus-sea-no-voice = Bu cihazda konuşma sesi yok. Yanıtları okuyabilir, denizin sesini duyabilirsiniz.
+caelus-sea-voice-failed = Cihaz konuşma sesini başlatamadı.
+caelus-sea-listening = Dinliyorum.
+caelus-sea-mic = Sesle sor
+caelus-sea-mic-title = Tarayıcınız sesinizi yazıya çevirirken kendi sunucusunu kullanabilir.
+caelus-sea-mic-none = Bu tarayıcı sesle soru almıyor. Sorunuzu yazın.
+caelus-sea-mic-failed = Sesinizi alamadım.
+caelus-sea-placeholder = Sorunuzu yazın

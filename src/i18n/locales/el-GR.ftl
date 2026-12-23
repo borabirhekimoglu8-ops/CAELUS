@@ -633,11 +633,25 @@ home-ask-chip-straits = Από ποια στενά περνά αυτή η δια
 home-ask-chip-entry = Τι χρειάζεται για είσοδο στο { $port };
 home-ask-chip-weather = Πώς είναι η θάλασσα γύρω από το { $port };
 home-ask-chip-entry-generic = Ποια έγγραφα χρειάζονται για είσοδο σε λιμάνι;
-home-ask-chip-weather-generic = Πώς είναι σήμερα η θάλασσα στο Αιγαίο;
-home-ask-chip-agents-generic = Ποιοι ναυτικοί πράκτορες υπάρχουν στη Σμύρνη;
+home-ask-chip-weather-generic = Πώς είναι σήμερα η θάλασσα γύρω από το Ρότερνταμ;
+home-ask-chip-agents-generic = Ποιοι ναυτικοί πράκτορες υπάρχουν στη Σιγκαπούρη;
 home-ask-failed = Δεν υπάρχει απάντηση αυτή τη στιγμή. Δοκιμάστε ξανά σε λίγο.
 home-ask-source = Πηγή:
 home-ask-ungrounded = Χωρίς επαληθευμένα δεδομένα, γενική γνώση
 home-ask-from-app = Υπολογισμός του CAELUS
 home-ask-why = Γιατί αυτή η απάντηση;
 home-ask-why-body = Με την ερώτησή σας στάλθηκαν αυτές οι πληροφορίες οθόνης: { $context }
+
+# CAELUS, the speaking sea
+caelus-sea-greeting = Είμαι το CAELUS. Ρωτήστε με ό,τι θέλετε για τη θάλασσα.
+caelus-sea-listen = Ακρόαση
+caelus-sea-voice-off = Κλείσιμο φωνής
+caelus-sea-voice-on = Άνοιγμα φωνής
+caelus-sea-no-voice = Αυτή η συσκευή δεν έχει φωνή για αυτή τη γλώσσα. Μπορείτε να διαβάσετε τις απαντήσεις και να ακούσετε τη θάλασσα.
+caelus-sea-voice-failed = Η συσκευή δεν μπόρεσε να ξεκινήσει τη φωνή της.
+caelus-sea-listening = Σας ακούω.
+caelus-sea-mic = Ρωτήστε με τη φωνή σας
+caelus-sea-mic-title = Το πρόγραμμα περιήγησης μπορεί να μετατρέπει τη φωνή σας σε κείμενο στον δικό του διακομιστή.
+caelus-sea-mic-none = Αυτό το πρόγραμμα περιήγησης δεν δέχεται προφορικές ερωτήσεις. Γράψτε την ερώτησή σας.
+caelus-sea-mic-failed = Δεν σας άκουσα.
+caelus-sea-placeholder = Γράψτε την ερώτησή σας
