@@ -13,35 +13,44 @@ async function maybeCaptureProof(page: import('@playwright/test').Page, filename
   await page.screenshot({ path: path.join(PROOF_DIR, filename), animations: 'allow' });
 }
 
+async function attachPageErrorGuards(page: import('@playwright/test').Page) {
+  await serveNightLightTiles(page);
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
+  const failedResponses: string[] = [];
+
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') {
+      const txt = msg.text();
+      if (
+        process.env.CAELUS_REQUIRE_LIVE_CARBON !== '1' &&
+        (txt.includes('127.0.0.1:8787') || txt.includes('ERR_CONNECTION_REFUSED'))
+      ) {
+        return;
+      }
+      consoleErrors.push(txt);
+    }
+  });
+  page.on('pageerror', (err) => pageErrors.push(err.message));
+  page.on('response', (res) => {
+    if (res.status() >= 400) {
+      failedResponses.push(`${res.status()} ${res.request().method()} ${res.url()}`);
+    }
+  });
+
+  return () => {
+    expect(failedResponses, `HTTP >=400 failures: ${failedResponses.join(' ; ')}`).toEqual([]);
+    expect(consoleErrors, `Console errors: ${consoleErrors.join(' | ')}`).toEqual([]);
+    expect(pageErrors, `Page errors: ${pageErrors.join(' | ')}`).toEqual([]);
+  };
+}
+
 test.describe('Task 11 PR 5 (`ocean_intro`) — Deep-Ocean Intro, Living Logo, Approved Covers, Ocean Studio, Map Life, 3D Port Approach & Ship Bell', () => {
-  test('verifies byte-identical emblem, skippable once-per-session intro, reduced-motion static mode, core:* logo states, covers, 3D approach & WCAG AA', async ({
+  test('verifies byte-identical sacred emblem, approved covers, skippable intro and once-per-session guard', async ({
     page,
     request,
   }) => {
-    test.setTimeout(90_000);
-    await serveNightLightTiles(page);
-    const consoleErrors: string[] = [];
-    const pageErrors: string[] = [];
-    const failedResponses: string[] = [];
-
-    page.on('console', (msg) => {
-      if (msg.type() === 'error') {
-        const txt = msg.text();
-        if (
-          process.env.CAELUS_REQUIRE_LIVE_CARBON !== '1' &&
-          (txt.includes('127.0.0.1:8787') || txt.includes('ERR_CONNECTION_REFUSED'))
-        ) {
-          return;
-        }
-        consoleErrors.push(txt);
-      }
-    });
-    page.on('pageerror', (err) => pageErrors.push(err.message));
-    page.on('response', (res) => {
-      if (res.status() >= 400) {
-        failedResponses.push(`${res.status()} ${res.request().method()} ${res.url()}`);
-      }
-    });
+    const assertClean = await attachPageErrorGuards(page);
 
     // 1. Sacred emblem served over HTTP must be byte-identical to public/brand/caelus-logo.svg
     const diskLogo = fs.readFileSync(
@@ -59,31 +68,45 @@ test.describe('Task 11 PR 5 (`ocean_intro`) — Deep-Ocean Intro, Living Logo, A
       expect(r.status(), `Approved cover asset ${assetUrl}`).toBe(200);
     }
 
-    // 2. Fresh-session 2-3 s Deep-Ocean Intro (skippable, 0 extra canvases, once per session)
+    // 2. Fresh-session Deep-Ocean Intro (skippable, 0 extra canvases, once per session).
+    // Hold the page clock while asserting the overlay and clicking Skip so a busy runner
+    // cannot auto-dissolve the 2.05 s overlay before the Skip click lands.
     await page.setViewportSize({ width: 1440, height: 900 });
+    await page.clock.install();
+    await page.clock.pauseAt(Date.now() + 1000);
     await page.goto('/?force_ocean_intro=1#/passage', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('ocean-intro-overlay')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId('ocean-stage-sacred-logo')).toBeVisible();
     expect(await page.locator('canvas').count()).toBeLessThanOrEqual(1);
-    // Click Skip immediately before 2.05 s auto-dissolve
     await page.getByTestId('ocean-intro-skip-btn').click();
     await expect(page.getByTestId('ocean-intro-overlay')).toBeHidden({ timeout: 5_000 });
+    await page.clock.resume();
 
     // Once per session: reload without force_ocean_intro does not replay
     await page.goto('/#/passage', { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(300);
     await expect(page.getByTestId('ocean-intro-overlay')).toBeHidden();
 
-    // Capture live intro frame + verify automatic 2-3 s dissolve into the map
+    assertClean();
+  });
+
+  test('verifies automatic 2-3 s dissolve on live clock and reduced-motion static intro', async ({
+    page,
+  }) => {
+    const assertClean = await attachPageErrorGuards(page);
+
+    // Capture live intro frame + verify automatic 2-3 s dissolve into the map on an unmocked clock
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/?force_ocean_intro=1#/passage', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('ocean-intro-overlay')).toBeVisible({ timeout: 10_000 });
     await maybeCaptureProof(page, 'intro-active-1440x900.png');
     await expect(page.getByTestId('ocean-intro-overlay')).toBeHidden({ timeout: 6_000 });
 
-    // Reduced motion shows static intro version
+    // Reduced motion shows static intro version.
+    // The overlay lives for 2.05 s (setTimeout under reduced motion). A busy runner can stall
+    // longer than that after a reload, so hold the clock while checking it; this runs last on
+    // this page so the installed clock never leaks into subsequent map/Axe tests.
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    // The overlay lives for 3 s. A slow runner can be busy for longer than that after a reload, so
-    // its clock is held while it is checked; the automatic dissolve is checked above on a running one.
     await page.clock.install();
     await page.clock.pauseAt(Date.now() + 1000);
     await page.reload({ waitUntil: 'domcontentloaded' });
@@ -96,6 +119,19 @@ test.describe('Task 11 PR 5 (`ocean_intro`) — Deep-Ocean Intro, Living Logo, A
     await expect(page.getByTestId('ocean-intro-overlay')).toBeHidden({ timeout: 5_000 });
     await page.clock.resume();
     await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+    assertClean();
+  });
+
+  test('verifies core:* logo states, ship-bell toggle, living covers and 3D port approach', async ({
+    page,
+  }) => {
+    const assertClean = await attachPageErrorGuards(page);
+    await page.addInitScript(() => {
+      window.sessionStorage.setItem('caelus:ocean_intro_seen_v1', '1');
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/#/passage', { waitUntil: 'domcontentloaded' });
 
     // 3. Logo as Çekirdek's face: core:thinking -> core:answering -> core:idle
     const railHalo = page.getByTestId('rail-sacred-logo-halo');
@@ -177,6 +213,19 @@ test.describe('Task 11 PR 5 (`ocean_intro`) — Deep-Ocean Intro, Living Logo, A
     expect(await page.locator('canvas').count()).toBeLessThanOrEqual(1);
     await maybeCaptureProof(page, 'port-approach-3d-1440x900.png');
 
+    assertClean();
+  });
+
+  test('verifies WCAG AA contrast across night, dusk and day and 390x844 mobile zero overflow', async ({
+    page,
+  }) => {
+    const assertClean = await attachPageErrorGuards(page);
+    await page.addInitScript(() => {
+      window.sessionStorage.setItem('caelus:ocean_intro_seen_v1', '1');
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/#/passage', { waitUntil: 'domcontentloaded' });
+
     // 8. WCAG AA Contrast across night / dusk / day & 390x844 mobile zero overflow
     await page.getByTestId('header-caelus-logo').click();
     await page.waitForTimeout(250);
@@ -199,8 +248,6 @@ test.describe('Task 11 PR 5 (`ocean_intro`) — Deep-Ocean Intro, Living Logo, A
     expect(mobileOverflow).toBeLessThanOrEqual(2);
     await maybeCaptureProof(page, 'mobile-390x844.png');
 
-    expect(failedResponses, `HTTP >=400 failures: ${failedResponses.join(' ; ')}`).toEqual([]);
-    expect(consoleErrors, `Console errors: ${consoleErrors.join(' | ')}`).toEqual([]);
-    expect(pageErrors, `Page errors: ${pageErrors.join(' | ')}`).toEqual([]);
+    assertClean();
   });
 });
