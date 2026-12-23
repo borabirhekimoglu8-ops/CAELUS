@@ -1,0 +1,8 @@
+[
+{"id":"0f1fd5b4-59df-4362-8cd7-33c4a3db03d7","name":"Grand Sebaste Rederi","role":"maritime","lat":69.9914,"lon":21.6851,"web":"https://www.grand-sebaste.com/","tel":"+4790888986","address":"Dunvik 8, Spildra","country":"NO","seen":"2021-06-07"},
+{"id":"29c2bcdc-1be8-4193-9e8e-486f4e9cbd18","name":"Condor Shipping Ab","role":"maritime","lat":65.581,"lon":22.1498,"web":"https://www.condorshipping.se/","tel":"+46920258506","address":"VARVSGATAN 39, LULEÅ","country":"SE","seen":"2026-11-23"},
+{"id":"977c5429-bb99-4792-a0eb-dc8839b7b2fa","name":"Bjørklids Ferry Rederi A / S","role":"maritime","lat":69.5761,"lon":20.2182,"address":"STRANDVEIEN 5, LYNGSEIDET","country":"NO","seen":"2026-11-23"},
+{"id":"cc3e2df5-f187-44d2-a129-e8d0b6a588e6","name":"Rederi Ab Nestor","role":"maritime","lat":65.3175,"lon":21.4864,"tel":"+4691118000","address":"MALMGATAN 22, PITEÅ","country":"SE","seen":"2026-11-23"},
+{"id":"d771d73b-6fe0-4e12-b074-dc39d68a053e","name":"Cetonia Shipping Ab","role":"maritime","lat":65.3203,"lon":21.4771,"web":"http://www.cetonia.se/","tel":"+4691118020","address":"VÄSTERGATAN 11, PITEÅ","country":"SE","seen":"2026-11-23"},
+{"id":"ea0de3eb-b47e-4225-80d9-93de990b5d47","name":"Kemi Shipping Oy","role":"maritime","lat":65.6681,"lon":24.5299,"web":"http://www.kemishipping.fi","tel":"+358207428200","address":"Ajoksentie 708, KEMI","country":"FI","seen":"2026-11-23"}
+]

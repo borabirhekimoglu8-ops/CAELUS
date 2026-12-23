@@ -332,6 +332,8 @@ html[data-lighting="day"] .caelus-primary-rail[data-hover-expanded="true"] {
 }
 
 .caelus-workspace-main {
+  /* Always the last column: the menu leaves the grid while it opens on hover, and the page must not slide into the 56 px it left. */
+  grid-column: -2 / -1;
   min-width: 0;
   min-height: 0;
   height: 100%;

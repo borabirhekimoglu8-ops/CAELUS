@@ -1,0 +1,7 @@
+[
+{"id":"09c388e2-dcb9-4189-ade1-ab3f225c9ac4","name":"Grupo Naviero de la Bahía","role":"maritime","lat":20.6533,"lon":-105.2431,"web":"https://wa.me/3223063397","tel":"+523223063397","address":"Avenida Heroica Escuela Naval Militar 9, Puerto Vallarta","country":"MX","seen":"2026-12-07"},
+{"id":"3c74f893-9c51-498a-8432-594beeaefbaa","name":"Servs a la Navegacion en el Espacio Aereo Mexicano Seneam","role":"maritime","lat":23.2464,"lon":-106.3936,"tel":"+526699852164","address":"Crr Inter s/n, Mazatlán","country":"MX","seen":"2026-07-28"},
+{"id":"3e709302-0128-40a5-83cf-0bd9e265c423","name":"Cabo Shipping","role":"maritime","lat":22.8827,"lon":-109.9135,"web":"http://fb.com/caboshipping","tel":"+526121209317","address":"Calle Francisco I Madero E/ Hidalgo y Guerrero, Centro, Cabo San Lucas","country":"MX","seen":"2026-12-07"},
+{"id":"49aec3f6-e306-419c-8ced-73e38167f662","name":"Mediterranean Shipping Company","role":"maritime","lat":23.197,"lon":-106.4154,"web":"https://www.msc.com/en/local-information/america/mexico?utm_source=bingplaces&utm_medium=organic&utm_campaign=local&utm_office=MSC-MAZATLAN-MEXICO#Offices","tel":"+525586604753","address":"Av. Emilio Barragan No. 63-102 Colonia Centro, MAZATLAN","country":"MX","seen":"2025-05-13"},
+{"id":"b106e40a-874f-4b8a-ac1a-6aab47e76461","name":"US2MEX Shipping","role":"maritime","lat":20.7508,"lon":-105.3787,"web":"https://www.us2mexshipping.com/","tel":"+523222948676","address":"Calle, Del Mar 39A, Bahía de Banderas","country":"MX","seen":"2026-12-07","unsure":true}
+]

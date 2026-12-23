@@ -1,0 +1,5 @@
+[
+{"id":"1a68f488-cd76-4149-bfa9-9b7ba4f5cf0a","name":"Eastern Shipping Co. Ltd. - شركة ايسترن للملاحة المحدودة","role":"maritime","lat":19.6181,"lon":37.2211,"web":"http://Easternship.com/","address":"Port Sudan","country":"SD","seen":"2026-12-07"},
+{"id":"1b2ed0c4-4906-41dc-a53e-3f49d4cf2cec","name":"Maersk Shipping Line","role":"maritime","lat":19.6209,"lon":37.222,"address":"Greek Neighborhood","country":"SD","seen":"2026-12-07"},
+{"id":"310bdf47-f6eb-4cbf-8cf6-a9fe6885701f","name":"Tarco Shipping تاركو للشحن","role":"maritime","lat":19.6168,"lon":37.2178,"web":"http://www.TarcoShipping.com/","tel":"+249912500077","address":"المكتب الرئيسي , Port Sudan","country":"SD","seen":"2026-12-07"}
+]

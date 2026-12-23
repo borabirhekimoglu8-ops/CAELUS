@@ -1,0 +1,6 @@
+[
+{"id":"7140ba64-8e93-4402-b22d-7cf9f9551e11","name":"Mid Atlantic Shipping Solutions","role":"maritime","lat":39.8639,"lon":-74.8048,"tel":"+16096548808","address":"20 Trading Post Way, Medford","country":"US","seen":"2026-07-29"},
+{"id":"7389d783-27c7-4e9e-a28d-498506c2cb91","name":"Interocean American Shipping","role":"maritime","lat":39.9475,"lon":-74.9523,"web":"https://iashipping.net","tel":"+18567701600","address":"302 Harper Dr  Ste 200, Moorestown","country":"US","seen":"2026-11-23"},
+{"id":"d5c58e2d-e89f-469e-a573-c63ba419d927","name":"K3 Maritime Agency, Inc.","role":"agent","lat":39.9903,"lon":-74.1777,"web":"https://k3maritime.com","tel":"+17324007900","address":"1358 Hooper Ave  # 240, Toms River","country":"US","seen":"2026-11-23"},
+{"id":"feef3916-8e75-4563-a774-1555939f3e8c","name":"Shipping Overseas Specialist Inc","role":"maritime","lat":39.6459,"lon":-74.2988,"tel":"+16092966633","address":"361 Main St, West Creek","country":"US","seen":"2026-11-23"}
+]

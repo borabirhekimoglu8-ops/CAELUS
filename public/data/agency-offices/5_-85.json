@@ -1,0 +1,8 @@
+[
+{"id":"7bd97d8e-2bf4-4ea7-b735-87d44eb2e252","name":"Cartago - CR Shipping","role":"maritime","lat":9.8506,"lon":-83.9346,"tel":"+50664052569","address":"Cartago, Occidental","country":"CR","seen":"2026-11-16","unsure":true},
+{"id":"9ed9e302-1c32-483a-81e8-8ba4e2b44108","name":"Barlovento Agencia Marítima","role":"agent","lat":9.9364,"lon":-84.1202,"tel":"+50622968480","address":"Oficentro La Virgen, Pavas","country":"CR","seen":"2026-12-07"},
+{"id":"a25de5aa-94ab-4024-83c4-8f4cad389ce7","name":"PMG Port Maritime Group","role":"maritime","lat":8.6383,"lon":-83.1667,"web":"http://www.portmaritimegroup.com/","tel":"+50661206060","address":"Bo. Bella Vista, de la entrada al Muelle Principal,, 20 mt suroeste, Local No. 4., Golfito","country":"CR","seen":"2026-12-07","unsure":true},
+{"id":"aa0a821d-8da8-4daa-bf0d-1ef78ec7b532","name":"Naviera Tesoro Del Mar","role":"maritime","lat":9.9792,"lon":-84.8219,"tel":"+50626615208","address":"C. 22, Puntarenas","country":"CR","seen":"2026-12-07","unsure":true},
+{"id":"aa59b012-5ea1-4bd2-92f7-e69a8bea6cda","name":"Agencia Aduanal y Naviera Oscar Rodriguez Reyes","role":"maritime","lat":9.9248,"lon":-84.7094,"tel":"+50626343000","address":"Puerto Caldera, 60202 Puntarenas, Espiritu Santo","country":"CR","seen":"2026-12-07"},
+{"id":"e11601c4-2b62-4941-a0d8-229f12cda167","name":"Ferry Naviera Tambor Puntarenas-Paquera","role":"maritime","lat":9.9775,"lon":-84.8483,"address":"Puntarenas","country":"CR","seen":"2026-12-07"}
+]

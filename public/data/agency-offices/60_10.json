@@ -1,0 +1,12 @@
+[
+{"id":"169d5519-5222-432f-a5ea-67d165cfc068","name":"Egil Ulvan Rederi","role":"maritime","lat":63.4348,"lon":10.3979,"web":"http://www.ulvan-rederi.no/","tel":"+4773884070","address":"FJORDGATA 50, TRONDHEIM","country":"NO","seen":"2026-11-23"},
+{"id":"176e8884-b133-4dac-9c25-3ef5e9bd321c","name":"Rav / Peter Hepsø Rederi As","role":"maritime","lat":64.321,"lon":10.4552,"address":"Peter Hepsøs vei 11, Sandviksberget","country":"NO","seen":"2026-12-07"},
+{"id":"2c1500b6-c8f6-4787-8d38-3506d0fefbdf","name":"Nts Shipping As","role":"maritime","lat":64.8598,"lon":11.2376,"tel":"+4741649190","address":"FJORDGATA 10, RØRVIK","country":"NO","seen":"2026-11-23"},
+{"id":"3a6891f2-7346-42aa-81e3-ea8d349b1f70","name":"Eidshaug Rederi","role":"maritime","lat":64.9344,"lon":11.4625,"web":"https://eidshaug.no/","tel":"+4774397166","address":"Nernesvegen 27, OTTERSØY","country":"NO","seen":"2025-04-20"},
+{"id":"5a78d2b1-d186-402c-81b0-b83903c38542","name":"Rederi Stornes As","role":"maritime","lat":64.0126,"lon":11.4975,"tel":"+4746844322","address":"STRANDVEGEN 20, STEINKJER","country":"NO","seen":"2026-11-23"},
+{"id":"7ba222af-7515-4b6b-b927-af50347ece40","name":"Seggen Shipping As","role":"maritime","lat":63.8149,"lon":11.4143,"tel":"+4790149295","address":"SØRSKAGVEGEN 89, VERDAL","country":"NO","seen":"2026-11-23"},
+{"id":"a4dcdccd-098d-4ada-b654-ab97ca024b2f","name":"Broks Shipping As","role":"maritime","lat":64.3271,"lon":10.4455,"tel":"+4792023373","address":"STRANDAVEIEN 262, STEINSDALEN","country":"NO","seen":"2026-11-23"},
+{"id":"a9cb37b4-c3f1-4515-ad6c-12b31300fd2e","name":"Shipping Publications As","role":"maritime","lat":63.4398,"lon":10.4269,"web":"http://www.ship-info.com/retteliste/retteliste.htm","tel":"+4733183676","address":"STRANDVEIEN 43, TRONDHEIM","country":"NO","seen":"2026-11-23"},
+{"id":"c69fd6f0-0741-49c4-84c3-13ed2ae8e8e2","name":"Holberg Shipping A/s","role":"maritime","lat":63.4411,"lon":10.4028,"web":"https://www.holbergshipping.com/kontakt","tel":"+4745001450","address":"HAVNEGATA 9, TRONDHEIM","country":"NO","seen":"2026-11-23"},
+{"id":"f61f6bad-e31f-48ca-be69-5b6933fc9546","name":"JP Strøm Shipping","role":"maritime","lat":63.4418,"lon":10.4092,"web":"http://www.jps.no","tel":"+4773539300","address":"Pir Ii 10, Trondheim","country":"NO","seen":"2026-12-07"}
+]

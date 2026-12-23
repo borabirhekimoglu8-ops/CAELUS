@@ -182,3 +182,14 @@ test.describe("CAELUS NEON — Site (caelusmaritime.dev) & App Deep-Links, Mobil
     expect(missingRes.headers()["content-type"] || "").toContain("application/json");
   });
 });
+
+test("the page keeps its width while the side menu is open on hover", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.addInitScript(() => window.sessionStorage.setItem("caelus:ocean_intro_seen_v1", "1"));
+  await page.goto("/#/agencies");
+  await expect(page.getByTestId("port-headline")).toBeVisible({ timeout: 20_000 });
+  const rail = page.locator(".caelus-primary-rail");
+  await rail.hover();
+  await expect.poll(async () => (await rail.boundingBox())!.width).toBeGreaterThan(200);
+  expect((await page.locator(".caelus-workspace-main").boundingBox())!.width).toBeGreaterThan(900);
+});

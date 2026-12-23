@@ -1,0 +1,7 @@
+[
+{"id":"137e5b2c-5454-4ba1-9fe6-9717c737288f","name":"Hawaii Stevedores Inc","role":"supply","lat":21.3101,"lon":-157.8856,"web":"http://www.hawaiistevedores.com","tel":"+18085273400","address":"1601 Sand Island Pkwy, Honolulu","country":"US","seen":"2026-12-07"},
+{"id":"4924576d-7fe0-4253-9c48-94291686207b","name":"Ambyth Shipping & Trading","role":"maritime","lat":21.3012,"lon":-157.865,"web":"http://www.ambyth.com","tel":"+18085452330","address":"521 Ala Moana Blvd Ste 207, Honolulu","country":"US","seen":"2025-10-17"},
+{"id":"82189c52-ab3c-4d0c-8d9b-f0f826a11a1b","name":"The Maritime Group","role":"maritime","lat":21.2922,"lon":-157.8509,"tel":"+18085891223","address":"1240 Ala Moana Blvd, Honolulu","country":"US","seen":"2026-11-23"},
+{"id":"d68f859c-bb48-4a0b-8de2-1a283abfd5cc","name":"Matson Navigation Co.","role":"maritime","lat":21.3133,"lon":-157.8759,"web":"https://www.matson.com/matnav/ports/honolulu.html","tel":"+18085455899","address":"791 N Nimitz Hwy, Honolulu","country":"US","seen":"2026-12-07"},
+{"id":"eb61bb1a-3dcf-49b2-8719-ee3320323ffa","name":"Honolulu Ship Supply Co","role":"supply","lat":21.3316,"lon":-157.8842,"web":"http://www.dclhawaii.com","tel":"+18088454600","address":"628 Laumaka St, Honolulu","country":"US","seen":"2026-12-07"}
+]

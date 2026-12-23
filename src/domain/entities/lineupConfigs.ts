@@ -28,5 +28,10 @@ const BY_UNLOCODE = new Map<string, LineupExtractorConfig>(
 );
 
 export function getApprovedLineupConfig(unlocode: string): LineupExtractorConfig | null {
-  return BY_UNLOCODE.get((unlocode || '').trim().toUpperCase()) ?? null;
+  const code = (unlocode || '').trim().toUpperCase();
+  const own = BY_UNLOCODE.get(code);
+  if (own) return own;
+  // Fintraffic publishes every Finnish port through the same address, so none needs its own file.
+  const finland = /^FI[A-Z2-9]{3}$/.test(code) ? BY_UNLOCODE.get('FIHEL') : undefined;
+  return finland ? { ...finland, unlocode: code, portName: code, sourceUrl: finland.sourceUrl.replace('FIHEL', code) } : null;
 }

@@ -9,12 +9,15 @@ export const ModuleSlotSection: React.FC<{
   titleKey?: string;
   subtitleKey?: string;
   defaultShowAllRoles?: boolean;
-}> = ({ slot, ctx, titleKey, subtitleKey, defaultShowAllRoles = false }) => {
+  /** Keeps the modules that still wait for data behind their heading; one press shows them. */
+  foldAwaiting?: boolean;
+}> = ({ slot, ctx, titleKey, subtitleKey, defaultShowAllRoles = false, foldAwaiting = false }) => {
   const { tf } = useI18n();
   const [showAllRoles, setShowAllRoles] = useState(defaultShowAllRoles);
   // Veri bekleyen kartları sayar; kartlar veri gelince kendi durumlarını değiştirdiği için gözlemciyle izlenir
   const gridRef = useRef<HTMLDivElement | null>(null);
   const [awaitingCount, setAwaitingCount] = useState(0);
+  const [folded, setFolded] = useState(foldAwaiting);
   useEffect(() => {
     const grid = gridRef.current;
     if (!grid) return undefined;
@@ -84,10 +87,16 @@ export const ModuleSlotSection: React.FC<{
         </button>
       </div>
 
-      <div className="caelus-slot-grid" ref={gridRef}>
+      <div className="caelus-slot-grid" ref={gridRef} data-folded={folded || undefined}>
         {awaitingCount > 0 && (
           <div className="caelus-slot-awaiting-heading" data-testid={`slot-awaiting-heading-${slot}`}>
-            {tf("slot-awaiting-data", { count: awaitingCount })}
+            {foldAwaiting ? (
+              <button type="button" data-testid={`slot-awaiting-toggle-${slot}`} aria-expanded={!folded} onClick={() => setFolded((v) => !v)}>
+                {tf("slot-awaiting-data", { count: awaitingCount })}
+              </button>
+            ) : (
+              tf("slot-awaiting-data", { count: awaitingCount })
+            )}
           </div>
         )}
         {cardModules.map((mod) => {

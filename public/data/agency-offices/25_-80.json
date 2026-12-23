@@ -1,0 +1,10 @@
+[
+{"id":"0d9f9be8-0c1f-424b-9b82-01866df6e6aa","name":"Direct Shipping Inc.","role":"maritime","lat":25.0667,"lon":-77.3265,"web":"http://www.directshippinginc.com/","tel":"+12428200277","address":"#8  Murphyville Road  Palmdale, Nassau","country":"BS","seen":"2026-12-07"},
+{"id":"5c9c4cc8-fbf4-4177-9620-58d8b7521343","name":"Russmill Maritime Services","role":"maritime","lat":26.5333,"lon":-78.7,"web":"https://www.russmillmaritime.com/","tel":"+12423517623","address":"Settlers way & Oak Street, Freeport","country":"BS","seen":"2026-12-07"},
+{"id":"8b69d3d4-7999-4386-b596-030e2f921392","name":"Island Link - Munson Shipping","role":"maritime","lat":25.0762,"lon":-77.322,"web":"http://munsonshipping.com/","tel":"+12424663605","address":"Potter's Cay Dock, Nassau","country":"BS","seen":"2026-12-07"},
+{"id":"d445c00a-9e2d-470c-8275-862fe02b9ecf","name":"Elnet Maritime Limited","role":"maritime","lat":26.5325,"lon":-78.6939,"web":"https://form.jotform.com/252314675448058","tel":"+12423524368","address":"7B Queens Hwy, Freeport","country":"BS","seen":"2026-10-12"},
+{"id":"d6b1de30-9f67-48bd-bc0a-d51fcf052280","name":"Quantum Shipping","role":"maritime","lat":25.0453,"lon":-77.3272,"web":"http://www.quantum-shipping.com/","tel":"+12426764815","address":"Fire Trail Road, Nassau","country":"BS","seen":"2026-12-07","unsure":true},
+{"id":"eac16824-673a-40a0-8e13-954441c08bf9","name":"North Star Shipping Agency","role":"agent","lat":26.5417,"lon":-78.7015,"web":"http://www.northstarshipping.ltd/","tel":"+12422258706","address":"Yellow Pine St, Freeport","country":"BS","seen":"2026-12-07","unsure":true},
+{"id":"ef537814-45c1-414f-a845-e6e4f59766ce","name":"C2G Shipping","role":"maritime","lat":25.0185,"lon":-77.3753,"web":"http://www.c2gshipping.com/","tel":"+12426030024","address":"27 Faith Ave, Nassau","country":"BS","seen":"2026-12-07"},
+{"id":"fb650a82-5df2-4deb-89d8-29f476b52c37","name":"Extreme Shipping","role":"maritime","lat":25.0568,"lon":-77.3637,"web":"https://www.extremeshippingbahamas.com/","tel":"+12424662362","address":"Thompson Boulevard, Nassau","country":"BS","seen":"2026-12-07","unsure":true}
+]

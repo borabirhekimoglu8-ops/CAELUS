@@ -1,0 +1,8 @@
+[
+{"id":"30cc17d4-7461-4c7c-9a8b-3d00677fc166","name":"Naviera Armas","role":"maritime","lat":28.7391,"lon":-13.8672,"web":"http://www.navieraarmas.com","tel":"+34928867080","address":"Mlle. Corralejo, s/n, La Oliva","country":"ES","seen":"2026-12-07"},
+{"id":"5917d70f-34f7-4bce-92f0-38780a5b87e3","name":"Camara Oficial De Comercio, Industria Y Navegacion De Fuerteventu","role":"maritime","lat":28.5016,"lon":-13.8632,"web":"http://www.camaralp.es","tel":"+34928861070","address":"Calle Sócrates 4, Puerto Del Rosario","country":"ES","seen":"2026-11-23"},
+{"id":"87add4d5-582e-47d4-ad00-d60fc99e74da","name":"Volcán de Tijarafe (Naviera Armas)","role":"maritime","lat":28.9713,"lon":-13.5265,"address":"Arrecife","country":"ES","seen":"2026-10-12"},
+{"id":"97b97abc-0cd8-4878-93d3-a2a5c4d6088b","name":"Transporte Marítimo de Mercancías La Graciosa","role":"maritime","lat":29.2304,"lon":-13.5032,"tel":"+34629135940","address":"Calle Las Gateras, 3, Teguise","country":"ES","seen":"2026-12-07","unsure":true},
+{"id":"9b8988c0-d1f8-4444-9e67-dd5fa3af0d83","name":"Naviera Armas","role":"maritime","lat":28.0487,"lon":-14.3439,"web":"http://www.navieraarmas.com","tel":"+34928542113","address":"Mlle. Pesquero, s/n, Pájara","country":"ES","seen":"2026-12-07"},
+{"id":"f300b9a0-33f0-4ab8-b752-32d9c32ecbee","name":"Biosfera Express Naviera","role":"maritime","lat":29.2167,"lon":-13.45,"web":"http://www.biosferaexpress.com/","tel":"+34928842585","address":"C/ Las Quemaditas sn, Puerto de Órzola, Haría","country":"ES","seen":"2026-12-07"}
+]

@@ -1,0 +1,10 @@
+[
+{"id":"125f317a-8807-4b7c-979e-bad4644e8896","name":"Ultramar Agencia Marítima Ltda","role":"agent","lat":-41.4719,"lon":-72.9386,"address":"Juan Soler Manfredini 11, Oficina 801, Puerto Montt","country":"CL","seen":"2026-12-07"},
+{"id":"4fcad47a-dc4c-4efe-93c5-de63bc854327","name":"M/N Jacaf - Naviera Austral","role":"maritime","lat":-43.1207,"lon":-73.6208,"address":"quellon, Quellón","country":"CL","seen":"2026-11-02"},
+{"id":"59ffc524-779a-4005-a1d4-1622fd0a73d1","name":"Naviera Paredes","role":"maritime","lat":-41.4835,"lon":-72.8396,"tel":"+56652276490","address":"Carr. Austral 9460, Puerto Montt","country":"CL","seen":"2026-12-07","unsure":true},
+{"id":"7fd64b59-8b46-4b6b-9098-f31035687c73","name":"Naviera y Turismo Skorpios","role":"maritime","lat":-41.4808,"lon":-72.9553,"tel":"+56652259472","address":"Angelmó 1660, Puerto Montt","country":"CL","seen":"2026-10-12"},
+{"id":"8e95ddee-816f-4442-abd8-6a2e028dbb35","name":"Naviera Austral","role":"maritime","lat":-43.1207,"lon":-73.6185,"tel":"+56652682207","address":"Costanera Pedro Montt 227, Quellón","country":"CL","seen":"2026-12-07"},
+{"id":"b00cb88c-05ae-4d32-8e70-c62ef5fcbaeb","name":"Naviera Austral Puerto Cisne","role":"maritime","lat":-44.7256,"lon":-72.688,"address":"Cisnes","country":"CL","seen":"2026-12-07"},
+{"id":"b8092423-337c-47f5-9614-5cb1c78e4c66","name":"Servicios y Transportes Marítimos Remoras","role":"maritime","lat":-41.4776,"lon":-72.9567,"web":"http://www.remoraschile.cl/","tel":"+56652250834","address":"230, Lagos, C. Constitución, Puerto Montt","country":"CL","seen":"2026-12-07"},
+{"id":"cc0b6d50-39e0-428f-92c8-1cb22d4b7ebc","name":"Compañía Naviera Frasal S.A.","role":"maritime","lat":-41.5121,"lon":-73.0265,"web":"http://www.frasal.cl/","tel":"+56652203630","address":"Cam. A Chinquihue 9000, Puerto Montt","country":"CL","seen":"2026-12-07"}
+]

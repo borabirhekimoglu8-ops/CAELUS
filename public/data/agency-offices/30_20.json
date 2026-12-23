@@ -1,0 +1,5 @@
+[
+{"id":"317b32d9-3fa5-4173-b0b6-9ee0c5ad2d00","name":"The Ocean Line شركة خط المحيط للتوكيلات الملاحية","role":"agent","lat":32.0627,"lon":20.0908,"web":"http://www.TheOceanLine.com/","tel":"+218912268700","address":"بنغازي","country":"LY","seen":"2026-12-07"},
+{"id":"821692d2-a1b3-4e16-8c5c-0ead4a82eb8e","name":"شركة رواد العبور للشحن والنقل الدولي Rowad Al-Obour International Shipping","role":"maritime","lat":32.1011,"lon":20.1052,"tel":"+218944646004","address":"بنغازي","country":"LY","seen":"2026-12-07","unsure":true},
+{"id":"ae0142e8-5a5b-4893-912c-a5b976355602","name":"شركة الخبرة للتوكيلات الملاحية Alkhebra Shipping Company","role":"agent","lat":32.1142,"lon":20.0627,"web":"http://alkhebra.ly/","tel":"+218919500896","address":"بنغازي","country":"LY","seen":"2026-11-30","unsure":true}
+]

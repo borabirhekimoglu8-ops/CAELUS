@@ -8,6 +8,7 @@ import {
   LIVE_API_ORIGIN,
   answerModeOf,
   createDataAccessFetch,
+  createLiveDataLoader,
   createOnDemandLoader,
   isTauriRuntime,
   planRequest,
@@ -168,5 +169,31 @@ describe('İlk kullanımda indirilen dosyalar', () => {
     const res = await f('/models/u2netp.onnx');
     expect(res.status).toBe(200);
     expect(onDemand).toHaveBeenCalledWith(asset);
+  });
+
+  it('kurulum paketine konmayan, aylık yenilenen veri klasörlerini canlı siteden ister', () => {
+    const live = ['/data/coastal-places/'];
+    const plan = planRequest('/data/coastal-places/index.json', undefined, APP, LOCAL, new Set(), live);
+    expect(plan).toMatchObject({ target: 'live-data', liveUrl: `${LIVE_API_ORIGIN}/data/coastal-places/index.json` });
+    expect(planRequest('/data/ports_index.json', undefined, APP, LOCAL, new Set(), live).target).toBe('native');
+  });
+
+  it('canlı veriyi saklar, bağlantı yoksa son alınanı verir, hiç alınmadıysa hata bildirir', async () => {
+    const kept = new Map<string, Response>();
+    const cache = {
+      match: async (key: RequestInfo | URL) => kept.get(String(key))?.clone(),
+      put: async (key: RequestInfo | URL, res: Response) => void kept.set(String(key), res),
+    };
+    let online = true;
+    const liveFetch = vi.fn(async () => {
+      if (!online) throw new TypeError('offline');
+      return new Response('[1]', { status: 200 });
+    });
+    const load = createLiveDataLoader({ liveFetch, openCache: async () => cache });
+    const url = `${LIVE_API_ORIGIN}/data/coastal-places/index.json`;
+    expect(await (await load(url)).text()).toBe('[1]');
+    online = false;
+    expect(await (await load(url)).text()).toBe('[1]');
+    await expect(load(`${LIVE_API_ORIGIN}/data/coastal-places/other.json`)).rejects.toThrow('offline');
   });
 });

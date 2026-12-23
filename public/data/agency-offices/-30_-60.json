@@ -1,0 +1,16 @@
+[
+{"id":"097bd4cb-3a88-45af-8573-ed8d4bce9eab","name":"Imperial Shipping Paraguay","role":"maritime","lat":-25.2847,"lon":-57.5876,"tel":"+59521602401","address":"Profesor Chavez, Asunción","country":"PY","seen":"2026-12-07","unsure":true},
+{"id":"18065674-f062-46fb-a8e3-ab74c31e9de1","name":"Capital Ganadero - Consignataria","role":"agent","lat":-25.2902,"lon":-57.6309,"tel":"+595981161300","address":"San Carlos 831, Asunción","country":"PY","seen":"2026-12-07","unsure":true},
+{"id":"219eeb2c-e076-490e-8933-af25c22e855a","name":"Delcampo Consignataria","role":"agent","lat":-25.2965,"lon":-57.6086,"tel":"+595981181181","address":"Asunción","country":"PY","seen":"2026-12-07","unsure":true},
+{"id":"3a1beeb4-2eae-49ea-80ce-2f3dfd174fe6","name":"Agencia Maritima Interocean","role":"agent","lat":-25.2932,"lon":-57.6409,"web":"http://www.interocean.com.py/","tel":"+59521494170","address":"Independencia Nacional 1518, Asunción","country":"PY","seen":"2026-12-07"},
+{"id":"4d98bb08-8ee0-4a12-9aab-fa2c09637e5e","name":"SG3 Shipping Group","role":"maritime","lat":-25.2883,"lon":-57.6454,"web":"http://www.sg3.com.py/","tel":"+595214150000","address":"Juan de Ayolas 1290, Asunción","country":"PY","seen":"2026-12-07"},
+{"id":"76142e8b-8d2d-4d5c-aa89-e70d818a5f43","name":"Naviera Conosur S.A.","role":"maritime","lat":-25.3818,"lon":-57.6175,"tel":"+59521901433","address":"Lambaré","country":"PY","seen":"2026-12-07"},
+{"id":"7b0d75ec-69fb-4b06-9831-1c93635c2214","name":"MSL - Maritime Services Line Paraguay S.A.","role":"maritime","lat":-25.2601,"lon":-57.5893,"address":"Artigas 3421, Asunción","country":"PY","seen":"2026-12-07","unsure":true},
+{"id":"7f1a2e10-4c33-4c8c-83bc-4705d976c741","name":"Río Paraná Navegación SA","role":"maritime","lat":-25.2537,"lon":-57.5807,"address":"Artigas 4145, Asunción","country":"PY","seen":"2026-12-07","unsure":true},
+{"id":"adbb9cd6-324f-4ae2-a942-fe754be247a0","name":"Amarradero Naviera Chaco ADM","role":"maritime","lat":-25.4268,"lon":-57.5657,"address":"Rio Paraguay, San Antonio","country":"PY","seen":"2026-12-07"},
+{"id":"b171ee19-52a3-4aab-a3b7-2121c4dc2f1f","name":"El Rodeo Consignataria","role":"agent","lat":-25.2146,"lon":-57.5295,"web":"http://www.elrodeo.com.py/","tel":"+595981577462","address":"Avenida República 390, Asunción","country":"PY","seen":"2026-12-07"},
+{"id":"b353068a-eef3-4438-a5de-aca1e1375b25","name":"Consignataria La Cumbre","role":"agent","lat":-25.3033,"lon":-57.5092,"tel":"+595981271201","address":"Calle Asuncion entre Floresta y Mbocajapoty, Luque","country":"PY","seen":"2026-12-07"},
+{"id":"cca35329-7b5a-475a-be87-13f1ca43eda9","name":"Global Shipping Paraguay","role":"maritime","lat":-25.3123,"lon":-57.5671,"tel":"+59521526574","address":"Facundo Machain 6680, Asunción","country":"PY","seen":"2026-11-02"},
+{"id":"f4e1f029-c4d1-4494-b5c4-8690b6c59c17","name":"SACO Shipping S.A.","role":"maritime","lat":-25.2804,"lon":-57.639,"address":"Estrella, Asunción","country":"PY","seen":"2026-12-07"},
+{"id":"fffdaafe-852c-4688-8813-ea8f3b67764a","name":"SMI Agencia Maritima","role":"agent","lat":-25.2899,"lon":-57.6478,"address":"Montevideo, Asunción","country":"PY","seen":"2026-12-07"}
+]

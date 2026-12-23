@@ -1,0 +1,8 @@
+[
+{"id":"059889f8-3b04-43fe-9901-d42b84517713","name":"Norship Management As","role":"maritime","lat":67.2836,"lon":14.3748,"web":"https://norshipmanagement.no/","tel":"+4799559100","address":"SJØGATA 3, BODØ","country":"NO","seen":"2026-11-23"},
+{"id":"2cf71a9b-ccb6-421a-b6b3-8d8b6501f41d","name":"Dahls Maritime Service","role":"maritime","lat":68.2315,"lon":14.5564,"web":"https://www.dahlsmaritime.no/","tel":"+4794807886","address":"Storøyveien 28, Svolvær","country":"NO","seen":"2026-12-07","unsure":true},
+{"id":"6fab0748-6e67-4e4d-ad22-571fe9277478","name":"Andreassens Rederi As","role":"maritime","lat":67.2944,"lon":14.3828,"address":"BURØYVEIEN 30, BODØ","country":"NO","seen":"2026-11-23"},
+{"id":"964e7c1c-9779-47fd-98ee-99f7de8ac143","name":"Seines Rederi","role":"maritime","lat":67.2772,"lon":14.3899,"tel":"+4775504150","address":"TORVGATA 38, BODØ","country":"NO","seen":"2026-11-23"},
+{"id":"a5d8b236-36e0-40d2-b608-f0c960b05015","name":"Andreassens Rederi AS","role":"maritime","lat":67.2887,"lon":14.3718,"web":"http://www.nordfisk.no/","tel":"+4775507170","address":"Burøyveien 30, Bodø","country":"NO","seen":"2026-12-07"},
+{"id":"d150113a-7067-42b2-a075-5d3ab00a52be","name":"Strand Shipping As","role":"maritime","lat":66.3139,"lon":14.1277,"web":"http://www.strand-shipping.no","tel":"+4775127800","address":"MIDTRE GATE 4A, MO I RANA","country":"NO","seen":"2026-11-23"}
+]

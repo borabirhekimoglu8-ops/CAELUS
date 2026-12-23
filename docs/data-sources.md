@@ -242,3 +242,23 @@ This document records every external public dataset and feed used by the global 
 - `rule-sources-build.yml` her gün npm kaydından paketin son sürümünü okur ve `holiday-calendar.json` yayımlar.
   `/api/v1/holidays/source` bunu sunar; ekran takvimin tarihini ve daha yeni sürüm olup olmadığını yazar.
   Yeni sürüm uygulamaya PR ve denetimlerle girer, kendiliğinden kurulmaz.
+
+---
+
+---
+
+## 8. Agency offices around the world's ports: Overture Maps places
+
+- **Source:** the monthly `places` theme of the Overture Maps Foundation (Linux Foundation), read without a key from its public Amazon S3 bucket by `scripts/extract-overture-places.py` in `.github/workflows/agency-offices-build.yml` (25th of each month).
+- **What:** business listings within 30 km of a UN/LOCODE sea port whose own name says ship agency, shipping company, ship chandler or stevedore, in the words used around the world (`src/domain/agents/officeRules.ts`). Kept: name, position, address, business phone, website, and the day the source last confirmed the listing. No e-mail address and no person's name field is kept.
+- **Licence:** CDLA-Permissive-2.0 (Meta, Microsoft and others) and Apache-2.0 (Foursquare, © Foursquare Labs, Inc.; transformed to the Overture schema and filtered here). See <https://docs.overturemaps.org/attribution>. Shown on the page as "Overture Maps" with the release.
+- **Published as:** `world-data-latest/agency-offices.json`. The site build (`scripts/cf-workers-build.mjs`) takes it when it is newer than `public/data/agency-offices/` in the repository; a missing, thin or broken pack is refused. The browser loads only the 5-degree squares around the chosen port, so the Worker and D1 do no work.
+- **Limits:** a listing is not a licence and not proof that the firm works today. Listings Overture itself gives less than an even chance are marked on the page. **Who handles which ship** comes only from ports that publish it (`data/lineups/`, every Finnish port through Fintraffic); elsewhere the page says it is not known.
+
+## 9. Coastal facilities and the port close up: Overture Maps base and buildings
+
+- **Facilities:** `scripts/extract-overture-coast.py` reads piers, quays, ferry landings, marinas, ports, shipyards and terminals of the whole world from the monthly `base` and `places` themes (same public bucket and workflow as section 8). `scripts/build-coastal-places.ts` keeps the named ones at the water (`src/domain/coast/coastalPlaces.ts`), about 61,000, and writes `public/data/coastal-places/`: one file per 5-degree square and one per two letters for the search by name. Published as `world-data-latest/coastal-places.json`; a thin or broken pack is refused.
+- **Nearest agent:** distance to the offices of section 8, nothing more. The page says that this does not make the agent the facility's own. Only a ship that the port's own list puts at that berth is shown as evidence of work there.
+- **Map tiles:** `GET /api/tiles/earth/<release>/(base|buildings).pmtiles` passes byte ranges of Overture's own tile files through the Worker (`functions/api/tiles/_earth.ts`), kept in the edge cache. Real coastline, sea depth, piers, breakwaters and buildings; a building stands up only where the source gives its height. If the source is silent the map stays as it was without it.
+- **Licence:** ODbL 1.0 (© OpenStreetMap contributors) for the base and most buildings, shown on the map as "© OpenStreetMap, Overture Maps"; places as in section 8.
+- **Moving sea:** direction, height and period come from `/api/v1/sea-state`. If it has no waves, the height is that of the nearest cell of the world wave grid (NOAA GFS-Wave, 2.5 degrees) with its distance written beside it, and the direction is that of the wind. The length of the crests is drawn larger than life. Without a height or a direction the water lies still.

@@ -1,0 +1,6 @@
+[
+{"id":"3438b190-5726-4c62-a277-281e804553bc","name":"Naviera Bourbon Tamaulipas","role":"maritime","lat":22.2408,"lon":-97.8741,"tel":"+528332170060","address":"Calle Roble 209, Tampico","country":"MX","seen":"2026-12-07"},
+{"id":"8e0ba96e-dbd7-4a56-8cab-df43eb4bc56c","name":"Ultramar Shipping","role":"maritime","lat":22.3953,"lon":-97.8863,"web":"https://ultramar.com.mx/","tel":"+528332646901","address":"Calle Almeja 481, Altamira","country":"MX","seen":"2026-12-07","unsure":true},
+{"id":"9f9f535e-3cc4-4ace-a972-265706ab4157","name":"Agencia Maritima De Tuxpan SA de CV","role":"agent","lat":20.9442,"lon":-97.3745,"web":"http://www.maritimadetuxpan.com/","tel":"+527838371016","address":"Calle Enrique Rodríguez Cano, Tuxpan de Rodríguez Cano","country":"MX","seen":"2026-11-30"},
+{"id":"b581a6ba-9eee-449a-943c-d65566e62f90","name":"Agencia Marítima Marina","role":"agent","lat":22.2172,"lon":-97.8545,"tel":"+528332183482","address":"Calle 20 de Noviembre No.105 NTE, Desp 202. Zona Centro Centro, Tampico","country":"MX","seen":"2026-12-07","unsure":true}
+]

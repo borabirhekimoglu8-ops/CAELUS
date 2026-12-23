@@ -51,7 +51,7 @@ Android, macOS ve iOS sonraki adımlardır.
 ### Kurulum paketi boyutu
 
 Kabul ölçütü: Windows kurulum paketi 25 MB altında (isteğe bağlı yerel model hariç).
-`scripts/prepare-desktop-dist.mjs` iki şey yapar:
+`scripts/prepare-desktop-dist.mjs` üç şey yapar:
 
 1. Z3 WebAssembly'yi gzip yerine ham koyar; Tauri her dosyayı brotli ile sıkıştırdığı için 8,85 MiB
    yerine yaklaşık 6,2 MiB yer tutar.
@@ -59,6 +59,9 @@ Kabul ölçütü: Windows kurulum paketi 25 MB altında (isteğe bağlı yerel m
    (14,2 MiB) pakete koymaz; ölçülmüş limanların modeli ve fotoğrafı (`ports/`) da öyle. Uygulama bunları ilk kullanımda canlı siteden indirir, SHA-256 ile
    doğrular ve önbellekte tutar. İnternet hiç yokken bu özellik ilk kez kullanılamaz; bir kez
    indirildikten sonra çevrimdışı çalışır.
+3. Kıyı tesisleri ve acente ofisleri verisini (`data/coastal-places`, `data/agency-offices`) pakete
+   koymaz. Bu veri her ay yenilendiği için uygulama canlı siteden ister ve son aldığını saklar;
+   internet yokken daha önce açılmış bölgeler görünür.
 
 Ölçümler (Linux, bu PR'ın derlemesi): `.deb` 22,32 MiB (23.406.462 bayt). Windows NSIS ve MSI boyutu
 CI'da ölçülür ve 25.000.000 baytı geçerse iş kırmızı olur.

@@ -273,9 +273,9 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))',
           gap: '10px',
-          background: 'rgba(11, 20, 38, 0.78)',
+          background: 'var(--caelus-surface-muted)',
           border: '1px solid var(--caelus-border-subtle)',
-          borderRadius: '6px',
+          borderRadius: '0px',
           padding: '12px',
           alignItems: 'end',
         }}
@@ -292,9 +292,9 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
             style={{
               height: '32px',
               padding: '0 8px',
-              borderRadius: '4px',
+              borderRadius: '0px',
               border: '1px solid var(--caelus-border-strong)',
-              background: 'rgba(15, 25, 45, 0.84)',
+              background: 'var(--caelus-surface-muted)',
               color: 'var(--caelus-ink-primary)',
               fontSize: '12px',
               fontFamily: 'var(--font-mono)',
@@ -314,9 +314,9 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
             style={{
               height: '32px',
               padding: '0 8px',
-              borderRadius: '4px',
+              borderRadius: '0px',
               border: '1px solid var(--caelus-border-strong)',
-              background: 'rgba(15, 25, 45, 0.84)',
+              background: 'var(--caelus-surface-muted)',
               color: 'var(--caelus-ink-primary)',
               fontSize: '12px',
               fontFamily: 'var(--font-mono)',
@@ -336,9 +336,9 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
             justifyContent: 'center',
             gap: '6px',
             background: 'var(--caelus-accent-btn-gradient)',
-            color: '#F8FAFC',
-            border: '1px solid rgba(56, 189, 248, 0.45)',
-            borderRadius: '4px',
+            color: 'var(--caelus-canvas)',
+            border: '1px solid var(--caelus-border-strong)',
+            borderRadius: '0px',
             fontSize: '12px',
             fontWeight: 600,
             cursor: loading ? 'wait' : 'pointer',
@@ -362,10 +362,10 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
             alignItems: 'center',
             justifyContent: 'center',
             gap: '6px',
-            background: showCreateForm ? 'rgba(56, 189, 248, 0.16)' : 'rgba(15, 25, 45, 0.78)',
-            color: '#7DD3FC',
-            border: '1px solid rgba(56, 189, 248, 0.45)',
-            borderRadius: '4px',
+            background: showCreateForm ? 'var(--caelus-surface-muted)' : 'var(--caelus-surface-muted)',
+            color: 'var(--caelus-accent-cyan)',
+            border: '1px solid var(--caelus-border-strong)',
+            borderRadius: '0px',
             fontSize: '12px',
             fontWeight: 600,
             cursor: 'pointer',
@@ -388,10 +388,10 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
             alignItems: 'center',
             justifyContent: 'center',
             gap: '6px',
-            background: 'rgba(15, 25, 45, 0.78)',
+            background: 'var(--caelus-surface-muted)',
             color: activeSof ? 'var(--caelus-ink-primary)' : 'var(--caelus-ink-muted)',
             border: '1px solid var(--caelus-border-strong)',
-            borderRadius: '4px',
+            borderRadius: '0px',
             fontSize: '12px',
             fontWeight: 600,
             cursor: activeSof ? 'pointer' : 'not-allowed',
@@ -413,10 +413,10 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
             alignItems: 'center',
             justifyContent: 'center',
             gap: '6px',
-            background: 'rgba(15, 25, 45, 0.78)',
-            color: activeSof ? '#7DD3FC' : 'var(--caelus-ink-muted)',
+            background: 'var(--caelus-surface-muted)',
+            color: activeSof ? 'var(--caelus-accent-cyan)' : 'var(--caelus-ink-muted)',
             border: '1px solid var(--caelus-border-strong)',
-            borderRadius: '4px',
+            borderRadius: '0px',
             fontSize: '12px',
             fontWeight: 600,
             cursor: activeSof ? 'pointer' : 'not-allowed',
@@ -438,10 +438,10 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
             alignItems: 'center',
             justifyContent: 'center',
             gap: '6px',
-            background: 'rgba(15, 25, 45, 0.78)',
-            color: activeSof ? '#7DD3FC' : 'var(--caelus-ink-muted)',
+            background: 'var(--caelus-surface-muted)',
+            color: activeSof ? 'var(--caelus-accent-cyan)' : 'var(--caelus-ink-muted)',
             border: '1px solid var(--caelus-border-strong)',
-            borderRadius: '4px',
+            borderRadius: '0px',
             fontSize: '12px',
             fontWeight: 600,
             cursor: activeSof ? 'pointer' : 'not-allowed',
@@ -459,9 +459,9 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
           data-testid="sof-create-form"
           onSubmit={(e) => void handleCreateSubmit(e)}
           style={{
-            background: 'rgba(11, 20, 38, 0.84)',
-            border: '1px solid rgba(56, 189, 248, 0.40)',
-            borderRadius: '6px',
+            background: 'var(--caelus-surface-muted)',
+            border: '1px solid var(--caelus-border-strong)',
+            borderRadius: '0px',
             padding: '14px',
             display: 'flex',
             flexDirection: 'column',
@@ -482,7 +482,7 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
                 onChange={(e) => setDraftImo(e.target.value.replace(/\D/g, '').slice(0, 7))}
                 placeholder={t('sof.filterVesselImoPlaceholder')}
                 aria-label={t('sof.filterVesselImo')}
-                style={{ height: '30px', padding: '0 8px', borderRadius: '4px', border: '1px solid var(--caelus-border-strong)', background: 'rgba(15, 25, 45, 0.84)', color: 'var(--caelus-ink-primary)', fontSize: '12px', fontFamily: 'var(--font-mono)' }}
+                style={{ height: '30px', padding: '0 8px', borderRadius: '0px', border: '1px solid var(--caelus-border-strong)', background: 'var(--caelus-surface-muted)', color: 'var(--caelus-ink-primary)', fontSize: '12px', fontFamily: 'var(--font-mono)' }}
               />
             </label>
 
@@ -495,7 +495,7 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
                 onChange={(e) => setDraftUnlocode(e.target.value.toUpperCase().slice(0, 5))}
                 placeholder={t('agency.filterUnlocodePlaceholder')}
                 aria-label={t('sof.filterPort')}
-                style={{ height: '30px', padding: '0 8px', borderRadius: '4px', border: '1px solid var(--caelus-border-strong)', background: 'rgba(15, 25, 45, 0.84)', color: 'var(--caelus-ink-primary)', fontSize: '12px', fontFamily: 'var(--font-mono)' }}
+                style={{ height: '30px', padding: '0 8px', borderRadius: '0px', border: '1px solid var(--caelus-border-strong)', background: 'var(--caelus-surface-muted)', color: 'var(--caelus-ink-primary)', fontSize: '12px', fontFamily: 'var(--font-mono)' }}
               />
             </label>
 
@@ -508,7 +508,7 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
                 onChange={(e) => setDraftVoyage(e.target.value)}
                 placeholder={t('sof.voyagePlaceholder')}
                 aria-label={t('sof.fieldVoyage')}
-                style={{ height: '30px', padding: '0 8px', borderRadius: '4px', border: '1px solid var(--caelus-border-strong)', background: 'rgba(15, 25, 45, 0.84)', color: 'var(--caelus-ink-primary)', fontSize: '12px' }}
+                style={{ height: '30px', padding: '0 8px', borderRadius: '0px', border: '1px solid var(--caelus-border-strong)', background: 'var(--caelus-surface-muted)', color: 'var(--caelus-ink-primary)', fontSize: '12px' }}
               />
             </label>
 
@@ -521,7 +521,7 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
                 onChange={(e) => setDraftBerth(e.target.value)}
                 placeholder={t('sof.berthPlaceholder')}
                 aria-label={t('sof.fieldBerth')}
-                style={{ height: '30px', padding: '0 8px', borderRadius: '4px', border: '1px solid var(--caelus-border-strong)', background: 'rgba(15, 25, 45, 0.84)', color: 'var(--caelus-ink-primary)', fontSize: '12px' }}
+                style={{ height: '30px', padding: '0 8px', borderRadius: '0px', border: '1px solid var(--caelus-border-strong)', background: 'var(--caelus-surface-muted)', color: 'var(--caelus-ink-primary)', fontSize: '12px' }}
               />
             </label>
 
@@ -533,7 +533,7 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
                 value={draftNor}
                 onChange={(e) => setDraftNor(e.target.value)}
                 aria-label={t('sof.fieldNor')}
-                style={{ height: '30px', padding: '0 8px', borderRadius: '4px', border: '1px solid var(--caelus-border-strong)', background: 'rgba(15, 25, 45, 0.84)', color: 'var(--caelus-ink-primary)', fontSize: '12px', fontFamily: 'var(--font-mono)' }}
+                style={{ height: '30px', padding: '0 8px', borderRadius: '0px', border: '1px solid var(--caelus-border-strong)', background: 'var(--caelus-surface-muted)', color: 'var(--caelus-ink-primary)', fontSize: '12px', fontFamily: 'var(--font-mono)' }}
               />
             </label>
 
@@ -545,7 +545,7 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
                 value={draftAllFast}
                 onChange={(e) => setDraftAllFast(e.target.value)}
                 aria-label={t('sof.fieldAllFast')}
-                style={{ height: '30px', padding: '0 8px', borderRadius: '4px', border: '1px solid var(--caelus-border-strong)', background: 'rgba(15, 25, 45, 0.84)', color: 'var(--caelus-ink-primary)', fontSize: '12px', fontFamily: 'var(--font-mono)' }}
+                style={{ height: '30px', padding: '0 8px', borderRadius: '0px', border: '1px solid var(--caelus-border-strong)', background: 'var(--caelus-surface-muted)', color: 'var(--caelus-ink-primary)', fontSize: '12px', fontFamily: 'var(--font-mono)' }}
               />
             </label>
 
@@ -557,7 +557,7 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
                 value={draftAtd}
                 onChange={(e) => setDraftAtd(e.target.value)}
                 aria-label={t('sof.fieldAtd')}
-                style={{ height: '30px', padding: '0 8px', borderRadius: '4px', border: '1px solid var(--caelus-border-strong)', background: 'rgba(15, 25, 45, 0.84)', color: 'var(--caelus-ink-primary)', fontSize: '12px', fontFamily: 'var(--font-mono)' }}
+                style={{ height: '30px', padding: '0 8px', borderRadius: '0px', border: '1px solid var(--caelus-border-strong)', background: 'var(--caelus-surface-muted)', color: 'var(--caelus-ink-primary)', fontSize: '12px', fontFamily: 'var(--font-mono)' }}
               />
             </label>
           </div>
@@ -573,9 +573,9 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
                     gap: '6px',
                     alignItems: 'center',
                     padding: '6px',
-                    background: 'rgba(15, 25, 45, 0.72)',
+                    background: 'var(--caelus-surface-muted)',
                     border: '1px solid var(--caelus-border-subtle)',
-                    borderRadius: '4px',
+                    borderRadius: '0px',
                   }}
                 >
                   <select
@@ -586,7 +586,7 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
                         prev.map((r) => (r.localId === row.localId ? { ...r, event_code: e.target.value } : r))
                       )
                     }
-                    style={{ height: '28px', padding: '0 6px', borderRadius: '4px', border: '1px solid var(--caelus-border-strong)', background: 'rgba(11, 20, 38, 0.84)', color: 'var(--caelus-ink-primary)', fontSize: '12px' }}
+                    style={{ height: '28px', padding: '0 6px', borderRadius: '0px', border: '1px solid var(--caelus-border-strong)', background: 'var(--caelus-surface-muted)', color: 'var(--caelus-ink-primary)', fontSize: '12px' }}
                   >
                     {SOF_EVENT_CODES.map((code) => (
                       <option key={code} value={code}>
@@ -604,7 +604,7 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
                         prev.map((r) => (r.localId === row.localId ? { ...r, timestamp_utc: e.target.value } : r))
                       )
                     }
-                    style={{ height: '28px', padding: '0 6px', borderRadius: '4px', border: '1px solid var(--caelus-border-strong)', background: 'rgba(11, 20, 38, 0.84)', color: 'var(--caelus-ink-primary)', fontSize: '12px', fontFamily: 'var(--font-mono)' }}
+                    style={{ height: '28px', padding: '0 6px', borderRadius: '0px', border: '1px solid var(--caelus-border-strong)', background: 'var(--caelus-surface-muted)', color: 'var(--caelus-ink-primary)', fontSize: '12px', fontFamily: 'var(--font-mono)' }}
                   />
 
                   <input
@@ -618,7 +618,7 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
                         prev.map((r) => (r.localId === row.localId ? { ...r, duration_minutes: e.target.value } : r))
                       )
                     }
-                    style={{ height: '28px', padding: '0 6px', borderRadius: '4px', border: '1px solid var(--caelus-border-strong)', background: 'rgba(11, 20, 38, 0.84)', color: 'var(--caelus-ink-primary)', fontSize: '12px', fontFamily: 'var(--font-mono)' }}
+                    style={{ height: '28px', padding: '0 6px', borderRadius: '0px', border: '1px solid var(--caelus-border-strong)', background: 'var(--caelus-surface-muted)', color: 'var(--caelus-ink-primary)', fontSize: '12px', fontFamily: 'var(--font-mono)' }}
                   />
 
                   <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px', color: 'var(--caelus-ink-secondary)', whiteSpace: 'nowrap' }}>
@@ -645,7 +645,7 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
                         prev.map((r) => (r.localId === row.localId ? { ...r, recorded_by: e.target.value } : r))
                       )
                     }
-                    style={{ height: '28px', padding: '0 6px', borderRadius: '4px', border: '1px solid var(--caelus-border-strong)', background: 'rgba(11, 20, 38, 0.84)', color: 'var(--caelus-ink-primary)', fontSize: '12px' }}
+                    style={{ height: '28px', padding: '0 6px', borderRadius: '0px', border: '1px solid var(--caelus-border-strong)', background: 'var(--caelus-surface-muted)', color: 'var(--caelus-ink-primary)', fontSize: '12px' }}
                   />
 
                   <button
@@ -658,10 +658,10 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
                       display: 'inline-flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      borderRadius: '4px',
-                      border: '1px solid rgba(248, 113, 113, 0.45)',
-                      background: 'rgba(239, 68, 68, 0.14)',
-                      color: '#F87171',
+                      borderRadius: '0px',
+                      border: '1px solid var(--caelus-status-halt-fg)',
+                      background: 'var(--caelus-status-halt-bg)',
+                      color: 'var(--caelus-status-halt-fg)',
                       cursor: 'pointer',
                     }}
                   >
@@ -673,7 +673,7 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
           )}
 
           {formError && (
-            <div style={{ fontSize: '12px', color: '#F87171', fontWeight: 600 }}>{formError}</div>
+            <div style={{ fontSize: '12px', color: 'var(--caelus-status-halt-fg)', fontWeight: 600 }}>{formError}</div>
           )}
 
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '8px' }}>
@@ -684,9 +684,9 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
               style={{
                 height: '32px',
                 padding: '0 12px',
-                borderRadius: '4px',
+                borderRadius: '0px',
                 border: '1px solid var(--caelus-border-strong)',
-                background: 'rgba(15, 25, 45, 0.78)',
+                background: 'var(--caelus-surface-muted)',
                 color: 'var(--caelus-ink-primary)',
                 fontSize: '12px',
                 fontWeight: 600,
@@ -707,10 +707,10 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
               style={{
                 height: '32px',
                 padding: '0 16px',
-                borderRadius: '4px',
-                border: '1px solid rgba(56, 189, 248, 0.45)',
+                borderRadius: '0px',
+                border: '1px solid var(--caelus-border-strong)',
                 background: 'var(--caelus-accent-btn-gradient)',
-                color: '#F8FAFC',
+                color: 'var(--caelus-canvas)',
                 fontSize: '12px',
                 fontWeight: 600,
                 cursor: submitting ? 'wait' : 'pointer',
@@ -728,11 +728,11 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
           className="no-print"
           style={{
             padding: '10px 12px',
-            background: 'rgba(56, 189, 248, 0.14)',
-            border: '1px solid rgba(56, 189, 248, 0.35)',
-            borderRadius: '6px',
+            background: 'var(--caelus-surface-muted)',
+            border: '1px solid var(--caelus-border-strong)',
+            borderRadius: '0px',
             fontSize: '12px',
-            color: '#7DD3FC',
+            color: 'var(--caelus-accent-cyan)',
             fontWeight: 600,
           }}
         >
@@ -745,11 +745,11 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
           className="no-print"
           style={{
             padding: '10px 12px',
-            background: 'rgba(239, 68, 68, 0.14)',
-            border: '1px solid rgba(248, 113, 113, 0.40)',
-            borderRadius: '6px',
+            background: 'var(--caelus-status-halt-bg)',
+            border: '1px solid var(--caelus-status-halt-fg)',
+            borderRadius: '0px',
             fontSize: '12px',
-            color: '#F87171',
+            color: 'var(--caelus-status-halt-fg)',
           }}
         >
           {t('sof.exportErrorBanner', { code: tCode(exportError) })}
@@ -766,9 +766,9 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
         <div
           style={{
             padding: '10px 12px',
-            background: 'rgba(11, 20, 38, 0.78)',
+            background: 'var(--caelus-surface-muted)',
             border: '1px solid var(--caelus-border-strong)',
-            borderRadius: '6px',
+            borderRadius: '0px',
             fontSize: '12px',
             color: 'var(--caelus-ink-secondary)',
             display: 'flex',
@@ -794,9 +794,9 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
               style={{
                 height: '30px',
                 padding: '0 8px',
-                borderRadius: '4px',
+                borderRadius: '0px',
                 border: '1px solid var(--caelus-border-strong)',
-                background: 'rgba(15, 25, 45, 0.84)',
+                background: 'var(--caelus-surface-muted)',
                 color: 'var(--caelus-ink-primary)',
                 fontSize: '12px',
                 fontFamily: 'var(--font-mono)',
@@ -816,9 +816,9 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
         <div
           data-testid="bimco-sof-empty"
           style={{
-            background: 'rgba(11, 20, 38, 0.78)',
+            background: 'var(--caelus-surface-muted)',
             border: '1px solid var(--caelus-border-subtle)',
-            borderRadius: '6px',
+            borderRadius: '0px',
             padding: '28px 20px',
             textAlign: 'center',
           }}
@@ -833,9 +833,9 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
       ) : (
         <div
           style={{
-            background: 'rgba(11, 20, 38, 0.78)',
+            background: 'var(--caelus-surface-muted)',
             border: '1px solid var(--caelus-border-subtle)',
-            borderRadius: '6px',
+            borderRadius: '0px',
             padding: '16px',
             display: 'flex',
             flexDirection: 'column',
@@ -844,25 +844,25 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
         >
           {/* Deterministic Turnaround & Laytime Summary */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px' }}>
-            <div style={{ background: 'rgba(15, 25, 45, 0.72)', border: '1px solid var(--caelus-border-subtle)', borderRadius: '6px', padding: '10px 12px' }}>
+            <div style={{ background: 'var(--caelus-surface-muted)', border: '1px solid var(--caelus-border-subtle)', borderRadius: '0px', padding: '10px 12px' }}>
               <div style={{ fontSize: '12px', color: 'var(--caelus-ink-muted)', fontWeight: 600 }}>{t('sof.summaryTurnaround')}</div>
               <div className="caelus-mono-num" style={{ fontSize: '18px', fontWeight: 700, marginTop: '4px' }}>
                 {fmtDuration(summary.totalTurnaroundMinutes)}
               </div>
             </div>
-            <div style={{ background: 'rgba(15, 25, 45, 0.72)', border: '1px solid var(--caelus-border-subtle)', borderRadius: '6px', padding: '10px 12px' }}>
+            <div style={{ background: 'var(--caelus-surface-muted)', border: '1px solid var(--caelus-border-subtle)', borderRadius: '0px', padding: '10px 12px' }}>
               <div style={{ fontSize: '12px', color: 'var(--caelus-ink-muted)', fontWeight: 600 }}>{t('sof.summaryDeductible')}</div>
-              <div className="caelus-mono-num" style={{ fontSize: '18px', fontWeight: 700, marginTop: '4px', color: '#F87171' }}>
+              <div className="caelus-mono-num" style={{ fontSize: '18px', fontWeight: 700, marginTop: '4px', color: 'var(--caelus-status-halt-fg)' }}>
                 {fmtDuration(summary.deductibleDelayMinutes)}
               </div>
             </div>
-            <div style={{ background: 'rgba(56, 189, 248, 0.14)', border: '1px solid rgba(56, 189, 248, 0.45)', borderRadius: '6px', padding: '10px 12px' }}>
-              <div style={{ fontSize: '12px', color: '#7DD3FC', fontWeight: 600 }}>{t('sof.summaryNetLaytime')}</div>
-              <div className="caelus-mono-num" style={{ fontSize: '18px', fontWeight: 700, marginTop: '4px', color: '#38BDF8' }}>
+            <div style={{ background: 'var(--caelus-surface-muted)', border: '1px solid var(--caelus-border-strong)', borderRadius: '0px', padding: '10px 12px' }}>
+              <div style={{ fontSize: '12px', color: 'var(--caelus-accent-cyan)', fontWeight: 600 }}>{t('sof.summaryNetLaytime')}</div>
+              <div className="caelus-mono-num" style={{ fontSize: '18px', fontWeight: 700, marginTop: '4px', color: 'var(--caelus-accent-cyan)' }}>
                 {fmtDuration(summary.netLaytimeMinutes)}
               </div>
             </div>
-            <div style={{ background: 'rgba(15, 25, 45, 0.72)', border: '1px solid var(--caelus-border-subtle)', borderRadius: '6px', padding: '10px 12px' }}>
+            <div style={{ background: 'var(--caelus-surface-muted)', border: '1px solid var(--caelus-border-subtle)', borderRadius: '0px', padding: '10px 12px' }}>
               <div style={{ fontSize: '12px', color: 'var(--caelus-ink-muted)', fontWeight: 600 }}>{t('sof.summaryEvents')}</div>
               <div className="caelus-mono-num" style={{ fontSize: '18px', fontWeight: 700, marginTop: '4px' }}>
                 {fmtNum(summary.eventCount, { maximumFractionDigits: 0 })}
@@ -877,9 +877,9 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
               gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
               gap: '8px',
               padding: '10px',
-              background: 'rgba(15, 25, 45, 0.72)',
+              background: 'var(--caelus-surface-muted)',
               border: '1px solid var(--caelus-border-subtle)',
-              borderRadius: '6px',
+              borderRadius: '0px',
               fontSize: '12px',
             }}
           >
@@ -923,7 +923,7 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
               <thead>
-                <tr style={{ background: 'rgba(15, 25, 45, 0.88)', borderBottom: '1px solid var(--caelus-border-subtle)', textAlign: 'left' }}>
+                <tr style={{ background: 'var(--caelus-surface-muted)', borderBottom: '1px solid var(--caelus-border-subtle)', textAlign: 'left' }}>
                   <th style={{ padding: '8px 10px', color: 'var(--caelus-ink-secondary)', fontWeight: 600 }}>{t('sof.colTimestamp')}</th>
                   <th style={{ padding: '8px 10px', color: 'var(--caelus-ink-secondary)', fontWeight: 600 }}>{t('sof.colEvent')}</th>
                   <th style={{ padding: '8px 10px', color: 'var(--caelus-ink-secondary)', fontWeight: 600 }}>{t('sof.colDuration')}</th>
@@ -943,7 +943,7 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
                     <td className="caelus-mono-num" style={{ padding: '8px 10px' }}>
                       {fmtDuration(ev.duration_minutes)}
                     </td>
-                    <td style={{ padding: '8px 10px', color: ev.is_deductible ? '#F87171' : 'var(--caelus-ink-secondary)', fontWeight: ev.is_deductible ? 600 : 400 }}>
+                    <td style={{ padding: '8px 10px', color: ev.is_deductible ? 'var(--caelus-status-halt-fg)' : 'var(--caelus-ink-secondary)', fontWeight: ev.is_deductible ? 600 : 400 }}>
                       {ev.is_deductible ? t('sof.deductibleYes') : t('sof.deductibleNo')}
                     </td>
                     <td style={{ padding: '8px 10px', color: 'var(--caelus-ink-muted)' }}>

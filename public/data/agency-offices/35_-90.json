@@ -1,0 +1,10 @@
+[
+{"id":"0fad762a-d005-461e-9b2b-dd31b5461a51","name":"World Shipping","role":"maritime","lat":38.1177,"lon":-85.733,"web":"https://www.containerport.com","tel":"+15029647833","address":"1803 South Park Rd, Louisville","country":"US","seen":"2026-12-07","unsure":true},
+{"id":"2c1f2c2d-8406-4eb8-8982-fb560070f264","name":"Shipping Express","role":"maritime","lat":36.9832,"lon":-85.9301,"tel":"+12706590059","address":"1607 S Green St, Glasgow","country":"US","seen":"2026-11-02","unsure":true},
+{"id":"38c0f95e-98d1-4aae-b133-a1d2f62b3869","name":"Taha Z. Shipchandler, MD - IU Health Facial Plastic & Reconstructive Surgery - Carmel","role":"supply","lat":39.9593,"lon":-86.1597,"web":"https://iuhealth.org/find-providers/provider/taha-z-shipchandler-md-9252","tel":"+13179446467","address":"11725 Illinois St Suite 275, Carmel","country":"US","seen":"2026-12-07"},
+{"id":"6ec459ea-7e16-4788-9e9e-f180c329748e","name":"Strickland Shipping Co","role":"maritime","lat":35.0426,"lon":-85.1579,"web":"https://stricklandshippingco.com","tel":"+14236623047","address":"7022 Shallowford Rd  Ste 1-603, Chattanooga","country":"US","seen":"2026-11-23"},
+{"id":"bdacffc7-58e6-4ad2-923b-e550f4cdbc6a","name":"KC Shipping and Receiving Office","role":"maritime","lat":37.8197,"lon":-87.3033,"address":"601 Innovative Way, Owensboro","country":"US","seen":"2026-05-23"},
+{"id":"ca2a5637-c4b1-4b28-88b8-432fda51ce2b","name":"Central Shipping Llc","role":"maritime","lat":37.3582,"lon":-89.5641,"tel":"+15733341741","address":"3527 Perryville Rd  # B, Cape Girardeau","country":"US","seen":"2026-11-23"},
+{"id":"d754316c-ccb7-49be-89e0-7ce482289da4","name":"Green Delta Shipping Company","role":"maritime","lat":38.1755,"lon":-85.6881,"tel":"+15133016173","address":"4730 Poplar Level Rd, Louisville","country":"US","seen":"2026-12-07","unsure":true},
+{"id":"eb54b8ad-c5ab-49a8-847c-93ac071031ce","name":"Shipchandler Facial Plastic Surgery and Skin Care","role":"supply","lat":39.937,"lon":-86.1623,"tel":"+13179483223","address":"200 W 103rd St Ste 1500, Indianapolis","country":"US","seen":"2013-01-29"}
+]

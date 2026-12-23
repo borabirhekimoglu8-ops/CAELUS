@@ -212,9 +212,9 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))',
           gap: '10px',
-          background: 'rgba(11, 20, 38, 0.78)',
+          background: 'var(--caelus-surface-muted)',
           border: '1px solid var(--caelus-border-subtle)',
-          borderRadius: '6px',
+          borderRadius: '0px',
           padding: '12px',
         }}
       >
@@ -230,9 +230,9 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
             style={{
               height: '32px',
               padding: '0 8px',
-              borderRadius: '4px',
+              borderRadius: '0px',
               border: '1px solid var(--caelus-border-strong)',
-              background: 'rgba(15, 25, 45, 0.84)',
+              background: 'var(--caelus-surface-muted)',
               color: 'var(--caelus-ink-primary)',
               fontSize: '12px',
             }}
@@ -252,9 +252,9 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
             style={{
               height: '32px',
               padding: '0 8px',
-              borderRadius: '4px',
+              borderRadius: '0px',
               border: '1px solid var(--caelus-border-strong)',
-              background: 'rgba(15, 25, 45, 0.84)',
+              background: 'var(--caelus-surface-muted)',
               color: 'var(--caelus-ink-primary)',
               fontSize: '12px',
             }}
@@ -263,7 +263,7 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
             <ul
               role="listbox"
               data-testid="agency-port-hits"
-              style={{ position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 20, listStyle: 'none', margin: '2px 0 0', padding: 0, background: '#0C1B28', border: '1px solid var(--caelus-border-strong)', maxHeight: '260px', overflowY: 'auto' }}
+              style={{ position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 20, listStyle: 'none', margin: '2px 0 0', padding: 0, background: 'var(--caelus-surface-solid)', border: '1px solid var(--caelus-border-strong)', maxHeight: '260px', overflowY: 'auto' }}
             >
               {portHits.map((p) => (
                 <li key={p.unlocode}>
@@ -277,7 +277,7 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
                       setPortQuery(p.name);
                       setPortHits([]);
                     }}
-                    style={{ all: 'unset', boxSizing: 'border-box', display: 'flex', justifyContent: 'space-between', gap: '8px', width: '100%', padding: '7px 9px', cursor: 'pointer', fontSize: '12px', fontWeight: 500, color: 'var(--caelus-ink-primary)', borderBottom: '1px solid #15293A' }}
+                    style={{ all: 'unset', boxSizing: 'border-box', display: 'flex', justifyContent: 'space-between', gap: '8px', width: '100%', padding: '7px 9px', cursor: 'pointer', fontSize: '12px', fontWeight: 500, color: 'var(--caelus-ink-primary)', borderBottom: '1px solid var(--caelus-surface-hover)' }}
                   >
                     <span>{p.name}</span>
                     <span className="caelus-mono-num" style={{ color: 'var(--caelus-ink-muted)' }}>{p.unlocode}</span>
@@ -299,9 +299,9 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
             style={{
               height: '32px',
               padding: '0 8px',
-              borderRadius: '4px',
+              borderRadius: '0px',
               border: '1px solid var(--caelus-border-strong)',
-              background: 'rgba(15, 25, 45, 0.84)',
+              background: 'var(--caelus-surface-muted)',
               color: 'var(--caelus-ink-primary)',
               fontSize: '12px',
               fontFamily: 'var(--font-mono)',
@@ -321,9 +321,9 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
             style={{
               height: '32px',
               padding: '0 8px',
-              borderRadius: '4px',
+              borderRadius: '0px',
               border: '1px solid var(--caelus-border-strong)',
-              background: 'rgba(15, 25, 45, 0.84)',
+              background: 'var(--caelus-surface-muted)',
               color: 'var(--caelus-ink-primary)',
               fontSize: '12px',
               fontFamily: 'var(--font-mono)',
@@ -341,9 +341,9 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
             style={{
               height: '32px',
               padding: '0 8px',
-              borderRadius: '4px',
+              borderRadius: '0px',
               border: '1px solid var(--caelus-border-strong)',
-              background: 'rgba(15, 25, 45, 0.84)',
+              background: 'var(--caelus-surface-muted)',
               color: 'var(--caelus-ink-primary)',
               fontSize: '12px',
             }}
@@ -367,9 +367,9 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
             style={{
               height: '32px',
               padding: '0 8px',
-              borderRadius: '4px',
+              borderRadius: '0px',
               border: '1px solid var(--caelus-border-strong)',
-              background: 'rgba(15, 25, 45, 0.84)',
+              background: 'var(--caelus-surface-muted)',
               color: 'var(--caelus-ink-primary)',
               fontSize: '12px',
             }}
@@ -397,9 +397,9 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
               justifyContent: 'center',
               gap: '6px',
               background: 'var(--caelus-accent-btn-gradient)',
-              color: '#F8FAFC',
-              border: '1px solid rgba(56, 189, 248, 0.45)',
-              borderRadius: '4px',
+              color: 'var(--caelus-canvas)',
+              border: '1px solid var(--caelus-border-strong)',
+              borderRadius: '0px',
               fontSize: '12px',
               fontWeight: 600,
               cursor: loading ? 'wait' : 'pointer',
@@ -417,9 +417,9 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
           data-testid="agency-offline-banner"
           style={{
             padding: '10px 12px',
-            background: 'rgba(11, 20, 38, 0.78)',
+            background: 'var(--caelus-surface-muted)',
             border: '1px solid var(--caelus-border-strong)',
-            borderRadius: '6px',
+            borderRadius: '0px',
             fontSize: '12px',
             color: 'var(--caelus-ink-secondary)',
             display: 'flex',
@@ -452,9 +452,9 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
         <div
           data-testid="agency-directory-empty"
           style={{
-            background: 'rgba(11, 20, 38, 0.78)',
+            background: 'var(--caelus-surface-muted)',
             border: '1px solid var(--caelus-border-subtle)',
-            borderRadius: '6px',
+            borderRadius: '0px',
             padding: '28px 20px',
             textAlign: 'center',
           }}
@@ -484,9 +484,9 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
 
           <div
             style={{
-              background: 'rgba(11, 20, 38, 0.78)',
+              background: 'var(--caelus-surface-muted)',
               border: '1px solid var(--caelus-border-subtle)',
-              borderRadius: '6px',
+              borderRadius: '0px',
               overflowX: 'auto',
             }}
           >
@@ -499,7 +499,7 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
               }}
             >
               <thead>
-                <tr style={{ background: 'rgba(15, 25, 45, 0.88)', borderBottom: '1px solid var(--caelus-border-subtle)', textAlign: 'left' }}>
+                <tr style={{ background: 'var(--caelus-surface-muted)', borderBottom: '1px solid var(--caelus-border-subtle)', textAlign: 'left' }}>
                   <th style={{ padding: '9px 10px', fontWeight: 600, color: 'var(--caelus-ink-secondary)' }}>{t('agency.colLegalName')}</th>
                   <th style={{ padding: '9px 10px', fontWeight: 600, color: 'var(--caelus-ink-secondary)' }}>{t('agency.colCountry')}</th>
                   <th style={{ padding: '9px 10px', fontWeight: 600, color: 'var(--caelus-ink-secondary)' }}>{t('agency.colHqUnlocode')}</th>
@@ -525,8 +525,8 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
                             padding: '1px 6px',
                             fontSize: '12px',
                             fontWeight: 600,
-                            border: `1px solid ${isMappedSource(ag.registry_sources) ? 'rgba(74,222,154,0.5)' : 'var(--caelus-border-strong)'}`,
-                            color: isMappedSource(ag.registry_sources) ? '#9fe8c4' : 'var(--caelus-ink-secondary)',
+                            border: `1px solid ${isMappedSource(ag.registry_sources) ? 'var(--caelus-status-cleared-fg)' : 'var(--caelus-border-strong)'}`,
+                            color: isMappedSource(ag.registry_sources) ? 'var(--caelus-status-cleared-fg)' : 'var(--caelus-ink-secondary)',
                           }}
                         >
                           {isMappedSource(ag.registry_sources)
@@ -573,8 +573,8 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
                                 style={{
                                   fontSize: '12px',
                                   padding: '2px 6px',
-                                  borderRadius: '4px',
-                                  background: 'rgba(15, 25, 45, 0.85)',
+                                  borderRadius: '0px',
+                                  background: 'var(--caelus-surface-muted)',
                                   color: 'var(--caelus-ink-primary)',
                                   border: '1px solid var(--caelus-border-strong)',
                                   fontWeight: 600,
@@ -595,10 +595,10 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
                                 style={{
                                   fontSize: '12px',
                                   padding: '2px 6px',
-                                  borderRadius: '4px',
-                                  background: 'rgba(56, 189, 248, 0.14)',
-                                  color: '#7DD3FC',
-                                  border: '1px solid rgba(56, 189, 248, 0.35)',
+                                  borderRadius: '0px',
+                                  background: 'var(--caelus-surface-muted)',
+                                  color: 'var(--caelus-accent-cyan)',
+                                  border: '1px solid var(--caelus-border-strong)',
                                   fontWeight: 600,
                                 }}
                               >
@@ -635,10 +635,10 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
                         onClick={() => onSelectAgencyForScorecard(ag)}
                         style={{
                           padding: '5px 10px',
-                          borderRadius: '4px',
-                          border: '1px solid rgba(56, 189, 248, 0.45)',
-                          background: 'rgba(15, 25, 45, 0.78)',
-                          color: '#7DD3FC',
+                          borderRadius: '0px',
+                          border: '1px solid var(--caelus-border-strong)',
+                          background: 'var(--caelus-surface-muted)',
+                          color: 'var(--caelus-accent-cyan)',
                           fontSize: '12px',
                           fontWeight: 600,
                           cursor: 'pointer',
@@ -663,9 +663,9 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
                 onClick={() => void loadAgencies({ cursor: nextCursor, append: true })}
                 style={{
                   padding: '7px 16px',
-                  borderRadius: '4px',
+                  borderRadius: '0px',
                   border: '1px solid var(--caelus-border-strong)',
-                  background: 'rgba(15, 25, 45, 0.78)',
+                  background: 'var(--caelus-surface-muted)',
                   color: 'var(--caelus-ink-primary)',
                   fontSize: '12px',
                   fontWeight: 600,

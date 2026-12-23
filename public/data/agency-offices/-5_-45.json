@@ -1,0 +1,7 @@
+[
+{"id":"270ac30b-e4f5-4908-8768-4d16b308672b","name":"Alpha Agência Marítima","role":"agent","lat":-2.5571,"lon":-44.2787,"web":"http://alphaagenciamaritima.placeweb.site","tel":"+559832756498","address":"Rua Mirinzal, 11, São Luís","country":"BR","seen":"2026-12-07","unsure":true},
+{"id":"27838f19-c44b-48ac-a7d8-a3be6d20c2b0","name":"Tropical Ship Supply","role":"supply","lat":-2.5201,"lon":-44.2546,"web":"http://www.tropicalshipsupply.com/","tel":"+559830420252","address":"Rua Cinco, 3, São Luís","country":"BR","seen":"2026-12-07","unsure":true},
+{"id":"7c1cbfc3-06ca-48bf-aea0-bd8800218fb8","name":"N Magioli Agência Marítima","role":"agent","lat":-2.5176,"lon":-44.227,"tel":"+559832267913","address":"Rua Coronel Eurípedes Bezerra, 1, São Luís","country":"BR","seen":"2026-12-07","unsure":true},
+{"id":"904e72b6-1229-4979-ab1e-0fac015de282","name":"Pdm Maritima - Ponta da Madeira Agencia Maritima, Logi","role":"agent","lat":-2.5223,"lon":-44.2642,"address":"São Luís","country":"BR","seen":"2026-12-07"},
+{"id":"bfc8cea0-c497-4771-9858-1b5d81591779","name":"Wilson Sons Agência Marítima","role":"agent","lat":-2.5082,"lon":-44.303,"tel":"+559832352529","address":"Avenida Colares Moreira, 7, São Luís","country":"BR","seen":"2026-12-07","unsure":true}
+]

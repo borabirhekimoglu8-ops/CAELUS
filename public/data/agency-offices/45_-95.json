@@ -1,0 +1,6 @@
+[
+{"id":"07a5d7d6-7f11-4468-bfd4-084e4b0c5ac7","name":"Litchfield Shipping","role":"maritime","lat":45.1223,"lon":-94.5205,"tel":"+13206936262","address":"425 S Chandler Ave, Litchfield","country":"US","seen":"2026-11-23"},
+{"id":"36ad545c-f89b-4982-9687-73d9cab33cd3","name":"M&m Shipping And Freight Forwarding, Llc","role":"maritime","lat":45.0868,"lon":-93.3905,"web":"https://www.mmshippingllc.com","tel":"+17639570839","address":"8601 73rd Ave N  Ste 19, Brooklyn Park","country":"US","seen":"2026-11-23"},
+{"id":"acab71c4-a982-46fc-ab0d-fe485c4fdda1","name":"KenyaLink Shipping","role":"maritime","lat":45.0596,"lon":-93.3181,"tel":"+16125467360","address":"5701 Shingle Creek Pkwy Ste 105, Brooklyn Center","country":"US","seen":"2026-09-09"},
+{"id":"f4ce6b8b-ef1d-4f2e-afb5-84194f87c41a","name":"Pro Shipping Inc","role":"maritime","lat":45.0609,"lon":-93.3238,"tel":"+17635602336","address":"3300 County Rd 10, Brooklyn Center","country":"US","seen":"2026-12-07"}
+]

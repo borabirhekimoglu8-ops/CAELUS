@@ -1,0 +1,8 @@
+[
+{"id":"12bfe7ae-9a09-487b-8159-16ebbab28fb0","name":"paidtoo shipping","role":"maritime","lat":5.3476,"lon":-4.0102,"web":"http://paidtoo.com/","tel":"+2250704458579","address":"cocody, Abidjan","country":"CI","seen":"2026-10-12","unsure":true},
+{"id":"4e5ed09a-0bc9-4450-a5d8-52e46768582f","name":"Shipping Logistics","role":"maritime","lat":5.2467,"lon":-4.0342,"web":"https://shippinglogistics.net/","tel":"+22521763996","address":"Immeuble Kabalane, Boulevard VGE près du palais des sport, Treichville, Vridi","country":"CI","seen":"2026-12-07"},
+{"id":"58af6f76-362f-41dd-8c31-858b0d5bf6de","name":"Blue Marine Shipping","role":"maritime","lat":5.3056,"lon":-4.0175,"web":"http://www.bluemarineshipping.net/","tel":"+2252721593688","address":"Treichville - Boulevard de Marseille 11 bp - 2110 Abidjan 11, Abidjan","country":"CI","seen":"2026-12-07"},
+{"id":"bcde3725-5de9-4bbd-93ea-75b2c3147679","name":"Alpha Consulting Maritime Agency - ACMA.","role":"agent","lat":5.304,"lon":-3.9819,"web":"http://www.acma-ci.com/","tel":"+2250779819561","address":"Marcory head office Zone 4 Boulevard Valery Giscard d'Esting, Abidjan","country":"CI","seen":"2026-12-07"},
+{"id":"cff046c7-9edb-47a5-b657-ff0e285d63e6","name":"Souago Shipping","role":"maritime","lat":5.3575,"lon":-4.0253,"tel":"+2250767050703","address":"Abidjan","country":"CI","seen":"2026-12-07","unsure":true},
+{"id":"f30af55b-4f02-4811-a710-e47bb52d0c3f","name":"FD CARGO et Top EAGLE shipping ltd.","role":"maritime","lat":5.3429,"lon":-4.0262,"tel":"+2250767782936","address":" adjamé Roxy centre commercial , BD NAngui abrogoua, Rue samaralôgô, Abidjan","country":"CI","seen":"2026-10-12"}
+]

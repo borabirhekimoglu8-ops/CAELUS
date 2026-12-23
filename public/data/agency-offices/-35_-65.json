@@ -1,0 +1,7 @@
+[
+{"id":"2d964ffa-3402-4f6b-8ec9-1daacfe97fcb","name":"Santa Maria Consignataria","role":"agent","lat":-31.6332,"lon":-60.6999,"web":"http://www.gruposantamaria.com.ar/","tel":"+543425141117","address":"F. J. de la Rosa 180, Santa Fe","country":"AR","seen":"2026-12-07"},
+{"id":"651ac41b-e105-4dc6-8e86-490b57524c7b","name":"Global Ship Supplier","role":"supply","lat":-32.7759,"lon":-60.7364,"web":"http://www.globalshipsupplier.com.ar/","tel":"+5493412543936","address":"Feliciano Silva 1265/7 Entre Chabuca Granda, Patricias Argentinas y, San Lorenzo","country":"AR","seen":"2026-12-07","unsure":true},
+{"id":"8e079715-5b76-4acd-9078-d5f67a7d5eab","name":"Pablo Ferreyra Consignataria","role":"agent","lat":-31.7346,"lon":-60.537,"tel":"+543435309214","address":"Paraguay 347, Paraná","country":"AR","seen":"2026-12-07"},
+{"id":"b034fa24-3b88-4fdf-a78b-21ed3a2265a1","name":"Kirkton Shipping & Trading S.R.L.","role":"maritime","lat":-32.7189,"lon":-60.7291,"tel":"+543476426682","address":"Cayetano, Nerbutti 191, Puerto Gral San Martín","country":"AR","seen":"2026-12-07","unsure":true},
+{"id":"dba69e7e-6759-405b-aa39-a6621bd5e544","name":"La Estiba","role":"supply","lat":-32.0655,"lon":-60.6417,"tel":"+543434613408","address":"Av. San Martin s/n, Diamante","country":"AR","seen":"2026-12-07"}
+]

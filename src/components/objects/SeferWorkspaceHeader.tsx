@@ -1,20 +1,15 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Anchor,
   ArrowRight,
   Compass,
-  FileCheck2,
   MapPin,
   Navigation,
-  ShieldAlert,
-  Users,
   Waves,
 } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import { OBJECTS_COPY_BY_LOCALE } from '../../domain/objects/objectsCopy';
 import { getPortByUnlocode, VERIFIED_MARITIME_PORTS, type MaritimePort } from '../../data/portsRegistry';
 import { haversineNm } from '../../domain/math/geo';
-import { lookupWpiPort, type WpiPortRecord } from '../../domain/ports/wpiIndex';
 import { loadShipCertificates } from '../../data/browserCertificateStore';
 import { useVoyages } from '../home/Voyages';
 import { createVoyage } from '../../voyage/voyageStore';
@@ -26,21 +21,19 @@ import {
   formatUserDepth,
   formatUserDistance,
   formatUserSpeed,
-  formatUserTimestamp,
   type UserRegionalPrefs,
 } from '../../domain/preferences/userRegionalPrefs';
 import { useUserRegionalPrefs } from '../../domain/preferences/useUserRegionalPrefs';
-import { fetchJsonWithin } from '../../data/fetchJsonWithin';
-import { readBrowserFeatureFlags } from '../../domain/flags/featureFlags';
-import { AGENCY_PREFILL_COPY, requestAgencyPrefill } from '../../domain/marketplace/agencyRequestPrefill';
-
-/** How long the port page waits for each live source before showing it as unknown. */
-const PORT_SOURCE_TIMEOUT_MS = 3500;
+import { PortPage } from '../../screens/port/PortPage';
+import { usePortLive } from '../../screens/port/usePortLive';
+import type { PagePort } from '../../screens/port/portLive';
 
 export type SeferSubViewId = 'port' | 'voyage' | 'wizard';
 
 export interface SeferWorkspaceHeaderProps {
   readonly defaultTab?: SeferSubViewId;
+  /** The screen around it is in the "living sea" design, so every tab is drawn without a frame. */
+  readonly seaPage?: boolean;
   readonly controlledTab?: SeferSubViewId | null;
   readonly controlledPortFocus?: 'entry' | 'agents' | 'weather_now' | 'weather_tomorrow' | null;
   readonly initialPortUnlocode?: string | null;
@@ -67,46 +60,6 @@ interface SeaStateSampleLite {
   waveHeightM?: number | null;
   visibilityNm?: number | null;
 }
-
-interface PortLiveBundle {
-  loading: boolean;
-  fetchedAtUtc: string | null;
-  reqRequired: number | null;
-  reqConditional: number | null;
-  authorityName: string | null;
-  pscName: string | null;
-  weatherNow: SeaStateSampleLite | null;
-  weatherTomorrow: SeaStateSampleLite | null;
-  weatherProvider: string | null;
-  agentsCount: number | null;
-  agentNames: string[];
-  activityCalls7d: number | null;
-  activityCalls30d: number | null;
-  activityCovered: boolean;
-  chokepointSummary: string | null;
-  warningsCount: number | null;
-  warningHeadlines: string[];
-}
-
-const EMPTY_PORT_BUNDLE: PortLiveBundle = {
-  loading: false,
-  fetchedAtUtc: null,
-  reqRequired: null,
-  reqConditional: null,
-  authorityName: null,
-  pscName: null,
-  weatherNow: null,
-  weatherTomorrow: null,
-  weatherProvider: null,
-  agentsCount: null,
-  agentNames: [],
-  activityCalls7d: null,
-  activityCalls30d: null,
-  activityCovered: false,
-  chokepointSummary: null,
-  warningsCount: null,
-  warningHeadlines: [],
-};
 
 function parseSeaSample(raw: unknown): SeaStateSampleLite | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -151,6 +104,7 @@ function formatSeaSample(
  */
 export const SeferWorkspaceHeader: React.FC<SeferWorkspaceHeaderProps> = ({
   defaultTab = 'port',
+  seaPage = false,
   controlledTab = null,
   controlledPortFocus = null,
   initialPortUnlocode = null,
@@ -169,14 +123,11 @@ export const SeferWorkspaceHeader: React.FC<SeferWorkspaceHeaderProps> = ({
   const { locale } = useI18n();
   const { prefs: regionalPrefs, fx: ecbFx } = useUserRegionalPrefs();
   const copy = OBJECTS_COPY_BY_LOCALE[locale] ?? OBJECTS_COPY_BY_LOCALE.en;
-  // Prompt 27 (Part A.10): one-click agency request from the port page (behind `agency_one_click`).
-  const agencyOneClickOn = useMemo(() => readBrowserFeatureFlags().agency_one_click, []);
-  const agencyCopy = AGENCY_PREFILL_COPY[locale] ?? AGENCY_PREFILL_COPY.en;
   const [activeTab, setActiveTab] = useState<SeferSubViewId>(controlledTab ?? defaultTab);
   const [portCode, setPortCode] = useState<string>(
     (initialPortUnlocode || destinationPort?.unlocode || originPort?.unlocode || '').toUpperCase()
   );
-  const [portBundle, setPortBundle] = useState<PortLiveBundle>(EMPTY_PORT_BUNDLE);
+  const [pickedPort, setPickedPort] = useState<PagePort | null>(null);
 
   // Route weather along voyage (origin / midpoint / dest)
   const [voyageWxLoading, setVoyageWxLoading] = useState(false);
@@ -209,126 +160,23 @@ export const SeferWorkspaceHeader: React.FC<SeferWorkspaceHeaderProps> = ({
   }, [initialPortUnlocode]);
 
   // No port is assumed: until one is chosen, `activePort` is null and the page asks for it.
-  const activePort: MaritimePort | null = useMemo(() => getPortByUnlocode(portCode) ?? null, [portCode]);
+  const activePort = useMemo<PagePort | null>(
+    () => getPortByUnlocode(portCode) ?? (pickedPort?.unlocode === portCode ? pickedPort : null),
+    [portCode, pickedPort]
+  );
+  const choosePort = useCallback(
+    (port: PagePort) => {
+      setPickedPort(port);
+      setPortCode(port.unlocode);
+      const known = getPortByUnlocode(port.unlocode);
+      if (known) onSelectDestinationPort?.(known);
+    },
+    [onSelectDestinationPort]
+  );
 
-  const portSelectorOptions: readonly MaritimePort[] = useMemo(() => {
-    if (!activePort || VERIFIED_MARITIME_PORTS.some((p) => p.unlocode === activePort.unlocode)) {
-      return VERIFIED_MARITIME_PORTS;
-    }
-    return [activePort, ...VERIFIED_MARITIME_PORTS];
-  }, [activePort]);
-
-  const [wpiPort, setWpiPort] = useState<WpiPortRecord | null>(null);
-  useEffect(() => {
-    if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent)) {
-      setWpiPort(null);
-      return;
-    }
-    setWpiPort(null);
-    if (!activePort) return;
-    let alive = true;
-    void lookupWpiPort(activePort.unlocode)
-      .then((res) => {
-        if (alive) setWpiPort(res?.record ?? null);
-      })
-      .catch(() => {
-        if (alive) setWpiPort(null);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [activePort]);
-
-  // Fetch same-origin live port feeds for Canonical Port Page (0 external browser requests)
-  useEffect(() => {
-    if (activeTab !== 'port' && !(activeTab === 'wizard' && wizardStep >= 3)) return;
-    if (typeof fetch !== 'function' || (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent))) {
-      return;
-    }
-    const ctrl = new AbortController();
-    const targetPort = activeTab === 'wizard'
-      ? getPortByUnlocode(wizDestCode) ?? null
-      : activePort;
-    if (!targetPort) {
-      setPortBundle(EMPTY_PORT_BUNDLE);
-      return;
-    }
-
-    setPortBundle((prev) => ({ ...prev, loading: true }));
-
-    // Without a ship the server answers for the port alone; document counts then stay unknown.
-    const imoParam = selectedShipImo && /^\d{7}$/.test(selectedShipImo) ? `imo=${selectedShipImo}&` : '';
-    // One slow live source must not hold the whole port page: each gets PORT_SOURCE_TIMEOUT_MS and
-    // then shows as unknown, instead of every card waiting for the slowest one.
-    const safeJson = (url: string) => fetchJsonWithin(url, PORT_SOURCE_TIMEOUT_MS, ctrl.signal);
-
-    void Promise.all([
-      safeJson(`/api/v1/port-entry/requirements?${imoParam}unlocode=${encodeURIComponent(targetPort.unlocode)}`),
-      safeJson(`/api/v1/sea-state?lat=${targetPort.lat}&lon=${targetPort.lon}&hours=36`),
-      safeJson(`/api/v1/entities?unlocode=${encodeURIComponent(targetPort.unlocode)}&portName=${encodeURIComponent(targetPort.name)}`),
-      safeJson(`/api/v1/ports/activity?unlocode=${encodeURIComponent(targetPort.unlocode)}`),
-      safeJson(`/api/v1/traffic/chokepoints`),
-      safeJson(`/api/v1/navwarnings?lat=${targetPort.lat}&lon=${targetPort.lon}&radiusNm=250`),
-    ]).then(([reqData, seaData, entData, actData, chokeData, warnData]) => {
-      if (ctrl.signal.aborted) return;
-
-      const summary = reqData?.summary as { required?: number; conditional?: number } | undefined;
-      const portObj = reqData?.port as {
-        authority?: { name?: string } | null;
-        pscRegime?: { name?: string } | null;
-      } | undefined;
-
-      const hourly = Array.isArray(seaData?.hourly) ? seaData.hourly : [];
-      const tomorrowSample = hourly.length > 24 ? parseSeaSample(hourly[24]) : hourly.length > 0 ? parseSeaSample(hourly[hourly.length - 1]) : null;
-
-      const entItems = Array.isArray(entData?.items) ? (entData.items as Array<{ name?: string }>) : [];
-      const actObj = actData?.activity as { avg7dCalls?: number; avg30dCalls?: number; calls_7d_avg?: number; calls_30d_avg?: number } | null | undefined;
-      const chokeList = Array.isArray(chokeData?.chokepoints)
-        ? (chokeData.chokepoints as Array<{ name?: string; name_en?: string; queue_total?: number }>)
-        : [];
-      const firstChoke = chokeList[0];
-      const warnItems = Array.isArray(warnData?.warnings)
-        ? (warnData.warnings as Array<{ title?: string; number?: string }>)
-        : [];
-
-      setPortBundle({
-        loading: false,
-        fetchedAtUtc:
-          (typeof seaData?.fetchedAtUtc === 'string' && seaData.fetchedAtUtc) ||
-          (typeof reqData?.fetchedAtUtc === 'string' && reqData.fetchedAtUtc) ||
-          new Date().toISOString(),
-        reqRequired: typeof summary?.required === 'number' ? summary.required : null,
-        reqConditional: typeof summary?.conditional === 'number' ? summary.conditional : null,
-        authorityName: portObj?.authority?.name ?? null,
-        pscName: portObj?.pscRegime?.name ?? null,
-        weatherNow: parseSeaSample(seaData?.current),
-        weatherTomorrow: tomorrowSample,
-        weatherProvider: typeof seaData?.provider === 'string' ? seaData.provider : 'CAELUS Weather',
-        agentsCount: entData ? entItems.length : null,
-        agentNames: entItems.map((e) => e.name || '').filter(Boolean).slice(0, 4),
-        activityCalls7d:
-          typeof actObj?.avg7dCalls === 'number'
-            ? actObj.avg7dCalls
-            : typeof actObj?.calls_7d_avg === 'number'
-              ? actObj.calls_7d_avg
-              : null,
-        activityCalls30d:
-          typeof actObj?.avg30dCalls === 'number'
-            ? actObj.avg30dCalls
-            : typeof actObj?.calls_30d_avg === 'number'
-              ? actObj.calls_30d_avg
-              : null,
-        activityCovered: Boolean(actData?.covered),
-        chokepointSummary: firstChoke
-          ? `${firstChoke.name_en || firstChoke.name || 'Strait'}${typeof firstChoke.queue_total === 'number' ? ` · ${firstChoke.queue_total}` : ''}`
-          : null,
-        warningsCount: typeof warnData?.count === 'number' ? warnData.count : warnData ? warnItems.length : null,
-        warningHeadlines: warnItems.map((w) => w.title || w.number || '').filter(Boolean).slice(0, 3),
-      });
-    });
-
-    return () => ctrl.abort();
-  }, [activeTab, activePort, wizDestCode, wizardStep, selectedShipImo]);
+  // The wizard's document and agent steps read the same sources, for the destination it holds.
+  const livePort = activeTab === 'port' ? activePort : activeTab === 'wizard' && wizardStep >= 3 ? getPortByUnlocode(wizDestCode) ?? null : null;
+  const portLive = usePortLive(livePort, selectedShipImo);
 
   // Voyage Page: resolve active voyage origin & destination
   const activeVoyageOrigin = useMemo(() => {
@@ -426,14 +274,15 @@ export const SeferWorkspaceHeader: React.FC<SeferWorkspaceHeaderProps> = ({
     return `${midH} h (${minH}–${maxH} h)`;
   }, [computedDistanceNm, copy.unknownText]);
 
-  const tideDisplay =
-    wpiPort?.tideRangeM != null ? formatUserDepth(wpiPort.tideRangeM, regionalPrefs) : copy.unknownText;
+  // The port page is the port's own sea, edge to edge; the other tabs keep the framed workspace.
+  const onSea = seaPage || activeTab === 'port';
 
   return (
     <section
       data-testid="sefer-workspace-header"
       aria-label={copy.seferKicker}
-      style={{
+      className={onSea ? 'sefer-sea sea-scope' : undefined}
+      style={onSea ? undefined : {
         width: '100%',
         background: 'var(--caelus-surface)',
         border: '1px solid var(--caelus-border-strong)',
@@ -447,6 +296,7 @@ export const SeferWorkspaceHeader: React.FC<SeferWorkspaceHeaderProps> = ({
     >
       {/* Top Header: Kicker + 3 Object Tabs (Port / Voyage / Sefer Başlat) + Ask Core + Route Tool */}
       <div
+        className="sefer-bar"
         style={{
           display: 'flex',
           flexWrap: 'wrap',
@@ -552,307 +402,7 @@ export const SeferWorkspaceHeader: React.FC<SeferWorkspaceHeaderProps> = ({
 
       {/* TAB 1: CANONICAL PORT PAGE */}
       {activeTab === 'port' && (
-        <div
-          data-testid="canonical-port-page"
-          data-port-unlocode={activePort?.unlocode ?? ''}
-          data-focus-section={controlledPortFocus || 'overview'}
-          style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
-        >
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px' }}>
-            <label
-              htmlFor="canonical-port-selector"
-              style={{ fontSize: '12px', fontWeight: 700, color: 'var(--caelus-ink-secondary)' }}
-            >
-              {copy.portSelectLabel}
-            </label>
-            <select
-              id="canonical-port-selector"
-              data-testid="canonical-port-selector"
-              value={activePort?.unlocode ?? ''}
-              onChange={(e) => {
-                const nextCode = e.target.value;
-                setPortCode(nextCode);
-                const found = getPortByUnlocode(nextCode);
-                if (found) onSelectDestinationPort?.(found);
-              }}
-              className="caelus-input"
-              style={{
-                height: '32px',
-                padding: '0 10px',
-                fontSize: '12.5px',
-                borderRadius: '0px',
-                background: 'var(--caelus-canvas)',
-                color: 'var(--caelus-ink-primary)',
-                border: '1px solid var(--caelus-border-strong)',
-              }}
-            >
-              {!activePort && <option value="">{copy.portChooseOption}</option>}
-              {portSelectorOptions.map((p) => (
-                <option key={p.unlocode} value={p.unlocode}>
-                  {`${p.name} (${p.unlocode})`}
-                </option>
-              ))}
-            </select>
-            <span className="caelus-telemetry-num" style={{ fontSize: '12px', color: 'var(--caelus-ink-muted)' }}>
-              {activePort
-                ? `${activePort.lat.toFixed(3)}°, ${activePort.lon.toFixed(3)}° · ${activePort.country}`
-                : copy.portChooseHint}
-            </span>
-          </div>
-
-          {!activePort ? null : portBundle.loading ? (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '10px' }}>
-              <SkeletonCard lines={3} />
-              <SkeletonCard lines={3} />
-              <SkeletonCard lines={3} />
-            </div>
-          ) : (
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
-                gap: '10px',
-              }}
-            >
-              {/* 1. Entry Requirements & Authorities */}
-              <div
-                data-testid="port-entry-req-card"
-                style={{
-                  background: 'var(--caelus-canvas)',
-                  border: '1px solid var(--caelus-border-subtle)',
-                  padding: '12px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '6px',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--caelus-gold-text, #F5E7C6)' }}>
-                    <FileCheck2 size={12} />
-                    <span>{copy.portReqTitle}</span>
-                  </span>
-                  <TrustDot
-                    evidence={{
-                      sourceLabel: 'IMO / Port-Entry Rules',
-                      sourceUrl: '/api/v1/port-entry/requirements',
-                      observedUtc: portBundle.fetchedAtUtc,
-                      method: copy.methodOfficialPort,
-                      confidencePct: portBundle.reqRequired !== null ? 92 : null,
-                      sourceCount: portBundle.reqRequired !== null ? 1 : 0,
-                      officialSource: portBundle.reqRequired !== null,
-                      isUnknown: portBundle.reqRequired === null,
-                    }}
-                  />
-                </div>
-                <div className="caelus-telemetry-num" style={{ fontSize: '13px', fontWeight: 700, color: 'var(--caelus-ink-primary)' }}>
-                  {portBundle.reqRequired !== null
-                    ? copy.portReqSummary(portBundle.reqRequired, portBundle.reqConditional ?? 0)
-                    : copy.noDataText}
-                </div>
-                <div style={{ fontSize: '12px', color: 'var(--caelus-ink-secondary)' }}>
-                  {`${copy.portAuthorityLabel}: ${portBundle.authorityName || copy.unknownText}`}
-                </div>
-                <div style={{ fontSize: '12px', color: 'var(--caelus-ink-muted)' }}>
-                  {`${copy.portPscLabel}: ${portBundle.pscName || copy.unknownText}`}
-                </div>
-              </div>
-
-              {/* 2. Weather & Tide (Now + Tomorrow +24h) */}
-              <div
-                data-testid="port-weather-tomorrow-card"
-                style={{
-                  background: 'var(--caelus-canvas)',
-                  border:
-                    controlledPortFocus === 'weather_tomorrow' || controlledPortFocus === 'weather_now'
-                      ? '1px solid var(--caelus-gold, #C4A66F)'
-                      : '1px solid var(--caelus-border-subtle)',
-                  padding: '12px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '6px',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--caelus-gold-text, #F5E7C6)' }}>
-                    <Waves size={12} />
-                    <span>{copy.portWeatherTitle}</span>
-                  </span>
-                  <TrustDot
-                    evidence={{
-                      sourceLabel: portBundle.weatherProvider || 'CAELUS Weather',
-                      sourceUrl: '/api/v1/sea-state',
-                      observedUtc: portBundle.fetchedAtUtc,
-                      method: copy.methodWeatherModel,
-                      confidencePct: portBundle.weatherNow ? 85 : null,
-                      sourceCount: portBundle.weatherNow ? 1 : 0,
-                      officialSource: Boolean(portBundle.weatherNow),
-                      isUnknown: !portBundle.weatherNow,
-                    }}
-                  />
-                </div>
-                <div className="caelus-telemetry-num" style={{ fontSize: '12.5px', color: 'var(--caelus-ink-primary)' }}>
-                  {`${copy.portWeatherNowLabel}: ${formatSeaSample(portBundle.weatherNow, copy.noDataText, regionalPrefs)}`}
-                </div>
-                <div className="caelus-telemetry-num" style={{ fontSize: '12.5px', color: 'var(--caelus-accent-cyan, #2DD4BF)' }}>
-                  {`${copy.portWeatherTomorrowLabel}: ${formatSeaSample(portBundle.weatherTomorrow, copy.noDataText, regionalPrefs)}`}
-                </div>
-                <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: 'var(--caelus-ink-muted)' }}>
-                  {`${copy.portTideLabel}: ${tideDisplay}`}
-                </div>
-                {portBundle.fetchedAtUtc && (
-                  <div
-                    data-testid="sefer-last-observed-tz"
-                    className="caelus-telemetry-num"
-                    style={{ fontSize: '11px', color: 'var(--caelus-ink-muted)' }}
-                  >
-                    {formatUserTimestamp(portBundle.fetchedAtUtc, locale, regionalPrefs.timeZoneMode, {
-                      lat: activePort.lat,
-                      lon: activePort.lon,
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* 3. Verified Agents */}
-              <div
-                data-testid="port-agents-card"
-                style={{
-                  background: 'var(--caelus-canvas)',
-                  border: '1px solid var(--caelus-border-subtle)',
-                  padding: '12px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '6px',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--caelus-gold-text, #F5E7C6)' }}>
-                    <Users size={12} />
-                    <span>{copy.portAgentsTitle}</span>
-                  </span>
-                  <TrustDot
-                    evidence={{
-                      sourceLabel: 'CAELUS Entity Registry',
-                      sourceUrl: '/api/v1/entities',
-                      observedUtc: portBundle.fetchedAtUtc,
-                      method: copy.methodOfficialPort,
-                      confidencePct: portBundle.agentsCount !== null ? 80 : null,
-                      sourceCount: portBundle.agentsCount !== null ? 1 : 0,
-                      officialSource: false,
-                      isUnknown: portBundle.agentsCount === null,
-                    }}
-                  />
-                </div>
-                <div className="caelus-telemetry-num" style={{ fontSize: '13px', fontWeight: 700, color: 'var(--caelus-ink-primary)' }}>
-                  {portBundle.agentsCount && portBundle.agentsCount > 0
-                    ? copy.portAgentsCount(portBundle.agentsCount)
-                    : copy.portAgentsNone}
-                </div>
-                {portBundle.agentNames.length > 0 && (
-                  <div style={{ fontSize: '12px', color: 'var(--caelus-ink-secondary)' }}>
-                    {portBundle.agentNames.join(' · ')}
-                  </div>
-                )}
-                {agencyOneClickOn && (
-                  <button
-                    type="button"
-                    data-testid="port-agency-request-btn"
-                    className="caelus-btn-ghost"
-                    aria-label={agencyCopy.buttonAria}
-                    title={agencyCopy.buttonAria}
-                    onClick={() => requestAgencyPrefill({ unlocode: activePort.unlocode, shipImo: selectedShipImo })}
-                    style={{ alignSelf: 'flex-start', height: '28px', padding: '0 10px', fontSize: '12px', borderRadius: '0px' }}
-                  >
-                    {agencyCopy.buttonLabel}
-                  </button>
-                )}
-              </div>
-
-              {/* 4. Port Activity & Chokepoints */}
-              <div
-                data-testid="port-activity-card"
-                style={{
-                  background: 'var(--caelus-canvas)',
-                  border: '1px solid var(--caelus-border-subtle)',
-                  padding: '12px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '6px',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--caelus-gold-text, #F5E7C6)' }}>
-                    <Anchor size={12} />
-                    <span>{copy.portActivityTitle}</span>
-                  </span>
-                  <TrustDot
-                    evidence={{
-                      sourceLabel: 'IMF PortWatch / Chokepoints',
-                      sourceUrl: '/api/v1/ports/activity',
-                      observedUtc: portBundle.fetchedAtUtc,
-                      method: copy.methodPortWatch,
-                      confidencePct: portBundle.activityCovered ? 78 : null,
-                      sourceCount: portBundle.activityCovered ? 1 : 0,
-                      officialSource: portBundle.activityCovered,
-                      isEstimate: portBundle.activityCovered,
-                      isUnknown: !portBundle.activityCovered,
-                    }}
-                  />
-                </div>
-                <div className="caelus-telemetry-num" style={{ fontSize: '12.5px', color: 'var(--caelus-ink-primary)' }}>
-                  {portBundle.activityCovered && portBundle.activityCalls7d !== null
-                    ? `7d: ${portBundle.activityCalls7d.toFixed(1)} · 30d: ${(portBundle.activityCalls30d ?? 0).toFixed(1)}`
-                    : copy.portActivityNotCovered}
-                </div>
-                <div style={{ fontSize: '12px', color: 'var(--caelus-ink-muted)' }}>
-                  {`${copy.portChokepointLabel}: ${portBundle.chokepointSummary || copy.noDataText}`}
-                </div>
-              </div>
-
-              {/* 5. Navigational Warnings */}
-              <div
-                data-testid="port-warnings-card"
-                style={{
-                  background: 'var(--caelus-canvas)',
-                  border: '1px solid var(--caelus-border-subtle)',
-                  padding: '12px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '6px',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--caelus-gold-text, #F5E7C6)' }}>
-                    <ShieldAlert size={12} />
-                    <span>{copy.portWarningsTitle}</span>
-                  </span>
-                  <TrustDot
-                    evidence={{
-                      sourceLabel: 'NGA MSI NAVAREA',
-                      sourceUrl: '/api/v1/navwarnings',
-                      observedUtc: portBundle.fetchedAtUtc,
-                      method: copy.methodNavarea,
-                      confidencePct: portBundle.warningsCount !== null ? 95 : null,
-                      sourceCount: portBundle.warningsCount !== null ? 1 : 0,
-                      officialSource: portBundle.warningsCount !== null,
-                      isUnknown: portBundle.warningsCount === null,
-                    }}
-                  />
-                </div>
-                <div className="caelus-telemetry-num" style={{ fontSize: '13px', fontWeight: 700, color: 'var(--caelus-ink-primary)' }}>
-                  {portBundle.warningsCount && portBundle.warningsCount > 0
-                    ? copy.portWarningsCount(portBundle.warningsCount)
-                    : copy.portWarningsNone}
-                </div>
-                {portBundle.warningHeadlines.length > 0 && (
-                  <div style={{ fontSize: '12px', color: 'var(--caelus-ink-secondary)' }}>
-                    {portBundle.warningHeadlines.join(' · ')}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
+        <PortPage port={activePort} live={portLive} shipImo={selectedShipImo} focus={controlledPortFocus} onChoose={choosePort} />
       )}
 
       {/* TAB 2: CANONICAL VOYAGE PAGE */}
@@ -1247,10 +797,10 @@ export const SeferWorkspaceHeader: React.FC<SeferWorkspaceHeaderProps> = ({
                 {copy.wizardStep4DocsTitle}
               </strong>
               <div className="caelus-telemetry-num" style={{ fontSize: '12.5px', color: 'var(--caelus-ink-secondary)' }}>
-                {copy.wizardStep4CertMatched(wizardCertCount, portBundle.reqRequired ?? 0)}
+                {copy.wizardStep4CertMatched(wizardCertCount, portLive.entry?.required ?? 0)}
               </div>
               <div style={{ fontSize: '12px', color: 'var(--caelus-ink-muted)' }}>
-                {`${copy.portAuthorityLabel}: ${portBundle.authorityName || copy.unknownText} · ${copy.portPscLabel}: ${portBundle.pscName || copy.unknownText}`}
+                {`${copy.portAuthorityLabel}: ${portLive.entry?.authority?.name || copy.unknownText} · ${copy.portPscLabel}: ${portLive.entry?.psc?.name || copy.unknownText}`}
               </div>
             </div>
           )}
@@ -1261,8 +811,8 @@ export const SeferWorkspaceHeader: React.FC<SeferWorkspaceHeaderProps> = ({
                 {copy.wizardStep5AgentTitle}
               </strong>
               <div className="caelus-telemetry-num" style={{ fontSize: '12.5px', color: 'var(--caelus-ink-secondary)' }}>
-                {portBundle.agentsCount && portBundle.agentsCount > 0
-                  ? `${copy.portAgentsCount(portBundle.agentsCount)}: ${portBundle.agentNames.join(' · ')}`
+                {portLive.agents && portLive.agents.agents.length > 0
+                  ? `${copy.portAgentsCount(portLive.agents.agents.length)}: ${portLive.agents.agents.slice(0, 4).map((a) => a.name).join(' · ')}`
                   : copy.portAgentsNone}
               </div>
             </div>

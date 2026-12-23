@@ -12,6 +12,8 @@
  *    https://app.caelusmaritime.dev the first time they are used, checks each against the SHA-256
  *    recorded here and keeps them in the app's cache (see `src/platform/dataAccess.ts`). Workers
  *    ask the main window for them (`src/platform/workerWasmAsset.ts`).
+ * 3. The coastal facilities and agency offices (`data/`) are left out too. They change monthly, so
+ *    the app asks the live site and keeps the last answer for offline use.
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -21,6 +23,8 @@ import { fileURLToPath } from 'node:url';
 import { EXPECTED_Z3_BUILT_WASM_SHA256 } from './stage-z3-wasm.mjs';
 
 export const DESKTOP_ON_DEMAND_MANIFEST = 'desktop-on-demand.json';
+/** Monthly data: too large for the installer and rebuilt on the site, so fetched live by the app. */
+export const DESKTOP_LIVE_DATA = ['data/coastal-places', 'data/agency-offices'];
 
 function sha256Hex(buf) {
   return crypto.createHash('sha256').update(buf).digest('hex');
@@ -81,7 +85,14 @@ export function prepareDesktopDist(repoRoot = path.resolve(path.dirname(fileURLT
     return { path: urlPath, sha256: sha256Hex(bytes), bytes: bytes.byteLength, contentType: contentTypeFor(urlPath) };
   });
 
-  const manifest = { version: 1, source: 'https://app.caelusmaritime.dev', assets };
+  for (const dir of DESKTOP_LIVE_DATA) {
+    const folder = path.join(outDir, dir);
+    if (!fs.existsSync(folder)) throw new Error(`[prepare-desktop-dist] ${dir} bulunamadı.`);
+    fs.rmSync(folder, { recursive: true });
+  }
+
+  const live = DESKTOP_LIVE_DATA.map((dir) => `/${dir}/`);
+  const manifest = { version: 1, source: 'https://app.caelusmaritime.dev', assets, live };
   fs.writeFileSync(path.join(outDir, DESKTOP_ON_DEMAND_MANIFEST), `${JSON.stringify(manifest, null, 2)}\n`);
   return manifest;
 }

@@ -1,0 +1,8 @@
+[
+{"id":"17c7e6ca-00a3-4b95-99a3-033261cffb56","name":"Carpenters Shipping","role":"maritime","lat":-18.1328,"lon":178.428,"tel":"+6792295190","address":"22 Edinburgh Dr, Suva","country":"FJ","seen":"2026-12-07"},
+{"id":"a5426ab1-afce-43d8-b386-531cee14da44","name":"Shipping Services Fiji Pte Limited","role":"maritime","lat":-18.0803,"lon":178.5127,"web":"http://www.shippingservicesfiji.com/","tel":"+6799999731","address":"2 Nukutuku Rd, Vugalei, Lami, Suva","country":"FJ","seen":"2026-12-07"},
+{"id":"ca371719-9093-4ec6-99d2-f8de1b4dd0e6","name":"Swire Shipping Agencies Fiji","role":"agent","lat":-18.1309,"lon":178.4298,"address":"Lot 1 Foster Road, Walu Bay, Suva","country":"FJ","seen":"2026-12-07"},
+{"id":"d35d1cc9-d5f0-4faa-b8f1-a211bde2ddd0","name":"Interlink Shipping Line Ltd","role":"maritime","lat":-18.1342,"lon":178.4249,"tel":"+6799992026","address":"Lot 1 Grantham Road Raiwaqa , Suva","country":"FJ","seen":"2026-10-12"},
+{"id":"da914694-b128-4423-8772-9e6ad1324c05","name":"Government Shipping Services Fiji","role":"maritime","lat":-18.1248,"lon":178.4292,"address":"walu bay, Suva","country":"FJ","seen":"2026-12-07"},
+{"id":"e308e796-7ada-42e8-b9e5-65117843a7ca","name":"Manz Shipping Agency Fiji Ltd","role":"agent","lat":-18.1362,"lon":178.4243,"address":"Princess Wharf Usher Street, Suva","country":"FJ","seen":"2026-12-07"}
+]

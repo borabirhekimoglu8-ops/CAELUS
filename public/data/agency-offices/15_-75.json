@@ -1,0 +1,7 @@
+[
+{"id":"1eda0e19-ae38-4b02-bccd-6a03dde4129a","name":"United Shipping & Logistics","role":"maritime","lat":18.5392,"lon":-72.335,"web":"http://www.usl.ht/","tel":"+50928132727","address":"Blvd. Toussaint Louverture, #47, Port-au-Prince","country":"HT","seen":"2026-12-07"},
+{"id":"299153ab-5feb-410f-981d-5fd85e92f2fc","name":"Easy Shipping Haïti","role":"maritime","lat":18.5406,"lon":-72.3273,"tel":"+50939278180","address":"4, première, Rue Jeremie, Port-au-Prince","country":"HT","seen":"2026-12-07","unsure":true},
+{"id":"4a650930-9797-43c0-b117-5abc79020350","name":"Lion Shipping","role":"maritime","lat":18.5504,"lon":-72.3071,"tel":"+50944872228","address":"Eddyoneking@gmail.com #9, Delmas 31 Port-au-Prince HT, Port-au-Prince","country":"HT","seen":"2026-12-07","unsure":true},
+{"id":"ce99609b-f99f-4758-8855-b248db4f8c72","name":"Continental Shipping Logistics","role":"maritime","lat":18.5303,"lon":-72.2944,"web":"http://www.continentalshippinglogistics.com/","tel":"+50942389815","address":"#26 Delmas 60, Port-au-Prince","country":"HT","seen":"2026-12-07"},
+{"id":"d7a9136b-adf3-4045-a0d8-7820ae204aa5","name":"BieLou Xpress Shipping","role":"maritime","lat":18.5368,"lon":-72.2901,"tel":"+50937804184","address":"Delmas75,Bas puits blain, Port-au-Prince","country":"HT","seen":"2026-12-07","unsure":true}
+]
