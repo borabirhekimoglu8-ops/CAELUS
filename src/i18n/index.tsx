@@ -12,7 +12,9 @@ import enDict from '../locales/en.json';
 import elDict from '../locales/el.json';
 import frDict from '../locales/fr.json';
 import { setActiveLocale } from './activeLocale';
+import { EXTRA_LOCALES, EXTRA_METADATA, isExtraLocale, loadExtraWords, type ExtraLocale } from './extraLocales';
 import {
+  addFluentLocale,
   BCP47_TO_SHORT,
   formatCaelusDiagnostic,
   formatFluent,
@@ -58,20 +60,27 @@ export {
   localizeV7PolicyCode,
   localizeV7SelfCritique,
 } from './runtimeLocalizer';
+/** The four languages the whole app is written in. */
 export type CaelusLocale = 'tr' | 'en' | 'el' | 'fr';
+/** Every language the list offers. */
+export type UiLocale = CaelusLocale | ExtraLocale;
 
 export const SUPPORTED_LOCALES: readonly CaelusLocale[] = ['tr', 'en', 'el', 'fr'] as const;
+/** Everything the language list offers. */
+export const ALL_LOCALES: readonly UiLocale[] = [...SUPPORTED_LOCALES, ...EXTRA_LOCALES];
+
+/** For text that is written in the four languages only. */
+export const baseLocale = (locale: UiLocale): CaelusLocale => (isExtraLocale(locale) ? 'en' : locale);
 export const USER_LOCALE_STORAGE_KEY = 'caelus.user.locale.v1';
 
 export function readStoredUserLocale(
   storage?: Pick<Storage, 'getItem'> | null
-): CaelusLocale | null {
+): UiLocale | null {
   try {
     const st = storage ?? (typeof window !== 'undefined' ? window.localStorage : null);
     const saved = st?.getItem(USER_LOCALE_STORAGE_KEY);
-    if (saved === 'tr' || saved === 'en' || saved === 'el' || saved === 'fr') {
-      return saved;
-    }
+    const found = ALL_LOCALES.find((code) => code === saved);
+    if (found) return found;
   } catch {
     // ignore storage restrictions
   }
@@ -79,7 +88,7 @@ export function readStoredUserLocale(
 }
 
 export function writeStoredUserLocale(
-  locale: CaelusLocale,
+  locale: UiLocale,
   storage?: Pick<Storage, 'setItem'> | null
 ): void {
   try {
@@ -91,13 +100,19 @@ export function writeStoredUserLocale(
 }
 
 export const LOCALE_METADATA: Record<
-  CaelusLocale,
-  { code: CaelusLocale; shortLabel: string; nativeLabel: string; speechLang: string; intlLocale: string }
+  UiLocale,
+  { code: UiLocale; shortLabel: string; nativeLabel: string; speechLang: string; intlLocale: string }
 > = {
   tr: { code: 'tr', shortLabel: 'TR', nativeLabel: 'Türkçe', speechLang: 'tr-TR', intlLocale: 'tr-TR' },
   en: { code: 'en', shortLabel: 'EN', nativeLabel: 'English', speechLang: 'en-US', intlLocale: 'en-US' },
   el: { code: 'el', shortLabel: 'EL', nativeLabel: 'Ελληνικά', speechLang: 'el-GR', intlLocale: 'el-GR' },
   fr: { code: 'fr', shortLabel: 'FR', nativeLabel: 'Français', speechLang: 'fr-FR', intlLocale: 'fr-FR' },
+  ...(Object.fromEntries(
+    EXTRA_LOCALES.map((code) => [
+      code,
+      { code, shortLabel: code.toUpperCase(), nativeLabel: EXTRA_METADATA[code].nativeLabel, speechLang: EXTRA_METADATA[code].bcp47, intlLocale: EXTRA_METADATA[code].bcp47 },
+    ])
+  ) as Record<ExtraLocale, { code: ExtraLocale; shortLabel: string; nativeLabel: string; speechLang: string; intlLocale: string }>),
 };
 
 export type I18nDictionary = typeof trDict;
@@ -137,6 +152,39 @@ export const I18N_DICTIONARIES: Record<CaelusLocale, I18nDictionary> = {
   fr: frDict,
 };
 
+/** Filled as languages are fetched; each holds only what has been translated. */
+const EXTRA_DICTIONARIES: Partial<Record<ExtraLocale, Record<string, unknown>>> = {};
+const PENDING_LOADS = new Map<ExtraLocale, Promise<boolean>>();
+
+/** Fetches an extra language chunk on demand; returns false if offline/unavailable so English stays active. */
+export async function loadLocale(
+  locale: UiLocale,
+  loader: (code: ExtraLocale) => Promise<{ ftl: string; dictionary: Record<string, Record<string, string>> }> = loadExtraWords
+): Promise<boolean> {
+  if (!isExtraLocale(locale) || EXTRA_DICTIONARIES[locale]) return true;
+  if (loader === loadExtraWords) {
+    const pending = PENDING_LOADS.get(locale);
+    if (pending) return pending;
+  }
+  const task = loader(locale)
+    .then((words) => {
+      addFluentLocale(EXTRA_METADATA[locale].bcp47, words.ftl);
+      EXTRA_DICTIONARIES[locale] = words.dictionary;
+      return true;
+    })
+    .catch(() => false)
+    .finally(() => {
+      if (loader === loadExtraWords) PENDING_LOADS.delete(locale);
+    });
+  if (loader === loadExtraWords) PENDING_LOADS.set(locale, task);
+  return task;
+}
+
+function dictionaryOf(locale: UiLocale): Record<string, unknown> {
+  const own = isExtraLocale(locale) ? EXTRA_DICTIONARIES[locale] : I18N_DICTIONARIES[locale];
+  return (own ?? I18N_DICTIONARIES.en) as Record<string, unknown>;
+}
+
 function resolvePath(dict: Record<string, unknown>, key: string): string | undefined {
   const parts = key.split('.');
   let cur: unknown = dict;
@@ -147,20 +195,20 @@ function resolvePath(dict: Record<string, unknown>, key: string): string | undef
       return undefined;
     }
   }
-  return typeof cur === 'string' ? cur : undefined;
+  return typeof cur === 'string' && cur.trim().length > 0 ? cur : undefined;
 }
 
 /**
  * Translates a compile-time checked key (or dynamic path) with `{{var}}` interpolation.
  */
 export function translate(
-  locale: CaelusLocale,
+  locale: UiLocale,
   key: I18nKey | (string & {}),
   vars?: Record<string, string | number>
 ): string {
-  const dict = I18N_DICTIONARIES[locale] ?? I18N_DICTIONARIES.en;
+  const dict = dictionaryOf(locale);
   let template =
-    resolvePath(dict as unknown as Record<string, unknown>, key) ??
+    resolvePath(dict, key) ??
     resolvePath(I18N_DICTIONARIES.en as unknown as Record<string, unknown>, key) ??
     resolvePath(I18N_DICTIONARIES.tr as unknown as Record<string, unknown>, key) ??
     key;
@@ -175,12 +223,12 @@ export function translate(
 /**
  * Translates an API, solver (Z3/HiGHS), agency accreditation/service, or BIMCO SOF enum code.
  */
-export function tEnum(locale: CaelusLocale, domain: EnumDomain, code: string | null | undefined): string {
+export function tEnum(locale: UiLocale, domain: EnumDomain, code: string | null | undefined): string {
   if (!code) return '—';
   const pathKey = `enums.${domain}.${code}`;
-  const dict = I18N_DICTIONARIES[locale] ?? I18N_DICTIONARIES.en;
+  const dict = dictionaryOf(locale);
   return (
-    resolvePath(dict as unknown as Record<string, unknown>, pathKey) ??
+    resolvePath(dict, pathKey) ??
     resolvePath(I18N_DICTIONARIES.en as unknown as Record<string, unknown>, pathKey) ??
     code
   );
@@ -189,22 +237,29 @@ export function tEnum(locale: CaelusLocale, domain: EnumDomain, code: string | n
 /**
  * Translates a generic solver/API status code across all `enums.*` namespaces.
  */
-export function tCode(locale: CaelusLocale, code: string | null | undefined): string {
+export function tCode(locale: UiLocale, code: string | null | undefined): string {
   if (!code) return '—';
   const domains: EnumDomain[] = ['solver', 'sofEvent', 'accreditation', 'service'];
-  const dict = I18N_DICTIONARIES[locale] ?? I18N_DICTIONARIES.en;
+  const dict = dictionaryOf(locale);
+  const enDictRaw = I18N_DICTIONARIES.en as unknown as Record<string, unknown>;
   for (const domain of domains) {
-    const resolved = resolvePath(dict as unknown as Record<string, unknown>, `enums.${domain}.${code}`);
+    const resolved = resolvePath(dict, `enums.${domain}.${code}`);
     if (resolved) return resolved;
+  }
+  if (dict !== enDictRaw) {
+    for (const domain of domains) {
+      const fallback = resolvePath(enDictRaw, `enums.${domain}.${code}`);
+      if (fallback) return fallback;
+    }
   }
   return code;
 }
 
-export function getSpeechLangCode(locale: CaelusLocale): string {
+export function getSpeechLangCode(locale: UiLocale): string {
   return LOCALE_METADATA[locale]?.speechLang ?? 'en-US';
 }
 
-export function getIntlLocale(locale: CaelusLocale): string {
+export function getIntlLocale(locale: UiLocale): string {
   return LOCALE_METADATA[locale]?.intlLocale ?? 'en-US';
 }
 
@@ -212,7 +267,7 @@ export function getIntlLocale(locale: CaelusLocale): string {
  * Locale-aware numeric formatter returning `'—'` strictly for `null` / `undefined` / non-finite values.
  */
 export function formatNumber(
-  locale: CaelusLocale,
+  locale: UiLocale,
   value: number | null | undefined,
   options?: Intl.NumberFormatOptions
 ): string {
@@ -223,7 +278,7 @@ export function formatNumber(
 /**
  * Locale-aware UTC timestamp formatter returning `'—'` strictly for `null` / invalid timestamps.
  */
-export function formatDateTimeUtc(locale: CaelusLocale, isoString: string | null | undefined): string {
+export function formatDateTimeUtc(locale: UiLocale, isoString: string | null | undefined): string {
   if (!isoString) return '—';
   const ts = Date.parse(isoString);
   if (!Number.isFinite(ts)) return '—';
@@ -242,7 +297,7 @@ export function formatDateTimeUtc(locale: CaelusLocale, isoString: string | null
  * Formats a verified duration in minutes via `Intl.NumberFormat` + localized unit, or `'—'` when null.
  */
 export function formatDurationMinutes(
-  locale: CaelusLocale,
+  locale: UiLocale,
   minutes: number | null | undefined
 ): string {
   if (minutes === null || minutes === undefined || !Number.isFinite(minutes)) return '—';
@@ -288,9 +343,12 @@ export function getLocalizedReportStrings(locale: CaelusLocale, operatingDays: n
 }
 
 interface I18nContextValue {
+  /** The language for text written in the four base languages; 'en' under any other. */
   locale: CaelusLocale;
+  /** The language the user chose. */
+  uiLocale: UiLocale;
   bcp47Locale: Bcp47Locale;
-  setLocale: (next: CaelusLocale) => void;
+  setLocale: (next: UiLocale) => void;
   setBcp47Locale: (next: Bcp47Locale) => void;
   cycleLocale: () => void;
   t: (key: I18nKey | (string & {}), vars?: Record<string, string | number>) => string;
@@ -312,6 +370,7 @@ interface I18nContextValue {
 
 const I18nContext = createContext<I18nContextValue>({
   locale: 'en',
+  uiLocale: 'en',
   bcp47Locale: 'en-US',
   setLocale: () => {},
   setBcp47Locale: () => {},
@@ -330,46 +389,61 @@ const I18nContext = createContext<I18nContextValue>({
   intlLocale: 'en-US',
 });
 
+const bcp47Of = (locale: UiLocale): Bcp47Locale => (isExtraLocale(locale) ? (EXTRA_METADATA[locale].bcp47 as Bcp47Locale) : SHORT_TO_BCP47[locale]);
+
+function markDocument(locale: UiLocale): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.lang = bcp47Of(locale);
+  document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr';
+}
+
 export const I18nProvider: React.FC<{
-  initialLocale?: CaelusLocale;
+  initialLocale?: UiLocale;
   children: React.ReactNode;
 }> = ({ initialLocale = 'en', children }) => {
-  const [locale, setLocaleState] = useState<CaelusLocale>(() => {
-    setActiveLocale(initialLocale);
+  const [locale, setLocaleState] = useState<UiLocale>(() => {
+    setActiveLocale(baseLocale(initialLocale));
     return initialLocale;
   });
 
+  const [loadedRev, setLoadedRev] = useState(0);
+
   useEffect(() => {
-    setActiveLocale(locale);
-    if (typeof document !== 'undefined') {
-      document.documentElement.lang = SHORT_TO_BCP47[locale] ?? locale;
+    setActiveLocale(baseLocale(locale));
+    markDocument(locale);
+    let gone = false;
+    // Until its words arrive, a newly chosen language shows English.
+    if (isExtraLocale(locale)) {
+      void loadLocale(locale).then((ok) => {
+        if (!gone && ok) setLoadedRev((n) => n + 1);
+      });
     }
+    return () => {
+      gone = true;
+    };
   }, [locale]);
 
   const value = useMemo<I18nContextValue>(() => {
-    const bcp47Locale = SHORT_TO_BCP47[locale] ?? 'en-US';
-    const applyLocale = (next: CaelusLocale) => {
-      setActiveLocale(next);
+    const bcp47Locale = bcp47Of(locale);
+    const applyLocale = (next: UiLocale) => {
+      setActiveLocale(baseLocale(next));
       writeStoredUserLocale(next);
       setLocaleState(next);
-      if (typeof document !== 'undefined') {
-        document.documentElement.lang = SHORT_TO_BCP47[next] ?? next;
-      }
+      markDocument(next);
     };
     return {
-      locale,
+      locale: baseLocale(locale),
+      uiLocale: locale,
       bcp47Locale,
       setLocale: applyLocale,
       setBcp47Locale: (nextBcp) => applyLocale(BCP47_TO_SHORT[nextBcp] ?? 'en'),
       cycleLocale: () => {
         setLocaleState((prev) => {
-          const idx = SUPPORTED_LOCALES.indexOf(prev);
+          const idx = SUPPORTED_LOCALES.indexOf(baseLocale(prev));
           const next = SUPPORTED_LOCALES[(idx + 1) % SUPPORTED_LOCALES.length];
-          setActiveLocale(next);
+          setActiveLocale(baseLocale(next));
           writeStoredUserLocale(next);
-          if (typeof document !== 'undefined') {
-            document.documentElement.lang = SHORT_TO_BCP47[next] ?? next;
-          }
+          markDocument(next);
           return next;
         });
       },
@@ -386,7 +460,7 @@ export const I18nProvider: React.FC<{
       speechLang: getSpeechLangCode(locale),
       intlLocale: getIntlLocale(locale),
     };
-  }, [locale]);
+  }, [locale, loadedRev]);
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 };

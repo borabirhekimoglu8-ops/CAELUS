@@ -14,6 +14,7 @@ import { PortEntrySituationCard } from './PortEntrySituationCard';
 import { PortEtaCard } from './PortEtaCard';
 import { KahinCard } from './KahinCard';
 import { isKahinLang } from './kahin/words';
+import { useI18n } from '../../i18n';
 import { PortGlobalIntelSection } from './PortGlobalIntelSection';
 import { PortEvidencePanel } from './PortEvidencePanel';
 import type { TwinSeaContext, VoyageEtaResponse } from '../../data/voyageClient';
@@ -238,6 +239,7 @@ export function PortEntryPanel(props: {
 }) {
   const { imo, defaultUnlocode, locale, onSeaContext } = props;
   const lang: Lang = locale === 'tr' ? 'tr' : 'en';
+  const { uiLocale } = useI18n();
   const c = COPY[lang];
   const [unlocode, setUnlocode] = useState<string>(defaultUnlocode ?? '');
   const [portQuery, setPortQuery] = useState<string>('');
@@ -553,7 +555,7 @@ export function PortEntryPanel(props: {
             <KahinCard
               key={`${data.imo}-${data.port.unlocode}`}
               imo={String(data.imo)}
-              lang={isKahinLang(locale) ? locale : 'en'}
+              lang={isKahinLang(uiLocale) && uiLocale !== 'en' ? uiLocale : isKahinLang(locale) ? locale : 'en'}
               etaUtc={estimate?.eta.etaUtc ?? null}
               waveM={estimate?.arrival.forecast?.waveHeightM ?? null}
             />

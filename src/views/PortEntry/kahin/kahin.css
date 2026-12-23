@@ -52,12 +52,12 @@ html:not([data-lighting='day']) .kahin input { color-scheme: dark; }
 .kahin-row { display: flex; justify-content: space-between; gap: 16px; padding: 7px 0; }
 .kahin-row > .is-short { flex-shrink: 0; }
 .kahin-row > span:first-child { color: var(--k-quiet); }
-.kahin-row > span:last-child { max-width: 62%; text-align: right; text-wrap: balance; font-variant-numeric: tabular-nums; }
+.kahin-row > span:last-child { max-width: 62%; text-align: end; text-wrap: balance; font-variant-numeric: tabular-nums; }
 
 .kahin details { border-top: 1px solid var(--k-line); }
 .kahin summary { min-height: 44px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; list-style: none; }
 .kahin summary::-webkit-details-marker { display: none; }
-.kahin summary::after { content: ''; width: 7px; height: 7px; margin-right: 4px; border: solid var(--k-quiet); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.kahin summary::after { content: ''; width: 7px; height: 7px; margin-inline-end: 4px; border: solid var(--k-quiet); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
 .kahin details[open] > summary::after { transform: rotate(225deg); }
 .kahin details p { margin: 0 0 12px; color: var(--k-quiet); max-width: 70ch; overflow-wrap: anywhere; }
 .kahin-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px 16px; align-items: end; padding: 4px 0 12px; }
