@@ -81,6 +81,7 @@ import {
   computeMaritimeSeaRouteAsync,
 } from './routing/seaRouteWorkerBridge';
 import {
+  emptySpeedCostReport,
   evaluateOntologyImpactGraph,
   type QuadCoreEvaluationBundle,
   type QuadCoreEvaluationInput,
@@ -1158,22 +1159,8 @@ const AppInner: React.FC = () => {
 
   const fallbackEvalBundle = useMemo<QuadCoreEvaluationBundle | null>(() => {
     if (!activeRoute) return null;
-    const spd = effectiveSpeedKnots;
-    const baseOpt = {
-      solverStatus: 'Deterministik Optimum',
-      recommendedSpeedKnots: spd,
-      recommendedDailyRoundTrips: 2,
-      oneWayDurationMinutes: Math.max(20, Math.round((activeRoute.totalDistanceNm / spd) * 60)),
-      turnaroundMinutes: 35,
-      fuelPerRoundTripKg: 1120,
-      dailyFuelCostEur: 1840,
-      dailyEtsCarbonCostEur: 265,
-      dailyPortDuesEur: 980,
-      dailyGrossRevenueEur: 23200,
-      dailyNetOperatingMarginEur: 18665,
-      breakevenLoadFactorPct: 26.4,
-      breakevenPassengersPerLeg: 119,
-    };
+    // Until the calculation answers there are no figures; the screens then show their empty state.
+    const baseOpt = emptySpeedCostReport(selectedVessel ? 'PENDING' : 'UNCONFIGURED_NO_VESSEL');
     return {
       safety: {
         overallSafe: false,

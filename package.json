@@ -78,6 +78,7 @@
     "@types/three": "^0.174.0",
     "@types/turndown": "^5.0.5",
     "@vitejs/plugin-react": "^4.3.4",
+    "date-holidays": "^4.0.1",
     "fast-formula-parser": "^1.0.19",
     "jsdom": "^26.0.0",
     "knip": "^6.49.0",

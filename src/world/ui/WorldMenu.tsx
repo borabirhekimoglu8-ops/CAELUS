@@ -1,0 +1,128 @@
+/**
+ * One emblem, three headings and one search (Ctrl+K) across the top of the world screen. The
+ * emblem is the app's own file, drawn as it is.
+ */
+import { useEffect, useRef, useState } from 'react';
+import { MENU_COPY_BY_LOCALE } from '../../domain/navigation/menuModel';
+import { useI18n } from '../../i18n';
+import { pickLocaleText } from '../../i18n/activeLocale';
+import type { PrimaryDomainId } from '../../components/layout/PrimaryNavigationRail';
+import type { Port } from '../data/ports';
+import { searchWorld } from '../data/search';
+import type { StageShip } from '../data/ships';
+import { SCREEN_PATHS, WORLD_MENU } from '../menu';
+
+interface Props {
+  readonly ships: readonly StageShip[];
+  readonly ports: readonly Port[];
+  readonly onShip: (ship: StageShip) => void;
+  readonly onPort: (port: Port) => void;
+}
+
+export function WorldMenu({ ships, ports, onShip, onPort }: Props) {
+  const { locale } = useI18n();
+  const copy = MENU_COPY_BY_LOCALE[locale] ?? MENU_COPY_BY_LOCALE.en;
+  const [open, setOpen] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const bar = useRef<HTMLElement>(null);
+
+  const label = (domain: PrimaryDomainId) =>
+    domain === 'globe' ? pickLocaleText({ tr: 'Rota planlayıcı', en: 'Route planner' }) : copy.domainLabels[domain];
+  const searchLabel = pickLocaleText({ tr: 'Ara', en: 'Search' });
+
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setQuery('');
+        setOpen((v) => (v === 'search' ? null : 'search'));
+      } else if (e.key === 'Escape') setOpen(null);
+    };
+    const away = (e: PointerEvent) => {
+      if (e.target instanceof Node && !bar.current?.contains(e.target)) setOpen(null);
+    };
+    window.addEventListener('keydown', key);
+    window.addEventListener('pointerdown', away);
+    return () => {
+      window.removeEventListener('keydown', key);
+      window.removeEventListener('pointerdown', away);
+    };
+  }, []);
+
+  const hits = open === 'search'
+    ? searchWorld(query, { screens: (Object.keys(SCREEN_PATHS) as PrimaryDomainId[]).map((d) => ({ path: SCREEN_PATHS[d], label: label(d) })), ships, ports })
+    : null;
+  const pick = (go: () => void) => {
+    setOpen(null);
+    go();
+  };
+  const first = () => {
+    if (!hits) return;
+    const [ship] = hits.ships;
+    const [port] = hits.ports;
+    const [screen] = hits.screens;
+    // A ship or port typed by name is what was meant; an empty box means a screen.
+    if (ship) pick(() => onShip(ship));
+    else if (port) pick(() => onPort(port));
+    else if (screen) window.location.hash = screen.path;
+  };
+
+  return (
+    <nav ref={bar} className="ws-menu" data-testid="world-menu" aria-label={pickLocaleText({ tr: 'Ana menü', en: 'Main menu' })}>
+      <a href="#/world" className="ws-emblem" aria-label="CAELUS">
+        <img src="/brand/caelus-logo.svg" alt="" width={32} height={32} />
+      </a>
+      {WORLD_MENU.map((heading) => (
+        <div key={heading.id} className="ws-menu-group">
+          <button type="button" data-testid={`world-menu-${heading.id}`} aria-expanded={open === heading.id} onClick={() => setOpen((v) => (v === heading.id ? null : heading.id))}>
+            {copy.headings[heading.id]}
+          </button>
+          {open === heading.id && (
+            <ul>
+              {heading.domains.map((domain) => (
+                <li key={domain}>
+                  <a href={SCREEN_PATHS[domain]}>{label(domain)}</a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ))}
+      <a href={SCREEN_PATHS.assistant} className="ws-menu-core" data-testid="world-menu-core">
+        {copy.domainLabels.assistant}
+      </a>
+      <button type="button" className="ws-menu-search" data-testid="world-menu-search" aria-expanded={open === 'search'} onClick={() => { setQuery(''); setOpen((v) => (v === 'search' ? null : 'search')); }}>
+        {searchLabel} <kbd>Ctrl K</kbd>
+      </button>
+      {hits && (
+        <div className="ws-search" role="dialog" aria-label={searchLabel} data-testid="world-search">
+          <form onSubmit={(e) => { e.preventDefault(); first(); }}>
+            <input type="search" autoFocus aria-label={searchLabel} placeholder={pickLocaleText({ tr: 'Gemi, MMSI, liman ya da ekran', en: 'Ship, MMSI, port or screen' })} value={query} onChange={(e) => setQuery(e.target.value)} />
+          </form>
+          <ul>
+            {hits.ships.map((ship) => (
+              <li key={ship.mmsi}>
+                <button type="button" onClick={() => pick(() => onShip(ship))}>
+                  {ship.name ?? pickLocaleText({ tr: 'adı bilinmiyor', en: 'name unknown' })} · MMSI {ship.mmsi}
+                </button>
+              </li>
+            ))}
+            {hits.ports.map((port) => (
+              <li key={port.unlocode}>
+                <button type="button" onClick={() => pick(() => onPort(port))}>{port.name} · {port.unlocode}</button>
+              </li>
+            ))}
+            {hits.screens.map((screen) => (
+              <li key={screen.path}>
+                <a href={screen.path}>{screen.label}</a>
+              </li>
+            ))}
+          </ul>
+          {hits.ships.length + hits.ports.length + hits.screens.length === 0 && (
+            <p>{pickLocaleText({ tr: 'Bulunamadı. Gemiler yalnız bakılan denizden aranır.', en: 'Nothing found. Ships are searched only in the sea in view.' })}</p>
+          )}
+        </div>
+      )}
+    </nav>
+  );
+}

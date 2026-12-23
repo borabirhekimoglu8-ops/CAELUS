@@ -1,7 +1,7 @@
 import { daysInMonth, fromDayNumber, toDayNumber } from './dateUtil';
 
 /**
- * Ege yaz sezonu eğrisi (Mayıs–Eylül yüksek, kış düşük).
+ * Ilıman kuşak yaz sezonu eğrisi (kuzeyde Mayıs–Eylül yüksek, kış düşük; güneyde altı ay kaydırılır).
  * Aylık HAM endeksler CAELUS model varsayımıdır (resmî istatistik değildir); ay ortalarına yerleştirilir,
  * günler arası doğrusal ara değerleme yapılır, yıllık ortalama = 1 olacak şekilde normalize edilir.
  */
@@ -46,9 +46,23 @@ export function seasonNormalizer(): number {
   return normCache;
 }
 
+export type SeasonProfile = 'north' | 'south' | 'flat';
+
+const TROPIC_LATITUDE = 23.5;
+const HALF_YEAR_DAYS = 182;
+
+/** Seasons only where every port lies in the same temperate belt; otherwise no season is assumed. */
+export function seasonProfileForLatitudes(latitudes: readonly number[]): SeasonProfile {
+  if (latitudes.length === 0) return 'flat';
+  if (latitudes.every((lat) => lat > TROPIC_LATITUDE)) return 'north';
+  if (latitudes.every((lat) => lat < -TROPIC_LATITUDE)) return 'south';
+  return 'flat';
+}
+
 /** Ortalaması 1 olan sezon endeksi. */
-export function seasonIndexAt(dayNumber: number): number {
-  return rawSeasonAt(dayNumber) / seasonNormalizer();
+export function seasonIndexAt(dayNumber: number, profile: SeasonProfile): number {
+  if (profile === 'flat') return 1;
+  return rawSeasonAt(profile === 'south' ? dayNumber + HALF_YEAR_DAYS : dayNumber) / seasonNormalizer();
 }
 
 /** Ay ortası için normalize endeks (ekranda görünen parametre). */

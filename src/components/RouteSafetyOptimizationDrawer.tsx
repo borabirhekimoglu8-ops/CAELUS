@@ -35,7 +35,9 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
   // Gemi ya da hız/kapasite/yakıt kaydı yoksa kartlarda 0 kn, Infinity dk veya NaN € yerine boş durum göster.
   const optimizationMissing = isOptimizationUnconfigured(optimization);
   const optimizationEmptyText =
-    optimization.solverStatus === 'UNCONFIGURED_NO_VESSEL' ? t('ui.optNoVesselEmpty') : t('ui.optNoSpeedEmpty');
+    optimization.solverStatus === 'PENDING'
+      ? t('ui.optPendingEmpty')
+      : optimization.solverStatus === 'UNCONFIGURED_NO_VESSEL' ? t('ui.optNoVesselEmpty') : t('ui.optNoSpeedEmpty');
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>

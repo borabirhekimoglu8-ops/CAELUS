@@ -4,6 +4,8 @@ import { modelProvenance } from '../../platform/freshness';
 import { compareOtaTerms, DEFAULT_CASH_ASSUMPTIONS, type CashflowInputs } from '../../engines/financeCrewSeason/cashflow';
 import { buildCashflowInputs } from '../../engines/financeCrewSeason/cashflowInputs';
 import { computeSeasonHeatmap } from '../../engines/financeCrewSeason/heatmap';
+import { routeScope } from '../../engines/financeCrewSeason/routeScope';
+import { peekOrPrefetchHolidayPacks } from '../../services/holidayPacks';
 import { localDayNumber } from '../../engines/financeCrewSeason/dateUtil';
 import { buildSampleRoster, evaluateMember, summarizeRoster } from '../../engines/financeCrewSeason/stcw';
 import { checkRestCompliance, planFromTemplate } from '../../engines/financeCrewSeason/restHours';
@@ -90,13 +92,30 @@ export function cashBoardSection(ctx: BaseContext): BoardSection | null {
   };
 }
 
+/** Season and holidays of the open route's ports. */
+function routeSeasonInputs(ctx: BaseContext) {
+  const scope = routeScope(ctx);
+  return { ...scope, holidayPacks: peekOrPrefetchHolidayPacks(scope.countries) };
+}
+
+/** Names the countries whose holidays are left out of the figures. */
+function holidayGapText(missing: readonly string[]): { tr: string; en: string } {
+  if (missing.length === 0) return { tr: '', en: '' };
+  return {
+    tr: ` Tatil takvimi hesaba katılmayan ülkeler: ${missing.join(', ')}.`,
+    en: ` Holidays not counted for: ${missing.join(', ')}.`,
+  };
+}
+
 /** Seasonal extra trips summary: monthly table with live ROUND and SUM formulas. */
 export function seasonBoardSection(ctx: BaseContext): BoardSection {
   const res = computeSeasonHeatmap({
     startDayNumber: localDayNumber(ctx.now()),
     baseLoadFactorPct: ctx.params.expectedLoadFactorPct,
     thresholdPct: 85,
+    ...routeSeasonInputs(ctx),
   });
+  const gap = holidayGapText(res.missingCountries);
   const n = res.months.length;
   const rows: BoardSection['table'] extends infer T ? (T extends { rows: infer R } ? R : never) : never = [
     ...res.months.map((m, i) => {
@@ -135,8 +154,8 @@ export function seasonBoardSection(ctx: BaseContext): BoardSection {
       en: 'Seasonality & extra sailings summary',
     }),
     summaryTr: pickLocaleText({
-      tr: `365 günde eşik %85 üstünde ${res.daysAboveThreshold} gün; toplam ${res.totalExtraTrips} ek sefer önerisi, zirve talep ${fmtLocalePct(res.peak.demandPct, 0, 'tr')} (${fmtIsoDateLocale(res.peak.iso, 'tr')}).`,
-      en: `${res.daysAboveThreshold} days exceed the 85% threshold over 365 days; ${res.totalExtraTrips} extra sailings recommended, peak demand ${fmtLocalePct(res.peak.demandPct, 0, 'en')} (${fmtIsoDateLocale(res.peak.iso, 'en')}).`,
+      tr: `365 günde eşik %85 üstünde ${res.daysAboveThreshold} gün; toplam ${res.totalExtraTrips} ek sefer önerisi, zirve talep ${fmtLocalePct(res.peak.demandPct, 0, 'tr')} (${fmtIsoDateLocale(res.peak.iso, 'tr')}).${gap.tr}`,
+      en: `${res.daysAboveThreshold} days exceed the 85% threshold over 365 days; ${res.totalExtraTrips} extra sailings recommended, peak demand ${fmtLocalePct(res.peak.demandPct, 0, 'en')} (${fmtIsoDateLocale(res.peak.iso, 'en')}).${gap.en}`,
     }),
     kpis: [
       {
@@ -304,8 +323,10 @@ export function wave1BriefingItems(ctx: BaseContext): BriefingItem[] {
     days: 30,
     baseLoadFactorPct: ctx.params.expectedLoadFactorPct,
     thresholdPct: 85,
+    ...routeSeasonInputs(ctx),
   });
   if (season.totalExtraTrips > 0) {
+    const gap = holidayGapText(season.missingCountries);
     const ev: CalcEvidence = {
       titleTr: pickLocaleText({
         tr: 'Önümüzdeki 30 gün — ek sefer önerisi',
@@ -340,8 +361,8 @@ export function wave1BriefingItems(ctx: BaseContext): BriefingItem[] {
         en: `${season.totalExtraTrips} extra sailing(s) recommended over the next 30 days`,
       }),
       detailTr: pickLocaleText({
-        tr: `${season.daysAboveThreshold} günde talep %85 eşiğini aşıyor; zirve ${fmtLocalePct(season.peak.demandPct, 0, 'tr')} (${fmtIsoDateLocale(season.peak.iso, 'tr')}).`,
-        en: `Demand exceeds 85% on ${season.daysAboveThreshold} day(s); peak ${fmtLocalePct(season.peak.demandPct, 0, 'en')} (${fmtIsoDateLocale(season.peak.iso, 'en')}).`,
+        tr: `${season.daysAboveThreshold} günde talep %85 eşiğini aşıyor; zirve ${fmtLocalePct(season.peak.demandPct, 0, 'tr')} (${fmtIsoDateLocale(season.peak.iso, 'tr')}).${gap.tr}`,
+        en: `Demand exceeds 85% on ${season.daysAboveThreshold} day(s); peak ${fmtLocalePct(season.peak.demandPct, 0, 'en')} (${fmtIsoDateLocale(season.peak.iso, 'en')}).${gap.en}`,
       }),
       target: { moduleId: 'season_calendar', screenId: 'heatmap' },
       roles: ['executive', 'operations_captain'],

@@ -498,11 +498,11 @@ export function restViolationEvidence(v: RestViolation): CalcEvidence {
 /* -------------------------------------------------------------------------- */
 
 export const SEASON_BASIS_TR =
-  'Seasonal curve (CAELUS model assumption) × holiday multiplier × weekend multiplier; holiday calendar: TR Law 2429, estimated religious dates, Greece & EU public holidays';
+  'Seasonal curve (CAELUS model assumption) × holiday multiplier × weekend multiplier; public holidays of the chosen countries, religious dates estimated';
 
 const seasonBasis = (): string =>
   pickLocaleText({
-    tr: 'Sezon eğrisi (CAELUS model varsayımı) × tatil çarpanı × hafta sonu çarpanı; tatil takvimi: 2429 sayılı Kanun, Diyanet takvimi (tahmini), Yunanistan ve AB resmî tatilleri',
+    tr: 'Sezon eğrisi (CAELUS model varsayımı) × tatil çarpanı × hafta sonu çarpanı; seçili ülkelerin resmî tatilleri, dinî günler tahminidir',
     en: SEASON_BASIS_TR,
   });
 
@@ -638,10 +638,10 @@ export const SEASON_MULTIPLIER_SUMMARY_TR: readonly { labelTr: string; value: st
   },
   {
     get labelTr() {
-      return pickLocaleText({ tr: 'Kaynak pazar tatili', en: 'Source-market holiday' });
+      return pickLocaleText({ tr: 'Resmî tatil (diğer ülkeler)', en: 'Public holiday (other countries)' });
     },
     get value() {
-      return nDec(HOLIDAY_MULTIPLIERS.sourceMarket, 2);
+      return nDec(HOLIDAY_MULTIPLIERS.national, 2);
     },
   },
   {

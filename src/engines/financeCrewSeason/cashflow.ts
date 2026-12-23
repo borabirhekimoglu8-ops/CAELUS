@@ -1,5 +1,5 @@
 import { isoOfDay } from './dateUtil';
-import { seasonIndexAt } from './seasonCurve';
+import { seasonIndexAt, type SeasonProfile } from './seasonCurve';
 import { pickLocaleText } from '../../i18n/activeLocale';
 
 /**
@@ -37,6 +37,7 @@ export type RevenueBasis = 'net' | 'gross';
 
 export interface CashflowInputs {
   startDayNumber: number;
+  seasonProfile: SeasonProfile;
   channels: readonly CashChannelInput[];
   revenueBasis: RevenueBasis;
   /** Kanal başına tahsilat vadesi (gün). Eksik kanal 30 gün sayılır. */
@@ -150,7 +151,7 @@ export function resolveDockWeekIndex(dockWeek: number, weekIdx: readonly number[
 
 export function computeCashflow(inp: CashflowInputs): CashflowResult {
   const idx: number[] = [];
-  for (let d = 0; d < DAYS; d += 1) idx.push(seasonIndexAt(inp.startDayNumber + d));
+  for (let d = 0; d < DAYS; d += 1) idx.push(seasonIndexAt(inp.startDayNumber + d, inp.seasonProfile));
   const sumIdx = idx.reduce((a, b) => a + b, 0);
   const weekIdx: number[] = [];
   for (let w = 0; w < WEEKS; w += 1) {

@@ -812,6 +812,7 @@
                "speedVoyageOptTitle":  "Optimisation vitesse et rotations",
                "recommendedSpeedDur":  "Vitesse / Durée recommandée",
                "optDataMissingStatus":  "Données manquantes",
+               "optPendingEmpty": "Calcul en cours.",
                "optNoSpeedEmpty":  "Ce navire n'a pas de données de vitesse, de capacité ou de carburant. La vitesse, la durée et le coût n'ont pas été calculés.",
                "optNoVesselEmpty":  "Aucun navire sélectionné. Choisissez un navire pour voir la vitesse, la durée et le coût.",
                "redTeamNeedsVesselData":  "L'analyse de l'Équipe Rouge nécessite les données de vitesse, de capacité et de carburant du navire. Aucun chiffre n'est affiché sans elles.",

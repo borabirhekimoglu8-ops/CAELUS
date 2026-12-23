@@ -6,18 +6,27 @@
  * Reads only version dates (eCFR versioner API, EU Publications Office SPARQL). No rule text is
  * copied and no rule is changed. A source that fails keeps its last known version and its old
  * `checked_utc`, so the app turns it into "unknown" after three days instead of hiding the failure.
+ *
+ * One server is asked one thing at a time, and a source that is slow is asked again. A source that
+ * stays unreachable is a warning; the job fails when it has not been read for three days, or when the
+ * address itself is refused or no longer holds the act.
  */
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   AUTOMATIC_CHECKS,
   isRuleSourcesPack,
+  RULE_PACK_MAX_AGE_MS,
   type RuleSourceCheck,
   type RuleSourceId,
   type RuleSourceObservation,
   type RuleSourcesPack,
 } from '../src/domain/regulations/ruleSources';
 
+const TRIES = 3;
+const RETRY_WAIT_MS = 5_000;
+/** The source answered, but refused us or does not hold the act: waiting does not help. */
+const LASTING = /^HTTP 4(?!08|29)|in the answer$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const SPARQL = 'https://publications.europa.eu/webapi/rdf/sparql';
 
@@ -79,19 +88,63 @@ async function readEu(check: Extract<RuleSourceCheck, { kind: 'eu' }>, fetchFn: 
   return { version, in_force: flag === undefined ? null : flag === 'true' || flag === '1' };
 }
 
+async function readSource(check: RuleSourceCheck, fetchFn: typeof fetch, waitMs: number): Promise<Seen> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return check.kind === 'ecfr' ? await readEcfr(check, fetchFn) : await readEu(check, fetchFn);
+    } catch (err) {
+      if (attempt >= TRIES || LASTING.test(err instanceof Error ? err.message : '')) throw err;
+      await new Promise((done) => setTimeout(done, waitMs * attempt));
+    }
+  }
+}
+
+export interface SourceProblem {
+  id: RuleSourceId;
+  reason: string;
+  /** When the source was last read, or null when it never was. */
+  lastRead: string | null;
+  /** Not read for longer than the app trusts an old check. */
+  tooLong: boolean;
+  /** The source refuses us or no longer holds the act. */
+  lasting: boolean;
+}
+
+export function sourceProblems(pack: RuleSourcesPack, now: Date): SourceProblem[] {
+  return pack.sources.flatMap((s) =>
+    s.reason
+      ? [{
+          id: s.id,
+          reason: s.reason,
+          lastRead: s.status === 'ok' ? s.checked_utc : null,
+          // For a source that never answered, checked_utc is the day of the first try.
+          tooLong: now.getTime() - Date.parse(s.checked_utc) > RULE_PACK_MAX_AGE_MS,
+          lasting: LASTING.test(s.reason),
+        }]
+      : []
+  );
+}
+
 export async function buildRuleSourcesPack(
   previous: RuleSourcesPack | null,
   fetchFn: typeof fetch = fetch,
-  now: Date = new Date()
+  now: Date = new Date(),
+  retryWaitMs: number = RETRY_WAIT_MS
 ): Promise<RuleSourcesPack> {
   const nowUtc = now.toISOString();
   const entries = Object.entries(AUTOMATIC_CHECKS) as Array<[RuleSourceId, RuleSourceCheck]>;
+  const queues: Record<RuleSourceCheck['kind'], Promise<unknown>> = { ecfr: Promise.resolve(), eu: Promise.resolve() };
+  const inTurn = (check: RuleSourceCheck): Promise<Seen> => {
+    const turn = queues[check.kind].then(() => readSource(check, fetchFn, retryWaitMs));
+    queues[check.kind] = turn.catch(() => undefined);
+    return turn;
+  };
   const sources = await Promise.all(
     entries.map(async ([id, check]): Promise<RuleSourceObservation> => {
       const old = previous?.sources.find((s) => s.id === id) ?? null;
       const history = old?.history ?? [];
       try {
-        const seen = check.kind === 'ecfr' ? await readEcfr(check, fetchFn) : await readEu(check, fetchFn);
+        const seen = await inTurn(check);
         const known = history[0]?.version === seen.version;
         return {
           id,
@@ -130,10 +183,13 @@ async function main(): Promise<void> {
   console.log('| Source | Official version | In force | Problem |\n| --- | --- | --- | --- |');
   for (const s of pack.sources) console.log(`| ${s.id} | ${s.version ?? 'unknown'} | ${s.in_force ?? 'not stated'} | ${s.reason ?? ''} |`);
   fs.writeFileSync(out, JSON.stringify(pack, null, 1));
-  const failed = pack.sources.filter((s) => s.reason);
-  if (failed.length > 0) {
-    console.error(`${failed.length} source(s) could not be read: ${failed.map((s) => s.id).join(', ')}`);
-    process.exitCode = 1;
+  for (const p of sourceProblems(pack, new Date())) {
+    const fails = p.tooLong || p.lasting;
+    // stderr, so that the annotation stays out of the summary table.
+    console.error(
+      `::${fails ? 'error' : 'warning'} title=Rule source ${p.id} not read::${p.reason}. Last read: ${p.lastRead ?? 'never'}.`
+    );
+    if (fails) process.exitCode = 1;
   }
 }
 

@@ -21,7 +21,7 @@ import {
   type ShipCategory,
   type VesselFacts,
 } from '../../../../src/domain/portEntry/requirementsEngine';
-import { COUNTRY_AUTHORITIES } from '../regulations/country';
+import { COUNTRY_AUTHORITIES } from '../../../../src/domain/regulations/countryAuthorities';
 import {
   isRuleSourcesPack,
   RULE_PACK_URL,

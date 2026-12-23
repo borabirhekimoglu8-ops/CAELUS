@@ -226,4 +226,20 @@ This document records every external public dataset and feed used by the global 
 - Resmî metin kuraldan yeniyse uygulama "Gözden geçirilmeli" yazar. Kural kendiliğinden değişmez.
 - Bir kişi kuralı yeni metinle karşılaştırınca `src/domain/regulations/ruleReviews.json` dosyasına
   PR ile kayıt ekler: `source`, `version`, `reviewed_on`, `reviewed_by`, `note`. Eski kurallar Git geçmişinde durur.
+- Aynı sunucuya sırayla sorulur, yavaş kaynağa en çok üç kez sorulur. Okunamayan kaynak işte uyarıdır; üç günden
+  uzun süre okunamazsa ya da adres isteği reddederse iş kırmızı olur. Uygulama böyle bir kaynağa "bilinmiyor" der ve
+  son okunduğu tarihi yazar.
 - IMO, ILO, WHO ve KEGM sayfaları otomatik denetlenmez; uygulama bunu ve kuralın yazıldığı tarihi gösterir.
+
+## Ülke resmî tatilleri (paketten, dış servis yok)
+
+`scripts/build-holidays-pack.ts` her derlemede `date-holidays` npm paketinden ülke başına bir dosya üretir:
+`/data/holidays/<ISO2>.json` ve `/data/holidays/index.json`. Kapsam: içinde bulunulan yıl ve sonraki iki yıl.
+
+- **Lisans:** kod ISC, tatil verisi CC BY-SA. Her dosya `source`, `source_url` ve `license` taşır.
+- **Kullanım:** sezon haritası. Ülkeler açık rotanın limanlarından gelir ya da kullanıcı seçer; hiçbir ülke varsayılmaz.
+- Hilale bağlı dinî günler "tahmini" işaretlidir. Türkiye için tablonun kapsadığı yıllarda Diyanet takvimi geçerlidir.
+- Takvimi okunamayan ya da dönemi kapsamayan ülke ekranda adıyla yazılır ve hesaba katılmaz.
+- `rule-sources-build.yml` her gün npm kaydından paketin son sürümünü okur ve `holiday-calendar.json` yayımlar.
+  `/api/v1/holidays/source` bunu sunar; ekran takvimin tarihini ve daha yeni sürüm olup olmadığını yazar.
+  Yeni sürüm uygulamaya PR ve denetimlerle girer, kendiliğinden kurulmaz.
