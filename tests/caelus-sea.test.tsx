@@ -39,6 +39,18 @@ describe('CaelusSea', () => {
     expect(screen.getByTestId('home-ask-source')).toBeInTheDocument();
   });
 
+  it('mixes no made sound under a device voice, and speaks at its own pitch', async () => {
+    const made = vi.fn();
+    vi.stubGlobal('AudioContext', made);
+    const pitches: unknown[] = [];
+    vi.stubGlobal('SpeechSynthesisUtterance', class { pitch?: number; constructor(public text: string) { pitches.push(this); } });
+    show();
+    fireEvent.click(await screen.findByTestId('caelus-sea-listen'));
+    expect(spoken[0]).toContain('Ben CAELUS.');
+    expect(made).not.toHaveBeenCalled();
+    expect(pitches.every((u) => (u as { pitch?: number }).pitch === undefined)).toBe(true);
+  });
+
   it('says the greeting when asked to', async () => {
     show();
     fireEvent.click(await screen.findByTestId('caelus-sea-listen'));
