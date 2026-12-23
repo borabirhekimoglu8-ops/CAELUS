@@ -684,6 +684,17 @@ async function handleApiRoute(req, res, reqUrl, distDir) {
     return true;
   }
 
+  // The close-up map comes from outside; this local server asks no outside source and says so.
+  // Both answer before the daemon proxy, which knows neither and would say 404.
+  if (pathname === '/api/tiles/earth') {
+    sendJson(res, { ok: false, release: null });
+    return true;
+  }
+  if (pathname === '/api/v1/sea-layers/waves') {
+    sendJson(res, { layer: 'waves', status: 'unavailable', data: null });
+    return true;
+  }
+
   // Cloudflare D1 AIS history endpoints: local preview server has no D1 bound, so answer
   // honestly with an empty store (never proxied to caelus_daemon as a 404 console error).
   if (pathname === '/api/v1/ais/history/coverage' && (req.method === 'GET' || req.method === 'HEAD')) {
@@ -825,16 +836,6 @@ async function handleApiRoute(req, res, reqUrl, distDir) {
       'x-caelus-pmtiles': '1',
       'Cache-Control': 'public, max-age=86400',
     });
-    return true;
-  }
-
-  // The close-up map comes from outside; this local server asks no outside source and says so.
-  if (pathname === '/api/tiles/earth') {
-    sendJson(res, { ok: false, release: null });
-    return true;
-  }
-  if (pathname === '/api/v1/sea-layers/waves') {
-    sendJson(res, { layer: 'waves', status: 'unavailable', data: null });
     return true;
   }
 
