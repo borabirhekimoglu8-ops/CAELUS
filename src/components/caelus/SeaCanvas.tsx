@@ -16,7 +16,7 @@ const IN_SIGHT = 0.34;
  * True where the browser would draw the sea on the processor, with no graphics chip. Animating it there
  * freezes the page, so such a device gets one still picture.
  */
-function drawsOnProcessor() {
+export function drawsOnProcessor() {
   const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
   if (!gl) return true;
   // Chrome may give such a context anyway, so the driver's name is read too.

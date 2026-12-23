@@ -1,0 +1,12 @@
+/* The sea fills whatever holds it; until the first frame, and where it cannot be drawn, the night colour shows. */
+.horizon-sea {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--sea-bg, #040b14);
+}
+.horizon-sea > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
