@@ -91,7 +91,8 @@ export interface Speech {
  */
 export function useSpeech(text: string, locale: string, aloud: boolean, hold = false): Speech {
   const voice = useDeviceVoice(locale);
-  const sound = useSeaSound(aloud);
+  // Mixed under a voice, the made sea sound crackles and doubles it, so it plays only where there is none.
+  const sound = useSeaSound(aloud && voice === null);
   const letter = useRef<string | null>(null);
   const restart = useRef<() => void>(() => {});
   const again = useCallback(() => restart.current(), []);
@@ -115,7 +116,6 @@ export function useSpeech(text: string, locale: string, aloud: boolean, hold = f
       next.voice = voice;
       next.lang = voice.lang;
       next.rate = 0.95;
-      next.pitch = 0.8;
       next.onstart = () => {
         if (speaker !== next) return;
         speaking = true;
@@ -134,6 +134,8 @@ export function useSpeech(text: string, locale: string, aloud: boolean, hold = f
         speaking = false;
         if (e.error !== 'canceled' && e.error !== 'interrupted') setProblem(e.error);
       };
+      // Heard with an iPhone's silent switch on, like a video.
+      audioSession('playback');
       // Safari can lose words that follow a needless cancel().
       if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
       speechSynthesis.speak(next);
@@ -152,7 +154,7 @@ export function useSpeech(text: string, locale: string, aloud: boolean, hold = f
       const done = at >= text.length;
       letter.current = done || pause > 0 ? null : text[Math.floor(at)];
       sound.current?.swell(!held && (!done || speaking));
-      sound.current?.letter(held ? null : (letter.current?.toLocaleLowerCase('tr') ?? null), speaking);
+      sound.current?.letter(held ? null : (letter.current?.toLocaleLowerCase('tr') ?? null));
       if (!calmMotion()) setSaid(Math.floor(at));
       if (done && !speaking) clearInterval(timer);
     };
@@ -182,7 +184,7 @@ export function useSpeech(text: string, locale: string, aloud: boolean, hold = f
       heldBack();
       restart.current = () => {};
       letter.current = null;
-      sound.current?.letter(null, false);
+      sound.current?.letter(null);
       sound.current?.swell(false);
       if (speaker) speechSynthesis.cancel();
       speaker = null;

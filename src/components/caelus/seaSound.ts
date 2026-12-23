@@ -1,7 +1,7 @@
 import { soundOf } from './sea';
 
 /**
- * The sound of the sea under the words of CAELUS, made here from noise, with no recording and no download. Each
+ * The sound of the sea for the words of CAELUS on a device with no voice of its own, made here from noise, with no recording and no download. Each
  * letter opens the noise at the two pitches (formants) that make a mouth say it, so the water whispers along.
  */
 const FORMANTS: Record<string, [number, number]> = {
@@ -10,7 +10,7 @@ const FORMANTS: Record<string, [number, number]> = {
 const HISS = /[sşzcçjfh]/;
 
 export interface SeaSound {
-  letter(letter: string | null, soft: boolean): void;
+  letter(letter: string | null): void;
   /** Lets the sea come up, or go quiet. */
   swell(on: boolean): void;
   close(): void;
@@ -55,22 +55,21 @@ export function createSeaSound(ctx: BaseAudioContext, close: () => void = () => 
   source.start();
 
   return {
-    letter(spoken, soft) {
+    letter(spoken) {
       const letter = spoken && soundOf(spoken);
       const t = ctx.currentTime;
       const formants = letter ? FORMANTS[letter] : undefined;
-      const level = soft ? 0.35 : 1;
       if (formants) {
         low.f.frequency.setTargetAtTime(formants[0], t, 0.025);
         high.f.frequency.setTargetAtTime(formants[1], t, 0.025);
       }
       const open = formants ? 1 : letter && /\p{L}/u.test(letter) ? 0.25 : 0;
-      low.g.gain.setTargetAtTime(0.9 * level * open, t, 0.03);
-      high.g.gain.setTargetAtTime(0.6 * level * open, t, 0.03);
-      hiss.g.gain.setTargetAtTime(letter && HISS.test(letter) ? 0.05 * level : 0, t, 0.02);
+      low.g.gain.setTargetAtTime(0.9 * open, t, 0.03);
+      high.g.gain.setTargetAtTime(0.6 * open, t, 0.03);
+      hiss.g.gain.setTargetAtTime(letter && HISS.test(letter) ? 0.05 : 0, t, 0.02);
     },
     swell(on) {
-      out.gain.setTargetAtTime(on ? 1.6 : 0, ctx.currentTime, on ? 0.5 : 1.4);
+      out.gain.setTargetAtTime(on ? 0.8 : 0, ctx.currentTime, on ? 0.5 : 1.4);
     },
     close() {
       source.stop();
