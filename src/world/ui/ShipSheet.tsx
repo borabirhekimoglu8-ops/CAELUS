@@ -66,7 +66,7 @@ export function ShipSheet({ mmsi, ship, myShips, model, onModel }: { mmsi: strin
           {fact(pickLocaleText({ tr: 'En', en: 'Beam' }), metres(ship.beamM), typed)}
           {fact(pickLocaleText({ tr: 'Su çekimi', en: 'Draught' }), metres(ship.draughtM), typed)}
           {fact(pickLocaleText({ tr: 'Varış yeri', en: 'Destination' }), ship.destination, typed)}
-          <span style={{ color: '#9fb9c6' }}>
+          <span style={{ color: 'var(--sea-quiet)' }}>
             {pickLocaleText({ tr: 'Konum saati', en: 'Position time' })}: {reported ?? unknown} · {pickLocaleText({ tr: 'Kaynak', en: 'Source' })}: {ship.source || unknown}
           </span>
         </>
@@ -93,7 +93,7 @@ export function ShipSheet({ mmsi, ship, myShips, model, onModel }: { mmsi: strin
         </Part>
       )}
       {imo && (
-        <a data-testid="world-stage-ship-page" href={`#/fleet?imo=${imo}`} style={{ color: '#57e0d2' }}>
+        <a data-testid="world-stage-ship-page" href={`#/fleet?imo=${imo}`} style={{ color: 'var(--sea-live)' }}>
           {pickLocaleText({ tr: 'Gemi sayfası: belgeler ve diğer işlevler', en: 'Ship page: documents and everything else' })}
         </a>
       )}

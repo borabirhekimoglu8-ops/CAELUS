@@ -33,7 +33,7 @@ export function StraitList({ straits }: { straits: readonly Strait[] }) {
               <li key={s.id}>{straitLine(s)}</li>
             ))}
           </ol>
-          <span style={{ color: '#a9bccb' }}>{pickLocaleText({ tr: 'Kaynak: IMF PortWatch, uydu AIS tahmini.', en: 'Source: IMF PortWatch, estimates from satellite AIS.' })}</span>
+          <span style={{ color: 'var(--sea-quiet)' }}>{pickLocaleText({ tr: 'Kaynak: IMF PortWatch, uydu AIS tahmini.', en: 'Source: IMF PortWatch, estimates from satellite AIS.' })}</span>
         </>
       )}
     </details>

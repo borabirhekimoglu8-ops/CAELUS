@@ -51,6 +51,8 @@ import { worldClock } from '../time/worldTime';
 import { windFromUv, type WaveGridFile, type WindGridFile } from '../../domain/seaLayers/grid';
 import { mountWorldMap } from '../mapHost';
 import './stage.css';
+import '../../styles/sea-palette.css';
+import { keepLightChoice, lightAt, paintMapLight, readLightChoice, type LightChoice } from '../light';
 
 const PLANET: WorldStop = { kind: 'planet', id: null, camera: { lon: 27, lat: 30, zoom: 1.6, pitch: 0, bearing: 0 } };
 
@@ -160,6 +162,8 @@ export function WorldStage() {
   const [portShape, setPortShape] = useState<PortShape | null>(null);
   const narrow = window.innerWidth < 760;
   const [more, setMore] = useState(false);
+  const [lightChoice, setLightChoice] = useState<LightChoice>(readLightChoice);
+  const [sunHere, setSunHere] = useState<number>(0);
 
   useEffect(() => {
     const el = container.current;
@@ -221,6 +225,8 @@ export function WorldStage() {
     });
     map?.on('render', () => ladder.frame(performance.now()));
     const look = () => {
+      const centre = map?.getCenter();
+      if (centre) setSunHere(computePhysicalSolarAngleCore(Date.now(), centre.lat, centre.lng).elevationDeg);
       const b = map?.getBounds();
       if (b) setView({ west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() });
     };
@@ -455,6 +461,15 @@ export function WorldStage() {
     shown.current = shipView !== null;
   }, [shipView, mapReady]);
 
+  const light = lightChoice === 'auto' ? lightAt(sunHere) : lightChoice;
+  useEffect(() => {
+    document.documentElement.dataset.lighting = light;
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    paintMapLight(map, light);
+    waveRef.current?.setLook(light === 'day' || light === 'bridge' ? light : 'dark');
+  }, [light, mapReady, ports, straits, cyclones, wind, ground]);
+  useEffect(() => () => void delete document.documentElement.dataset.lighting, []);
   const unknown = pickLocaleText({ tr: 'bilinmiyor', en: 'unknown' });
   const inViewCount = view ? list.filter((s) => inside(view, s.lon, s.lat)).length : list.length;
   const region = stop.kind === 'region' && ships?.status === 'ok' && view ? regionCounts(view, ships) : null;
@@ -464,7 +479,7 @@ export function WorldStage() {
   };
 
   return (
-    <main data-testid="world-stage" data-ready={mapReady} data-stop={stop.kind} style={{ position: 'fixed', inset: 0, background: '#02070d', color: '#e8f4f8' }}>
+    <main data-testid="world-stage" data-ready={mapReady} data-stop={stop.kind} style={{ position: 'fixed', inset: 0, background: 'var(--sea-bg)', color: 'var(--sea-text)' }}>
       <div ref={container} style={{ position: 'absolute', inset: 0 }} />
       <div className="ws-scrim" />
       <section className="ws-panel" data-stop={stop.kind} data-more={more}>
@@ -485,7 +500,7 @@ export function WorldStage() {
         </h1>
         <div className="ws-extra">
         {stop.kind === 'planet' && ships?.status === 'ok' && (
-          <div data-testid="world-stage-coverage" style={{ color: '#a9bccb' }}>
+          <div data-testid="world-stage-coverage" style={{ color: 'var(--sea-quiet)' }}>
             {(ships.coverage === 'region'
               ? [
                   pickLocaleText({ tr: 'Dünyanın geri kalanındaki gemiler: bilinmiyor.', en: 'Ships in the rest of the world: unknown.' }),
@@ -516,7 +531,7 @@ export function WorldStage() {
                 : pickLocaleText({ tr: 'Deniz ışığı dalga yüksekliğidir; bir noktaya dokunun.', en: 'The sea light is wave height; tap a point.' })
               : pickLocaleText({ tr: 'Dalga yüksekliği: bilinmiyor.', en: 'Wave height: unknown.' })}
             {waves.status === 'ok' && waveStep !== null && (
-              <span style={{ display: 'block', color: '#9fb9c6' }}>
+              <span style={{ display: 'block', color: 'var(--sea-quiet)' }}>
                 {pickLocaleText({ tr: 'Model', en: 'Model' })} {waves.source.model} · {new Date(waves.file.steps[waveStep]!.valid_utc).toLocaleString()}
                 {waves.source.stale ? ` · ${pickLocaleText({ tr: 'eski', en: 'old' })}` : ''} · {waves.source.attribution}
               </span>
@@ -533,7 +548,7 @@ export function WorldStage() {
                   ? `${pickLocaleText({ tr: 'Seçilen noktada rüzgâr', en: 'Wind at the chosen point' })}: ${windText ?? unknown}`
                   : pickLocaleText({ tr: 'Beyaz çizgiler rüzgârın yönünü gösterir.', en: 'White lines follow the wind.' })}
             {wind.status === 'ok' && windShown && (
-              <span style={{ display: 'block', color: '#9fb9c6' }}>
+              <span style={{ display: 'block', color: 'var(--sea-quiet)' }}>
                 {pickLocaleText({ tr: 'Model', en: 'Model' })} {wind.source.model} · {new Date(wind.file.steps[windShown.from]!.valid_utc).toLocaleString()}
                 {windShown.to !== windShown.from && ` – ${new Date(wind.file.steps[windShown.to]!.valid_utc).toLocaleString()}`}
                 {wind.source.stale ? ` · ${pickLocaleText({ tr: 'eski', en: 'old' })}` : ''} · {wind.source.attribution}
@@ -549,6 +564,18 @@ export function WorldStage() {
         {stop.kind === 'ship' && selected && <ShipTime key={`time-${selected.mmsi}`} ship={selected} onView={setShipView} />}
         {stop.kind === 'ship' && selected && <ShipRoute key={`route-${selected.mmsi}`} map={mapReady ? mapRef.current : null} ship={selected} waves={waves} ports={ports} />}
         {stop.kind === 'ship' && <ShipSheet key={stop.id} mmsi={stop.id ?? ''} ship={selected} myShips={myShips} model={ownModel} onModel={setOwnModel} />}
+        </div>
+        <div className="ws-extra">
+          <label className="ws-light">
+            {pickLocaleText({ tr: 'Işık', en: 'Light' })}
+            <select data-testid="world-stage-light" value={lightChoice} onChange={(e) => { const next = e.target.value as LightChoice; keepLightChoice(next); setLightChoice(next); }}>
+              <option value="auto">{pickLocaleText({ tr: 'Güneşe göre', en: 'With the sun' })}</option>
+              <option value="day">{pickLocaleText({ tr: 'Gündüz', en: 'Day' })}</option>
+              <option value="dusk">{pickLocaleText({ tr: 'Alacakaranlık', en: 'Dusk' })}</option>
+              <option value="night">{pickLocaleText({ tr: 'Gece', en: 'Night' })}</option>
+              <option value="bridge">{pickLocaleText({ tr: 'Köprü, kırmızı', en: 'Bridge, red' })}</option>
+            </select>
+          </label>
         </div>
         <div className="ws-actions">
           {stop.kind === 'planet' && mapReady && (
@@ -580,7 +607,7 @@ export function WorldStage() {
           <HeightScale map={mapRef.current} onHold={() => haltRef.current()} />
         </div>
       )}
-      <span style={{ position: 'absolute', left: 8, right: 8, bottom: 6, textAlign: 'right', pointerEvents: 'none', fontSize: 14, color: '#9fb9c6' }}>
+      <span className="ws-credit" style={{ position: 'absolute', left: 8, right: 8, bottom: 6, textAlign: 'right', pointerEvents: 'none', color: 'var(--sea-quiet)' }}>
         {ground && <span data-testid="world-stage-ground">{pickLocaleText({ tr: 'Kara görüntüsü: NASA Blue Marble, MODIS 2004, GIBS/ESDIS', en: 'Land imagery: NASA Blue Marble, MODIS 2004, GIBS/ESDIS' })} · </span>}
         Natural Earth · UNECE UN/LOCODE
       </span>
@@ -588,4 +615,4 @@ export function WorldStage() {
   );
 }
 
-const button: React.CSSProperties = { background: 'transparent', color: '#e8f4f8', border: '1px solid #57e0d2', borderRadius: 0, padding: '6px 10px', fontSize: 14, cursor: 'pointer' };
+const button: React.CSSProperties = { background: 'transparent', color: 'var(--sea-text)', border: '1px solid var(--sea-live)', borderRadius: 0, padding: '6px 10px', fontSize: 14, cursor: 'pointer' };

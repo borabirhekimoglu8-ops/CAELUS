@@ -15,13 +15,13 @@ export function PortSearch({ ports, onPick }: { ports: readonly Port[]; onPick: 
         placeholder={label}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        style={{ width: '100%', boxSizing: 'border-box', background: 'transparent', color: '#eef3f7', border: '1px solid #2b5873', borderRadius: 0, padding: '6px 8px', fontSize: 14 }}
+        style={{ width: '100%', boxSizing: 'border-box', background: 'transparent', color: 'var(--sea-text)', border: '1px solid var(--sea-coast)', borderRadius: 0, padding: '6px 8px', fontSize: 14 }}
       />
       {query.trim().length >= 2 && (
         <ul style={{ margin: 0, padding: 0, listStyle: 'none', maxHeight: '35vh', overflowY: 'auto' }}>
           {found.map((port) => (
             <li key={port.unlocode}>
-              <button type="button" onClick={() => { setQuery(''); onPick(port); }} style={{ background: 'transparent', color: '#eef3f7', border: 0, borderRadius: 0, padding: '4px 0', fontSize: 14, cursor: 'pointer', textAlign: 'left' }}>
+              <button type="button" onClick={() => { setQuery(''); onPick(port); }} style={{ background: 'transparent', color: 'var(--sea-text)', border: 0, borderRadius: 0, padding: '4px 0', fontSize: 14, cursor: 'pointer', textAlign: 'left' }}>
                 {port.name} · {port.unlocode}
               </button>
             </li>

@@ -44,17 +44,17 @@ export function WaveProfile({ route, chosen, onChoose, format }: { route: ShipRo
   return (
     <div data-testid="world-stage-route-waves">
       <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" aria-hidden="true" style={{ display: 'block', width: '100%', height: HEIGHT }}>
-        <line x1={0} x2={WIDTH} y1={HEIGHT - 0.5} y2={HEIGHT - 0.5} stroke="#a9bccb" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
+        <line x1={0} x2={WIDTH} y1={HEIGHT - 0.5} y2={HEIGHT - 0.5} stroke="var(--sea-quiet)" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
         {knownRuns(route.points).map((run) => {
           const line = run.map((p) => `${x(p.nm).toFixed(1)},${y(p.waveM).toFixed(1)}`).join(' L');
           return (
             <g key={run[0]!.nm}>
-              <path d={`M${x(run[0]!.nm).toFixed(1)},${HEIGHT} L${line} L${x(run.at(-1)!.nm).toFixed(1)},${HEIGHT} Z`} fill="#9fe8df" fillOpacity={0.22} />
-              <path d={`M${line}`} fill="none" stroke="#9fe8df" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+              <path d={`M${x(run[0]!.nm).toFixed(1)},${HEIGHT} L${line} L${x(run.at(-1)!.nm).toFixed(1)},${HEIGHT} Z`} fill="var(--sea-live)" fillOpacity={0.22} />
+              <path d={`M${line}`} fill="none" stroke="var(--sea-live)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
             </g>
           );
         })}
-        {point && <line x1={x(point.nm)} x2={x(point.nm)} y1={0} y2={HEIGHT} stroke="#eef3f7" vectorEffect="non-scaling-stroke" />}
+        {point && <line x1={x(point.nm)} x2={x(point.nm)} y1={0} y2={HEIGHT} stroke="var(--sea-text)" vectorEffect="non-scaling-stroke" />}
       </svg>
       <input
         type="range"
@@ -66,7 +66,7 @@ export function WaveProfile({ route, chosen, onChoose, format }: { route: ShipRo
         step={total / STEPS}
         value={point?.nm ?? 0}
         onChange={(e) => onChoose(nearestPoint(route.points, Number(e.currentTarget.value)))}
-        style={{ width: '100%', margin: 0, accentColor: '#9fe8df' }}
+        style={{ width: '100%', margin: 0, accentColor: 'var(--sea-live)' }}
       />
       <span data-testid="world-stage-route-reading" style={{ fontVariantNumeric: 'tabular-nums' }}>{reading}</span>
     </div>

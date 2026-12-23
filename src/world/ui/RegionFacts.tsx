@@ -18,8 +18,8 @@ export function RegionFacts({ counts, feed, view }: { counts: RegionCounts; feed
           {pickLocaleText({ tr: `Yürüyen ${moving} · bekleyen ${waiting} · hızı bilinmeyen ${unknown}`, en: `Moving ${moving} · waiting ${waiting} · speed unknown ${unknown}` })}
         </span>
       )}
-      {seen === 'part' && <span style={{ color: '#a9bccb' }}>{pickLocaleText({ tr: 'Görünen alanın yalnız bir kısmından konum geliyor.', en: 'Positions come from only part of this view.' })}</span>}
-      {newest && <span style={{ color: '#a9bccb' }}>{pickLocaleText({ tr: 'En yeni bildirim', en: 'Newest report' })}: {new Date(newest).toLocaleTimeString()}</span>}
+      {seen === 'part' && <span style={{ color: 'var(--sea-quiet)' }}>{pickLocaleText({ tr: 'Görünen alanın yalnız bir kısmından konum geliyor.', en: 'Positions come from only part of this view.' })}</span>}
+      {newest && <span style={{ color: 'var(--sea-quiet)' }}>{pickLocaleText({ tr: 'En yeni bildirim', en: 'Newest report' })}: {new Date(newest).toLocaleTimeString()}</span>}
       {feed.coverage === 'world' && cellLines(cellsInView(view, feed.cells)).map((line) => <span key={line}>{line}</span>)}
     </div>
   );

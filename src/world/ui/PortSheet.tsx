@@ -58,7 +58,7 @@ export function PortSheet({ id, port, feed, onShape, onPick }: { id: string; por
       <Part id="world-stage-port-request" title={pickLocaleText({ tr: 'Acente talebi', en: 'Agency request' })}>
         <PortCallMarketplaceHub initialUnlocode={id} />
       </Part>
-      <span data-testid="world-stage-port-shape" style={{ color: '#a9bccb' }}>
+      <span data-testid="world-stage-port-shape" style={{ color: 'var(--sea-quiet)' }}>
         {shape === undefined
           ? pickLocaleText({ tr: 'Rıhtım çizimi alınıyor…', en: 'Loading the harbour drawing…' })
           : shape

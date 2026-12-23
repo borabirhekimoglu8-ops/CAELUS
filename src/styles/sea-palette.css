@@ -1,0 +1,95 @@
+/* The colours of the "living sea" design (docs/design-notes/liman-sayfasi.md), one set for each light.
+   Screens use --sea-*; `.sea-scope` hands the same colours to older components through --caelus-*. */
+:root {
+  --sea-bg: #040b14;
+  --sea-text: #eef3f7;
+  --sea-quiet: #a9bccb;
+  --sea-live: #57e0d2;
+  --sea-line: rgba(169, 188, 203, 0.24);
+  --sea-raised: #0a1624;
+  --sea-water: #071729;
+  --sea-land: #0f2436;
+  --sea-coast: #3b6c88;
+  --sea-warn: #fbbf24;
+  --sea-good: #57e0d2;
+  --sea-bad: #ff9b8a;
+  --sea-act: #e2c68e;
+  --sea-on-act: #0a1f30;
+}
+
+html[data-lighting='dusk'] {
+  --sea-bg: #101d2f;
+  --sea-text: #f3f5f8;
+  --sea-quiet: #bcc7d3;
+  --sea-live: #66ead9;
+  --sea-line: rgba(188, 199, 211, 0.26);
+  --sea-raised: #17263b;
+  --sea-water: #14263c;
+  --sea-land: #22364e;
+  --sea-coast: #6b8aa6;
+  --sea-good: #66ead9;
+}
+
+html[data-lighting='day'] {
+  --sea-bg: #eef2f0;
+  --sea-text: #0a1f30;
+  --sea-quiet: #3d5464;
+  --sea-live: #00665f;
+  --sea-line: rgba(10, 31, 48, 0.2);
+  --sea-raised: #e3e9e7;
+  --sea-water: #cfdfe4;
+  --sea-land: #f3f4ef;
+  --sea-coast: #8aa2ad;
+  --sea-warn: #8a4b00;
+  --sea-good: #00665f;
+  --sea-bad: #9a2b17;
+}
+
+/* Bridge at night: red light only, so that the watch keeps its night vision. */
+html[data-lighting='bridge'] {
+  --sea-bg: #060000;
+  --sea-text: #ff6a4d;
+  --sea-quiet: #d04a30;
+  --sea-live: #ff6a4d;
+  --sea-line: rgba(208, 74, 48, 0.35);
+  --sea-raised: #120301;
+  --sea-water: #0a0100;
+  --sea-land: #1a0502;
+  --sea-coast: #7a2414;
+  --sea-warn: #ff6a4d;
+  --sea-good: #ff6a4d;
+  --sea-bad: #ff6a4d;
+  --sea-act: #ff6a4d;
+  --sea-on-act: #060000;
+}
+
+.sea-scope {
+  --caelus-canvas: var(--sea-bg);
+  --caelus-bg: var(--sea-bg);
+  --caelus-surface: transparent;
+  --caelus-surface-solid: var(--sea-bg);
+  --caelus-surface-muted: var(--sea-raised);
+  --caelus-surface-hover: var(--sea-raised);
+  --caelus-border-subtle: var(--sea-line);
+  --caelus-border-strong: var(--sea-line);
+  --caelus-ink-primary: var(--sea-text);
+  --caelus-ink-secondary: var(--sea-quiet);
+  --caelus-ink-muted: var(--sea-quiet);
+  --caelus-accent-cyan: var(--sea-live);
+  --caelus-accent-navy: var(--sea-live);
+  --caelus-gold-text: var(--sea-quiet);
+  --caelus-status-cleared-fg: var(--sea-good);
+  --caelus-status-advisory-fg: var(--sea-warn);
+  --caelus-status-halt-fg: var(--sea-bad);
+  --caelus-accent-btn-gradient: var(--sea-text);
+  --bg-canvas: var(--sea-bg);
+  --bg-panel: transparent;
+  --bg-hover: var(--sea-raised);
+  --border-subtle: var(--sea-line);
+  --border-strong: var(--sea-line);
+  --text-primary: var(--sea-text);
+  --text-secondary: var(--sea-quiet);
+  --text-muted: var(--sea-quiet);
+  background: var(--sea-bg);
+  color: var(--sea-text);
+}

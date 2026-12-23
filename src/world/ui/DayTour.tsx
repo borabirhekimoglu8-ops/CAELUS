@@ -22,7 +22,7 @@ export interface DayTourProps {
   readonly onPlace: (stop: WorldStop) => void;
 }
 
-const button: React.CSSProperties = { background: 'transparent', color: '#e8f4f8', border: '1px solid #57e0d2', borderRadius: 0, padding: '6px 10px', fontSize: 14, cursor: 'pointer' };
+const button: React.CSSProperties = { background: 'transparent', color: 'var(--sea-text)', border: '1px solid var(--sea-live)', borderRadius: 0, padding: '6px 10px', fontSize: 14, cursor: 'pointer' };
 
 export function DayTour({ waves, ships, myShips, straits, ports, onShip, onPlace }: DayTourProps) {
   const [tour, setTour] = useState<{ stops: readonly TourStop[]; at: number } | null>(null);
@@ -72,7 +72,7 @@ export function DayTour({ waves, ships, myShips, straits, ports, onShip, onPlace
     <div data-testid="world-stage-tour" data-tour-stop={stop.id} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <p aria-live="polite" style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>
         {stop.text}
-        <span style={{ display: 'block', fontSize: 14, fontWeight: 400, color: '#a9bccb' }}>
+        <span style={{ display: 'block', fontSize: 14, fontWeight: 400, color: 'var(--sea-quiet)' }}>
           {tour.at + 1} / {tour.stops.length} · {stop.source}
         </span>
       </p>
