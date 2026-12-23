@@ -17,9 +17,11 @@ interface Props {
   readonly ports: readonly Port[];
   readonly onShip: (ship: StageShip) => void;
   readonly onPort: (port: Port) => void;
+  /** Asks "which ship is yours?" again. */
+  readonly onFind: () => void;
 }
 
-export function WorldMenu({ ships, ports, onShip, onPort }: Props) {
+export function WorldMenu({ ships, ports, onShip, onPort, onFind }: Props) {
   const { locale } = useI18n();
   const copy = MENU_COPY_BY_LOCALE[locale] ?? MENU_COPY_BY_LOCALE.en;
   const [open, setOpen] = useState<string | null>(null);
@@ -79,6 +81,13 @@ export function WorldMenu({ ships, ports, onShip, onPort }: Props) {
           </button>
           {open === heading.id && (
             <ul>
+              {heading.id === 'filo' && (
+                <li>
+                  <button type="button" data-testid="world-menu-find" onClick={() => pick(onFind)}>
+                    {pickLocaleText({ tr: 'Gemimi bul', en: 'Find my ship' })}
+                  </button>
+                </li>
+              )}
               {heading.domains.map((domain) => (
                 <li key={domain}>
                   <a href={SCREEN_PATHS[domain]}>{label(domain)}</a>

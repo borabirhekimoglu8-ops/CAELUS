@@ -6,6 +6,16 @@
 .ws-extra { display: contents; }
 .ws-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .ws-credit { font-size: 14px; }
+.ws-find { position: fixed; inset: 0; z-index: 4; overflow-y: auto; display: flex; justify-content: center; align-items: flex-start; padding: max(12vh, env(safe-area-inset-top)) 16px 24px; /* The question is asked on a dark sea in every lighting. */
+  --sea-bg: #040b14; --sea-text: #eef3f7; --sea-quiet: #a9bccb; --sea-live: #57e0d2; --sea-line: rgba(169, 188, 203, 0.24); background: var(--sea-bg); color: var(--sea-text); text-shadow: none; }
+.ws-find > div { width: min(520px, 100%); display: flex; flex-direction: column; gap: 12px; }
+.ws-find h2 { margin: 0; font-size: 32px; line-height: 1.2; font-weight: 300; }
+.ws-find input { color-scheme: dark; min-height: 52px; padding: 0 4px; background: transparent; color: inherit; border: 0; border-bottom: 1px solid var(--sea-live); border-radius: 0; font: inherit; font-size: 18px; }
+.ws-find ul { margin: 0; padding: 0; list-style: none; }
+.ws-find li button { display: block; width: 100%; min-height: 48px; padding: 6px 0; text-align: left; background: transparent; color: inherit; border: 0; border-bottom: 1px solid var(--sea-line); border-radius: 0; font: inherit; font-size: 16px; cursor: pointer; }
+.ws-find li span { display: block; font-size: 14px; color: var(--sea-quiet); }
+.ws-find p { margin: 0; }
+.ws-find a, .ws-find > div > button { min-height: 44px; display: inline-flex; align-items: center; align-self: flex-start; background: transparent; color: var(--sea-quiet); border: 0; border-radius: 0; padding: 0; font: inherit; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .ws-more-toggle { display: none; }
 .ws-menu { position: absolute; left: 0; right: 0; top: 0; z-index: 3; display: flex; align-items: center; gap: 4px; padding: max(8px, env(safe-area-inset-top)) 12px 8px; color: var(--sea-text); font-size: 14px; background: linear-gradient(180deg, color-mix(in srgb, var(--sea-bg) 90%, transparent), transparent); }
 .ws-emblem { display: grid; place-items: center; min-width: 44px; min-height: 44px; }
@@ -18,7 +28,7 @@
 .ws-menu ul { margin: 0; padding: 0; list-style: none; }
 .ws-menu-group ul, .ws-search { position: absolute; background: var(--sea-raised); border: 1px solid var(--sea-line); }
 .ws-menu-group ul { left: 0; top: 100%; min-width: 240px; }
-.ws-menu li > a, .ws-menu li > button { display: flex; width: 100%; box-sizing: border-box; min-height: 44px; align-items: center; padding: 0 12px; color: inherit; text-decoration: none; text-align: left; }
+.ws-menu li > a, .ws-menu li > button { display: flex; font-size: inherit; width: 100%; box-sizing: border-box; min-height: 44px; align-items: center; padding: 0 12px; color: inherit; text-decoration: none; text-align: left; }
 .ws-search { right: 12px; top: 100%; width: min(420px, calc(100vw - 24px)); max-height: 70vh; overflow-y: auto; }
 .ws-search input { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 12px; background: transparent; color: inherit; border: 0; border-bottom: 1px solid var(--sea-line); border-radius: 0; font: inherit; font-size: 16px; }
 .ws-search p { margin: 0; padding: 12px; color: var(--sea-quiet); }
