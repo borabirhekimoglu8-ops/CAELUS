@@ -1,0 +1,101 @@
+name: CAELUS World Data — Daily Packs
+
+# Builds scheduled world-data JSON packs on GitHub Actions so Cloudflare Workers never hit upstream
+# rate limits per request. Publishes to the GitHub Release `world-data-latest` and mirrors to
+# Cloudflare KV when secrets are configured. A failed or rate-limited source writes nothing, so the
+# previous pack stays live with its original timestamp and ages into `stale: true`.
+
+on:
+  schedule:
+    - cron: "19 5 * * *"
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/world-data-build.yml"
+      - "scripts/build-world-data.ts"
+      - "src/domain/portwatch/**"
+  pull_request:
+    paths:
+      - ".github/workflows/world-data-build.yml"
+      - "scripts/build-world-data.ts"
+      - "src/domain/portwatch/**"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: world-data-build
+  cancel-in-progress: false
+
+jobs:
+  world-data-chokepoints:
+    name: IMF PortWatch 24 chokepoints pack (keyless)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+
+      - name: Build PortWatch chokepoints pack
+        shell: bash
+        run: |
+          mkdir -p /tmp/world-data
+          set -o pipefail
+          npx tsx scripts/build-world-data.ts chokepoints \
+            --out /tmp/world-data/portwatch_chokepoints.json | tee -a "$GITHUB_STEP_SUMMARY"
+          ls -lh /tmp/world-data
+
+      - name: Publish pack (world-data-latest)
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ ! -f /tmp/world-data/portwatch_chokepoints.json ]; then
+            echo "No pack built; previous world-data-latest asset stays untouched."
+            exit 0
+          fi
+          if ! gh release view world-data-latest >/dev/null 2>&1; then
+            gh release create world-data-latest --title "CAELUS world data packs" \
+              --notes "Scheduled world-data JSON packs (IMF PortWatch daily chokepoint transits, non-commercial with attribution). Failed runs publish nothing so previous packs stay live and age into stale."
+          fi
+          gh release upload world-data-latest /tmp/world-data/portwatch_chokepoints.json --clobber
+
+      - name: Mirror pack to Cloudflare KV (read by the edge when the repo is private)
+        if: github.event_name != 'pull_request'
+        continue-on-error: true
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          KV_NAMESPACE_ID: ${{ vars.CAELUS_KV_NAMESPACE_ID || 'c9aaa113b9934433885fa848c2d7bbe8' }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::notice::Cloudflare secrets not set; KV mirror skipped (Release asset still published)."
+            exit 0
+          fi
+          if [ ! -f /tmp/world-data/portwatch_chokepoints.json ]; then
+            exit 0
+          fi
+          key="files%3Aworld-data-latest%2Fportwatch_chokepoints.json"
+          curl -fsS -X PUT \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces/$KV_NAMESPACE_ID/values/$key" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/octet-stream" \
+            --data-binary @/tmp/world-data/portwatch_chokepoints.json > /dev/null
+          echo "mirrored portwatch_chokepoints.json"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: world-data-chokepoints-pack
+          path: /tmp/world-data/
+          if-no-files-found: ignore

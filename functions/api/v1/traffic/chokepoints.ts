@@ -1,27 +1,31 @@
 /**
  * `GET /api/v1/traffic/chokepoints[?id=chokepoint1|suez]`
  *
- * Returns last 30 days of daily transit estimates, 7-day average vs 1-year baseline,
- * z-score, and disruption flag (`|z| > 2`) for the 24 IMF PortWatch global chokepoints.
- *
- * Terms & attribution: IMF PortWatch (`https://portwatch.imf.org`, ArcGIS FeatureServer
- * `Daily_Chokepoints_Data`, non-commercial attribution under IMF Copyright & Terms; see
- * `docs/data-sources.md`). Responses are aggressively edge-cached (3600 s) so we stay
- * well within PortWatch rate limits and avoid automated bulk downloads.
+ * Serves the daily pre-built pack (`world-data-latest/portwatch_chokepoints.json`, mirrored in KV)
+ * for all 24 IMF PortWatch global chokepoints — zero request paths call IMF PortWatch directly.
+ * Keeps every existing field and `?id=` filter, separates `observed_utc` (data date) from
+ * `fetched_utc` (pack build time), and adds the shared `source` status block.
  */
 
-import { jsonResponse, type PagesContext } from '../../_shared';
+import { jsonResponse, type PagesContext, type PagesEnv } from '../../_shared';
 import {
   PORTWATCH_24_CHOKEPOINTS,
+  PORTWATCH_CHOKEPOINTS_PACK_URL,
   PORTWATCH_DAILY_CHOKEPOINTS_URL,
+  PORTWATCH_PORTAL_URL,
   PORTWATCH_SOURCE_LABEL,
   computeChokepointMetrics,
+  evaluatePortWatchPackSource,
+  isPortWatchChokepointsPack,
   parseArcGisChokepointFeatures,
   type ChokepointDef,
   type ChokepointSummary,
+  type PortWatchChokepointsPack,
   type PortWatchDailyTransitRow,
+  type WorldSourceMeta,
 } from '../../../../src/domain/portwatch/portwatch';
 import { fetchJsonWithTimeout, sha256Hex } from '../_live_maritime_edge';
+import { withReleaseMirror } from '../_release_mirror';
 
 interface ArcGisQueryResponse {
   features?: Array<{ attributes?: Record<string, unknown> }>;
@@ -31,6 +35,111 @@ interface ArcGisQueryResponse {
 export interface ChokepointsFetchOptions {
   fetchFn?: typeof fetch;
   nowFn?: () => number;
+}
+
+export interface ChokepointsPackOptions {
+  env?: Pick<PagesEnv, 'CAELUS_FLAGS'>;
+  fetchFn?: typeof fetch;
+  nowFn?: () => number;
+}
+
+export interface ChokepointsReplyPayload {
+  ok: boolean;
+  rate_limited: boolean;
+  estimate_label: string;
+  source_url: string;
+  fetched_at: string;
+  observed_at: string | null;
+  stale: boolean;
+  sha256: string;
+  count: number;
+  chokepoint_count: number;
+  disrupted_count: number;
+  chokepoints: ChokepointSummary[];
+  source: WorldSourceMeta;
+}
+
+function selectChokepointDefs(filterIdRaw: string | null): readonly ChokepointDef[] {
+  const filter = (filterIdRaw || '').trim().toLowerCase();
+  if (!filter) return PORTWATCH_24_CHOKEPOINTS;
+  const match = PORTWATCH_24_CHOKEPOINTS.filter(
+    (c) => c.portid.toLowerCase() === filter || c.slug.toLowerCase() === filter
+  );
+  return match.length > 0 ? match : PORTWATCH_24_CHOKEPOINTS;
+}
+
+function emptyChokepointSummaries(selected: readonly ChokepointDef[]): ChokepointSummary[] {
+  return selected.map((def) =>
+    computeChokepointMetrics(
+      def,
+      [],
+      `${PORTWATCH_DAILY_CHOKEPOINTS_URL}?where=portid%3D'${def.portid}'&f=json`
+    )
+  );
+}
+
+/**
+ * Reads the daily published chokepoints pack from `world-data-latest/portwatch_chokepoints.json`
+ * (via KV mirror when present). Never contacts PortWatch / ArcGIS directly.
+ */
+export async function loadChokepointsPackPayload(
+  filterIdRaw: string | null,
+  options: ChokepointsPackOptions = {}
+): Promise<ChokepointsReplyPayload> {
+  const nowMs = (options.nowFn ?? (() => Date.now()))();
+  const nowIso = new Date(nowMs).toISOString();
+  const selected = selectChokepointDefs(filterIdRaw);
+  const selectedIds = new Set(selected.map((d) => d.portid));
+
+  const mirroredFetch = withReleaseMirror(options.env, options.fetchFn ?? fetch);
+  let pack: PortWatchChokepointsPack | null = null;
+  let errorReason: string | null = null;
+
+  try {
+    const resp = await mirroredFetch(PORTWATCH_CHOKEPOINTS_PACK_URL, {
+      cf: { cacheTtlByStatus: { '200-299': 600, '404': 10, '500-599': 0 }, cacheEverything: true },
+    } as RequestInit);
+    if (!resp.ok) {
+      errorReason = resp.status === 404 ? 'PACK_NOT_BUILT' : `PACK_HTTP_${resp.status}`;
+    } else {
+      const parsed: unknown = await resp.json().catch(() => null);
+      if (isPortWatchChokepointsPack(parsed) && parsed.chokepoints.length > 0) {
+        pack = parsed;
+      } else {
+        errorReason = 'INVALID_PACK';
+      }
+    }
+  } catch {
+    errorReason = 'UPSTREAM_DOWN';
+  }
+
+  const source = evaluatePortWatchPackSource(pack, nowMs, errorReason);
+  const chokepoints: ChokepointSummary[] = pack
+    ? pack.chokepoints.filter((cp) => selectedIds.has(cp.portid))
+    : emptyChokepointSummaries(selected);
+
+  const ok = pack !== null && chokepoints.length > 0;
+  const disruptedCount = chokepoints.filter((c) => c.disruption).length;
+  const fetchedAt = pack ? pack.fetched_utc : nowIso;
+  const sha = await sha256Hex(
+    `CHOKEPOINTS|${fetchedAt}|${source.observed_utc ?? ''}|${chokepoints.length}|${disruptedCount}|${chokepoints[0]?.latestDate ?? ''}`
+  );
+
+  return {
+    ok,
+    rate_limited: false,
+    estimate_label: pack?.estimate_label ?? PORTWATCH_SOURCE_LABEL,
+    source_url: pack?.source_url ?? PORTWATCH_PORTAL_URL,
+    fetched_at: fetchedAt,
+    observed_at: source.observed_utc,
+    stale: source.stale,
+    sha256: sha,
+    count: chokepoints.length,
+    chokepoint_count: chokepoints.length,
+    disrupted_count: disruptedCount,
+    chokepoints,
+    source,
+  };
 }
 
 async function queryChokepointDailyRows(
@@ -73,21 +182,17 @@ async function queryChokepointDailyRows(
   };
 }
 
+/**
+ * Direct PortWatch helper retained for offline fixture tests; request handlers must use
+ * `loadChokepointsPackPayload` so no request path reaches PortWatch.
+ */
 export async function buildChokepointsPayload(
   filterIdRaw: string | null,
   options: ChokepointsFetchOptions = {}
 ) {
   const nowMs = (options.nowFn ?? (() => Date.now()))();
   const nowIso = new Date(nowMs).toISOString();
-  const filter = (filterIdRaw || '').trim().toLowerCase();
-
-  let selected: readonly ChokepointDef[] = PORTWATCH_24_CHOKEPOINTS;
-  if (filter) {
-    const match = PORTWATCH_24_CHOKEPOINTS.filter(
-      (c) => c.portid.toLowerCase() === filter || c.slug.toLowerCase() === filter
-    );
-    if (match.length > 0) selected = match;
-  }
+  const selected = selectChokepointDefs(filterIdRaw);
 
   const oneYearAgo = new Date(nowMs - 370 * 86_400_000).toISOString().slice(0, 10);
   const groupSize = selected.length === 1 ? 1 : 5;
@@ -96,20 +201,15 @@ export async function buildChokepointsPayload(
     groups.push(selected.slice(i, i + groupSize));
   }
 
-  const batchResults = await Promise.all(
-    groups.map((grp) =>
-      queryChokepointDailyRows(
-        grp.map((g) => g.portid),
-        oneYearAgo,
-        options.fetchFn
-      )
-    )
-  );
-
   const allRows: PortWatchDailyTransitRow[] = [];
   let anyUpstreamOk = false;
   let anyRateLimited = false;
-  for (const res of batchResults) {
+  for (const grp of groups) {
+    const res = await queryChokepointDailyRows(
+      grp.map((g) => g.portid),
+      oneYearAgo,
+      options.fetchFn
+    );
     if (res.ok) anyUpstreamOk = true;
     if (res.rateLimited) anyRateLimited = true;
     allRows.push(...res.rows);
@@ -132,7 +232,7 @@ export async function buildChokepointsPayload(
     ok: anyUpstreamOk,
     rate_limited: anyRateLimited,
     estimate_label: PORTWATCH_SOURCE_LABEL,
-    source_url: 'https://portwatch.imf.org',
+    source_url: PORTWATCH_PORTAL_URL,
     fetched_at: nowIso,
     sha256: sha,
     count: chokepoints.length,
@@ -142,11 +242,24 @@ export async function buildChokepointsPayload(
   };
 }
 
-export async function onRequestGet(context: PagesContext): Promise<Response> {
+export async function onRequestGet(
+  context: PagesContext,
+  fetchFn?: typeof fetch,
+  nowFn?: () => number
+): Promise<Response> {
   const url = new URL(context.request.url);
   const idParam = url.searchParams.get('id') || url.searchParams.get('slug');
-  const payload = await buildChokepointsPayload(idParam);
+  const payload = await loadChokepointsPackPayload(idParam, {
+    env: context.env,
+    fetchFn,
+    nowFn,
+  });
+  const cacheControl = !payload.ok
+    ? 'no-store'
+    : payload.source.stale
+      ? 'public, max-age=60, s-maxage=60'
+      : 'public, max-age=300, s-maxage=600';
   return jsonResponse(payload, 200, {
-    'Cache-Control': 'public, max-age=1800, s-maxage=3600',
+    'Cache-Control': cacheControl,
   });
 }
