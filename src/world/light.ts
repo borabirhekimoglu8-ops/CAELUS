@@ -8,7 +8,7 @@ export type Light = 'day' | 'dusk' | 'night' | 'bridge';
 export type LightChoice = Light | 'auto';
 
 const KEY = 'caelus.world.light';
-const CHOICES: readonly LightChoice[] = ['auto', 'day', 'dusk', 'night', 'bridge'];
+const CHOICES = new Set<LightChoice>(['auto', 'day', 'dusk', 'night', 'bridge']);
 
 export function lightAt(sunElevationDeg: number): Light {
   return sunElevationDeg > 0 ? 'day' : sunElevationDeg > -12 ? 'dusk' : 'night';
@@ -17,7 +17,7 @@ export function lightAt(sunElevationDeg: number): Light {
 export function readLightChoice(): LightChoice {
   try {
     const stored = localStorage.getItem(KEY) as LightChoice | null;
-    return stored && CHOICES.includes(stored) ? stored : 'auto';
+    return stored && CHOICES.has(stored) ? stored : 'auto';
   } catch {
     return 'auto';
   }
@@ -55,4 +55,11 @@ export function paintMapLight(map: maplibregl.Map, light: Light): void {
   paint('world-cyclones', 'circle-stroke-color', storm);
   // Satellite pictures are bright and in every colour, which the bridge's red light cannot be.
   if (map.getLayer('world-ground')) map.setLayoutProperty('world-ground', 'visibility', light === 'bridge' ? 'none' : 'visible');
+  if (typeof map.setSky === 'function') {
+    const bg = colour('bg');
+    const water = colour('water');
+    if (bg && water) {
+      map.setSky({ 'sky-color': bg, 'horizon-color': water, 'sky-horizon-blend': 0.35 });
+    }
+  }
 }

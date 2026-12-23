@@ -678,4 +678,11 @@ caelus-kahin-eta-input = Εκτιμώμενη ώρα άφιξης (UTC)
 caelus-kahin-eta-apply = Ορισμός άφιξης
 caelus-kahin-eta-estimate = Εκτιμώμενη άφιξη · {$eta}
 caelus-kahin-breaking-wave-at = {$place} · κύμα {$height} m που χαλάει το σχέδιο
+world-stage-rise = Άνοδος στον κόσμο
+world-height-aria = Ύψος
+world-height-planet = Πλανήτης
+world-height-sea = Θάλασσα
+world-height-port = Λιμάνι
+world-height-ship = Πλοίο
+world-height-horizon = Ορίζοντας
 

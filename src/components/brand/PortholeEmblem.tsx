@@ -6,13 +6,12 @@
  * sculpted 3D bevel/ridge shading parsed at runtime from `/brand/caelus-logo.svg`.
  */
 import React, { useEffect, useId, useMemo, useState } from 'react';
+import type { SacredEmblemGeometry } from '../../sea/emblem';
 import {
-  loadSacredEmblem,
   PORTHOLE_HORIZON_Y,
   portholePalette,
   type PortholeLightMode,
-  type SacredEmblemGeometry,
-} from '../../sea/emblem';
+} from '../../sea/emblemPalette';
 
 export interface PortholeEmblemProps {
   readonly size: number;
@@ -65,9 +64,11 @@ const PortholeEmblemInner: React.FC<PortholeEmblemProps> = ({
 
   useEffect(() => {
     let alive = true;
-    void loadSacredEmblem('/brand/caelus-logo.svg').then((parsed) => {
-      if (alive && parsed) setGeometry(parsed);
-    });
+    void import('../../sea/emblem').then(({ loadSacredEmblem }) =>
+      loadSacredEmblem('/brand/caelus-logo.svg').then((parsed) => {
+        if (alive && parsed) setGeometry(parsed);
+      }),
+    );
     return () => {
       alive = false;
     };

@@ -678,4 +678,11 @@ caelus-kahin-eta-input = Tahmini varış zamanı (UTC)
 caelus-kahin-eta-apply = Varışı ayarla
 caelus-kahin-eta-estimate = Tahmini varış · {$eta}
 caelus-kahin-breaking-wave-at = {$place} · planı bozan dalga {$height} m
+world-stage-rise = Dünyaya yüksel
+world-height-aria = Yükseklik
+world-height-planet = Gezegen
+world-height-sea = Deniz
+world-height-port = Liman
+world-height-ship = Gemi
+world-height-horizon = Ufuk
 
