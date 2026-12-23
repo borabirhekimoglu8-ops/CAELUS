@@ -107,6 +107,8 @@ export interface SeaRouteResult {
   totalDistanceNm: number;
   estimatedHours: number;
   minChannelDepthMeters: number;
+  /** Limanlardan deniz yolu ağının en yakın noktasına uzaklık (büyük olanı); büyükse mesafe kabadır. */
+  networkGapNm?: number;
   chokepointsTransited: string[];
   bathymetryProfile: BathymetrySample[];
   originTurningBasin: TurningBasinSpec;

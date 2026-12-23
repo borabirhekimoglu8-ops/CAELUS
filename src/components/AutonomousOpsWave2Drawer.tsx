@@ -32,6 +32,7 @@ import {
   scanWhiteSpaceCorridors,
   type WhiteSpaceRegionFilter,
 } from '../automation/WhiteSpaceCorridorFinder';
+import { fetchSeaState, type SeaStateResponse } from '../data/voyageClient';
 import {
   buildSampleDailyVarianceInput,
   generateEndOfDayVarianceBriefing,
@@ -124,16 +125,45 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
 
   // 2. White-Space Corridor State
   const [wsRegion, setWsRegion] = useState<WhiteSpaceRegionFilter>('all');
+  const whiteSpaceOpen = activeTab === 'whitespace';
+  // Tarama onlarca deniz yolu hesabı yapar; yalnızca sekme açıkken çalışır.
   const whiteSpaceReport = useMemo(
     () =>
-      scanWhiteSpaceCorridors({
-        vessel,
-        regionFilter: wsRegion,
-        fuelPriceEurPerTon,
-        maxResults: 6,
-      }),
-    [vessel, wsRegion, fuelPriceEurPerTon]
+      whiteSpaceOpen
+        ? scanWhiteSpaceCorridors({
+            vessel,
+            originUnlocode: route.origin.unlocode,
+            regionFilter: wsRegion,
+            fareEur: avgTicketFareEur,
+            loadFactorPct: expectedLoadFactorPct,
+            fuelPriceEurPerTon,
+            maxResults: 6,
+          })
+        : null,
+    [whiteSpaceOpen, vessel, route.origin.unlocode, wsRegion, avgTicketFareEur, expectedLoadFactorPct, fuelPriceEurPerTon]
   );
+  const [wsSea, setWsSea] = useState<Record<string, SeaStateResponse['current']>>({});
+  const wsMidpoints = whiteSpaceReport?.opportunities.map((o) => `${o.id}|${o.midpoint.lat}|${o.midpoint.lon}`).join(';') ?? '';
+  useEffect(() => {
+    if (!wsMidpoints) return;
+    const ctl = new AbortController();
+    for (const item of wsMidpoints.split(';')) {
+      const [id, lat, lon] = item.split('|');
+      void fetchSeaState(Number(lat), Number(lon), ctl.signal).then((r) => {
+        if (!ctl.signal.aborted) setWsSea((prev) => ({ ...prev, [id]: r?.current ?? null }));
+      });
+    }
+    return () => ctl.abort();
+  }, [wsMidpoints]);
+  const describeWsSea = (id: string): string => {
+    if (!(id in wsSea)) return t('wave2.whiteSpaceLoading');
+    const c = wsSea[id];
+    const parts = [
+      c?.waveHeightM != null ? `${c.waveHeightM.toFixed(1)} m` : null,
+      c?.windKn != null ? `${Math.round(c.windKn)} kn` : null,
+    ].filter(Boolean);
+    return parts.length > 0 ? parts.join(' · ') : t('wave2.whiteSpaceUnknown');
+  };
 
   // 3. EOD Variance State
   const [eodActualPax, setEodActualPax] = useState<number>(1035);
@@ -562,7 +592,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
       )}
 
       {/* 2. KÜRESEL BOŞ HAT KEŞİFÇİSİ (WHITE-SPACE CORRIDOR FINDER) */}
-      {activeTab === 'whitespace' && (
+      {whiteSpaceReport && (
         <div data-testid="wave2-panel-whitespace" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           <div
             style={{
@@ -576,9 +606,18 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
               {t('wave2.whiteSpaceTitle')}
             </div>
             <div style={{ fontSize: '12px', color: '#94A3B8', marginTop: '3px' }}>
-              {whiteSpaceReport.vesselLabelTr} {t('ui.draftBullet')} {whiteSpaceReport.vesselDraftMeters} {t('ui.rangeBullet')}{' '}
-              {whiteSpaceReport.rangeWindowNm[0]}–{whiteSpaceReport.rangeWindowNm[1]} {t('ui.unitNm')}
+              {vessel ? (
+                <>
+                  {whiteSpaceReport.vesselLabelTr} {t('ui.draftBullet')} {whiteSpaceReport.vesselDraftMeters === null
+                    ? `${t('wave2.whiteSpaceUnknown')} ${t('wave2.whiteSpaceRange')}`
+                    : `${whiteSpaceReport.vesselDraftMeters} ${t('ui.rangeBullet')}`}{' '}
+                  {whiteSpaceReport.rangeWindowNm[0]}–{whiteSpaceReport.rangeWindowNm[1]} {t('ui.unitNm')}
+                </>
+              ) : (
+                t('wave2.whiteSpaceNoShip')
+              )}
             </div>
+            <div style={{ fontSize: '12px', color: '#94A3B8', marginTop: '3px' }}>{t('wave2.whiteSpaceIntro')}</div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '8px' }}>
               {(
                 [
@@ -609,6 +648,18 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
               ))}
             </div>
           </div>
+
+          {vessel && !whiteSpaceReport.speedKnown && (
+            <div data-testid="whitespace-no-speed" style={{ fontSize: '12px', color: '#CBD5E1' }}>
+              {t('wave2.whiteSpaceNoSpeed')}
+            </div>
+          )}
+
+          {vessel && whiteSpaceReport.speedKnown && whiteSpaceReport.opportunities.length === 0 && (
+            <div data-testid="whitespace-empty" style={{ fontSize: '12px', color: '#CBD5E1' }}>
+              {t('wave2.whiteSpaceNone')}
+            </div>
+          )}
 
           {whiteSpaceReport.opportunities.map((op) => (
             <div
@@ -642,7 +693,13 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                     color: '#7DD3FC',
                   }}
                 >
-                  {op.whiteSpaceScore}/100
+                  {t(
+                    op.portFit === 'verified'
+                      ? 'wave2.whiteSpaceFit'
+                      : whiteSpaceReport.vesselDraftMeters === null || whiteSpaceReport.vesselLoaMeters === null
+                        ? 'wave2.whiteSpaceShipUnknown'
+                        : 'wave2.whiteSpaceFitUnknown'
+                  )}
                 </span>
               </div>
 
@@ -660,10 +717,20 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                 }}
               >
                 <span style={{ fontSize: '12px', color: '#94A3B8' }}>
-                  {t('ui.weatherLabel')} <strong style={{ color: '#F1F5F9' }}>%{op.operableDaysPct}</strong> {t('ui.estEbitdaBullet')}{' '}
-                  <strong style={{ color: '#34D399' }}>
-                    {op.estimatedAnnualEbitdaEur.toLocaleString(intlLocale)} €
+                  {t('wave2.whiteSpaceSea')} <strong style={{ color: '#F1F5F9' }}>{describeWsSea(op.id)}</strong>
+                  <br />
+                  {t('wave2.whiteSpaceTrip')}{' '}
+                  <strong style={{ color: '#F1F5F9' }}>
+                    {op.tripContributionEur == null
+                      ? t('wave2.whiteSpaceUnknown')
+                      : `${op.tripContributionEur.toLocaleString(intlLocale)} €`}
                   </strong>
+                  {op.tripContributionEur != null && (
+                    <>
+                      <br />
+                      {t('wave2.whiteSpaceBasis', { fare: avgTicketFareEur, load: expectedLoadFactorPct, fuel: fuelPriceEurPerTon })}
+                    </>
+                  )}
                 </span>
                 <button
                   type="button"

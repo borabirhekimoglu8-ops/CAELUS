@@ -885,6 +885,7 @@ export function computeMaritimeSeaRoute(
   let coastalWaypointsUsed: SeaWaypoint[] = [];
   let engineUsed: SeaRouteResult['routingEngine'] = 'eurostat-marnet';
   let marnetSucceeded = false;
+  let networkGapNm = 0;
 
   try {
     const viaKey = viaPoints.map((p) => `${p[0].toFixed(3)},${p[1].toFixed(3)}`).join(';');
@@ -933,6 +934,12 @@ export function computeMaritimeSeaRoute(
       [destination.lon, destination.lat],
     ];
     marnetSucceeded = true;
+    if (marnetCoords.length > 0) {
+      networkGapNm = Math.max(
+        haversineNm(origin.breakwaterExit, marnetCoords[0]),
+        haversineNm(destination.breakwaterExit, marnetCoords[marnetCoords.length - 1])
+      );
+    }
   } catch {
     marnetSucceeded = false;
   }
@@ -1084,6 +1091,7 @@ export function computeMaritimeSeaRoute(
     totalDistanceNm: Number(cumulativeNm.toFixed(1)),
     estimatedHours: Number((cumulativeNm / safeSpeed).toFixed(2)),
     minChannelDepthMeters,
+    networkGapNm: Number(networkGapNm.toFixed(1)),
     chokepointsTransited,
     bathymetryProfile,
     originTurningBasin,

@@ -647,6 +647,28 @@ const REGIONAL_AUXILIARY_PORTS: readonly GlobalPort[] = [
   },
 ];
 
+/** Derinlik ve boy sınırı elle doğrulanmış katalogdan mı geliyor? Diğer limanlarda bu iki değer genel bir varsayımdır. */
+export function hasVerifiedPortSize(code: string): boolean {
+  const upper = code.trim().toUpperCase();
+  return [VERIFIED_MARITIME_PORTS, REGIONAL_AUXILIARY_PORTS].some((list) => list.some((p) => p.unlocode === upper));
+}
+
+/** Dünya liman dizininde verilen limana kuş uçuşu `minNm`–`maxNm` uzaklıktaki limanlar; yakından uzağa. */
+export function listPortsWithin(from: GlobalPort, minNm: number, maxNm: number): GlobalPort[] {
+  const rad = Math.PI / 180;
+  const out: Array<{ nm: number; port: GlobalPort }> = [];
+  for (const code of Object.keys(PORTS)) {
+    const port = code === from.unlocode ? undefined : getPortByUnlocode(code);
+    if (!port) continue;
+    const h =
+      Math.sin(((port.lat - from.lat) * rad) / 2) ** 2 +
+      Math.cos(from.lat * rad) * Math.cos(port.lat * rad) * Math.sin(((port.lon - from.lon) * rad) / 2) ** 2;
+    const nm = 2 * 3440.065 * Math.asin(Math.min(1, Math.sqrt(h)));
+    if (nm >= minNm && nm <= maxNm) out.push({ nm, port });
+  }
+  return out.sort((a, b) => a.nm - b.nm || a.port.unlocode.localeCompare(b.port.unlocode)).map((o) => o.port);
+}
+
 export function getPortByUnlocode(code: string): GlobalPort | undefined {
   const upper = code.trim().toUpperCase();
   const curated = VERIFIED_MARITIME_PORTS.find((p) => p.unlocode === upper);
