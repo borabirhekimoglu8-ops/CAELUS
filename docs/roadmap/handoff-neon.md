@@ -4,6 +4,15 @@ Programme: finish the 10 new UI languages, complete the leftover "go global" dat
 
 Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 
+## Takeover by Claude (24 December 2026)
+
+Gemini Neon ran out of its limit; the owner asked Claude to take the queue over (and to hand it to GitLab Duet if Claude's own limit runs out). Read this section first.
+
+- Now: red Playwright E2E on `main` `1e28361` (ui-pr5: Bosphorus cover depends on the live strait source). Fix on branch `claude/project-thread-oqq4w2`.
+- Next: wave taken from another sea (`src/domain/seaState/waveGridMarine.ts`), then wrong new port coordinates (`scripts/update-ports-unlocode.mjs`), one PR each. Then N4, only for screens Carbon has marked merged.
+- Still waiting for the owner: N2g.
+- Merging needs the owner's clear yes.
+
 ## Queue
 
 | Item | What | Status | PR |
@@ -18,7 +27,7 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 | N2e | Rebalance `GAZETTE_FEEDS` (`functions/api/v1/_gazette_edge.ts`) to global weighting with deterministic unit tests | merged | #329 |
 | N2f | Diagnose and fix `tests/e2e/ui-pr5-ocean-intro.spec.ts` flakiness (Skip-click race against 2.05 s auto-dissolve, `page.clock.install()` leaking into subsequent map/Axe checks, and 8 scenarios packed into one 90 s test) + fix pre-existing UTC midnight ISO-week flake in `tests/functions/competitor-overlap.test.ts` | merged | #332 |
 | N2g | Extra port agent registries (Barcelona CC BY-SA, Melbourne CC BY; NSW excluded — reuse forbidden): **blocked on owner written approval with licence text** (new data sources) | blocked: awaiting owner source & licence approval | — |
-| N3 | CAELUS answers in the 10 new languages (`es`, `de`, `it`, `pl`, `nb`, `hr`, `ru`, `uk`, `zh`, `ar`): 14-locale Worker Core (`_locales.ts`, `chat.ts`, `_stream.ts`, `_entry_docs.ts`, `_planner.ts`, `_corridor_ranking.ts`), browser UI-locale forwarding (`activeLocale.ts`, `src/i18n/index.tsx`, `dualBrainAssistant.ts`, `offlineCore.ts`, `localModel.ts`), deterministic unit tests with injected fakes (zero live model calls); ask owner before merging (merging triggers `core-eval.yml`) | in progress | — |
+| N3 | CAELUS answers in the 10 new languages (`es`, `de`, `it`, `pl`, `nb`, `hr`, `ru`, `uk`, `zh`, `ar`): 14-locale Worker Core (`_locales.ts`, `chat.ts`, `_stream.ts`, `_entry_docs.ts`, `_planner.ts`, `_corridor_ranking.ts`), browser UI-locale forwarding (`activeLocale.ts`, `src/i18n/index.tsx`, `dualBrainAssistant.ts`, `offlineCore.ts`, `localModel.ts`), deterministic unit tests with injected fakes (zero live model calls); ask owner before merging (merging triggers `core-eval.yml`) | merged | #334 |
 | N4 | Translate remaining screens (566 FTL messages, 1,055 JSON keys, inline `{tr,en,el,fr}` maps, and `el`/`fr` + 10 languages for `PortEntryPanel.tsx`) screen-by-screen with missing-key test | blocked: awaiting Carbon K5 screen merges (`docs/roadmap/handoff-carbon.md`) | — |
 
 ## Owner Decisions (23 December 2026)
