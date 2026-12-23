@@ -7,6 +7,7 @@ import { onRequestGet as seaStateGet } from '../../functions/api/v1/sea-state';
 import {
   clearWeatherRouterCachesForTests,
   fetchRoutedWeatherAndMarine,
+  SEA_LAYERS_WAVE_GRID_URL,
 } from '../../functions/api/v1/_weather_router';
 import {
   TWENTY_GLOBAL_VALIDATION_POINTS,
@@ -14,6 +15,8 @@ import {
   type WeatherFallbackTilePack,
 } from '../../src/domain/seaState/fallbackTiles';
 import { WEATHER_ATTRIBUTION } from '../../src/domain/seaState/seaState';
+import { gridAxes, type WaveGridFile } from '../../src/domain/seaLayers/grid';
+import { sampleWaveGridAsOpenMeteoMarine } from '../../src/domain/seaState/waveGridMarine';
 import { createKv } from '../helpers/d1Sqlite';
 
 const REPO_ROOT = path.resolve(__dirname, '../..');
@@ -280,5 +283,294 @@ describe('Task 13 Track 0 — Own Weather & Sea-State Service (`weather_selfhost
     expect(b2.flags.new_menu).toBe(false);
     expect(b2.flags.sea_layers).toBe(true);
     expect(b2.flags.sea_twin_beta).toBe(true);
+  });
+
+  function buildTestWaveGrid(
+    baseIso: string,
+    cells: Array<{ lat: number; lon: number; heights: (number | null)[] }>
+  ): WaveGridFile {
+    const { lats, lons } = gridAxes();
+    const nlat = lats.length;
+    const nlon = lons.length;
+    const baseMs = Date.parse(baseIso);
+    const offsetsH = [0, 3, 6, 12];
+    const steps = offsetsH.map((h, si) => {
+      const wave_height_m = new Array<number | null>(nlat * nlon).fill(null);
+      for (const cell of cells) {
+        const r = Math.round((cell.lat - lats[0]!) / 2.5);
+        const c = Math.round(((((cell.lon - lons[0]!) % 360) + 360) % 360) / 2.5) % nlon;
+        if (r >= 0 && r < nlat && c >= 0 && c < nlon) {
+          wave_height_m[r * nlon + c] = cell.heights[si] ?? null;
+        }
+      }
+      return { valid_utc: new Date(baseMs + h * 3_600_000).toISOString(), wave_height_m };
+    });
+    return {
+      version: 1,
+      generated_utc: baseIso,
+      model: 'ncep_gfswave025',
+      step_deg: 2.5,
+      lat_min: lats[0]!,
+      lon_min: lons[0]!,
+      nlat,
+      nlon,
+      steps,
+    };
+  }
+
+  function makeMetNoLocation(baseIso: string, windMs: number, windDirDeg: number, airTempC: number) {
+    const startMs = Date.parse(baseIso);
+    return {
+      properties: {
+        meta: { updated_at: baseIso },
+        timeseries: Array.from({ length: 12 }, (_, h) => ({
+          time: new Date(startMs + h * 3_600_000).toISOString(),
+          data: {
+            instant: {
+              details: {
+                wind_speed: windMs,
+                wind_from_direction: windDirDeg,
+                air_temperature: airTempC,
+              },
+            },
+          },
+        })),
+      },
+    };
+  }
+
+  it('N2b: /api/v1/sea-state fills global wave height outside Northern Europe from CAELUS GFS-Wave KV mirror while keeping unknown fields null', async () => {
+    const nowIso = '2026-12-23T15:00:00.000Z';
+    const nowMs = Date.parse(nowIso);
+    const waveGrid = buildTestWaveGrid(nowIso, [
+      // Piraeus (37.9, 23.62): nearest sea cell is (37.5, 25.0) ~70 nm
+      { lat: 37.5, lon: 25.0, heights: [0.5, 0.6, 0.7, 0.8] },
+      // Singapore (1.18, 103.85): nearest sea cell (0.0, 105.0)
+      { lat: 0.0, lon: 105.0, heights: [0.6, 0.5, 0.5, 0.4] },
+      // Mombasa (-4.1, 39.72): nearest cell (-5.0, 40.0)
+      { lat: -5.0, lon: 40.0, heights: [1.5, 1.6, 1.4, 1.3] },
+      // Santos (-24.05, -46.32): nearest cell (-25.0, -45.0)
+      { lat: -25.0, lon: -45.0, heights: [0.8, 0.9, 1.0, 1.1] },
+      // Sydney (-33.85, 151.35): nearest cell (-35.0, 152.5)
+      { lat: -35.0, lon: 152.5, heights: [2.3, 2.4, 2.2, 2.0] },
+      // Antimeridian Pacific (-17.5, 179.4 -> wraps to -180.0)
+      { lat: -17.5, lon: -180.0, heights: [1.9, 1.8, 1.7, 1.6] },
+      // Black Sea enclosed water: GFS-Wave writes 0 (unmodeled, NOT calm sea)
+      { lat: 42.5, lon: 30.0, heights: [0, 0, 0, 0] },
+      { lat: 42.5, lon: 32.5, heights: [0, 0, 0, 0] },
+    ]);
+
+    const kv = createKv();
+    await kv.put(
+      'files:sea-layers-latest/sea_layers_waves.json',
+      new TextEncoder().encode(JSON.stringify(waveGrid)).buffer
+    );
+    const env = { CAELUS_FLAGS: kv, SHIP_PHOTOS: kv };
+
+    const seenUrls: string[] = [];
+    const fetchFn: typeof fetch = vi.fn(async (input) => {
+      const url = String(input);
+      seenUrls.push(url);
+      if (url.includes('wx.caelusmaritime.dev')) return new Response('down', { status: 502 });
+      if (url.includes('api.met.no/weatherapi/locationforecast')) {
+        return Response.json(makeMetNoLocation(nowIso, 6.0, 185, 27.4));
+      }
+      if (url.includes('api.met.no/weatherapi/oceanforecast')) {
+        // Outside Northern Europe: MET Norway Oceanforecast returns empty/422
+        return new Response('outside coverage', { status: 422 });
+      }
+      return new Response('unexpected', { status: 404 });
+    });
+
+    const globalCases = [
+      { name: 'Piraeus', lat: 37.9, lon: 23.62, expectedWave: 0.5 },
+      { name: 'Singapore', lat: 1.18, lon: 103.85, expectedWave: 0.6 },
+      { name: 'Mombasa', lat: -4.1, lon: 39.72, expectedWave: 1.5 },
+      { name: 'Santos', lat: -24.05, lon: -46.32, expectedWave: 0.8 },
+      { name: 'Sydney', lat: -33.85, lon: 151.35, expectedWave: 2.3 },
+      { name: 'Fiji (antimeridian)', lat: -17.5, lon: 179.4, expectedWave: 1.9 },
+    ];
+
+    const globalResponses = await Promise.all(
+      globalCases.map(async (tc) => {
+        const resp = await seaStateGet(
+          {
+            request: new Request(`https://app.caelusmaritime.dev/api/v1/sea-state?lat=${tc.lat}&lon=${tc.lon}&hours=24`),
+            env,
+            params: {},
+          },
+          { fetchFn, nowMs, fallbackPack: null }
+        );
+        return { tc, status: resp.status, body: (await resp.json()) as any };
+      })
+    );
+
+    for (const { tc, status, body } of globalResponses) {
+      expect(status, tc.name).toBe(200);
+      expect(body.ok, tc.name).toBe(true);
+      expect(body.current.waveHeightM, tc.name).toBe(tc.expectedWave);
+      expect(body.current.windKn, tc.name).toBeCloseTo(11.7, 1);
+      // Unknown fields not present in GFS-Wave grid must stay null, never invented
+      expect(body.current.swellHeightM, tc.name).toBeNull();
+      expect(body.current.wavePeriodS, tc.name).toBeNull();
+      expect(body.current.waveFromDeg, tc.name).toBeNull();
+      expect(body.current.seaTempC, tc.name).toBeNull();
+      expect(body.current.currentKn, tc.name).toBeNull();
+      expect(body.evidence.source_path, tc.name).toBe('fallback');
+      expect(body.evidence.trust_dot, tc.name).toBe('amber');
+      expect(body.evidence.model_name, tc.name).toContain('ncep_gfswave025');
+      expect(body.sources.some((s: string) => s.startsWith(SEA_LAYERS_WAVE_GRID_URL)), tc.name).toBe(true);
+      expect(body.hourly.some((h: any) => h.waveHeightM === tc.expectedWave), tc.name).toBe(true);
+    }
+
+    // KV mirror answered sea_layers_waves.json directly without hitting GitHub Releases
+    expect(seenUrls.some((u) => u.includes('github.com'))).toBe(false);
+
+    // Unknown stays unknown: enclosed Black Sea (GFS-Wave 0) and inland Sahara (null)
+    const unknownCases = [
+      { name: 'Istanbul/Bosphorus (enclosed 0)', lat: 41.24, lon: 29.12 },
+      { name: 'Mid-Sahara (inland null)', lat: 23.0, lon: 12.0 },
+    ];
+    const unknownResponses = await Promise.all(
+      unknownCases.map(async (unknownCase) => {
+        const resp = await seaStateGet(
+          {
+            request: new Request(
+              `https://app.caelusmaritime.dev/api/v1/sea-state?lat=${unknownCase.lat}&lon=${unknownCase.lon}&hours=24`
+            ),
+            env,
+            params: {},
+          },
+          { fetchFn, nowMs, fallbackPack: null }
+        );
+        return { unknownCase, status: resp.status, body: (await resp.json()) as any };
+      })
+    );
+    for (const { unknownCase, status, body } of unknownResponses) {
+      expect(status, unknownCase.name).toBe(200);
+      expect(body.current.windKn, unknownCase.name).toBeCloseTo(11.7, 1);
+      expect(body.current.waveHeightM, unknownCase.name).toBeNull();
+    }
+  });
+
+  it('N2b: Northern Europe keeps MET Norway Oceanforecast coastal marine, expired grids stay null, and bound env.ASSETS skips stale snapshots', async () => {
+    const nowIso = '2026-12-23T15:00:00.000Z';
+    const nowMs = Date.parse(nowIso);
+    const waveGrid = buildTestWaveGrid(nowIso, [
+      { lat: 52.5, lon: 2.5, heights: [1.4, 1.4, 1.5, 1.5] },
+      { lat: -5.0, lon: 40.0, heights: [1.5, 1.6, 1.4, 1.3] },
+    ]);
+
+    // Expired wave grid (> 3 h past last step) must return null rather than stale wave heights
+    expect(sampleWaveGridAsOpenMeteoMarine(waveGrid, -4.1, 39.72, nowMs + 20 * 3_600_000)).toBeNull();
+
+    // Northern Europe: MET Norway Oceanforecast provides coastal wave height + SST -> keep it over 2.5° grid
+    const northEuropeFetch: typeof fetch = vi.fn(async (input) => {
+      const url = String(input);
+      if (url.includes('wx.caelusmaritime.dev')) return new Response('down', { status: 502 });
+      if (url.includes('locationforecast')) return Response.json(makeMetNoLocation(nowIso, 10.0, 220, 9.2));
+      if (url.includes('oceanforecast')) {
+        return Response.json({
+          properties: {
+            meta: { updated_at: nowIso },
+            timeseries: [
+              {
+                time: nowIso,
+                data: {
+                  instant: {
+                    details: {
+                      sea_surface_wave_height: 2.1,
+                      sea_surface_wave_from_direction: 245,
+                      sea_water_temperature: 8.7,
+                      sea_water_speed: 0.5,
+                      sea_water_to_direction: 90,
+                    },
+                  },
+                },
+              },
+            ],
+          },
+        });
+      }
+      return new Response('unexpected', { status: 404 });
+    });
+
+    const rotterdam = await fetchRoutedWeatherAndMarine(51.985, 3.92, {
+      fetchFn: northEuropeFetch,
+      nowMs,
+      fallbackPack: null,
+      waveGrid,
+    });
+    expect(rotterdam?.marine?.current?.wave_height).toBe(2.1);
+    expect(rotterdam?.marine?.current?.sea_surface_temperature).toBe(8.7);
+    expect(rotterdam?.sources.some((s) => s.includes('sea_layers_waves.json'))).toBe(false);
+
+    // Simulate Cloudflare Workers Fetcher (throws TypeError: Illegal invocation if detached from `this`)
+    // serving an 8-day-old static snapshot -> must invoke safely without throwing and skip the stale pack
+    const stalePack: WeatherFallbackTilePack = {
+      version: 1,
+      generated_utc: '2026-12-15T18:21:13.755Z',
+      model_run_utc: '2026-12-15T18:00:00.000Z',
+      model_name: 'MET Norway Locationforecast + Oceanforecast 2.0',
+      attribution: WEATHER_ATTRIBUTION,
+      source_url: 'https://api.met.no/weatherapi/locationforecast/2.0/compact',
+      nodes: [
+        {
+          id: 'KEMBA',
+          label: 'Mombasa (Indian Ocean)',
+          continent: 'Africa',
+          lat: -4.1,
+          lon: 39.72,
+          marine: null,
+          weather: makeHourlySeries('2026-12-15T18:00:00.000Z', 0.1, 4.0).weather,
+        },
+      ],
+    };
+    const assetsObj = {
+      marker: 'bound-fetcher',
+      async fetch(this: { marker?: string }) {
+        if (this?.marker !== 'bound-fetcher') throw new TypeError('Illegal invocation');
+        return Response.json(stalePack);
+      },
+    };
+    const mombasaFetch: typeof fetch = vi.fn(async (input) => {
+      const url = String(input);
+      if (url.includes('wx.caelusmaritime.dev')) return new Response('down', { status: 502 });
+      if (url.includes('locationforecast')) return Response.json(makeMetNoLocation(nowIso, 7.5, 95, 29.1));
+      if (url.includes('oceanforecast')) return new Response('outside', { status: 422 });
+      return new Response('unexpected', { status: 404 });
+    });
+
+    const mombasa = await seaStateGet(
+      {
+        request: new Request('https://app.caelusmaritime.dev/api/v1/sea-state?lat=-4.1&lon=39.72&hours=12'),
+        env: { ASSETS: assetsObj },
+        params: {},
+      },
+      { fetchFn: mombasaFetch, nowMs, waveGrid }
+    );
+    expect(mombasa.status).toBe(200);
+    const mombasaBody = (await mombasa.json()) as any;
+    expect(mombasaBody.current.waveHeightM).toBe(1.5);
+    expect(mombasaBody.current.windKn).toBeCloseTo(14.6, 1);
+    expect(mombasaBody.evidence.fetched_utc).toBe(nowIso);
+
+    // MET Norway down (503) on open ocean -> GFS-Wave grid still answers waveHeightM while windKn stays null
+    clearWeatherRouterCachesForTests();
+    const downFetch: typeof fetch = vi.fn(async () => new Response('down', { status: 503 }));
+    const waveOnly = await seaStateGet(
+      {
+        request: new Request('https://app.caelusmaritime.dev/api/v1/sea-state?lat=-4.1&lon=39.72&hours=12'),
+        env: {},
+        params: {},
+      },
+      { fetchFn: downFetch, nowMs, fallbackPack: null, waveGrid }
+    );
+    expect(waveOnly.status).toBe(200);
+    const waveOnlyBody = (await waveOnly.json()) as any;
+    expect(waveOnlyBody.current.waveHeightM).toBe(1.5);
+    expect(waveOnlyBody.current.windKn).toBeNull();
+    expect(waveOnlyBody.evidence.source_path).toBe('fallback');
+    expect(waveOnlyBody.evidence.trust_dot).toBe('amber');
   });
 });
