@@ -191,29 +191,31 @@ export const CaelusSea: React.FC<CaelusSeaProps> = ({
   // What stands on the water: how high the sea is, and where that is.
   const fmtWave = (v: number) => v.toLocaleString(intlLocale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const waveLine = useMemo(() => {
+    // In a right-to-left sentence a position or a port name is set apart, or its parts change places.
+    const apart = (s: string) => (uiLocale === 'ar' ? `\u2066${s}\u2069` : s);
     if (kahin.open) {
       const arrivalName =
         kahin.arrival.arrivalPlace?.name ??
         (kahin.arrival.arrivalPlace ? positionLabel(kahin.arrival.arrivalPlace.lat, kahin.arrival.arrivalPlace.lon) : null);
       if (kahin.showingBreakingSea && kahin.breakingWaveM !== null && arrivalName !== null) {
-        return tf('caelus-kahin-breaking-wave-at', { place: arrivalName, height: fmtWave(kahin.breakingWaveM) });
+        return tf('caelus-kahin-breaking-wave-at', { place: apart(arrivalName), height: fmtWave(kahin.breakingWaveM) });
       }
       if (kahin.arrivalSea.waveM !== null && arrivalName !== null) {
-        return tf('caelus-sea-wave-at', { place: arrivalName, height: fmtWave(kahin.arrivalSea.waveM) });
+        return tf('caelus-sea-wave-at', { place: apart(arrivalName), height: fmtWave(kahin.arrivalSea.waveM) });
       }
       return arrivalName === null
         ? tf('caelus-sea-wave-unknown')
-        : tf('caelus-sea-wave-unknown-at', { place: arrivalName });
+        : tf('caelus-sea-wave-unknown-at', { place: apart(arrivalName) });
     }
     const height = baseWaveM !== null ? fmtWave(baseWaveM) : undefined;
     const where = here.name ?? (here.place ? positionLabel(here.place.lat, here.place.lon) : null);
     return height === undefined
       ? where === null
         ? tf('caelus-sea-wave-unknown')
-        : tf('caelus-sea-wave-unknown-at', { place: where })
+        : tf('caelus-sea-wave-unknown-at', { place: apart(where) })
       : where === null
         ? tf('caelus-sea-wave', { height })
-        : tf(here.roughest ? 'caelus-sea-roughest' : 'caelus-sea-wave-at', { height, place: where });
+        : tf(here.roughest ? 'caelus-sea-roughest' : 'caelus-sea-wave-at', { height, place: apart(where) });
   }, [
     kahin.open,
     kahin.arrival.arrivalPlace,
@@ -225,6 +227,7 @@ export const CaelusSea: React.FC<CaelusSeaProps> = ({
     here.place,
     here.roughest,
     intlLocale,
+    uiLocale,
     tf,
   ]);
 
@@ -508,15 +511,21 @@ export const CaelusSea: React.FC<CaelusSeaProps> = ({
           </p>
           {showSourceLine && activeSource ? (
             <p className="caelus-sea-from" data-testid="caelus-sea-from">
-              {activeValidUtc && (kahin.open || shownWaveM === undefined || timeMs !== null)
-                ? `${activeSource} · ${new Date(activeValidUtc).toLocaleString(intlLocale, {
-                    day: 'numeric',
-                    month: 'short',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    timeZoneName: 'short',
-                  })}`
-                : activeSource}
+              <bdi dir="ltr">{activeSource}</bdi>
+              {activeValidUtc && (kahin.open || shownWaveM === undefined || timeMs !== null) ? (
+                <>
+                  {' · '}
+                  <bdi>
+                    {new Date(activeValidUtc).toLocaleString(intlLocale, {
+                      day: 'numeric',
+                      month: 'short',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      timeZoneName: 'short',
+                    })}
+                  </bdi>
+                </>
+              ) : null}
             </p>
           ) : null}
         </div>
