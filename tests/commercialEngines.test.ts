@@ -300,6 +300,20 @@ describe('what-if motoru', () => {
   it('aynı girdi → aynı çıktı', () => {
     expect(computeWhatIf(wiBase, wiIn)).toEqual(computeWhatIf(wiBase, wiIn));
   });
+
+  it('AB ETS fiyatı sağlanmazsa sabit 74 € uydurmaz; sağlanırsa kapsama göre hesaplar', () => {
+    const euBase = deriveWhatIfBase({ distanceNm: 22, fareEur: 38, originCountry: 'NL', destinationCountry: 'DE' });
+    const unpriced = computeWhatIf(euBase, wiIn);
+    expect(unpriced.etsPriceKnown).toBe(false);
+    expect(unpriced.etsPriceEurPerTonCo2).toBeNull();
+    expect(unpriced.dailyEtsCostEur).toBe(0);
+
+    const priced = computeWhatIf(euBase, { ...wiIn, etsPriceEurPerTonCo2: 85 });
+    expect(priced.etsPriceKnown).toBe(true);
+    expect(priced.etsPriceEurPerTonCo2).toBe(85);
+    expect(priced.dailyEtsCostEur).toBeGreaterThan(0);
+    expect(priced.dailyTotalCostEur).toBeCloseTo(unpriced.dailyTotalCostEur + priced.dailyEtsCostEur, 6);
+  });
 });
 
 describe('altın slot motoru', () => {

@@ -678,7 +678,15 @@ export const PricingScreen: React.FC = () => {
                       { tr: 'AB ETS kapsam oranı', en: 'EU ETS scope ratio' },
                       locale
                     ),
-                    value: fmtLocalePct(unifiedFeasibility.value.base.euEtsScopeRatio * 100, 1, locale),
+                    value: unifiedFeasibility.value.etsPriceKnown
+                      ? fmtLocalePct(unifiedFeasibility.value.base.euEtsScopeRatio * 100, 1, locale)
+                      : pickLocaleText(
+                          {
+                            tr: `${fmtLocalePct(unifiedFeasibility.value.base.euEtsScopeRatio * 100, 1, 'tr')} · EUA fiyatı girilmedi (0 €/t)`,
+                            en: `${fmtLocalePct(unifiedFeasibility.value.base.euEtsScopeRatio * 100, 1, 'en')} · EUA price not set (€0/t)`,
+                          },
+                          locale
+                        ),
                   },
                   {
                     labelTr: pickLocaleText({ tr: 'Erlang-C bekleme', en: 'Erlang-C wait' }, locale),
