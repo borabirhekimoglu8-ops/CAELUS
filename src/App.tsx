@@ -228,8 +228,8 @@ const MarketWatchView = lazy(() =>
 const GBrainCorporateTab = lazy(() =>
   import('./components/GBrainCorporateTab').then((m) => ({ default: m.GBrainCorporateTab }))
 );
-const HomeAskCardLazy = lazy(() =>
-  import('./components/home/HomeAskCard').then((m) => ({ default: m.HomeAskCard }))
+const CaelusSeaLazy = lazy(() =>
+  import('./components/caelus/CaelusSea').then((m) => ({ default: m.CaelusSea }))
 );
 const FloatingVoiceAssistant = lazy(() =>
   import('./components/FloatingVoiceAssistant').then((m) => ({ default: m.FloatingVoiceAssistant }))
@@ -2110,15 +2110,6 @@ const AppInner: React.FC = () => {
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '18px', width: '100%' }}>
-          <V7LivingMindHubLazy
-            onJumpToConsole={() => {
-              if (typeof document !== 'undefined') {
-                document
-                  .getElementById('caelus-core-7agent-console')
-                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              }
-            }}
-          />
           {isTauriRuntime() ? <LocalModelCard /> : null}
           <div id="caelus-core-7agent-console" style={{ width: '100%' }}>
             <FloatingVoiceAssistant
@@ -2132,6 +2123,15 @@ const AppInner: React.FC = () => {
               externalContextPrompt={externalCorePrompt}
             />
           </div>
+          <V7LivingMindHubLazy
+            onJumpToConsole={() => {
+              if (typeof document !== 'undefined') {
+                document
+                  .getElementById('caelus-core-7agent-console')
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }
+            }}
+          />
         </div>
       )}
       </Suspense>
@@ -2643,11 +2643,12 @@ const AppInner: React.FC = () => {
                   }
                   homeAsk={
                     !boardMode ? (
-                      <Suspense fallback={<div className="caelus-skeleton" data-testid="home-skeleton" aria-hidden="true" />}>
-                        <HomeAskCardLazy
+                      <Suspense fallback={<div className="caelus-skeleton caelus-home-sea-wait" data-testid="home-skeleton" aria-hidden="true" />}>
+                        <CaelusSeaLazy
                           context={assistantContext}
                           dispatchers={assistantDispatchers}
                           onOpenFull={() => setHomeTab('assistant')}
+                          waveM={activeRoute && Number.isFinite(liveWeather.waveHeightMeters) ? liveWeather.waveHeightMeters : null}
                         />
                       </Suspense>
                     ) : null

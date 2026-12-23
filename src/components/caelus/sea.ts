@@ -1,5 +1,5 @@
 /**
- * Kâhin's body: a round block of sea, drawn as a hologram, that speaks. The voice pushes the water in the
+ * The body of CAELUS: a round block of sea, drawn as a hologram, that speaks. The voice pushes the water in the
  * middle; the rings that run outwards follow the wave equation, and each kind of sound stands on the water
  * as its own figure, as sound does on a real dish of water. The user's numbers shape the block: the swell
  * is the wave height expected on arrival, and the sea bed and keel line appear once their depths are known.
@@ -31,6 +31,18 @@ export interface Sea {
 const SOUNDS: Record<string, [number, number]> = {
   a: [1, 0], e: [0.8, 1], ı: [0.6, 2], i: [0.6, 3], o: [0.9, 4], ö: [0.8, 4], u: [0.7, 5], ü: [0.65, 5],
   m: [0.35, 4], n: [0.35, 2], l: [0.35, 1], r: [0.45, 3], s: [0.25, 3], ş: [0.25, 3], z: [0.3, 3], y: [0.35, 2], v: [0.3, 5],
+};
+/**
+ * The sound a letter of any of the app's languages comes closest to, in the terms of SOUNDS. Turkish letters
+ * are kept as they are; the rest lose their accents, and Greek vowels become Latin ones.
+ */
+export function soundOf(letter: string): string {
+  if (letter in SOUNDS) return letter;
+  const plain = letter.normalize('NFD')[0];
+  return GREEK[plain] ?? plain;
+}
+const GREEK: Record<string, string> = {
+  α: 'a', ε: 'e', η: 'i', ι: 'i', υ: 'i', ο: 'o', ω: 'o', μ: 'm', ν: 'n', λ: 'l', ρ: 'r', σ: 's', ς: 's', ζ: 'z', β: 'v', γ: 'y',
 };
 /** Lobes around the centre, and waves from the centre to the edge. */
 const FIGURES: Array<[number, number]> = [[6, 11], [5, 13], [8, 15], [12, 17], [4, 10], [3, 12]];
@@ -224,7 +236,7 @@ export function createSea(canvas: HTMLCanvasElement, paper: Vec3): Sea | null {
     }
     gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost())
-      throw new Error(`Kâhin's sea did not compile: ${gl.getAttachedShaders(p)?.map((s) => gl.getShaderInfoLog(s)).join(' ')}`);
+      throw new Error(`The sea did not compile: ${gl.getAttachedShaders(p)?.map((s) => gl.getShaderInfoLog(s)).join(' ')}`);
     const places = new Map<string, WebGLUniformLocation | null>();
     const at = (name: string) => {
       if (!places.has(name)) places.set(name, gl.getUniformLocation(p, name));
@@ -342,7 +354,7 @@ export function createSea(canvas: HTMLCanvasElement, paper: Vec3): Sea | null {
     draw(seconds, dt, letter, state, look) {
       if (gl.isContextLost()) return;
       resize();
-      const [strength, figure] = letter === null ? [0, -1] : (SOUNDS[letter] ?? [/\p{L}/u.test(letter) ? 0.2 : 0, -1]);
+      const [strength, figure] = letter === null ? [0, -1] : (SOUNDS[soundOf(letter)] ?? [/\p{L}/u.test(letter) ? 0.2 : 0, -1]);
       const toward = (key: keyof typeof eased, goal: number, s: number) => {
         eased[key] += (goal - eased[key]) * (1 - Math.exp(-dt / s));
       };

@@ -32,6 +32,8 @@ async function open(page: Page, flags: string) {
       },
     })
   );
+  // Past the first visit's "which ship is yours?", which has its own test.
+  await page.addInitScript(() => localStorage.setItem('caelus.world.asked.v1', '1'));
   await page.goto(`/?flags=${flags}#/world`);
   await expect(page.getByTestId('world-stage')).toHaveAttribute('data-ready', 'true', { timeout: 30_000 });
   await page.getByPlaceholder(/Search ports/).fill('NLRTM');

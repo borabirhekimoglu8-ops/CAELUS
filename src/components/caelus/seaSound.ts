@@ -1,5 +1,7 @@
+import { soundOf } from './sea';
+
 /**
- * The sound of the sea under Kâhin's words, made here from noise, with no recording and no download. Each
+ * The sound of the sea under the words of CAELUS, made here from noise, with no recording and no download. Each
  * letter opens the noise at the two pitches (formants) that make a mouth say it, so the water whispers along.
  */
 const FORMANTS: Record<string, [number, number]> = {
@@ -53,7 +55,8 @@ export function createSeaSound(ctx: BaseAudioContext, close: () => void = () => 
   source.start();
 
   return {
-    letter(letter, soft) {
+    letter(spoken, soft) {
+      const letter = spoken && soundOf(spoken);
       const t = ctx.currentTime;
       const formants = letter ? FORMANTS[letter] : undefined;
       const level = soft ? 0.35 : 1;

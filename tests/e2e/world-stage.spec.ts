@@ -43,7 +43,7 @@ function windReply() {
   return { ...wave, data: { ...wave.data, model: 'fixture-wind', steps: [step(-3), step(3)] } };
 }
 
-async function open(page: Page, flags: string, waves: unknown = wavesReply(), ais: unknown = AIS) {
+async function open(page: Page, flags: string, waves: unknown = wavesReply(), ais: unknown = AIS, asked = true) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route('**/api/v1/ais/aegean-marmara', (route) => route.fulfill({ json: ais }));
@@ -60,6 +60,8 @@ async function open(page: Page, flags: string, waves: unknown = wavesReply(), ai
       ? route.fulfill({ json: { status: 'ok', stale: false, observed_utc: new Date().toISOString(), data: { version: 1, cyclones: [] } } })
       : route.fulfill({ status: 404, json: { ok: false, error: 'FEATURE_OFF' } })
   );
+  // The first visit's question has its own test; the others start past it.
+  if (asked) await page.addInitScript(() => localStorage.setItem('caelus.world.asked.v1', '1'));
   await page.goto(`/?flags=${flags}#/world`);
   // Wave and wind text exists only once the globe has loaded, which a slow runner can take more
   // than one assertion's 5 s to do. Wait for the stage to say so, then assert.
@@ -351,6 +353,37 @@ test.describe('world stage (world_stage)', () => {
     await search.getByRole('button', { name: /NLRTM/ }).click();
     await expect(page.getByTestId('world-stage')).toHaveAttribute('data-stop', 'port');
     await expect(search).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('asks which ship is yours on a first visit and flies to the one named', async ({ page }) => {
+    const errors = await open(page, 'world_stage', wavesReply(), AIS, false);
+    const find = page.getByTestId('world-find');
+    await find.getByRole('searchbox').fill('fixture one');
+    await find.getByRole('button', { name: /TEST FIXTURE ONE/ }).click();
+    await expect(find).toHaveCount(0);
+    await expect(page.getByTestId('world-stage')).toHaveAttribute('data-stop', 'ship');
+    expect(errors).toEqual([]);
+  });
+
+  test('says plainly when a named ship is not found, and offers the manual way', async ({ page }) => {
+    const errors = await open(page, 'world_stage', wavesReply(), AIS, false);
+    const find = page.getByTestId('world-find');
+    await find.getByRole('searchbox').fill('zzzz no such ship');
+    await expect(find).toContainText(/not found|bulunamadı/);
+    await expect(find.getByTestId('world-find-manual')).toHaveAttribute('href', '#/fleet');
+    await find.getByTestId('world-find-skip').click();
+    await expect(find).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('opens CAELUS in the middle of the world and comes back', async ({ page }) => {
+    const errors = await open(page, 'world_stage');
+    await page.getByTestId('world-stage-core').click();
+    await expect(page.getByTestId('world-sea').getByTestId('home-ask-input')).toBeVisible({ timeout: 30_000 });
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('world-sea')).toHaveCount(0);
+    await expect(page.getByTestId('world-stage')).toHaveAttribute('data-stop', 'planet');
     expect(errors).toEqual([]);
   });
 

@@ -633,11 +633,25 @@ home-ask-chip-straits = Par quels détroits passe cette route ?
 home-ask-chip-entry = Que faut-il pour entrer à { $port } ?
 home-ask-chip-weather = Quel est l'état de la mer autour de { $port } ?
 home-ask-chip-entry-generic = Quels documents faut-il pour entrer dans un port ?
-home-ask-chip-weather-generic = Quel est l'état de la mer en Égée aujourd'hui ?
-home-ask-chip-agents-generic = Quels agents maritimes y a-t-il à Izmir ?
+home-ask-chip-weather-generic = Quel est l’état de la mer autour de Rotterdam aujourd’hui ?
+home-ask-chip-agents-generic = Quels agents maritimes y a-t-il à Singapour ?
 home-ask-failed = Pas de réponse pour le moment. Réessayez dans un instant.
 home-ask-source = Source :
 home-ask-ungrounded = Aucune donnée vérifiée, connaissances générales
 home-ask-from-app = Calcul propre à CAELUS
 home-ask-why = Pourquoi cette réponse ?
 home-ask-why-body = Ces informations d'écran ont été envoyées avec votre question : { $context }
+
+# CAELUS, the speaking sea
+caelus-sea-greeting = Je suis CAELUS. Demandez-moi ce que vous voulez sur la mer.
+caelus-sea-listen = Écouter
+caelus-sea-voice-off = Couper la voix
+caelus-sea-voice-on = Activer la voix
+caelus-sea-no-voice = Cet appareil n’a pas de voix pour cette langue. Vous pouvez lire les réponses et entendre la mer.
+caelus-sea-voice-failed = L’appareil n’a pas pu démarrer sa voix.
+caelus-sea-listening = Je vous écoute.
+caelus-sea-mic = Demander à voix haute
+caelus-sea-mic-title = Votre navigateur peut utiliser son propre serveur pour transcrire votre voix.
+caelus-sea-mic-none = Ce navigateur n’accepte pas les questions parlées. Écrivez la vôtre.
+caelus-sea-mic-failed = Je ne vous ai pas entendu.
+caelus-sea-placeholder = Écrivez votre question
