@@ -300,18 +300,25 @@ export function formatCorridorAnswer(result: CorridorRankingResult, language: 't
       : en
         ? 'Which corridor earns most is unknown: I have no live source for fares, load, port dues or fuel price, and I do not guess them. Give me your own figures and I will work out the margin.'
         : 'Hangi hattın en kârlı olduğu bilinmiyor: bilet fiyatı, doluluk, liman ücreti ve yakıt fiyatı için canlı kaynağım yok, tahmin de yürütmem. Kendi rakamlarını verirsen marjı hesaplarım.';
-  if (result.ranked.length === 0) {
-    return `${profit}\n${
-      en
-        ? 'Live wave data could not be fetched for any matching corridor right now, so no ranking is given.'
-        : 'Eşleşen hatların hiçbiri için şu an canlı dalga verisi alınamadı, bu yüzden sıralama veremiyorum.'
-    }`;
-  }
   const scope: string[] = [];
   if (result.included.length > 0) scope.push(result.included.map(name).join(', '));
   if (result.excluded.length > 0) {
     const list = result.excluded.map(name).join(', ');
     scope.push(en ? `without ${list}` : `${list} hariç`);
+  }
+  const skipped =
+    result.skippedNoLiveWeather.length > 0
+      ? en
+        ? `\nLeft out (no live weather): ${result.skippedNoLiveWeather.join(', ')}.`
+        : `\nCanlı hava alınamadığı için dışarıda kalanlar: ${result.skippedNoLiveWeather.join(', ')}.`
+      : '';
+  if (result.ranked.length === 0) {
+    const asked = scope.length > 0 ? `${scope.join('; ')}: ` : '';
+    return `${profit}\n${asked}${
+      en
+        ? 'Live wave data could not be fetched for any matching corridor right now, so no ranking is given.'
+        : 'Eşleşen hatların hiçbiri için şu an canlı dalga verisi alınamadı, bu yüzden sıralama veremiyorum.'
+    }${skipped}`;
   }
   const head = en
     ? `Calmest corridors right now (${scope.join('; ') || 'worldwide'}, live sea state):`
@@ -321,11 +328,5 @@ export function formatCorridorAnswer(result: CorridorRankingResult, language: 't
       ? `${i + 1}. ${r.name} (${r.regionLabelEn}, about ${r.distanceNm} NM): wave ${r.waveHeightM} m, wind ${r.windKnots ?? 'unknown'}${r.windKnots == null ? '' : ' kn'}.`
       : `${i + 1}. ${r.name} (${r.regionLabelTr}, yaklaşık ${r.distanceNm} NM): dalga ${r.waveHeightM} m, rüzgâr ${r.windKnots ?? 'bilinmiyor'}${r.windKnots == null ? '' : ' kn'}.`
   );
-  const skipped =
-    result.skippedNoLiveWeather.length > 0
-      ? en
-        ? `\nLeft out (no live weather): ${result.skippedNoLiveWeather.join(', ')}.`
-        : `\nCanlı hava alınamadığı için dışarıda kalanlar: ${result.skippedNoLiveWeather.join(', ')}.`
-      : '';
   return `${profit}\n${head}\n${lines.join('\n')}${skipped}`;
 }
