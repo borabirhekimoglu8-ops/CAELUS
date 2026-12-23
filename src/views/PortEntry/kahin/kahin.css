@@ -43,6 +43,7 @@ html:not([data-lighting='day']) .kahin input { color-scheme: dark; }
 .kahin-act:disabled { opacity: 0.4; cursor: default; }
 .kahin-plain { padding: 0; background: transparent; color: var(--k-quiet); text-decoration: underline; text-underline-offset: 4px; }
 .kahin-head .kahin-plain { min-height: 44px; margin-top: -6px; color: #a9bccb; }
+.kahin-voice { display: flex; gap: 20px; }
 .kahin-note { margin: 8px 0 0; color: var(--k-quiet); }
 
 .kahin-least { margin: 24px 0 0; padding: 16px 0 12px; border-top: 1px solid var(--k-line); display: flex; flex-direction: column; gap: 2px; }
