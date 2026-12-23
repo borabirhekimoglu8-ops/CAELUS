@@ -1,1 +1,16 @@
-[]
+[
+  {
+    "source": "usNoa",
+    "version": "2026-12-16",
+    "reviewed_on": "2026-12-23",
+    "reviewed_by": "owner-approved (N2d)",
+    "note": "91 FR 82963 (USCG-2026-1406, EO 14422): technical amendment in 33 CFR 160.202 Great Lakes definition (Lake Ontario -> Lake America). No substantive change to 96-hour eNOAD applicability or deadlines in requirementsEngine.ts."
+  },
+  {
+    "source": "usVrp",
+    "version": "2026-12-16",
+    "reviewed_on": "2026-12-23",
+    "reviewed_by": "owner-approved (N2d)",
+    "note": "91 FR 82963 (USCG-2026-1406, EO 14422): technical amendment in 33 CFR 155.1020 Great Lakes definition (Lake Ontario -> Lake America). No substantive change to VRP tank / >=400 GT non-tank thresholds in requirementsEngine.ts."
+  }
+]

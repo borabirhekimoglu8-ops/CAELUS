@@ -1362,6 +1362,7 @@ export default defineConfig({
             if (norm.includes('exceljs')) return 'vendor-exceljs';
             if (norm.includes('pdf-lib')) return 'vendor-pdf-lib';
             if (norm.includes('mammoth') || norm.includes('jszip')) return 'vendor-mammoth';
+            if (norm.includes('turndown')) return 'vendor-turndown';
           }
           return undefined;
         },
