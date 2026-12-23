@@ -16,7 +16,7 @@
  */
 import { CAELUS_EDGE_UA } from '../_live_maritime_edge';
 import { onRequestGet as countryRulesGet } from '../regulations/country';
-import { loadAttentionScope } from './_attention';
+import { chooseDailyCountries, loadAttentionScope } from './_attention';
 import {
   beginAgentRun,
   canSpendNeurons,
@@ -282,7 +282,7 @@ export const regulationAgent: CaelusAgent = {
         targetCountries.push(trigger.subject.id.trim().toUpperCase().slice(0, 2));
       } else {
         const scope = await loadAttentionScope(db);
-        targetCountries.push(...scope.countries.slice(0, 4));
+        targetCountries.push(...chooseDailyCountries(scope, 4, Math.floor(nowMs / 86_400_000)));
       }
 
       const robotsCache = new Map<string, string | null>();
