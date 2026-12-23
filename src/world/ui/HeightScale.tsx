@@ -1,9 +1,17 @@
 /**
  * How high the camera stands, read like the draught marks on a hull, and moved by the same scale.
+ * Extended in `K4` all the way down to the `14 m` horizon (`SCALE_SURFACE_MAX = 21`) without adding a new lever.
  */
 import { useEffect, useState } from 'react';
 import type maplibregl from 'maplibre-gl';
-import { pickLocaleText } from '../../i18n/activeLocale';
+import { getActiveLocale } from '../../i18n/activeLocale';
+import { formatFluent } from '../../i18n/fluentEngine';
+import {
+  effectiveAltitudeM,
+  SCALE_MIN,
+  SCALE_SURFACE_MAX,
+  scaleValueFromCamera,
+} from '../descent';
 
 /** Metres above the water of a camera looking straight down (Web Mercator, 512 px tiles). */
 export function cameraHeightM(zoom: number, lat: number, viewPx: number, fovDeg: number): number {
@@ -12,23 +20,42 @@ export function cameraHeightM(zoom: number, lat: number, viewPx: number, fovDeg:
 }
 
 export function heightText(m: number): string {
+  if (m < 100) return `${Math.max(1, Math.round(m))} m`;
   if (m < 1000) return `${Math.round(m / 10) * 10} m`;
   const km = m / 1000;
   return `${km < 10 ? km.toFixed(1) : Math.round(km / (km < 1000 ? 1 : 100)) * (km < 1000 ? 1 : 100)} km`;
 }
 
-const MIN_ZOOM = 1;
-const MAX_ZOOM = 18.5;
-
 /** Keeps the words readable over a bright photo of land or sea. */
 const SHADE: React.CSSProperties = { background: 'color-mix(in srgb, var(--sea-bg) 72%, transparent)', padding: '0 4px' };
 
-export function HeightScale({ map, onHold }: { map: maplibregl.Map | null; onHold?: () => void }) {
-  const [at, setAt] = useState<{ zoom: number; heightM: number } | null>(null);
+export interface HeightScaleProps {
+  readonly map: maplibregl.Map | null;
+  readonly descentProgress?: number;
+  readonly compact?: boolean;
+  readonly onHold?: () => void;
+  readonly onScrubScale?: (scaleValue: number) => void;
+}
+
+export function HeightScale({
+  map,
+  descentProgress = 0,
+  compact = false,
+  onHold,
+  onScrubScale,
+}: HeightScaleProps) {
+  const [at, setAt] = useState<{ zoom: number; pitch: number; lat: number; viewPx: number; fovDeg: number } | null>(null);
 
   useEffect(() => {
     if (!map) return;
-    const read = () => setAt({ zoom: map.getZoom(), heightM: cameraHeightM(map.getZoom(), map.getCenter().lat, map.getContainer().clientHeight, map.getVerticalFieldOfView()) });
+    const read = () =>
+      setAt({
+        zoom: map.getZoom(),
+        pitch: typeof map.getPitch === 'function' ? map.getPitch() : 0,
+        lat: map.getCenter().lat,
+        viewPx: map.getContainer().clientHeight,
+        fovDeg: map.getVerticalFieldOfView(),
+      });
     read();
     map.on('move', read);
     return () => {
@@ -37,39 +64,81 @@ export function HeightScale({ map, onHold }: { map: maplibregl.Map | null; onHol
   }, [map]);
 
   if (!map || !at) return null;
+  const locale = getActiveLocale();
+  const heightM = effectiveAltitudeM(at.zoom, at.lat, at.viewPx, at.fovDeg, at.pitch, descentProgress);
+  const scaleValue = scaleValueFromCamera(at.zoom, descentProgress);
   const marks = [
-    { zoom: 1.6, label: pickLocaleText({ tr: 'Gezegen', en: 'Planet' }) },
-    { zoom: 6.5, label: pickLocaleText({ tr: 'Deniz', en: 'Sea' }) },
-    { zoom: 12, label: pickLocaleText({ tr: 'Liman', en: 'Port' }) },
-    { zoom: 16, label: pickLocaleText({ tr: 'Gemi', en: 'Ship' }) },
+    { scale: 1.6, label: formatFluent(locale, 'world-height-planet') },
+    { scale: 6.5, label: formatFluent(locale, 'world-height-sea') },
+    { scale: 12, label: formatFluent(locale, 'world-height-port') },
+    { scale: 16, label: formatFluent(locale, 'world-height-ship') },
+    { scale: SCALE_SURFACE_MAX, label: formatFluent(locale, 'world-height-horizon') },
   ];
-  const down = (zoom: number) => `${((zoom - MIN_ZOOM) / (MAX_ZOOM - MIN_ZOOM)) * 100}%`;
+  const down = (scale: number) => `${((scale - SCALE_MIN) / (SCALE_SURFACE_MAX - SCALE_MIN)) * 100}%`;
   return (
-    <div data-testid="world-stage-height" style={{ position: 'relative', height: '100%', width: 96, fontSize: 14, color: 'var(--sea-quiet)' }}>
-      <strong data-testid="world-stage-height-value" style={{ position: 'absolute', right: 0, bottom: '100%', paddingBottom: 14, color: 'var(--sea-text)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-        <span style={SHADE}>{heightText(at.heightM)}</span>
+    <div
+      data-testid="world-stage-height"
+      data-descended={descentProgress >= 1 ? 'true' : undefined}
+      style={{ position: 'relative', height: '100%', width: compact ? 52 : 96, fontSize: 14, color: 'var(--sea-quiet)' }}
+    >
+      <strong
+        data-testid="world-stage-height-value"
+        style={{
+          position: 'absolute',
+          right: 0,
+          bottom: '100%',
+          paddingBottom: compact ? 6 : 14,
+          color: 'var(--sea-text)',
+          fontVariantNumeric: 'tabular-nums',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        <span style={SHADE}>{heightText(heightM)}</span>
       </strong>
-      {marks.map((m) => (
-        <span key={m.zoom} aria-hidden="true" style={{ position: 'absolute', right: 28, top: down(m.zoom), transform: 'translateY(-50%)', ...SHADE }}>
-          {m.label}
-        </span>
-      ))}
+      {!compact &&
+        marks.map((m) => (
+          <span
+            key={m.scale}
+            aria-hidden="true"
+            style={{ position: 'absolute', right: 32, top: down(m.scale), transform: 'translateY(-50%)', whiteSpace: 'nowrap', ...SHADE }}
+          >
+            {m.label}
+          </span>
+        ))}
       <input
         type="range"
         data-testid="world-stage-height-slider"
-        aria-label={pickLocaleText({ tr: 'Yükseklik', en: 'Height' })}
+        aria-label={formatFluent(locale, 'world-height-aria')}
         aria-orientation="vertical"
-        aria-valuetext={heightText(at.heightM)}
-        min={MIN_ZOOM}
-        max={MAX_ZOOM}
+        aria-valuetext={heightText(heightM)}
+        min={SCALE_MIN}
+        max={SCALE_SURFACE_MAX}
         step={0.1}
-        value={Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, at.zoom))}
+        value={Math.min(SCALE_SURFACE_MAX, Math.max(SCALE_MIN, Number(scaleValue.toFixed(2))))}
         onChange={(e) => {
           // A flight under way would pull the camera back.
           onHold?.();
-          map.jumpTo({ zoom: Number(e.currentTarget.value) });
+          const next = Number(e.currentTarget.value);
+          if (onScrubScale) {
+            onScrubScale(next);
+          } else {
+            map.jumpTo({ zoom: next });
+          }
         }}
-        style={{ position: 'absolute', right: 0, top: 0, height: '100%', width: 20, margin: 0, writingMode: 'vertical-lr', accentColor: 'var(--sea-live)', cursor: 'pointer' }}
+        style={{
+          position: 'absolute',
+          right: 0,
+          top: 0,
+          height: '100%',
+          width: compact ? 44 : 28,
+          minWidth: compact ? 44 : 28,
+          minHeight: 44,
+          margin: 0,
+          writingMode: 'vertical-lr',
+          accentColor: 'var(--sea-live)',
+          borderRadius: 0,
+          cursor: 'pointer',
+        }}
       />
     </div>
   );

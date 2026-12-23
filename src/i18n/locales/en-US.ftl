@@ -678,4 +678,11 @@ caelus-kahin-eta-input = Estimated arrival time (UTC)
 caelus-kahin-eta-apply = Set arrival
 caelus-kahin-eta-estimate = Estimated arrival · {$eta}
 caelus-kahin-breaking-wave-at = {$place} · {$height} m wave that breaks the plan
+world-stage-rise = Rise to the world
+world-height-aria = Height
+world-height-planet = Planet
+world-height-sea = Sea
+world-height-port = Port
+world-height-ship = Ship
+world-height-horizon = Horizon
 

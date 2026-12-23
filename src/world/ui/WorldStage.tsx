@@ -5,9 +5,22 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { pickLocaleText } from '../../i18n/activeLocale';
+import { getActiveLocale, pickLocaleText } from '../../i18n/activeLocale';
+import { formatFluent } from '../../i18n/fluentEngine';
+import { HorizonSea } from '../../sea/HorizonSea';
+import { UNKNOWN_SEA } from '../../sea/forecast';
 import { connectStopHistory } from '../camera/history';
 import type { StopCamera, WorldStop } from '../camera/stops';
+import {
+  cameraFromScaleValue,
+  createDescentController,
+  CROSSFADE_START,
+  DESCENT_MS,
+  DESCENT_PITCH_DEG,
+  mapHorizonShare,
+  seaCrossfadeOpacity,
+  type DescentSnapshot,
+} from '../descent';
 import { fetchWaveGrid, fetchWindGrid, waveHeightAt, type SeaGrid } from '../data/seaGrid';
 import type { StageShip } from '../data/ships';
 import { useStageShips } from '../data/useStageShips';
@@ -194,36 +207,81 @@ export function WorldStage() {
   }, []);
   const [lightChoice, setLightChoice] = useState<LightChoice>(readLightChoice);
   const [sunHere, setSunHere] = useState<number>(0);
+  const [clockMs, setClockMs] = useState<number>(() => worldClock.get().atMs);
+  const [fovDeg, setFovDeg] = useState<number>(36.86989764584402);
+  const [descent, setDescent] = useState<DescentSnapshot>({
+    progress: 0,
+    active: false,
+    moving: false,
+    seaPoint: null,
+    camera: null,
+  });
+  const descentRef = useRef<ReturnType<typeof createDescentController> | null>(null);
+  const descendToSeaRef = useRef<(pt: { lon: number; lat: number }) => void>(() => {});
+  const wavesDataRef = useRef<SeaGrid<WaveGridFile> | null>(null);
+  const waveStepValueRef = useRef<number | null>(null);
+  wavesDataRef.current = waves;
+  waveStepValueRef.current = waveStep;
+
+  const riseFromSea = useCallback(() => {
+    const reduced = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+    descentRef.current?.rise(reduced ? 0 : DESCENT_MS);
+  }, []);
+
+  useEffect(() => {
+    if (!descent.active || sea || finding) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') riseFromSea();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [descent.active, sea, finding, riseFromSea]);
 
   useEffect(() => {
     const el = container.current;
     if (!el) return;
     const host = mountWorldMap(
       el,
-      () => ({ style: stageStyle(window.location.origin), center: [PLANET.camera.lon, PLANET.camera.lat], zoom: PLANET.camera.zoom, maxZoom: 19, maxPitch: 70, attributionControl: false }),
+      () => ({ style: stageStyle(window.location.origin), center: [PLANET.camera.lon, PLANET.camera.lat], zoom: PLANET.camera.zoom, maxZoom: 19, maxPitch: DESCENT_PITCH_DEG, attributionControl: false }),
       { releaseScene: () => {}, onPixelRatio: () => {}, onContextRestored: () => {} }
     );
     const map = host.map;
     mapRef.current = map;
+    const readCam = (): StopCamera => {
+      const c = map?.getCenter();
+      return map && c ? { lon: c.lng, lat: c.lat, zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() } : PLANET.camera;
+    };
+    const writeCam = (c: StopCamera) => map?.jumpTo({ center: [c.lon, c.lat], zoom: c.zoom, pitch: c.pitch, bearing: c.bearing });
     const flights = createFlights(
       {
-        read: (): StopCamera => {
-          const c = map?.getCenter();
-          return map && c ? { lon: c.lng, lat: c.lat, zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() } : PLANET.camera;
-        },
-        write: (c) => map?.jumpTo({ center: [c.lon, c.lat], zoom: c.zoom, pitch: c.pitch, bearing: c.bearing }),
+        read: readCam,
+        write: writeCam,
       },
       (step) => requestAnimationFrame(step),
       (id) => cancelAnimationFrame(id)
     );
-    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const descentCtrl = createDescentController(
+      (snap) => {
+        if (snap.camera) writeCam(snap.camera);
+        setDescent(snap);
+      },
+      (step) => requestAnimationFrame(step),
+      (id) => cancelAnimationFrame(id),
+    );
+    descentRef.current = descentCtrl;
+    const isReducedMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
     const show = (next: WorldStop, durationMs: number) => {
+      descentCtrl.cancel();
       setStop(next);
-      flights.fly(next.camera, still ? 0 : durationMs);
+      flights.fly(next.camera, isReducedMotion() ? 0 : durationMs);
     };
     const history = connectStopHistory(window, PLANET, (next) => show(next, FLIGHT_MS));
     goRef.current = history.go;
     haltRef.current = () => flights.stop();
+    descendToSeaRef.current = (pt) => {
+      flights.stop();
+      descentCtrl.descend(readCam(), pt, worldClock.get().atMs, isReducedMotion() ? 0 : DESCENT_MS);
+    };
     // A linked stop opens where it points.
     show(history.current(), 0);
 
@@ -231,12 +289,15 @@ export function WorldStage() {
     let tick: ReturnType<typeof setInterval> | null = null;
     const ladder = createQualityLadder();
     const redraw = () => {
+      const nowClock = worldClock.get();
+      setClockMs(nowClock.atMs);
       const c = map?.getCenter();
-      if (map && c) stack?.update(worldClock.get(), { lon: c.lng, lat: c.lat, zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() });
+      if (map && c) stack?.update(nowClock, { lon: c.lng, lat: c.lat, zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() });
       setWaveStep(waveRef.current?.step() ?? null);
       setWindShown(windRef.current?.bracket() ?? null);
     };
     map?.on('load', () => {
+      setFovDeg(map.getVerticalFieldOfView());
       const wave = createWaveLayer('land');
       const windLayer = createWindLayer('ships');
       const measuredLayer = createMeasuredPortLayer('wakes', setMeasured);
@@ -258,14 +319,24 @@ export function WorldStage() {
     map?.on('render', () => ladder.frame(performance.now()));
     const look = () => {
       const centre = map?.getCenter();
-      if (centre) setSunHere(computePhysicalSolarAngleCore(Date.now(), centre.lat, centre.lng).elevationDeg);
+      if (centre) setSunHere(computePhysicalSolarAngleCore(worldClock.get().atMs, centre.lat, centre.lng).elevationDeg);
       const b = map?.getBounds();
       if (b) setView({ west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() });
     };
     map?.on('moveend', look);
     map?.on('load', look);
     const unsubscribeQuality = ladder.subscribe((step) => stack?.setQuality(step));
-    map?.on('click', (e) => setPicked({ lon: e.lngLat.lng, lat: e.lngLat.lat }));
+    map?.on('click', (e) => {
+      const pt = { lon: e.lngLat.lng, lat: e.lngLat.lat };
+      setPicked(pt);
+      const hitLayers = ['ships', 'hull', 'world-ports'].filter((id) => Boolean(map.getLayer(id)));
+      if (hitLayers.length > 0 && map.queryRenderedFeatures(e.point, { layers: hitLayers }).length > 0) return;
+      if (map.getLayer('land') && map.queryRenderedFeatures(e.point, { layers: ['land'] }).length > 0) return;
+      if (!map.isSourceLoaded('base') && wavesDataRef.current?.status === 'ok' && waveStepValueRef.current !== null) {
+        if (waveHeightAt(wavesDataRef.current.file, waveStepValueRef.current, pt.lon, pt.lat) === null) return;
+      }
+      descendToSeaRef.current(pt);
+    });
     for (const layer of ['ships', 'hull']) map?.on('click', layer, (e) => {
       const mmsi = e.features?.[0]?.properties?.mmsi;
       const ship = shipsRef.current.find((s) => s.mmsi === mmsi);
@@ -277,6 +348,8 @@ export function WorldStage() {
     }
 
     return () => {
+      descentCtrl.dispose();
+      descentRef.current = null;
       flights.stop();
       history.dispose();
       if (tick) clearInterval(tick);
@@ -495,6 +568,11 @@ export function WorldStage() {
     shown.current = shipView !== null;
   }, [shipView, mapReady]);
 
+  useEffect(() => {
+    const centre = mapRef.current?.getCenter();
+    if (centre) setSunHere(computePhysicalSolarAngleCore(clockMs, centre.lat, centre.lng).elevationDeg);
+  }, [clockMs]);
+
   const light = lightChoice === 'auto' ? lightAt(sunHere) : lightChoice;
   useEffect(() => {
     document.documentElement.dataset.lighting = light;
@@ -513,12 +591,97 @@ export function WorldStage() {
     if (c) goRef.current(regionStop('lng' in c ? c.lng : c.lon, c.lat));
   };
 
+  const handleScrubScale = useCallback(
+    (scaleValue: number) => {
+      const map = mapRef.current;
+      if (!map) return;
+      haltRef.current();
+      const mapped = cameraFromScaleValue(scaleValue);
+      const c = map.getCenter();
+      const currentCam: StopCamera = {
+        lon: c.lng,
+        lat: c.lat,
+        zoom: map.getZoom(),
+        pitch: map.getPitch(),
+        bearing: map.getBearing(),
+      };
+      if (mapped.descentProgress <= 0) {
+        descentRef.current?.cancel();
+        map.jumpTo({ zoom: mapped.zoom, pitch: 0 });
+        return;
+      }
+      const targetPoint = descent.seaPoint ?? picked ?? { lon: c.lng, lat: c.lat };
+      if (!picked) setPicked(targetPoint);
+      descentRef.current?.scrub(mapped.descentProgress, currentCam, targetPoint, worldClock.get().atMs);
+    },
+    [descent.seaPoint, picked],
+  );
+
+  const activeSeaPoint = descent.seaPoint ?? picked;
+  const rawSurfaceWave =
+    activeSeaPoint && waves?.status === 'ok' && waveStep !== null
+      ? waveHeightAt(waves.file, waveStep, activeSeaPoint.lon, activeSeaPoint.lat)
+      : null;
+  const surfaceWaveM = rawSurfaceWave !== null && Number.isFinite(rawSurfaceWave) && rawSurfaceWave > 0 ? rawSurfaceWave : null;
+  const surfaceWindVec =
+    activeSeaPoint && wind?.status === 'ok' && windShown
+      ? windAt(wind.file, windShown, activeSeaPoint.lon, activeSeaPoint.lat)
+      : null;
+  const surfaceAir = surfaceWindVec ? windFromUv(surfaceWindVec.u, surfaceWindVec.v) : null;
+  const surfaceForecast = useMemo(
+    () => ({
+      ...UNKNOWN_SEA,
+      waveM: surfaceWaveM,
+      windMs: surfaceWindVec ? Math.hypot(surfaceWindVec.u, surfaceWindVec.v) : null,
+      windFromDeg: surfaceAir ? surfaceAir.fromDeg : null,
+      place: activeSeaPoint ? { lat: activeSeaPoint.lat, lon: activeSeaPoint.lon } : null,
+      timeMs: clockMs,
+    }),
+    [
+      surfaceWaveM,
+      surfaceWindVec?.u,
+      surfaceWindVec?.v,
+      surfaceAir?.fromDeg,
+      activeSeaPoint?.lat,
+      activeSeaPoint?.lon,
+      clockMs,
+    ],
+  );
+  const reducedMotion = Boolean(typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+  const showSurfaceSea = !sea && (reducedMotion ? descent.progress >= 1 : descent.progress >= CROSSFADE_START);
+  const surfaceOpacity = seaCrossfadeOpacity(descent.progress, reducedMotion);
+  const surfaceHorizonShare = mapHorizonShare(descent.camera?.pitch ?? DESCENT_PITCH_DEG, fovDeg);
+  const surfaceLight = useMemo(() => {
+    if (lightChoice === 'bridge') return 'bridge';
+    if (!activeSeaPoint) return 'dusk';
+    return lightAt(computePhysicalSolarAngleCore(clockMs, activeSeaPoint.lat, activeSeaPoint.lon).elevationDeg);
+  }, [lightChoice, activeSeaPoint, clockMs]);
+
   return (
-    <main data-testid="world-stage" data-ready={mapReady} data-stop={stop.kind} style={{ position: 'fixed', inset: 0, background: 'var(--sea-bg)', color: 'var(--sea-text)' }}>
+    <main
+      data-testid="world-stage"
+      data-ready={mapReady}
+      data-stop={stop.kind}
+      data-descended={descent.active ? 'true' : undefined}
+      data-surface-sea={showSurfaceSea ? 'true' : undefined}
+      data-surface-light={showSurfaceSea ? surfaceLight : undefined}
+      style={{ position: 'fixed', inset: 0, background: 'var(--sea-bg)', color: 'var(--sea-text)' }}
+    >
       <div ref={container} style={{ position: 'absolute', inset: 0 }} />
+      {showSurfaceSea && (
+        <div
+          className="ws-surface-sea"
+          data-testid="world-stage-surface-sea"
+          data-settled={descent.progress >= 1 ? 'true' : 'false'}
+          data-horizon={surfaceHorizonShare.toFixed(4)}
+          style={{ opacity: surfaceOpacity }}
+        >
+          <HorizonSea forecast={surfaceForecast} horizon={surfaceHorizonShare} words={0.18} />
+        </div>
+      )}
       <div className="ws-scrim" />
       <WorldMenu ships={list} ports={ports} onFind={() => setFinding(true)} onShip={(ship) => goRef.current(shipStop(ship))} onPort={(p) => goRef.current(portStop(p))} />
-      <section className="ws-panel" data-stop={stop.kind} data-more={more}>
+      <section className="ws-panel" data-stop={stop.kind} data-more={more} data-descended={descent.active ? 'true' : undefined}>
         {stop.kind === 'planet' && sentence && (
           <p data-testid="world-stage-sentence" className="ws-headline">
             <span>{sentence.text}</span>
@@ -638,12 +801,22 @@ export function WorldStage() {
           <button type="button" className="ws-ask" data-testid="world-stage-core" onClick={() => setSea(true)} style={button}>
             {pickLocaleText({ tr: 'CAELUS’a sor', en: 'Ask CAELUS' })}
           </button>
+          {descent.active && (
+            <button type="button" data-testid="world-stage-rise" onClick={riseFromSea} style={button}>
+              {formatFluent(getActiveLocale(), 'world-stage-rise')}
+            </button>
+          )}
+          {stop.kind === 'planet' && descent.active && (
+            <button type="button" className="ws-more-toggle" data-testid="world-stage-more" aria-expanded={more} onClick={() => setMore((v) => !v)} style={button}>
+              {more ? pickLocaleText({ tr: 'Kapat', en: 'Close' }) : pickLocaleText({ tr: 'Ayrıntı', en: 'Details' })}
+            </button>
+          )}
           {stop.kind === 'planet' && mapReady && (
             <button type="button" data-testid="world-stage-region-go" onClick={goHere} style={button}>
               {picked ? pickLocaleText({ tr: 'Seçilen bölgeye yaklaş', en: 'Go to the chosen region' }) : pickLocaleText({ tr: 'Görünen bölgeye yaklaş', en: 'Go to the region in view' })}
             </button>
           )}
-          {stop.kind === 'planet' && (
+          {stop.kind === 'planet' && !descent.active && (
             <button type="button" className="ws-more-toggle" data-testid="world-stage-more" aria-expanded={more} onClick={() => setMore((v) => !v)} style={button}>
               {more ? pickLocaleText({ tr: 'Kapat', en: 'Close' }) : pickLocaleText({ tr: 'Ayrıntı', en: 'Details' })}
             </button>
@@ -689,9 +862,21 @@ export function WorldStage() {
           />
         </Suspense>
       )}
-      {mapReady && !narrow && (
-        <div style={{ position: 'absolute', right: 16, top: 104, bottom: 96 }}>
-          <HeightScale map={mapRef.current} onHold={() => haltRef.current()} />
+      {mapReady && (
+        <div
+          style={
+            narrow
+              ? { position: 'absolute', right: 8, top: 88, height: 168, zIndex: more ? 1 : 2 }
+              : { position: 'absolute', right: 16, top: 104, bottom: 96, zIndex: 2 }
+          }
+        >
+          <HeightScale
+            map={mapRef.current}
+            descentProgress={descent.progress}
+            compact={narrow}
+            onHold={() => haltRef.current()}
+            onScrubScale={handleScrubScale}
+          />
         </div>
       )}
       <span className="ws-credit" style={{ position: 'absolute', left: 8, right: 8, bottom: 6, textAlign: 'right', pointerEvents: 'none', color: 'var(--sea-quiet)' }}>
