@@ -39,6 +39,22 @@ describe('CaelusSea', () => {
     expect(screen.getByTestId('home-ask-source')).toBeInTheDocument();
   });
 
+  it('lets an iPhone speak with the voice set on the phone', async () => {
+    const said: Array<{ voice?: unknown; lang?: string }> = [];
+    const voice = { lang: 'tr-TR', name: 'Yelda', localService: true };
+    Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' }, configurable: true });
+    vi.stubGlobal('speechSynthesis', { getVoices: () => [voice], cancel: () => {}, speak: (u: { lang?: string }) => said.push(u) });
+    vi.stubGlobal('SpeechSynthesisUtterance', class { constructor(public text: string) {} });
+    try {
+      show();
+      fireEvent.click(screen.getAllByTestId('home-ask-chip')[0]);
+      await waitFor(() => expect(said.some((u) => u.lang === 'tr-TR')).toBe(true), { timeout: 4000 });
+      expect(said.every((u) => u.voice === undefined)).toBe(true);
+    } finally {
+      delete (navigator as { audioSession?: unknown }).audioSession;
+    }
+  });
+
   it('mixes no made sound under a device voice, and speaks at its own pitch', async () => {
     const made = vi.fn();
     vi.stubGlobal('AudioContext', made);

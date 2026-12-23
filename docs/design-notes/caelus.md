@@ -6,7 +6,7 @@
 
 **Veri:** Cevap `executeDualBrainCommand` üzerinden bugünkü beyinden gelir; kaynağı ve "Neden bu cevap?" bölümü altında durur. Dalga yüksekliği yalnızca açık bir rota varsa ve biliniyorsa denize yansır, yoksa hiçbir sayı yazılmaz.
 
-**Ses:** Yalnızca cihazdaki ses kullanılır. iPhone ilk dokunuştan önce sesi sessizce atar, bu yüzden ses ilk dokunuşta hazırlanır (`src/voice/deviceVoice.ts`). Karşılama cümlesi kendiliğinden okunmaz, "Dinle" ile okunur. Mikrofon tarayıcının kendi konuşma tanımasıdır; tarayıcı sesi kendi hizmetine gönderebilir, bu düğmenin yanında yazar.
+**Ses:** Yalnızca cihazdaki ses kullanılır. iPhone ilk dokunuştan önce sesi sessizce atar, bu yüzden ses ilk dokunuşta hazırlanır (`src/voice/deviceVoice.ts`). Karşılama cümlesi kendiliğinden okunmaz, "Dinle" ile okunur. Mikrofon tarayıcının kendi konuşma tanımasıdır; tarayıcı sesi kendi hizmetine gönderebilir, bu düğmenin yanında yazar. iPhone ve Safari'de ses adı seçilmez: indirilen "geliştirilmiş" ses listede görünmediği için telefonun ayarındaki ses kullanılır.
 
 **Hız:** Grafik çipi olmayan bir cihazda deniz hareket etmez, tek bir durgun resim olarak çizilir; yüklenirken yeri boş tutulur, sayfa zıplamaz.
 

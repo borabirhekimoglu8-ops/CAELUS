@@ -42,6 +42,15 @@ export function deviceVoice(locale: string): SpeechSynthesisVoice | null {
   return own[0] ?? null;
 }
 
+/**
+ * An iPhone hides a downloaded "enhanced" voice from the list above, so naming a listed voice always gets the
+ * basic one. Left unnamed, Safari speaks with the voice chosen for the language in the phone's settings.
+ * `audioSession` is how Safari is told apart; its voices are all on the device.
+ */
+export function leaveVoiceToPhone(): boolean {
+  return 'audioSession' in navigator;
+}
+
 type AudioSession = { type: string };
 /** Without `playback` an iPhone whose ring switch is off plays nothing; with it, the microphone is refused. */
 export function audioSession(type: 'playback' | 'auto'): void {
