@@ -509,18 +509,25 @@ test.describe('world stage (world_stage)', () => {
       return (await cdp.send('Runtime.getHeapUsage')).usedSize;
     };
     const trip = async () => {
+      const t0 = Date.now();
       await page.getByTestId('world-stage-fly').click();
       await expect(page.getByTestId('world-stage')).toHaveAttribute('data-stop', 'ship');
       await page.waitForTimeout(300);
       await page.goBack();
       await expect(page.getByTestId('world-stage')).toHaveAttribute('data-stop', 'planet');
       await page.waitForTimeout(300);
+      return Date.now() - t0;
     };
     for (let i = 0; i < 3; i++) await trip();
     const before = await heap();
-    for (let i = 0; i < 20; i++) await trip();
+    const tripMs: number[] = [];
+    for (let i = 0; i < 20; i++) tripMs.push(await trip());
     const grown = (await heap()) - before;
-    console.log(`[WORLD STAGE] heap growth over 20 round trips: ${(grown / 1e6).toFixed(1)} MB (from ${(before / 1e6).toFixed(1)} MB)`);
+    const sortedMs = [...tripMs].sort((a, b) => a - b);
+    const totalMs = tripMs.reduce((sum, ms) => sum + ms, 0);
+    console.log(
+      `[WORLD STAGE] heap growth over 20 round trips: ${(grown / 1e6).toFixed(1)} MB (from ${(before / 1e6).toFixed(1)} MB); trips total=${totalMs}ms min=${sortedMs[0]}ms p50=${sortedMs[10]}ms max=${sortedMs[19]}ms (${tripMs.join(',')}ms)`
+    );
     expect(grown).toBeLessThan(10e6);
     await expect(page.locator('canvas')).toHaveCount(1);
     expect(errors).toEqual([]);

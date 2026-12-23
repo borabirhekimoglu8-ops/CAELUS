@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SEA_GRID_OFFSETS_H, type WaveGridFile } from '../../src/domain/seaLayers/grid';
 import { parseSeaGrid, stepNear, STEP_REACH_MS, waveHeightAt } from '../../src/world/data/seaGrid';
-import { fillCoast, waveColour, waveField } from '../../src/world/layers/waves';
+import { createWaveLayer, fillCoast, waveColour, waveField } from '../../src/world/layers/waves';
 
 const file: WaveGridFile = {
   version: 1, generated_utc: '2026-12-22T00:00:00Z', model: 'fixture', step_deg: 90, lat_min: -45, lon_min: -180, nlat: 2, nlon: 4,
@@ -47,5 +47,83 @@ describe('wave grid', () => {
     for (let i = 0; i < pixels.length; i += 4) if (pixels[i + 3]) seen.add(pixels.slice(i, i + 3).join());
     expect([...seen]).toEqual([waveColour(2.5).join()]);
     expect(pixels[3]).toBe(0); // beyond the grid's last row nothing is painted
+  });
+
+  it('defers invisible wave-raster synthesis above zoom 9 and reuses cached looks across day/dark flips (K1c)', () => {
+    const origGetContext = HTMLCanvasElement.prototype.getContext;
+    const origToDataUrl = HTMLCanvasElement.prototype.toDataURL;
+    let toDataUrlCalls = 0;
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => ({
+      createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h }),
+      putImageData: () => {},
+    })) as unknown as typeof origGetContext;
+    HTMLCanvasElement.prototype.toDataURL = vi.fn(() => {
+      toDataUrlCalls += 1;
+      return `data:image/png;base64,stub-${toDataUrlCalls}`;
+    });
+
+    try {
+      let zoom = 1.6;
+      const zoomListeners = new Set<() => void>();
+      const updateImage = vi.fn();
+      const sources = new Map<string, { url: string; updateImage: typeof updateImage }>();
+      const layers = new Map<string, unknown>();
+      const mockMap = {
+        getZoom: () => zoom,
+        on: (ev: string, fn: () => void) => {
+          if (ev === 'zoom') zoomListeners.add(fn);
+        },
+        off: (ev: string, fn: () => void) => {
+          if (ev === 'zoom') zoomListeners.delete(fn);
+        },
+        addSource: (id: string, spec: { url: string }) => {
+          sources.set(id, { url: spec.url, updateImage });
+        },
+        getSource: (id: string) => sources.get(id),
+        removeSource: (id: string) => sources.delete(id),
+        addLayer: (layer: { id: string }) => layers.set(layer.id, layer),
+        getLayer: (id: string) => layers.get(id),
+        removeLayer: (id: string) => layers.delete(id),
+        setLayoutProperty: () => {},
+      };
+
+      const layer = createWaveLayer('land');
+      layer.setQuality({ waveDetail: 'reduced', dprCap: 1 });
+      layer.mount(mockMap as never);
+      layer.setGrid(file);
+      const t0 = Date.parse('2026-12-22T00:00:00Z');
+      layer.update(
+        { atMs: t0, anchorMs: t0, offsetH: 0, mode: 'live' },
+        { lon: 27, lat: 30, zoom: 1.6, pitch: 0, bearing: 0 },
+      );
+      layer.setLook('day');
+      const baselineCalls = toDataUrlCalls;
+      expect(baselineCalls).toBe(2); // initial 'dark' + 'day'
+
+      // Jumping to a ship at zoom 17.3 (> maxzoom 9) where sun is dusk ('dark') must NOT synthesize an invisible 512x512 PNG,
+      // and returning to planet at zoom 1.6 ('day') must do 0 `toDataURL` and 0 `updateImage` calls!
+      zoom = 17.3;
+      layer.setLook('dark');
+      expect(layer.step()).toBe(0);
+      expect(toDataUrlCalls).toBe(baselineCalls);
+      expect(updateImage).toHaveBeenCalledTimes(1); // only the earlier initial 'day' switch
+
+      zoom = 1.6;
+      layer.setLook('day');
+      for (const fn of zoomListeners) fn();
+      expect(toDataUrlCalls).toBe(baselineCalls);
+      expect(updateImage).toHaveBeenCalledTimes(1);
+
+      // Even toggling 'dark' <-> 'day' directly at zoom 1.6 hits the bounded 4-entry cache with 0 new `toDataURL` calls.
+      layer.setLook('dark');
+      layer.setLook('day');
+      expect(toDataUrlCalls).toBe(baselineCalls);
+
+      layer.dispose();
+      expect(zoomListeners.size).toBe(0);
+    } finally {
+      HTMLCanvasElement.prototype.getContext = origGetContext;
+      HTMLCanvasElement.prototype.toDataURL = origToDataUrl;
+    }
   });
 });

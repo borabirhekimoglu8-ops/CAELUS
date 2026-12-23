@@ -25,12 +25,22 @@ export type WaveLook = 'dark' | 'day' | 'bridge';
 
 export function waveColour(h: number, look: WaveLook = 'dark'): [number, number, number] {
   const ramp = RAMPS[look];
-  const i = ramp.findIndex(([at]) => h <= at);
-  if (i === 0) return [ramp[0]![1], ramp[0]![2], ramp[0]![3]];
-  if (i < 0) return [ramp.at(-1)![1], ramp.at(-1)![2], ramp.at(-1)![3]];
-  const [a, b] = [ramp[i - 1]!, ramp[i]!];
-  const k = (h - a[0]) / (b[0] - a[0]);
-  return [1, 2, 3].map((j) => Math.round(a[j]! + (b[j]! - a[j]!) * k)) as [number, number, number];
+  const first = ramp[0]!;
+  if (h <= first[0]) return [first[1], first[2], first[3]];
+  for (let i = 1; i < ramp.length; i++) {
+    const b = ramp[i]!;
+    if (h <= b[0]) {
+      const a = ramp[i - 1]!;
+      const k = (h - a[0]) / (b[0] - a[0]);
+      return [
+        Math.round(a[1] + (b[1] - a[1]) * k),
+        Math.round(a[2] + (b[2] - a[2]) * k),
+        Math.round(a[3] + (b[3] - a[3]) * k),
+      ];
+    }
+  }
+  const last = ramp[ramp.length - 1]!;
+  return [last[1], last[2], last[3]];
 }
 
 /**
@@ -113,7 +123,12 @@ export function waveField(file: WaveGridFile, step: number, size: number, to = s
         }
       }
       if (weight < 0.5) continue;
-      pixels.set([...waveColour(sum / weight, look), 255], (row * size + column) * 4);
+      const [rCol, gCol, bCol] = waveColour(sum / weight, look);
+      const idx = (row * size + column) * 4;
+      pixels[idx] = rCol;
+      pixels[idx + 1] = gCol;
+      pixels[idx + 2] = bCol;
+      pixels[idx + 3] = 255;
     }
   }
   return pixels;
@@ -143,6 +158,8 @@ export interface WaveLayer extends WorldLayer<maplibregl.Map> {
 }
 
 const ID = 'world-waves';
+const WAVE_MAX_ZOOM = 9;
+const MAX_PAINT_CACHE = 4;
 
 export function createWaveLayer(before: string): WaveLayer {
   let map: maplibregl.Map | null = null;
@@ -153,6 +170,21 @@ export function createWaveLayer(before: string): WaveLayer {
   let drawn = '';
   let under = before;
   let look: WaveLook = 'dark';
+  let deferred = false;
+  const urlCache = new Map<string, string>();
+
+  const cachedPaint = (key: string, file: WaveGridFile, mix: { from: number; to: number; part: number }): string | null => {
+    const hit = urlCache.get(key);
+    if (hit !== undefined) return hit;
+    const url = paint(file, mix, size, look);
+    if (!url) return null;
+    if (urlCache.size >= MAX_PAINT_CACHE) {
+      const oldest = urlCache.keys().next().value;
+      if (oldest !== undefined) urlCache.delete(oldest);
+    }
+    urlCache.set(key, url);
+    return url;
+  };
 
   const draw = () => {
     const times = grid?.steps.map((s) => s.valid_utc) ?? [];
@@ -161,9 +193,18 @@ export function createWaveLayer(before: string): WaveLayer {
     const mix = atMs !== null ? waveMix(times, atMs) : null;
     if (!map) return;
     const key = grid && mix ? `${grid.generated_utc}|${mix.from}|${mix.to}|${mix.part}|${size}|${look}` : '';
-    if (key === drawn) return;
+    if (key === drawn) {
+      deferred = false;
+      return;
+    }
+    // `world-waves` has `maxzoom: 9` and `raster-opacity: 0` at `zoom >= 9`; defer synthesis until zoomed back out.
+    if (typeof map.getZoom === 'function' && map.getZoom() > WAVE_MAX_ZOOM) {
+      deferred = true;
+      return;
+    }
+    deferred = false;
     drawn = key;
-    const url = grid && mix ? paint(grid, mix, size, look) : null;
+    const url = grid && mix ? cachedPaint(key, grid, mix) : null;
     if (!url) {
       if (map.getLayer(ID)) map.setLayoutProperty(ID, 'visibility', 'none');
       return;
@@ -175,7 +216,13 @@ export function createWaveLayer(before: string): WaveLayer {
       return;
     }
     map.addSource(ID, { type: 'image', url, coordinates: WORLD });
-    map.addLayer({ id: ID, type: 'raster', source: ID, maxzoom: 9, paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.85, 9, 0], 'raster-fade-duration': 0 } }, under);
+    map.addLayer({ id: ID, type: 'raster', source: ID, maxzoom: WAVE_MAX_ZOOM, paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.85, WAVE_MAX_ZOOM, 0], 'raster-fade-duration': 0 } }, under);
+  };
+
+  const onZoom = () => {
+    if (deferred && map && (typeof map.getZoom !== 'function' || map.getZoom() <= WAVE_MAX_ZOOM)) {
+      draw();
+    }
   };
 
   return {
@@ -183,6 +230,7 @@ export function createWaveLayer(before: string): WaveLayer {
     mount(host) {
       map = host;
       under = before;
+      map.on?.('zoom', onZoom);
       draw();
     },
     update(time) {
@@ -203,10 +251,13 @@ export function createWaveLayer(before: string): WaveLayer {
       draw();
     },
     dispose() {
+      map?.off?.('zoom', onZoom);
       if (map?.getLayer(ID)) map.removeLayer(ID);
       if (map?.getSource(ID)) map.removeSource(ID);
       map = null;
       drawn = '';
+      deferred = false;
+      urlCache.clear();
     },
   };
 }
