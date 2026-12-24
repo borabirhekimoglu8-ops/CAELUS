@@ -140,7 +140,14 @@ import {
   setVoyageStatus,
 } from '../voyage/voyageStore';
 
+/** A dialog of the home screen asked for from outside it, by the horizon frame's menu. */
+export interface HomePanelRequest {
+  readonly id: 'how_it_works' | 'data_status' | 'field_mode' | 'design_system';
+}
+
 interface HomeHubScreenProps {
+  openPanel?: HomePanelRequest | null;
+  onPanelOpened?: () => void;
   originPort: MaritimePort | null;
   destinationPort: MaritimePort | null;
   onSelectOrigin: (port: MaritimePort) => void;
@@ -543,6 +550,8 @@ const TAB_DOMAIN: Partial<Record<HomeHubTab, PrimaryDomainId>> = {
 };
 
 export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
+  openPanel = null,
+  onPanelOpened,
   originPort,
   destinationPort,
   onSelectOrigin,
@@ -611,6 +620,15 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
   const [dataStatusOpen, setDataStatusOpen] = useState<boolean>(false);
   const [designOpen, setDesignOpen] = useState<boolean>(false);
   const [fieldOpen, setFieldOpen] = useState<boolean>(false);
+  useEffect(() => {
+    if (!openPanel) return;
+    if (openPanel.id === 'how_it_works') setHowOpen(true);
+    else if (openPanel.id === 'data_status') setDataStatusOpen(true);
+    else if (openPanel.id === 'field_mode') setFieldOpen(true);
+    else setDesignOpen(true);
+    // Taken: coming back to the home screen later must not open it again.
+    onPanelOpened?.();
+  }, [openPanel, onPanelOpened]);
 
   // Live 6-technology telemetry (populated from live local/daemon APIs — zero static badges)
   const [feedsStatus, setFeedsStatus] = useState<LiveFeedsStatusPayload | null>(null);

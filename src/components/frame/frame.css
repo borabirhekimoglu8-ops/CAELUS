@@ -1,0 +1,243 @@
+/* The horizon frame (K1b step 2). Colours come from sea-palette.css, so day, dusk, night and the
+   bridge light follow by themselves; the sheet and the phone's bottom bar are deep water in every light. */
+.hf-root {
+  --hf-deep: #04101a;
+  --hf-sheet: #081c2a;
+  --hf-ink: #eef3f7;
+  --hf-quiet: #b9c8d4;
+  --hf-line: rgba(169, 188, 203, 0.26);
+  --hf-bar-h: 64px;
+  --hf-tabs-h: 0px;
+}
+html[data-bridge-night='true'] .hf-root,
+html[data-lighting='bridge'] .hf-root {
+  --hf-deep: #0b0101;
+  --hf-sheet: #0b0101;
+  --hf-ink: #ff6a52;
+  --hf-quiet: #d04a30;
+  --hf-line: rgba(255, 90, 60, 0.35);
+}
+
+.hf-root > .caelus-workspace-shell { grid-template-columns: minmax(0, 1fr) !important; padding-top: var(--hf-bar-h); }
+
+.hf-bar {
+  position: absolute;
+  z-index: 45;
+  inset: 0 0 auto;
+  box-sizing: border-box;
+  height: var(--hf-bar-h);
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 0 40px;
+  background: var(--sea-bg);
+  color: var(--sea-text);
+  font: 500 16px/1.2 var(--caelus-font-sans);
+}
+.hf-bar button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.hf-bar button:focus-visible,
+.hf-sheet :is(button, a, select, input):focus-visible,
+.hf-modes:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.hf-emblem { flex: none; display: block; width: 44px; height: 44px; }
+.hf-acts { margin-inline-start: auto; display: flex; gap: 24px; }
+
+.hf-places { position: absolute; inset-inline-start: 50%; transform: translateX(-50%); display: flex; gap: 36px; }
+[dir='rtl'] .hf-places { transform: translateX(50%); }
+.hf-places button { font-weight: 400; border-block: 2px solid transparent; }
+.hf-places button[aria-current] { font-weight: 500; border-block-end-color: currentColor; }
+.hf-places small { margin-inline-start: 6px; font-size: 14px; font-variant-numeric: tabular-nums; opacity: 0.8; }
+.hf-places small[data-tone='alert'] { opacity: 1; font-weight: 600; }
+
+/* Over the home sea the bar has no ground of its own: the emblem and the words stand in the sky. */
+.hf-root:has(.caelus-workspace-main :is(.caelus-sea, .caelus-home-sea-wait)) > .caelus-workspace-shell { padding-top: 0; }
+.hf-root .caelus-sea-talk { padding-top: calc(var(--hf-bar-h) + 4px); }
+.hf-root .caelus-sea { min-height: clamp(584px, 86svh, 884px); }
+.hf-root:has(.caelus-sea) > .hf-bar[data-over-sea] { background: none; color: #f3f5f8; text-shadow: 0 1px 8px rgba(4, 11, 20, 0.85); }
+.hf-root:has(.caelus-sea.is-day .horizon-sea canvas) > .hf-bar[data-over-sea] { color: #0a1f30; text-shadow: 0 0 8px rgba(238, 243, 247, 0.8); }
+
+.hf-modes {
+  position: absolute;
+  z-index: 45;
+  inset-block-start: var(--hf-bar-h);
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 0;
+  background: var(--hf-ink);
+  color: #06151f;
+  font: 500 15px/1.3 var(--caelus-font-sans);
+  cursor: pointer;
+}
+[dir='rtl'] .hf-modes { transform: translateX(50%); }
+
+@media (max-width: 1020px) and (min-width: 760px) {
+  .hf-bar { padding: 0 24px; gap: 14px; }
+  .hf-places { position: static; transform: none !important; gap: 20px; }
+  .hf-acts { gap: 16px; }
+}
+
+@media (max-width: 759px) {
+  .hf-root { --hf-tabs-h: calc(56px + env(safe-area-inset-bottom, 0px)); padding-bottom: var(--hf-tabs-h); box-sizing: border-box; }
+  .hf-bar { padding: 0 20px; }
+  .hf-acts { gap: 18px; }
+  .hf-places {
+    position: fixed;
+    inset: auto 0 0;
+    transform: none !important;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: var(--hf-deep);
+    color: var(--hf-quiet);
+    text-shadow: none;
+  }
+  .hf-places button { height: 56px; border-block-end: 0; border-block-start: 3px solid var(--hf-line); overflow: hidden; text-overflow: ellipsis; }
+  .hf-places button[aria-current] { color: var(--hf-ink); border-block-start-color: currentColor; }
+}
+@media (max-width: 359px) {
+  .hf-bar { padding: 0 14px; font-size: 15px; gap: 10px; }
+  .hf-acts { gap: 12px; }
+}
+
+/* The sheet. */
+.hf-sheet {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  max-height: 86svh;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--hf-sheet);
+  color: var(--hf-ink);
+  color-scheme: dark;
+  font: 400 17px/1.5 var(--caelus-font-sans);
+}
+.hf-sheet[data-wide] { max-width: 1240px; }
+.hf-sheet::backdrop { background: rgba(2, 10, 18, 0.62); }
+.hf-sheet-body { padding: 24px 40px 32px; }
+.hf-sheet header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.hf-sheet h2 { margin: 0 0 8px; font-weight: 300; font-size: 30px; line-height: 1.2; letter-spacing: -0.015em; color: inherit; }
+.hf-sheet h3 { margin: 0 0 6px; font-weight: 500; font-size: 17px; line-height: 1.4; color: inherit; }
+.hf-sheet-body :is(header, .hf-near, .hf-list) :is(button, a) {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.hf-sheet .hf-sheet-body header button { font-weight: 500; }
+
+.hf-search { margin: 4px 0 8px; border-bottom: 2px solid var(--hf-quiet); }
+.hf-search:focus-within { border-bottom-color: var(--hf-ink); }
+.hf-search input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: 300 20px/1.3 var(--caelus-font-sans);
+}
+.hf-sheet .hf-search input:focus-visible { outline: none; }
+.hf-search input::placeholder { color: var(--hf-quiet); opacity: 1; }
+
+.hf-near { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 48px; }
+.hf-near section { padding-top: 22px; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 0 24px; }
+.hf-near h3 { flex-basis: 100%; margin: 0; }
+.hf-near button { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+
+.hf-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 48px; }
+.hf-groups section { padding-top: 34px; }
+.hf-list { list-style: none; margin: 0; padding: 0; }
+.hf-list li { border-top: 1px solid var(--hf-line); }
+.hf-sheet-body .hf-list :is(button, a) { box-sizing: border-box; display: block; width: 100%; padding: 11px 0; line-height: 1.35; text-decoration: none; }
+.hf-list span { display: block; color: var(--hf-quiet); font-size: 16px; }
+.hf-sheet-body .hf-list button[aria-current='page'] { padding-inline-start: 11px; border-inline-start: 3px solid var(--sea-live, #57e0d2); }
+.hf-none { padding: 14px 0; color: var(--hf-quiet); }
+.hf-lang label { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; }
+.hf-lang select { min-height: 44px; border: 0; border-bottom: 1px solid var(--hf-ink); border-radius: 0; background: none; color: inherit; font: inherit; }
+.hf-lang option { background: var(--hf-sheet); color: var(--hf-ink); }
+@media (hover: hover) {
+  .hf-list :is(button, a):hover { background: rgba(238, 243, 247, 0.05); }
+}
+
+@media (max-width: 1020px) { .hf-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 759px) {
+  .hf-sheet { max-width: none; margin: auto 0 0; }
+  .hf-sheet-body { padding: 20px 20px calc(20px + env(safe-area-inset-bottom, 0px)); }
+  .hf-groups, .hf-near { grid-template-columns: minmax(0, 1fr); }
+  .hf-near section { flex-direction: column; }
+}
+
+/* The old settings strip inside the sheet: same switches, readable sizes, until its screen is redrawn. */
+.hf-sheet .caelus-header-wrapper { z-index: auto !important; background: none !important; }
+/* One column that never grows past the sheet: a wrapping column would take the width of its longest unbroken label. */
+.hf-sheet [data-testid='topbar-secondary-workspace-bar'] { flex-direction: column; flex-wrap: nowrap !important; align-items: stretch !important; gap: 28px !important; padding: 12px 0 0 !important; border: 0 !important; background: none !important; }
+.hf-sheet [data-testid='topbar-secondary-workspace-bar'] :is(button, select, input) { max-width: 100%; min-width: 44px; height: auto !important; min-height: 44px; font-size: 15px !important; }
+.hf-sheet [data-testid='topbar-secondary-workspace-bar'] .caelus-theme-segmented { height: auto !important; flex-wrap: wrap; }
+.hf-sheet [data-testid='topbar-secondary-workspace-bar'] span { font-size: 15px !important; }
+.hf-sheet [data-testid='topbar-secondary-workspace-bar'] :is(button, span) { white-space: normal !important; overflow-wrap: anywhere; }
+.hf-sheet [data-testid='topbar-secondary-workspace-bar'] .caelus-freshness-pill { max-width: 100%; height: auto !important; min-height: 26px; flex-shrink: 1 !important; }
+.hf-sheet .caelus-topbar-sm-hide { display: inline-flex !important; }
+
+@media print { .hf-bar, .hf-sheet, .hf-modes { display: none !important; } }
+
+/* The search, drawn as the same sheet. Its markup is still the old palette's, styled inline. */
+.hf-palette { padding-top: 0 !important; background: rgba(2, 10, 18, 0.62) !important; align-items: center !important; }
+.hf-palette > [data-testid='command-palette-modal'] {
+  box-sizing: border-box;
+  width: 100% !important;
+  max-width: 760px;
+  max-height: 86svh;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 40px 32px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: var(--hf-sheet) !important;
+  color: var(--hf-ink) !important;
+  color-scheme: dark;
+  font: 400 17px/1.4 var(--caelus-font-sans);
+}
+.hf-palette :is(input, button, div, span) { color: inherit !important; border-radius: 0 !important; font-family: var(--caelus-font-sans) !important; letter-spacing: normal !important; text-transform: none !important; }
+.hf-palette input { height: 52px; padding: 0 !important; border: 0 !important; border-bottom: 1px solid var(--hf-ink) !important; background: none !important; box-shadow: none !important; font-size: 20px !important; font-weight: 300 !important; flex: none; }
+.hf-palette input:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.hf-palette input::placeholder { color: var(--hf-quiet); opacity: 1; }
+.hf-palette button { min-height: 44px; padding: 8px 0 !important; border: 0 !important; background: none !important; font-size: 17px !important; font-weight: 400 !important; text-align: start !important; cursor: pointer; }
+.hf-palette button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.hf-palette [data-testid='command-palette-modal'] > div { flex: none; column-gap: 24px !important; font-size: 16px !important; }
+.hf-palette [data-testid='command-palette-modal'] > div:last-child { flex: 1 1 auto; min-height: 0; max-height: none !important; gap: 0 !important; }
+.hf-palette [role='group'] { gap: 0 !important; padding-top: 18px; }
+.hf-palette [role='group'] > div { font-size: 17px !important; font-weight: 500 !important; }
+.hf-palette [role='group'] button, .hf-palette [data-testid='cmd-ask-caelus'] { border-top: 1px solid var(--hf-line) !important; }
+.hf-palette [role='group'] button > div { flex-direction: column; align-items: flex-start !important; gap: 0 !important; font-size: 17px !important; }
+.hf-palette button span { font-size: inherit !important; font-weight: 400 !important; }
+.hf-palette button .caelus-label-xs, .hf-palette .caelus-module-code { color: var(--hf-quiet) !important; font-size: 16px !important; }
+@media (max-width: 759px) {
+  .hf-palette { align-items: flex-end !important; }
+  .hf-palette > [data-testid='command-palette-modal'] { padding: 20px 20px calc(20px + env(safe-area-inset-bottom, 0px)) !important; }
+}

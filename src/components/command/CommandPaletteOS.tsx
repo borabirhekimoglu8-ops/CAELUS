@@ -6,6 +6,8 @@ import { VERIFIED_MARITIME_PORTS, type MaritimePort } from "../../data/portsRegi
 import type { VerifiedImoVessel } from "../../data/imoVesselsRegistry";
 import { MODULE_REGISTRY, type RegisteredVisionModule } from "../../modules/registry";
 import { searchLocalFuzzyIndex, type FuzzySearchDoc } from "../../lib/localFuzzySearch";
+import { WORK_SCREENS, type WorkScreenId } from "../../domain/navigation/workScreens";
+import type { FrameCopy } from "../frame/frameCopy";
 import { getLightingThemeLabel, type LightingThemePreference } from "../../theme/caelusPalette";
 
 export type CommandQuickActionId =
@@ -33,6 +35,10 @@ interface CommandPaletteOSProps {
   vessels?: readonly VerifiedImoVessel[];
   externalOpenTrigger?: number;
   initialQuery?: string;
+  /** Given with the horizon frame: the search then lists the work screens, can ask CAELUS and is drawn as a sheet. */
+  onOpenScreen?: (id: WorkScreenId) => void;
+  hiddenScreens?: ReadonlySet<WorkScreenId>;
+  onAsk?: (question: string) => void;
 }
 
 export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
@@ -47,6 +53,9 @@ export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
   vessels = [],
   externalOpenTrigger = 0,
   initialQuery = "",
+  onOpenScreen,
+  hiddenScreens,
+  onAsk,
 }) => {
   const { locale, t, tf } = useI18n();
   const [open, setOpen] = useState(false);
@@ -54,12 +63,25 @@ export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
   const [vaultHits, setVaultHits] = useState<HybridSearchHit[]>([]);
   const [daemonWarning, setDaemonWarning] = useState<string | null>(null);
 
+  const horizon = onOpenScreen !== undefined;
+  const [frameCopy, setFrameCopy] = useState<FrameCopy | null>(null);
+  useEffect(() => {
+    if (!horizon || !open) return;
+    let live = true;
+    void import("../frame/frameCopy").then((m) => {
+      if (live) setFrameCopy(m.FRAME_COPY[locale] ?? m.FRAME_COPY.en);
+    });
+    return () => {
+      live = false;
+    };
+  }, [horizon, open, locale]);
+
   useEffect(() => {
     if (externalOpenTrigger > 0) {
-      if (initialQuery) setQuery(initialQuery);
+      if (horizon || initialQuery) setQuery(initialQuery);
       setOpen(true);
     }
-  }, [externalOpenTrigger, initialQuery]);
+  }, [externalOpenTrigger, initialQuery, horizon]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -85,6 +107,14 @@ export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
   // Local offline fuzzy index covering quick corridors, all 50 modules + 2 charts, UN/LOCODE ports, vessels & quick actions
   const localIndexDocs = useMemo<FuzzySearchDoc[]>(() => {
     const docs: FuzzySearchDoc[] = [];
+
+    if (frameCopy) {
+      for (const { id, code = "" } of WORK_SCREENS) {
+        if (hiddenScreens?.has(id)) continue;
+        const [title, summary] = frameCopy.screens[id];
+        docs.push({ id: `screen:${id}`, category: "screen", code, title, subtitle: summary, keywords: summary, payload: id });
+      }
+    }
 
     const trsef = VERIFIED_MARITIME_PORTS.find((p) => p.unlocode === "TRSEF");
     const grsmi = VERIFIED_MARITIME_PORTS.find((p) => p.unlocode === "GRSMI");
@@ -231,14 +261,14 @@ export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
     });
 
     return docs;
-  }, [locale, t, tf, vessels]);
+  }, [locale, t, tf, vessels, frameCopy, hiddenScreens]);
 
   const localHits = useMemo(() => {
     if (!query.trim()) {
       // Boş aramada önce eylemler (rota açma dahil), sonra birkaç liman ve ekran: her grup kendi başlığıyla
       const pick = (category: FuzzySearchDoc["category"], n: number) =>
         localIndexDocs.filter((d) => d.category === category).slice(0, n);
-      return [...pick("action", 6), ...pick("port", 4), ...pick("module", 4)].map((doc) => ({ doc, score: 1 }));
+      return [...pick("screen", 5), ...pick("action", 6), ...pick("port", 4), ...pick("module", 4)].map((doc) => ({ doc, score: 1 }));
     }
     return searchLocalFuzzyIndex(localIndexDocs, query, 16);
   }, [localIndexDocs, query]);
@@ -246,6 +276,7 @@ export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
   // Sonuçları türüne göre gruplar (eylemler, limanlar, gemiler, ekranlar); sıralama grup içinde korunur
   const groupedHits = useMemo(() => {
     const order: Array<{ category: FuzzySearchDoc["category"]; labelKey: string }> = [
+      { category: "screen", labelKey: "cmd-section-modules" },
       { category: "action", labelKey: "cmd-section-actions" },
       { category: "port", labelKey: "cmd-section-ports" },
       { category: "vessel", labelKey: "cmd-section-vessels" },
@@ -282,7 +313,9 @@ export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
   if (!open) return null;
 
   const handleSelectLocal = (doc: FuzzySearchDoc) => {
-    if (doc.category === "module") {
+    if (doc.category === "screen") {
+      onOpenScreen?.(doc.payload as WorkScreenId);
+    } else if (doc.category === "module") {
       onSelectModule?.(doc.payload as RegisteredVisionModule);
     } else if (doc.category === "port") {
       onSelectPort?.(doc.payload as MaritimePort);
@@ -299,6 +332,7 @@ export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
       role="dialog"
       aria-label={tf("cmd-dialog-aria")}
       data-testid="command-palette-os"
+      className={horizon ? "hf-palette" : undefined}
       style={{
         position: "fixed",
         inset: 0,
@@ -329,7 +363,7 @@ export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
           aria-label={tf("cmd-search-aria")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder={tf("cmd-search-placeholder")}
+          placeholder={frameCopy?.searchHint ?? tf("cmd-search-placeholder")}
           className="caelus-input caelus-telemetry-num"
           style={{ width: "100%", padding: "10px 12px", fontSize: "13px" }}
         />
@@ -385,6 +419,19 @@ export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
             gap: "6px",
           }}
         >
+          {onAsk && frameCopy && query.trim() && (
+            <button
+              type="button"
+              data-testid="cmd-ask-caelus"
+              onClick={() => {
+                onAsk(query.trim());
+                setOpen(false);
+              }}
+            >
+              {frameCopy.askCaelus(query.trim())}
+            </button>
+          )}
+
           {groupedHits.length === 0 && vaultHits.length === 0 && (
             <div style={{ fontSize: "12px", color: "var(--caelus-ink-muted)", padding: "8px" }}>
               {tf("cmd-no-results")}
@@ -392,9 +439,9 @@ export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
           )}
 
           {groupedHits.map((group) => (
-            <div key={group.category} role="group" aria-label={tf(group.labelKey)} style={{ display: "grid", gap: "6px" }}>
+            <div key={group.category} role="group" aria-label={frameCopy?.searchGroups[group.category] ?? tf(group.labelKey)} style={{ display: "grid", gap: "6px" }}>
               <div className="caelus-label-xs" data-testid={`cmd-group-${group.category}`} style={{ padding: "6px 2px 0" }}>
-                {tf(group.labelKey)}
+                {frameCopy?.searchGroups[group.category] ?? tf(group.labelKey)}
               </div>
               {group.hits.map(({ doc }) => (
                 <button
@@ -416,9 +463,11 @@ export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
                     <span>
                       <span style={{ fontWeight: 600 }}>{doc.title}</span>
                       {/* İç kod ikinci planda: aranabilir kalır ama başlığın önüne geçmez */}
-                      <span className="caelus-telemetry-num caelus-module-code" style={{ color: "var(--caelus-ink-secondary)", marginLeft: "8px" }}>
-                        {doc.code}
-                      </span>
+                      {(!horizon || doc.category === "port" || doc.category === "vessel") && (
+                        <span className="caelus-telemetry-num caelus-module-code" style={{ color: "var(--caelus-ink-secondary)", marginLeft: "8px" }}>
+                          {doc.code}
+                        </span>
+                      )}
                     </span>
                     <span className="caelus-label-xs">{doc.subtitle}</span>
                   </div>

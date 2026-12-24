@@ -1,0 +1,158 @@
+/**
+ * The frame of the horizon design around every screen (K1b step 2): the emblem, Emergency, Search
+ * and Menu on top, and four main places, which sit in the top bar on a desk and along the bottom on
+ * a phone. Everything the old top bar, rail and tab bar did is in the menu or one press behind it.
+ */
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import './frame.css';
+import { useI18n } from '../../i18n';
+import {
+  computeMenuBadges,
+  type MenuBadgeCountsInput,
+  type MenuBadgeDisplay,
+} from '../../domain/navigation/menuModel';
+import {
+  placeForDomain,
+  readPins,
+  readVisited,
+  recordVisited,
+  togglePin,
+  type FramePlace,
+} from '../../domain/navigation/workScreens';
+import type { CompanyWhiteLabelBrand } from '../../domain/company/whiteLabelTheme';
+import type { PrimaryDomainId } from '../layout/PrimaryNavigationRail';
+import { CompanyCoBrandBadge } from '../brand/CompanyCoBrandBadge';
+import { PortholeEmblem } from '../brand/PortholeEmblem';
+import { FrameSheet } from './FrameSheet';
+import { HorizonMenu, type HorizonMenuProps } from './HorizonMenu';
+import { FRAME_COPY } from './frameCopy';
+
+interface HorizonFrameProps
+  extends Omit<HorizonMenuProps, 'pins' | 'visited' | 'onTogglePin' | 'onSettings' | 'onClose'> {
+  readonly activeDomain: PrimaryDomainId;
+  /** The passage screen is open, whatever domain it reports. */
+  readonly inPassage: boolean;
+  readonly badgeCounts: MenuBadgeCountsInput;
+  readonly companyBrand: CompanyWhiteLabelBrand | null;
+  /** The old settings strip with all its switches; shown in a sheet until the settings screen is redrawn. */
+  readonly settings: ReactNode;
+  readonly onHome: () => void;
+  readonly onPlace: (place: FramePlace) => void;
+  readonly onEmergency: () => void;
+}
+
+const PLACES: readonly FramePlace[] = ['filo', 'sefer', 'cekirdek', 'sirket'];
+
+const badgeOf = (badges: MenuBadgeDisplay, place: FramePlace) => (place === 'cekirdek' ? null : badges[place]);
+
+/** True once the page under the bar has scrolled, so the bar needs its own ground to stay readable. */
+function useScrolled(resetOn: string): boolean {
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    setScrolled(false);
+    const onScroll = (e: Event) => {
+      const el = e.target;
+      // Only the page itself: a list or a text box scrolling inside it says nothing about the bar.
+      if (el instanceof HTMLElement && el.closest('.caelus-workspace-main') && el.clientHeight > window.innerHeight * 0.6) {
+        setScrolled(el.scrollTop > 8);
+      }
+    };
+    document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    return () => document.removeEventListener('scroll', onScroll, { capture: true });
+  }, [resetOn]);
+  return scrolled;
+}
+
+export function HorizonFrame({
+  activeDomain,
+  inPassage,
+  badgeCounts,
+  companyBrand,
+  settings,
+  onHome,
+  onPlace,
+  onEmergency,
+  ...menu
+}: HorizonFrameProps) {
+  const { locale } = useI18n();
+  const copy = FRAME_COPY[locale] ?? FRAME_COPY.en;
+  const [open, setOpen] = useState<'menu' | 'settings' | null>(null);
+  const [pins, setPins] = useState(readPins);
+  const [visited, setVisited] = useState(readVisited);
+  const onHomeSea = activeDomain === 'globe' && !inPassage;
+  const scrolled = useScrolled(`${activeDomain}|${inPassage}`);
+  const badges = useMemo(() => computeMenuBadges(badgeCounts), [badgeCounts]);
+  const place = placeForDomain(activeDomain, inPassage);
+
+  const { current } = menu;
+  useEffect(() => {
+    if (current) setVisited((v) => recordVisited(v, current));
+  }, [current]);
+
+  const { onSearch } = menu;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const at = e.target;
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (at instanceof HTMLElement && (at.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName))) return;
+      e.preventDefault();
+      onSearch('');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onSearch]);
+
+  const modes = [
+    menu.redaction.on ? { name: copy.redaction[0], off: menu.redaction.toggle } : null,
+    menu.board.on ? { name: copy.board[0], off: menu.board.toggle } : null,
+  ].filter((m) => m !== null);
+
+  return (
+    <>
+      <header className="hf-bar caelus-no-print" data-testid="horizon-frame" data-over-sea={onHomeSea && !scrolled ? 'true' : undefined}>
+        <button type="button" className="hf-emblem" data-testid="header-caelus-logo" aria-label={copy.home} aria-current={onHomeSea ? 'page' : undefined} onClick={onHome}>
+          <PortholeEmblem size={44} alt="" imgTestId="rail-sacred-logo" testId="header-porthole-emblem" />
+        </button>
+        {companyBrand && <CompanyCoBrandBadge brand={companyBrand} />}
+        <nav className="hf-places" data-testid="frame-places" aria-label={copy.placesAria}>
+          {PLACES.map((id) => {
+            const badge = badgeOf(badges, id);
+            return (
+              <button key={id} type="button" data-testid={`nav-heading-${id}`} aria-current={place === id ? 'page' : undefined} onClick={() => onPlace(id)}>
+                {copy.places[id]}
+                {badge && <small data-testid={`nav-badge-${id}`} data-tone={badge.tone}>{badge.text}</small>}
+              </button>
+            );
+          })}
+        </nav>
+        <div className="hf-acts">
+          <button type="button" data-testid="topbar-crisis-btn" onClick={onEmergency}>{copy.emergency}</button>
+          <button type="button" data-testid="topbar-cmd-os-btn" onClick={() => onSearch('')}>{copy.search}</button>
+          <button type="button" data-testid="frame-menu-btn" aria-haspopup="dialog" aria-expanded={open === 'menu'} onClick={() => setOpen('menu')}>{copy.menu}</button>
+        </div>
+      </header>
+
+      {modes.length > 0 && (
+        <button type="button" className="hf-modes caelus-no-print" data-testid="frame-modes-off" onClick={() => modes.forEach((m) => m.off())}>
+          {copy.modesOn(modes.map((m) => m.name).join(', '))}
+        </button>
+      )}
+
+      {open === 'menu' && (
+        <HorizonMenu
+          {...menu}
+          pins={pins}
+          visited={visited}
+          onTogglePin={(id) => setPins((p) => togglePin(p, id))}
+          onSettings={() => setOpen('settings')}
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {open === 'settings' && (
+        <FrameSheet title={copy.settings[0]} closeLabel={copy.close} testId="frame-settings" wide onClose={() => setOpen(null)}>
+          {settings}
+        </FrameSheet>
+      )}
+    </>
+  );
+}
