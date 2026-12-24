@@ -137,7 +137,9 @@ export function waveField(file: WaveGridFile, step: number, size: number, to = s
 function paint(file: WaveGridFile, mix: { from: number; to: number; part: number }, size: number, look: WaveLook): string | null {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
-  const context = canvas.getContext('2d');
+  // Kept in memory: read back from the graphics card, the picture waits for every map frame queued
+  // before it (measured: 4.6 s of a 4.8 s freeze on a slow renderer).
+  const context = canvas.getContext('2d', { willReadFrequently: true });
   if (!context) return null;
   const image = context.createImageData(size, size);
   image.data.set(waveField(file, mix.from, size, mix.to, mix.part, look));

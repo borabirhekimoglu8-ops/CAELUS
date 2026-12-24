@@ -30,21 +30,31 @@ interface Handled {
   readonly ship: AgentShip;
 }
 
+/** Whom to name for the ship list, as its licence asks. */
+export interface Credit {
+  readonly name: string;
+  readonly url: string | null;
+  readonly licence: string | null;
+  readonly licenceUrl: string | null;
+}
+
 export interface Working {
   /** `false`: this port does not publish which agent handles which ship. */
   readonly published: boolean;
   readonly calls: readonly Handled[];
   readonly url: string | null;
   readonly at: string | null;
+  readonly credit: Credit | null;
 }
 
 export function parseWorking(body: unknown): Working | null {
   const o = obj(body);
   const source = list(o?.sources).find((s) => s.id === 'PORT_LINEUP_EXTRACTOR');
   if (!o || o.ok !== true || !source) return null;
-  if (source.has_config === false) return { published: false, calls: [], url: null, at: null };
+  if (source.has_config === false) return { published: false, calls: [], url: null, at: null, credit: null };
   if (source.ok !== true) return null;
   const rows = list(o.lineup_calls);
+  const publisher = text(source.name);
   return {
     published: true,
     calls: rows.flatMap((c) => {
@@ -53,8 +63,9 @@ export function parseWorking(body: unknown): Working | null {
       const mmsi = text(c.mmsi);
       return agent && name ? [{ agent, firm: text(c.operatorName), ship: { name, imo: text(c.imo), mmsi: mmsi && /^\d{9}$/.test(mmsi) ? mmsi : null, at: text(c.etaUtc), berth: text(c.terminal) } }] : [];
     }),
-    url: text(rows[0]?.sourceUrl),
+    url: text(source.page_url) ?? text(rows[0]?.sourceUrl),
     at: text(o.fetched_at),
+    credit: publisher ? { name: publisher, url: text(source.page_url), licence: text(source.licence), licenceUrl: text(source.licence_url) } : null,
   };
 }
 
