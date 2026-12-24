@@ -305,6 +305,7 @@ const LettersPageLazy = lazy(() =>
 const DeckLogPageLazy = lazy(() =>
   import('./screens/horizon/DeckLogPage').then((m) => ({ default: m.DeckLogPage }))
 );
+const VoyageStartPageLazy = lazy(() => import('./screens/horizon/VoyageStartPage').then((m) => ({ default: m.VoyageStartPage })));
 const CompanyPageLazy = lazy(() => import('./screens/horizon/CompanyPage').then((m) => ({ default: m.CompanyPage })));
 const MarketPageLazy = lazy(() => import('./screens/horizon/MarketPage').then((m) => ({ default: m.MarketPage })));
 const SettingsPageLazy = lazy(() => import('./screens/horizon/SettingsPage').then((m) => ({ default: m.SettingsPage })));
@@ -1795,6 +1796,7 @@ const AppInner: React.FC = () => {
 
   const handleAskCoreWithContext = useCallback(
     (ctx: CoreScreenContextPayload, customQuestion?: string) => {
+      setWorkPage(null);
       emitCoreFaceEvent('thinking', { source: 'ask-core-button' });
       const tags: string[] = [];
       if (ctx.shipName || ctx.shipImo) {
@@ -1842,6 +1844,8 @@ const AppInner: React.FC = () => {
 
   const handleCoreBarQuery = useCallback(
     (rawQuery: string) => {
+      // The answer may lie on the screen already under an open page, which then has to give way.
+      setWorkPage(null);
       emitCoreFaceEvent('thinking', { source: 'core-search-bar' });
       const pulseAnswer = () => {
         emitCoreFaceEvent('answering', { source: 'core-search-bar' });
@@ -1889,6 +1893,11 @@ const AppInner: React.FC = () => {
           const dest = getPortByUnlocode(intent.destUnlocode);
           if (dest) setDestinationPort(dest);
         }
+        if (frameOn && opensAsPage('voyage_start', featureFlags.horizon_next)) {
+          setWorkPage('voyage_start');
+          pulseAnswer();
+          return;
+        }
         setSeferSubTab('wizard');
         setSeferPortFocus(null);
         setScreen('home');
@@ -1920,6 +1929,8 @@ const AppInner: React.FC = () => {
       destinationPort,
       originPort,
       handleAskCoreWithContext,
+      frameOn,
+      featureFlags.horizon_next,
     ]
   );
 
@@ -2106,6 +2117,40 @@ const AppInner: React.FC = () => {
               onOpen={handleOpenWork}
               onBack={back}
             />
+          ) : id === 'voyage_start' ? (
+            <VoyageStartPageLazy
+              place={place}
+              fleet={allFleetVessels}
+              ship={selectedVessel}
+              from={originPort?.unlocode ?? ''}
+              to={destinationPort?.unlocode ?? ''}
+              onRoute={(a, b, imo) => {
+                setOriginPort(a);
+                setDestinationPort(b);
+                setViaPoints([]);
+                const chosen = allFleetVessels.find((v) => v.imo === imo);
+                if (chosen) setSelectedVessel(chosen);
+              }}
+              onAddShip={() => handleSelectPrimaryDomain('fleet')}
+              onMap={() => handleSelectPrimaryDomain('globe')}
+              onFollow={() => {
+                setWorkPage(null);
+                setActiveDrawer(null);
+                setScreen('passage');
+              }}
+              onLog={() => handleOpenWork('deck_logbook')}
+              onPort={() => {
+                handleSelectPrimaryDomain('ports_authorities');
+                setSeferSubTab('port');
+              }}
+              onBreaks={(question) =>
+                handleAskCoreWithContext(
+                  { screenId: 'voyage_start', shipImo: selectedVessel?.imo, shipName: selectedVessel?.name, portUnlocode: destinationPort?.unlocode, portName: destinationPort?.name },
+                  question
+                )
+              }
+              onBack={back}
+            />
           ) : id === 'company_team' ? (
             <CompanyPageLazy place={place} flags={featureFlags} onBack={back} />
           ) : id === 'marketplace' ? (
@@ -2154,6 +2199,10 @@ const AppInner: React.FC = () => {
   };
 
   const startVoyageFromShip = () => {
+    if (frameOn && opensAsPage('voyage_start', featureFlags.horizon_next)) {
+      setWorkPage('voyage_start');
+      return;
+    }
     setSeferSubTab('wizard');
     setSeferPortFocus(null);
     setScreen('home');
@@ -2546,6 +2595,10 @@ const AppInner: React.FC = () => {
         handleSelectPrimaryDomain('local_vault');
         return;
       case 'voyage_start':
+        if (opensAsPage(id, featureFlags.horizon_next)) {
+          setWorkPage(id);
+          return;
+        }
         handleSelectPrimaryDomain('ports_authorities');
         setSeferSubTab('wizard');
         return;
