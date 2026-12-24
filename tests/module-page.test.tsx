@@ -2,6 +2,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, type CaelusLocale } from '../src/i18n';
 import { dayToIso, todayIstanbulDay } from '../src/engines/classFleet/certificates';
+import { emptySpeedCostReport } from '../src/core/deterministicQuadEngine';
+import { keepShipFigures, withOwnFigures } from '../src/domain/fleet/ownShipFigures';
 import { localEntityRegistry } from '../src/data/localEntityRegistry';
 import type { ModulePageId } from '../src/domain/navigation/workPage';
 import { CaelusProvider } from '../src/platform/CaelusContext';
@@ -17,11 +19,13 @@ const show = (value: BaseContext, locale: CaelusLocale = 'tr', id: ModulePageId 
   render(
     <I18nProvider initialLocale={locale}>
       <CaelusProvider value={value}>
-        <ModulePage id={id} place={null} onChooseRoute={chooseRoute} onBack={vi.fn()} />
+        <ModulePage id={id} place={null} onChooseRoute={chooseRoute} onChooseShip={chooseShip} onShipFigures={shipFigures} onBack={vi.fn()} />
       </CaelusProvider>
     </I18nProvider>,
   );
 const chooseRoute = vi.fn();
+const chooseShip = vi.fn();
+const shipFigures = vi.fn();
 const title = () => screen.getByTestId('work-page-title').textContent;
 const open = async (tab: string) => fireEvent.click(await screen.findByTestId(`screen-tab-${tab}`));
 
@@ -88,6 +92,10 @@ describe('a work module as a page', () => {
     ['port_dossier', { dossier: /boş alan|hazır/ }],
     ['suppliers_legal', { quotes: /teklif/i, authorities: /resmî kurum/, desk: /./ }],
     ['emergency_cards', { cards: /./ }],
+    ['season_calendar', { heatmap: /ek sefer/i }],
+    ['finance_cash', { cashflow: /^Kasanız/, hedge: /^Kur sarsıntısı/, autopsy: /kaç para bıraktı/ }],
+    ['fleet_investment', { studio: /en iyisi|kendini ödemiyor/, valuation: /eder$/, shock: /zararla/ }],
+    ['network_strategy', { hub: /aktarmalı|Doğrudan hatlar/, nash: /^Rakip indirirse/ }],
   ] as const)('every screen of %s says its answer', async (id, screens) => {
     show(buildTestContext(), 'tr', id);
     for (const [tab, answer] of Object.entries(screens)) {
@@ -103,5 +111,56 @@ describe('a work module as a page', () => {
     await open('desk');
     expect(await screen.findByText('Taranmadı, liste yüklenmedi')).toBeInTheDocument();
     expect(screen.queryByText('Temiz (CLEAR)')).toBeNull();
+  });
+
+  it('asks for the ship before it works out money, and works nothing out while the voyage is being calculated', async () => {
+    const ctx = buildTestContext();
+    show({ ...ctx, vessel: null }, 'tr', 'fleet_investment');
+    await waitFor(() => expect(title()).toBe('Önce geminizi seçin'));
+    fireEvent.click(screen.getByTestId('module-choose-ship'));
+    expect(chooseShip).toHaveBeenCalledOnce();
+    cleanup();
+    resetNavigationState();
+    const bundle = ctx.evalBundle!;
+    show({ ...ctx, evalBundle: { ...bundle, optimization: { ...bundle.optimization, solverStatus: 'PENDING' } } }, 'tr', 'finance_cash');
+    await screen.findByTestId('screen-tab-cashflow');
+    expect(title()).toBe('Açılıyor');
+    expect(screen.queryByTestId('screen-cashflow')).toBeNull();
+  });
+
+  it('asks for speed, seats and fuel when no register has them, instead of counting them as zero', async () => {
+    const ctx = buildTestContext();
+    const bundle = ctx.evalBundle!;
+    const ship = { ...ctx.vessel!, fuelBurnKgPerHourAtService: 0 };
+    show({ ...ctx, vessel: ship, evalBundle: { ...bundle, optimization: emptySpeedCostReport('UNCONFIGURED_NO_SPEED') } }, 'tr', 'finance_cash');
+    await waitFor(() => expect(title()).toBe('Geminizin üç rakamı eksik'));
+    expect(screen.queryByTestId('screen-cashflow')).toBeNull();
+    expect(screen.getByTestId('ship-figures-save')).toBeDisabled();
+    fireEvent.change(screen.getByTestId('ship-figures-fuel'), { target: { value: '900' } });
+    fireEvent.click(screen.getByTestId('ship-figures-save'));
+    expect(shipFigures).toHaveBeenCalledWith(ship.imo, { speedKnots: ship.serviceSpeedKnots, seats: ship.paxCapacity, fuelKgPerHour: 900 });
+    keepShipFigures(ship.imo, { speedKnots: 21, seats: 300, fuelKgPerHour: 900 });
+    const own = withOwnFigures(ship);
+    expect(own).toMatchObject({ serviceSpeedKnots: 21, paxCapacity: 300, fuelBurnKgPerHourAtService: 900 });
+    expect(withOwnFigures(own)).toBe(own);
+  });
+
+  it('writes nothing down as having happened on a trip until someone says so', async () => {
+    show(buildTestContext(), 'tr', 'finance_cash');
+    await open('autopsy');
+    await waitFor(() => expect(title()).toBe('Sefer kaç para bıraktı?'));
+    const delay = await screen.findByLabelText('Gecikme / bekleme (€)');
+    expect(delay).toHaveValue(0);
+    fireEvent.change(delay, { target: { value: '500' } });
+    await waitFor(() => expect(title()).toBe('Plandan 500 € eksik'));
+    expect(screen.getByTestId('module-lead').textContent).toMatch(/−500/);
+  });
+
+  it('follows the finger along the year and the cash', async () => {
+    show(buildTestContext(), 'tr', 'season_calendar');
+    const year = await screen.findByTestId('season-picture');
+    const before = screen.getByTestId('heat-day').textContent;
+    fireEvent.keyDown(year, { key: 'ArrowRight' });
+    expect(screen.getByTestId('heat-day').textContent).not.toBe(before);
   });
 });

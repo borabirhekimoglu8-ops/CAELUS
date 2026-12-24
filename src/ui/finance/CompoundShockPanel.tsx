@@ -26,6 +26,10 @@ import {
 } from '../../engines/finance/compoundShock';
 import { runFinanceMonteCarloWorker } from '../../workers/wasm/wasmWorkerClient';
 import { pickLocaleText, useI18n } from '../../i18n';
+import { useFinding, useOnPage } from '../../screens/finding';
+import { COMPANY_FINDINGS } from '../../screens/companyFindings';
+import { ChancePicture } from '../../screens/horizon/Picture';
+import { fmtLocalePct, fmtLocaleSignedEur } from '../../screens/screenLocale';
 
 const GRADE_TONE: Record<CiiGrade, 'ok' | 'info' | 'warn' | 'risk'> = {
   A: 'ok',
@@ -89,6 +93,12 @@ export const CompoundShockPanel: React.FC = () => {
     };
   }, [mcInput]);
   const mc = mcWorkerResult ?? mcFallback;
+  const say = COMPANY_FINDINGS[locale].shock;
+  const onPage = useOnPage();
+  useFinding({
+    title: mc.lossProbabilityPct > 0 ? say.loss(fmtLocalePct(mc.lossProbabilityPct, mc.lossProbabilityPct < 10 ? 1 : 0, locale)) : say.safe,
+    lead: say.bad(fmtLocaleSignedEur(mc.p10Eur, locale), fmtLocaleSignedEur(mc.p50Eur, locale)),
+  });
 
   const annualFuelTons = Math.max(
     50,
@@ -268,35 +278,43 @@ export const CompoundShockPanel: React.FC = () => {
             ]}
           />
 
-          <svg
-            viewBox="0 0 360 100"
-            className="cx-chart"
-            role="img"
-            aria-label={t('ui.mcHistogramAria')}
-            style={{ background: 'var(--cx-panel)', border: '1px solid var(--cx-line)', borderRadius: 8 }}
-          >
-            {mc.bins.map((b, i) => {
-              const bw = 336 / mc.bins.length;
-              const h = Math.max(2, (b.pct / maxBinPct) * 68);
-              const x = 12 + i * bw + 2;
-              const y = 82 - h;
-              const neg = b.toEur < 0;
-              return (
-                <rect
-                  key={i}
-                  x={x}
-                  y={y}
-                  width={Math.max(4, bw - 4)}
-                  height={h}
-                  fill={neg ? '#c4533d' : '#0c539b'}
-                  rx="2"
-                />
-              );
-            })}
-            <text x="12" y="95" fontSize="8" fill="#a9b0b5">{t('ui.p10Label')} {fmtEur(mc.p10Eur)}</text>
-            <text x="145" y="95" fontSize="8" fill="#e5ce9f">{t('ui.p50Label')} {fmtEur(mc.p50Eur)}</text>
-            <text x="260" y="95" fontSize="8" fill="#4f9d7a">{t('ui.p90Label')} {fmtEur(mc.p90Eur)}</text>
-          </svg>
+          {onPage ? (
+            <ChancePicture
+              label={t('ui.mcHistogramAria')}
+              bins={mc.bins.map((b) => ({ from: b.fromEur, to: b.toEur, share: b.pct }))}
+              marks={[mc.p10Eur, mc.p50Eur, mc.p90Eur].map((at, i) => ({ at, name: `${say.marks[i]} ${fmtLocaleSignedEur(at, locale)}` }))}
+            />
+          ) : (
+            <svg
+              viewBox="0 0 360 100"
+              className="cx-chart"
+              role="img"
+              aria-label={t('ui.mcHistogramAria')}
+              style={{ background: 'var(--cx-panel)', border: '1px solid var(--cx-line)', borderRadius: 8 }}
+            >
+              {mc.bins.map((b, i) => {
+                const bw = 336 / mc.bins.length;
+                const h = Math.max(2, (b.pct / maxBinPct) * 68);
+                const x = 12 + i * bw + 2;
+                const y = 82 - h;
+                const neg = b.toEur < 0;
+                return (
+                  <rect
+                    key={i}
+                    x={x}
+                    y={y}
+                    width={Math.max(4, bw - 4)}
+                    height={h}
+                    fill={neg ? '#c4533d' : '#0c539b'}
+                    rx="2"
+                  />
+                );
+              })}
+              <text x="12" y="95" fontSize="8" fill="#a9b0b5">{t('ui.p10Label')} {fmtEur(mc.p10Eur)}</text>
+              <text x="145" y="95" fontSize="8" fill="#e5ce9f">{t('ui.p50Label')} {fmtEur(mc.p50Eur)}</text>
+              <text x="260" y="95" fontSize="8" fill="#4f9d7a">{t('ui.p90Label')} {fmtEur(mc.p90Eur)}</text>
+            </svg>
+          )}
           <FreshnessBadge provenance={prov} evidence={mcEvidence} />
         </div>
       </Section>

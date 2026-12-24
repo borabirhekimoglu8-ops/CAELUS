@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { useCaelus } from '../../platform/CaelusContext';
+import { useBaseCaelus } from '../../platform/CaelusContext';
 import type { CalcEvidence } from '../../platform/types';
 import { modelProvenance } from '../../platform/freshness';
 import {
@@ -18,19 +18,25 @@ import {
 } from '../primitives';
 import { SP_VALUATION_NOTE_TR, evaluateSpValuation } from '../../engines/finance/spValuation';
 import { pickLocaleText, useI18n } from '../../i18n';
+import { useFinding } from '../../screens/finding';
+import { COMPANY_FINDINGS } from '../../screens/companyFindings';
+import { fmtLocaleEur } from '../../screens/screenLocale';
 
 export const SpVesselValuation: React.FC = () => {
   const { t, locale } = useI18n();
-  const ctx = useCaelus();
+  const ctx = useBaseCaelus();
   const now = ctx.now();
   const v = ctx.vessel;
   const currentYear = now.getFullYear();
   const initialAge = v && v.yearBuilt > 0 ? Math.max(0, currentYear - v.yearBuilt) : 18;
 
+  const firstAge = Math.min(40, initialAge);
+  const firstLdt = v ? Math.max(120, Math.round(v.grossTonnage * 0.65)) : 280;
+
   const [newbuildEqEur, setNewbuildEqEur] = useState<number>(11800000);
-  const [vesselAge, setVesselAge] = useState<number>(Math.min(40, initialAge));
+  const [vesselAge, setVesselAge] = useState<number>(firstAge);
   const [economicLife, setEconomicLife] = useState<number>(40);
-  const [ldtTons, setLdtTons] = useState<number>(v ? Math.max(120, Math.round(v.grossTonnage * 0.65)) : 280);
+  const [ldtTons, setLdtTons] = useState<number>(firstLdt);
   const [scrapEurPerLdt, setScrapEurPerLdt] = useState<number>(480);
   const [marketCycle, setMarketCycle] = useState<number>(1.0);
   const [remCharterYears, setRemCharterYears] = useState<number>(3);
@@ -67,6 +73,11 @@ export const SpVesselValuation: React.FC = () => {
       discountRatePct,
     ]
   );
+
+  const say = COMPANY_FINDINGS[locale].valuation;
+  // An age or weight nobody knows gives no value; the numbers the fields open with are only a place to start.
+  const known = Boolean(v && (v.yearBuilt > 0 || vesselAge !== firstAge) && (v.grossTonnage > 0 || ldtTons !== firstLdt));
+  useFinding(!known ? { title: say.ask, lead: say.unknown } : { title: say.worth(fmtLocaleEur(result.charterFreeValueEur, locale)), lead: say.charter(fmtLocaleEur(result.charterAttachedValueEur, locale)) });
 
   const valuationNote = pickLocaleText(
     {

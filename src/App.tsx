@@ -25,6 +25,7 @@ import {
 import { useUserRegionalPrefs } from './domain/preferences/useUserRegionalPrefs';
 import type { BridgeNightTelemetrySnapshot } from './components/bridge/BridgeNightModeView';
 import { readBrowserFeatureFlags } from './domain/flags/featureFlags';
+import { keepShipFigures, withOwnFigures, type ShipFigures } from './domain/fleet/ownShipFigures';
 import { isModulePage, opensAsPage, readWorkPage, workPageHash, type WorkPageId } from './domain/navigation/workPage';
 import type { FramePlace, WorkScreenId } from './domain/navigation/workScreens';
 import {
@@ -728,6 +729,13 @@ const AppInner: React.FC = () => {
     );
   }, [destinationPort]);
 
+  // The registers have no fuel figure; what the owner wrote about the ship stands wherever the ship came from.
+  useEffect(() => setSelectedVessel(withOwnFigures), [selectedVessel]);
+  const handleShipFigures = useCallback((imo: string, figures: ShipFigures) => {
+    keepShipFigures(imo, figures);
+    setSelectedVessel(withOwnFigures);
+  }, []);
+
   // Hydrate vessel from URL ?imo= on cold boot / F5 reload
   useEffect(() => {
     if (!initialBoot.initialImo) return;
@@ -1320,7 +1328,7 @@ const AppInner: React.FC = () => {
       evaluateSixChannelCommercialModel({
         baseOneWayFareEur: avgTicketFareEur,
         dailyRoundTrips: resolvedBundle?.optimization.recommendedDailyRoundTrips ?? 2,
-        vesselPaxCapacity: Math.max(180, selectedVessel?.paxCapacity ?? 449),
+        vesselPaxCapacity: selectedVessel ? selectedVessel.paxCapacity || 180 : 449,
         expectedLoadFactorPct,
         operatingDaysPerYear: 215,
       }),
@@ -2154,7 +2162,7 @@ const AppInner: React.FC = () => {
               onBack={back}
             />
           ) : isModulePage(id) ? (
-            <ModulePageLazy id={id} place={place} onChooseRoute={() => handleSelectPrimaryDomain('globe')} onBack={back} />
+            <ModulePageLazy id={id} place={place} onChooseRoute={() => handleSelectPrimaryDomain('globe')} onChooseShip={() => handleSelectPrimaryDomain('fleet')} onShipFigures={handleShipFigures} onBack={back} />
           ) : id === 'crew_stcw' ? (
             <CrewPageLazy place={place} onBack={back} />
           ) : id === 'company_team' ? (

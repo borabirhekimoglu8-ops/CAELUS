@@ -39,6 +39,9 @@ import {
 } from '../../engines/financeCrewSeason/evidence';
 import { fmtIsoTr } from '../../engines/financeCrewSeason/dateUtil';
 import { getActiveLocale, pickLocaleText, useI18n } from '../../i18n';
+import { useFinding, useOnPage } from '../../screens/finding';
+import { COMPANY_FINDINGS } from '../../screens/companyFindings';
+import { TidePicture } from '../../screens/horizon/Picture';
 import type { ActiveLocaleCode } from '../../i18n/activeLocale';
 
 function fmtIsoDate(iso: string, locale: ActiveLocaleCode, intlLocale: string): string {
@@ -302,6 +305,20 @@ export const CashflowWaterfall52W: React.FC = () => {
     [ctx.commercial, ctx.maintenance, ctx.evalBundle, basis, otaDays, buffer, opening, dockWeek, guarantee, guaranteeWeeks, guaranteeLabel]
   );
   const cmp = useMemo(() => (inp ? compareOtaTerms(inp) : null), [inp]);
+  const say = COMPANY_FINDINGS[locale].cash;
+  const onPage = useOnPage();
+  const [chosenWeek, setChosenWeek] = useState<number | null>(null);
+  const year = cmp && (otaDays === 15 ? cmp.t15 : cmp.t30);
+  const dayOf = (week: number) => new Date(`${year?.weeks[week].startIso}T00:00:00Z`).toLocaleDateString(intlLocale, { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  // What to start with so that the deepest week still has something in hand, rounded up to ten thousand.
+  const needed = year ? Math.ceil((Math.max(0, opening) - year.minCashEur) / 10_000) * 10_000 : 0;
+  useFinding(
+    !year
+      ? { title: '', lead: '' }
+      : year.minCashEur < 0
+        ? { title: say.under(dayOf(year.minCashWeekIndex)), lead: say.deepest(fmtSignedEur(year.minCashEur), fmtEur(needed)) }
+        : { title: say.above, lead: say.narrow(dayOf(year.minCashWeekIndex), fmtEur(year.minCashEur)) }
+  );
   if (!inp || !cmp) {
     return (
       <ScreenRoot testId="screen-cashflow">
@@ -628,7 +645,7 @@ export const CashflowWaterfall52W: React.FC = () => {
 
       <Section
         title={t('ui.waterfallCumCashTitle')}
-        subtitle={pickLocaleText(
+        subtitle={onPage ? say.how : pickLocaleText(
           {
             tr: 'Yeşil: net giriş haftası · Kırmızı: net çıkış haftası · Altın çizgi: kümülatif nakit · Alttaki kırmızı çizgi: sıkışık hafta',
             en: 'Green: net inflow week · Red: net outflow week · Gold line: cumulative cash · Bottom red bar: crunch week',
@@ -638,7 +655,20 @@ export const CashflowWaterfall52W: React.FC = () => {
           locale
         )}
       >
-        <CashWaterfallChart r={r} />
+        {onPage ? (
+          <TidePicture
+            label={t('ui.cashflow52wTitle')}
+            weeks={r.weeks.map((w) => w.cumulativeEur)}
+            chosen={chosenWeek ?? r.minCashWeekIndex}
+            floor={r.inputs.bufferEur}
+            floorName={t('ui.bufferLabel')}
+            months={[0, 13, 26, 39].map((at) => ({ at, name: new Date(`${r.weeks[at].startIso}T00:00:00Z`).toLocaleDateString(intlLocale, { month: 'long', timeZone: 'UTC' }) }))}
+            say={say.week(dayOf(chosenWeek ?? r.minCashWeekIndex), fmtSignedEur(r.weeks[chosenWeek ?? r.minCashWeekIndex].cumulativeEur))}
+            onChoose={setChosenWeek}
+          />
+        ) : (
+          <CashWaterfallChart r={r} />
+        )}
         <FreshnessBadge provenance={prov} evidence={locMinCashEvidence(r)} />
       </Section>
 
