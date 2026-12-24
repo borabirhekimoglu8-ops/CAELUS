@@ -20,8 +20,13 @@ Since 24 Dec 2026 (owner: "gemini limit i tükendi kalan işleri devral devam et
 | Now | Branch | State |
 |---|---|---|
 | Arabic home sea: position, source and date set apart (file 39, PR 2) | `claude/project-thread-nrsuev` | merged (PR #335) |
-| `K1b` step 1, audit: `docs/roadmap/old-design-audit.md` | `claude/horizon-frame` | in the frame's PR |
-| `K1b` step 2, frame: top bar, four places, menu, search, settings sheet (`src/components/frame/`, `src/domain/navigation/workScreens.ts`) | `claude/horizon-frame` | in review, behind `horizon_frame` (default off, so nothing changes on screen) |
+| `K1b` step 1, audit: `docs/roadmap/old-design-audit.md` | `claude/horizon-frame` | merged (PR #339) |
+| `K1b` step 2, frame: top bar, four places, menu, search, settings sheet (`src/components/frame/`, `src/domain/navigation/workScreens.ts`) | `claude/horizon-frame` | merged (PR #339), behind `horizon_frame` (default off); waits for the owner's look at `/?flags=horizon_frame` before it becomes the default |
+| `K1b` step 3 a–b, shipyard engine and its proof (`src/naval/shipyard/`) | `claude/shipyard` | merged (PR #341) |
+| `K1b` step 3 c and f, the ship on the sea (`src/sea/ship/`) and its GLB file | `claude/ship-on-sea` | PR #342, checks green, waits for the owner's word to merge |
+| `K1b` step 3 d, Fleet Studio screen and the line on the photo (`src/screens/fleet/`) | `claude/fleet-horizon` | in review, behind `horizon_frame`; holds #342 |
+| `K5`, made-up route on the globe removed | `claude/no-invented-route` | merged (PR #340) |
+| Port page contrast test waits for the colours to settle | `claude/port-light-settled` | PR #344 |
 
 How the frame goes live: it merges switched off, the owner looks at it on their own phone at `/?flags=horizon_frame`, and after their yes a second small PR turns it on by default, moves the old frame's e2e tests over and removes the old bar, rail and tab bar. No branch with Carbon's unpushed work was found among the open PRs on 24 Dec 2026.
 
@@ -37,7 +42,7 @@ Next, in order: `K1b`, `K5`, `K6`, `K7`, `K8` (design note and the owner's yes f
 |---|---|---|---|
 | `K0` | Ground: fetch, read ledgers, list open PRs, run typecheck/lint/tests, write this ledger (no product code) | merged (PR #319) | Merged at `284ae966` |
 | `K1` | Finish "the sea on screen is a real place" from `origin/claude/project-thread-nrsuev` (`f5c301be`) | merged (PR #321) | Merged at `2eb1324b` (1440/390/360 daylight contrast `>= 6.31`, `>= 14 px` typography, `0..360°` longitude & `0 m` enclosed-water guards, 14-locale support) |
-| `K1b` | Leftovers of the old design (Prompt 36 addendum: `(1)` `docs/roadmap/old-design-audit.md`, `(2)` unified frame, `(3)` Fleet Studio & CAELUS Shipyard, `(4)` 10 leftover screens) | in progress: (1) and (2) on `claude/horizon-frame` | Added by Prompt 36 (packages 4–6 unpacked at `c:/Users/Lenovo/Desktop/tasarim-paketi/`); owner directed `K3` immediately after merging `#323` |
+| `K1b` | Leftovers of the old design (Prompt 36 addendum: `(1)` `docs/roadmap/old-design-audit.md`, `(2)` unified frame, `(3)` Fleet Studio & CAELUS Shipyard, `(4)` 10 leftover screens) | in progress: (1) and (2) merged, (3) screen in review. Left in (3): more photos (other side, bow, stern, sister ship), certificates, logbook and photo sections, İDO EGE's unsourced size, three more test ships, comparison with the old engine | Added by Prompt 36 (packages 4–6 unpacked at `c:/Users/Lenovo/Desktop/tasarim-paketi/`); owner directed `K3` immediately after merging `#323` |
 | `K1c` | Fix 20-round-trip memory test slowdown in `tests/e2e/world-stage.spec.ts` (Prompt 36 addendum) | merged (PR #333) | Branch `fix/carbon-k1c-roundtrip-memory` (`PR #333`): defer invisible >z9 wave-raster PNG synthesis & cache 4 looks in `waves.ts`, return clear bitmap for unavailable tiles in `ground.ts`, memoize applied layer paint in `light.ts`; 5/5 consecutive green E2E runs verified |
 | `K2` | Porthole emblem in top bar and opening (`CaelusBrandMark.tsx`, `OceanIntroOverlay.tsx`, `src/sea/`) | merged (PR #323) | Merged at `de15e3bf` (runtime crescent/gradient/tick extraction from byte-identical `public/brand/caelus-logo.svg`, brass porthole in top bar & horizon-rising opening, original flat SVG in print/reports, ECDIS day/dusk/night variants intact, 23 Dec 2026 dated exception recorded under `AGENTS.md` rule 7) |
 | `K3` | Kâhin on the sea ("Planımı ne bozar?") from CAELUS and route screen | merged (PR #326, PR #331) | Merged at `00cc4466` (`PR #326`) + follow-up `4ebe1b3d` (`PR #331`: honest `null` arrival wave when ETA/speed is unknown, `callerWaveM` fallback removed); rules & bounds strictly in `public/rattle/kahin.elf` / `src/rattle/kahin.ts`, 14-locale `words.ts`, `KahinCard.tsx` preserved on port page, device voice only |

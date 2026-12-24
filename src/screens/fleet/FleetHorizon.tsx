@@ -91,6 +91,13 @@ type Twin =
   | { readonly state: 'looking' | 'building' }
   | { readonly state: 'none'; readonly why: keyof FleetCopy['noTwin'] }
   | { readonly state: 'built'; readonly model: ShipModel; readonly fresh: boolean };
+interface Adding {
+  /** A number given somewhere else. */
+  readonly imo: string | null;
+  /** The ship of the fleet whose twin is built, or built again. */
+  readonly again: (Papers & { readonly ship: FleetShip }) | null;
+}
+const FIRST_SHIP: Adding = { imo: null, again: null };
 interface Papers {
   readonly photo: Blob | null;
   readonly line: PhotoLine | null;
@@ -170,9 +177,9 @@ export function FleetHorizon({ selectedVessel, homePort, asked, onSelectVessel, 
   const { locale } = useI18n();
   const copy = FLEET_COPY[locale] ?? FLEET_COPY.en;
   const vault = useFleetVaultStore();
-  const [settled, setSettled] = useState(false);
+  const settled = vault.hydrated;
   useEffect(() => {
-    void fleetVaultStore.hydrateFromIdb().finally(() => setSettled(true));
+    void fleetVaultStore.hydrateFromIdb();
   }, []);
   const companyShips = useCompanyShips(vault.activeCompanyId);
   const ships = useMemo<readonly FleetShip[]>(() => {
@@ -187,7 +194,7 @@ export function FleetHorizon({ selectedVessel, homePort, asked, onSelectVessel, 
 
   const [chosen, setChosen] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
-  const [adding, setAdding] = useState<{ readonly imo: string | null; readonly again: boolean } | null>(null);
+  const [adding, setAdding] = useState<Adding | null>(null);
   const [slip, setSlip] = useState<OnTheSlip | null>(null);
   const [panel, setPanel] = useState<'view' | 'files' | null>(null);
   const [showAll, setShowAll] = useState(false);
@@ -224,7 +231,7 @@ export function FleetHorizon({ selectedVessel, homePort, asked, onSelectVessel, 
       const q = words.trim().toLocaleLowerCase(copy.locale);
       const known = ships.find((s) => (digits.length === 7 ? s.imo === digits : s.name.toLocaleLowerCase(copy.locale).includes(q)));
       if (known) return open(known);
-      if (digits.length === 7) setAdding({ imo: digits, again: false });
+      if (digits.length === 7) setAdding({ imo: digits, again: null });
     },
     [ships, open, copy.locale],
   );
@@ -261,9 +268,8 @@ export function FleetHorizon({ selectedVessel, homePort, asked, onSelectVessel, 
   }
 
   const empty = settled && ships.length === 0;
-  const add = adding ?? (empty ? { imo: null, again: false } : null);
+  const add = adding ?? (empty ? FIRST_SHIP : null);
   const model = add ? (slip?.model ?? null) : twin.state === 'built' ? twin.model : null;
-  const again = add?.again && ship ? { ship, photo: papers.photo, line: papers.line } : null;
   const at = live?.position ?? null;
 
   return (
@@ -290,10 +296,10 @@ export function FleetHorizon({ selectedVessel, homePort, asked, onSelectVessel, 
         {add ? (
           <div className="fl-water">
             <AddShip
-              key={`${add.imo}|${add.again ? ship?.imo : ''}`}
+              key={add.imo ?? add.again?.ship.imo ?? 'new'}
               copy={copy}
               firstImo={add.imo}
-              again={again}
+              again={add.again}
               empty={empty}
               onStage={setSlip}
               onCancel={stopAdding}
@@ -316,7 +322,7 @@ export function FleetHorizon({ selectedVessel, homePort, asked, onSelectVessel, 
             <div className="fl-row">
               <button type="button" className="fl-act" data-testid="fleet-start-voyage" onClick={() => { if (ship.vessel) onSelectVessel(ship.vessel); onStartVoyage(); }}>{copy.acts.voyage}</button>
               {(twin.state === 'none' || twin.state === 'built') && (
-                <button type="button" className="fl-word" data-testid="fleet-build-twin" onClick={() => { setPanel(null); setAdding({ imo: null, again: true }); }}>
+                <button type="button" className="fl-word" data-testid="fleet-build-twin" onClick={() => { setPanel(null); setAdding({ imo: null, again: { ship, ...papers } }); }}>
                   {twin.state === 'built' ? copy.acts.redo : copy.acts.twin}
                 </button>
               )}
@@ -333,7 +339,7 @@ export function FleetHorizon({ selectedVessel, homePort, asked, onSelectVessel, 
                 </button>
               ))}
               {ships.length > ON_STRIP && <button type="button" className="fl-word" data-testid="fleet-all" onClick={() => setShowAll(true)}>{copy.allShips(ships.length)}</button>}
-              <button type="button" className="fl-word" data-testid="fleet-add-ship" onClick={() => { setPanel(null); setAdding({ imo: null, again: false }); }}>{copy.acts.add}</button>
+              <button type="button" className="fl-word" data-testid="fleet-add-ship" onClick={() => { setPanel(null); setAdding(FIRST_SHIP); }}>{copy.acts.add}</button>
             </div>
           </div>
         ) : null}

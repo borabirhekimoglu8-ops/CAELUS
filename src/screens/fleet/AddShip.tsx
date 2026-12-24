@@ -168,8 +168,8 @@ export function AddShip({ copy, firstImo, again, empty, onStage, onSaved, onCanc
     setBusy(true);
     setNote(null);
     try {
-      const vessel = await saveShip(ship, photo, model);
       if (model && ship.kind) await saveLine(ship.imo, { line, kind: ship.kind });
+      const vessel = await saveShip(ship, photo, model);
       if (draft) {
         persistOnboardedShipMeta({
           imo: draft.imo, grossTonnage: ship.grossTonnage, buildYear: ship.buildYear,
