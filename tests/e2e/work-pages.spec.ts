@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { buildGazetteFixture } from './gazetteFixture';
+import { buildStraitFixture } from './straitFixture';
 
 /** Work screens redrawn as pages of the horizon design (K1b step 4, K5), behind `horizon_frame`. */
 const SIZES = [
@@ -157,6 +159,24 @@ for (const size of SIZES) {
     await page.getByTestId('gauges-passenger').click();
     await page.locator('.hp-root').evaluate((el) => el.scrollTo(0, 0));
     await shot(page, `gauges-${size.width}`);
+  });
+}
+
+for (const size of SIZES) {
+  test(`gazette: the story of the day, the straits and the news at ${size.width}`, async ({ page }) => {
+    await page.route('**/api/v1/market/gazette*', (route) => route.fulfill({ json: buildGazetteFixture() }));
+    await page.route('**/api/v1/traffic/strait-watch*', (route) => route.fulfill({ json: buildStraitFixture(62, 4) }));
+    await page.setViewportSize(size);
+    await page.goto('/?flags=horizon_frame,-ocean_intro#/work/market_watch', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('gazette-stories')).toBeVisible();
+    await expect(page.getByTestId('gazette-straits')).toBeVisible();
+    expect(await misfits(page)).toEqual([]);
+    const axe = await new AxeBuilder({ page }).include('.hp-body').withTags(['wcag2a', 'wcag2aa']).analyze();
+    expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+    await shot(page, `gazette-${size.width}`);
+    await shot(page, `gazette-${size.width}-body`, true);
+    await page.getByTestId('gazette-tab-mevzuat').click();
+    await expect(page.getByTestId('gazette-stories').getByRole('listitem')).toHaveCount(1);
   });
 }
 

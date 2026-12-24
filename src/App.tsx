@@ -305,6 +305,7 @@ const LettersPageLazy = lazy(() =>
 const DeckLogPageLazy = lazy(() =>
   import('./screens/horizon/DeckLogPage').then((m) => ({ default: m.DeckLogPage }))
 );
+const GazettePageLazy = lazy(() => import('./screens/horizon/GazettePage').then((m) => ({ default: m.GazettePage })));
 const GaugesPageLazy = lazy(() =>
   import('./screens/horizon/GaugesPage').then((m) => ({ default: m.GaugesPage }))
 );
@@ -2080,7 +2081,9 @@ const AppInner: React.FC = () => {
         onResetToHome={back}
       >
         <Suspense fallback={<SuspenseFallback oceanEnabled={featureFlags.ocean_intro} label={tf('status-loading-module')} />}>
-          {id === 'gauges' ? (
+          {id === 'market_watch' ? (
+            <GazettePageLazy place={place} onOpenStraits={() => handleSelectPrimaryDomain('worldmonitor')} onBack={back} />
+          ) : id === 'gauges' ? (
             <GaugesPageLazy ctx={visionModulesCtx} place={place} onChoose={() => handleSelectPrimaryDomain('globe')} onBack={back} />
           ) : id === 'local_vault' ? (
             <VaultPageLazy place={place} onVerify={() => handleSelectPrimaryDomain('local_vault')} onBack={back} />
@@ -2500,9 +2503,11 @@ const AppInner: React.FC = () => {
       case 'manifests_commercial':
       case 'executive_finance':
       case 'worldmonitor':
-      case 'market_watch':
       case 'assistant':
         handleSelectPrimaryDomain(id);
+        return;
+      case 'market_watch':
+        setWorkPage('market_watch');
         return;
       case 'local_vault':
         setWorkPage('local_vault');
