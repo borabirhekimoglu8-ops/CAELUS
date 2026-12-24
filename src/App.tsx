@@ -305,6 +305,9 @@ const LettersPageLazy = lazy(() =>
 const DeckLogPageLazy = lazy(() =>
   import('./screens/horizon/DeckLogPage').then((m) => ({ default: m.DeckLogPage }))
 );
+const GaugesPageLazy = lazy(() =>
+  import('./screens/horizon/GaugesPage').then((m) => ({ default: m.GaugesPage }))
+);
 const VaultPageLazy = lazy(() =>
   import('./screens/horizon/VaultPage').then((m) => ({ default: m.VaultPage }))
 );
@@ -2077,7 +2080,9 @@ const AppInner: React.FC = () => {
         onResetToHome={back}
       >
         <Suspense fallback={<SuspenseFallback oceanEnabled={featureFlags.ocean_intro} label={tf('status-loading-module')} />}>
-          {id === 'local_vault' ? (
+          {id === 'gauges' ? (
+            <GaugesPageLazy ctx={visionModulesCtx} place={place} onChoose={() => handleSelectPrimaryDomain('globe')} onBack={back} />
+          ) : id === 'local_vault' ? (
             <VaultPageLazy place={place} onVerify={() => handleSelectPrimaryDomain('local_vault')} onBack={back} />
           ) : id === 'autonomous_wave2' ? (
             <DayEndPageLazy
@@ -2530,8 +2535,7 @@ const AppInner: React.FC = () => {
         revealWhenMounted('[data-testid="company-workspace"], [data-testid="company-onboarding"], [data-testid="company-auth"]');
         return;
       case 'gauges':
-        handleSelectPrimaryDomain('globe');
-        setBridgeInspectorOpen(true);
+        setWorkPage('gauges');
         return;
       case 'guided_demo':
         startGuidedDemo();

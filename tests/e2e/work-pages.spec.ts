@@ -138,6 +138,28 @@ for (const size of SIZES) {
   });
 }
 
+for (const size of SIZES) {
+  test(`gauges: fifty questions and their answers at ${size.width}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.goto('/?flags=horizon_frame,-ocean_intro#/work/gauges', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('gauges-page')).toBeVisible();
+    for (const reader of ['passenger', 'captain', 'finance', 'port', 'team']) {
+      await page.getByTestId(`gauges-${reader}`).click();
+      const rows = page.locator('.hp-gauges > li');
+      await expect(rows).toHaveCount(10);
+      // Open every answer at once: what a module brings along has to fit as well.
+      for (const row of await rows.all()) await row.locator('> button').click();
+      expect(await misfits(page)).toEqual([]);
+      const axe = await new AxeBuilder({ page }).include('.hp-body').withTags(['wcag2a', 'wcag2aa']).analyze();
+      expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+      await shot(page, `gauges-${size.width}-${reader}-body`, true);
+    }
+    await page.getByTestId('gauges-passenger').click();
+    await page.locator('.hp-root').evaluate((el) => el.scrollTo(0, 0));
+    await shot(page, `gauges-${size.width}`);
+  });
+}
+
 test('the page keeps its place: Back leaves it, reload returns to it', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?flags=horizon_frame,-ocean_intro', { waitUntil: 'domcontentloaded' });

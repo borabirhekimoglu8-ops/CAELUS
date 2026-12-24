@@ -5,7 +5,7 @@
  */
 import type { WorkScreenId } from './workScreens';
 
-export const WORK_PAGES = ['correspondence', 'deck_logbook', 'autonomous_wave2', 'local_vault'] as const satisfies readonly WorkScreenId[];
+export const WORK_PAGES = ['correspondence', 'deck_logbook', 'autonomous_wave2', 'local_vault', 'gauges'] as const satisfies readonly WorkScreenId[];
 export type WorkPageId = (typeof WORK_PAGES)[number];
 
 export const isWorkPage = (id: unknown): id is WorkPageId => (WORK_PAGES as readonly unknown[]).includes(id);

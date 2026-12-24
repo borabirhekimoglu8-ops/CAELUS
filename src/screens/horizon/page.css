@@ -130,6 +130,24 @@ html[data-lighting='bridge'] .hp-root {
 .hp-bars li { position: relative; display: flex; justify-content: space-between; gap: 20px; padding: 12px 0 22px; border-top: 1px solid var(--hp-line); font-variant-numeric: tabular-nums; }
 .hp-bars i { position: absolute; inset-block-end: 10px; inset-inline-start: 50%; height: 5px; background: var(--hp-live); }
 .hp-bars i[data-loss] { inset-inline: auto 50%; background: var(--hp-warn); }
+/* Whose questions are shown. */
+.hp-tabs { display: flex; flex-wrap: wrap; gap: 0 28px; max-width: 1240px; padding-top: 20px; border-bottom: 1px solid var(--hp-line); }
+.hp-tabs button { min-height: 48px; padding: 0; background: none; border-bottom: 3px solid transparent; font-weight: 500; }
+.hp-tabs button[aria-pressed='true'] { border-bottom-color: currentColor; }
+/* One question to a line, its answer at the end; pressing it says how it is worked out. */
+.hp-gauges { max-width: 1240px; margin: 0; padding: 0; list-style: none; }
+.hp-gauges > li { border-bottom: 1px solid var(--hp-line); }
+.hp-gauges > li[data-urgent] { padding-inline-start: 13px; border-inline-start: 3px solid var(--hp-warn); }
+.hp-gauges > li > button { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; width: 100%; min-height: 64px; padding: 14px 0; background: none; text-align: start; font-size: 19px; }
+.hp-gauges > li > button > span:first-child { min-width: 0; }
+.hp-gauges > li > button > span:last-child { flex: none; max-width: 46%; text-align: end; font-variant-numeric: tabular-nums; }
+.hp-gauges .caelus-telemetry-num { padding: 0 !important; border: 0 !important; border-radius: 0 !important; font: inherit; }
+.hp-gauges > li > div { padding: 0 0 14px; }
+.hp-gauges > li > div > p { margin: 0; max-width: 64ch; color: var(--hp-quiet); }
+/* What a module of the old panels brings along keeps its function and takes the page's look. */
+.hp-old, .hp-old * { font-size: 16px !important; border-radius: 0 !important; color: inherit !important; background: none !important; }
+.hp-old :is(button, input:not([type='file'])) { min-height: 44px; }
+.hp-old div { flex-wrap: wrap; }
 /* A letter as it would be on paper. */
 .hp-paper { margin: 0 0 16px; padding: 22px 24px; background: #f4f1ea; color: #16232c; font: 400 16px/1.55 var(--caelus-font-sans); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .hp-paper strong { display: block; margin-bottom: 12px; font-weight: 500; }
