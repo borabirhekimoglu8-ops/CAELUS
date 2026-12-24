@@ -1,4 +1,4 @@
-/** Words every page of the horizon design shares, in the app's first four languages; the others show English until translated. */
+/** Words every page of the horizon design shares, in the first four languages; the other ten are in `words/`. */
 import type { CaelusLocale } from '../../i18n';
 
 /** What a page asks for when it cannot work anything out yet. */
@@ -8,7 +8,7 @@ interface Missing {
   readonly choose: string;
 }
 
-interface PageCopy {
+export interface PageCopy {
   readonly locale: string;
   readonly back: string;
   readonly loading: string;

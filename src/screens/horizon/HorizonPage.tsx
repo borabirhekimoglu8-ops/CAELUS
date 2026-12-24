@@ -12,6 +12,7 @@ import { positionLabel, useSeaHere, type SeaPlace } from '../../sea/useSeaHere';
 import { FRAME_COPY } from '../../components/frame/frameCopy';
 import type { WorkPageId } from '../../domain/navigation/workPage';
 import { PAGE_COPY } from './pageCopy';
+import { useHorizonWords } from './words';
 
 export function HorizonPage({ testId, screen, title, lead, place, onBack, children }: {
   readonly testId: string;
@@ -25,7 +26,7 @@ export function HorizonPage({ testId, screen, title, lead, place, onBack, childr
   readonly children: ReactNode;
 }) {
   const { locale } = useI18n();
-  const copy = PAGE_COPY[locale] ?? PAGE_COPY.en;
+  const copy = useHorizonWords('page', PAGE_COPY);
   const here = useSeaHere(place);
   const heading = useId();
   const { waveM, atMs } = here;

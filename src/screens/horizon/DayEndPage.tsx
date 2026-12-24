@@ -10,6 +10,7 @@ import { extractAndPersistMeetingActions, SAMPLE_MEETING_VHF_TRANSCRIPTS, type L
 import { useSpokenNote } from '../../voice/useSpokenNote';
 import { DAY_END_COPY, type DayEndCopy } from './dayEndCopy';
 import { HorizonPage, PageRows, PageSection } from './HorizonPage';
+import { useHorizonWords } from './words';
 
 type Typed = Readonly<Record<DayField, string>>;
 const EMPTY: Typed = { passengers: '', fareEur: '', fuelKg: '', fuelEurPerTon: '' };
@@ -28,8 +29,8 @@ export function DayEndPage({ place, corridor, plan, latestTariff, startAtTariff,
   readonly onFindRoutes: () => void;
   readonly onBack: () => void;
 }) {
-  const { locale, speechLang } = useI18n();
-  const copy = DAY_END_COPY[locale] ?? DAY_END_COPY.en;
+  const { speechLang } = useI18n();
+  const copy = useHorizonWords('dayEnd', DAY_END_COPY);
   const [planned, setPlanned] = useState(EMPTY);
   const [actual, setActual] = useState(EMPTY);
   const day = useMemo(() => dayVariance(figures(planned), figures(actual)), [planned, actual]);
