@@ -1,6 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { companyAnswer } from './companyFixture';
 import { buildGazetteFixture } from './gazetteFixture';
+import { marketAnswer } from './marketFixture';
 import { buildStraitFixture } from './straitFixture';
 
 /** Work screens redrawn as pages of the horizon design (K1b step 4, K5). */
@@ -19,7 +21,9 @@ const misfits = (page: Page) =>
       if (r.width === 0 || el.closest('.horizon-sea')) continue;
       const name = `${el.dataset.testid ?? el.tagName} "${(el.textContent ?? '').trim().slice(0, 30)}"`;
       const input = el.matches('input[type=file]');
-      if (el.matches('button, select, textarea, label') && r.height < 43.5) out.push(`${name}: ${r.height} px high`);
+      // A caption that stands apart from its field is not what a finger aims at: the field is, and it is measured itself.
+      const caption = el instanceof HTMLLabelElement && el.control !== null && !el.contains(el.control);
+      if (el.matches('button, select, textarea, label') && !caption && r.height < 43.5) out.push(`${name}: ${r.height} px high`);
       if (!input && (r.left < -0.5 || r.right > window.innerWidth + 0.5)) out.push(`${name}: outside the window`);
       if (el.textContent?.trim() && parseFloat(getComputedStyle(el).fontSize) < 14) out.push(`${name}: text under 14 px`);
       if (getComputedStyle(el).borderTopLeftRadius !== '0px') out.push(`${name}: round corner`);
@@ -177,6 +181,121 @@ for (const size of SIZES) {
     await shot(page, `gazette-${size.width}-body`, true);
     await page.getByTestId('gazette-tab-mevzuat').click();
     await expect(page.getByTestId('gazette-stories').getByRole('listitem')).toHaveCount(1);
+  });
+}
+
+for (const size of SIZES) {
+  test(`settings: every choice fits and takes effect at ${size.width}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.goto('/?flags=horizon_next,-ocean_intro#/work/settings', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('settings-page')).toBeVisible();
+    expect(await misfits(page)).toEqual([]);
+    const axe = await new AxeBuilder({ page }).include('.hp-body').withTags(['wcag2a', 'wcag2aa']).analyze();
+    expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+    await shot(page, `settings-${size.width}`);
+    await shot(page, `settings-${size.width}-body`, true);
+    await page.getByTestId('lighting-mode-night').click();
+    await expect(page.locator('html')).toHaveAttribute('data-lighting', 'night');
+    await page.getByTestId('settings-large-text-toggle').check();
+    expect(await misfits(page)).toEqual([]);
+  });
+}
+
+for (const size of SIZES) {
+  test(`market: every part of the port-call market fits at ${size.width}`, async ({ page }) => {
+    await page.route(/\/api\/v1\/(auth\/me|marketplace|inbox|companies)/, async (route) => {
+      const { pathname, search } = new URL(route.request().url());
+      const answer = marketAnswer(pathname + search);
+      await route.fulfill(answer ? { json: answer } : { status: 404, json: { ok: false } });
+    });
+    await page.setViewportSize(size);
+    await page.goto('/?flags=horizon_next,-ocean_intro#/work/marketplace', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('market-ship')).toBeVisible();
+    await page.getByTestId('market-port').fill('NLRTM');
+    for (const tab of ['ask', 'requests', 'costs', 'coverage', 'mail']) {
+      await page.getByTestId(`market-tab-${tab}`).click();
+      if (tab === 'requests') {
+        await page.getByTestId('market-offers-rfq_1').click();
+        await page.getByTestId('market-choose-off_1').click();
+      }
+      if (tab === 'costs') await expect(page.getByTestId('work-page-title')).toContainText('12');
+      if (tab === 'coverage') await expect(page.getByTestId('work-page-title')).toContainText('3');
+      expect(await misfits(page)).toEqual([]);
+      const axe = await new AxeBuilder({ page }).include('.hp-body').withTags(['wcag2a', 'wcag2aa']).analyze();
+      expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+      await shot(page, `market-${size.width}-${tab}-body`, true);
+    }
+    await page.getByTestId('market-tab-ask').click();
+    await page.locator('.hp-root').evaluate((el) => el.scrollTo(0, 0));
+    await shot(page, `market-${size.width}`);
+  });
+}
+
+for (const size of SIZES) {
+  test(`company: the account, the profile and the team fit at ${size.width}`, async ({ page }) => {
+    let signedIn = false;
+    await page.route(/\/api\/v1\/(auth|companies)/, async (route) => {
+      const answer = companyAnswer(new URL(route.request().url()).pathname, { signedIn });
+      await route.fulfill(answer ? { json: answer } : { status: 404, json: { ok: false, error: 'NOT_FOUND' } });
+    });
+    await page.setViewportSize(size);
+    const fits = async (name: string) => {
+      expect(await misfits(page)).toEqual([]);
+      const axe = await new AxeBuilder({ page }).include('.hp-body').withTags(['wcag2a', 'wcag2aa']).analyze();
+      expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+      await shot(page, `company-${size.width}-${name}-body`, true);
+    };
+    await page.goto('/?flags=horizon_next,-ocean_intro#/work/company_team', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('company-auth')).toBeVisible();
+    await page.getByTestId('company-auth-tab-register').click();
+    await fits('account');
+    signedIn = true;
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('company-fleet-showcase')).toBeVisible();
+    await page.getByTestId('company-member-assign-fleet@shipping.test').locator('summary').click();
+    await fits('team');
+    await page.locator('.hp-root').evaluate((el) => el.scrollTo(0, 0));
+    await shot(page, `company-${size.width}`);
+  });
+}
+
+for (const size of SIZES) {
+  test(`voyage start: five steps to a saved voyage at ${size.width}`, async ({ page }) => {
+    await page.route('**/api/v1/port-entry/requirements*', (route) =>
+      route.fulfill({
+        json: { ok: true, port: { authority: { name: 'Test Authority' } }, summary: { required: 1, conditional: 0 }, requirements: [{ id: 'd1', title: { tr: 'Test belgesi', en: 'Test paper' }, basis: 'FAL 1', status: 'required' }] },
+      })
+    );
+    await page.setViewportSize(size);
+    const fits = async (name: string) => {
+      expect(await misfits(page)).toEqual([]);
+      const axe = await new AxeBuilder({ page }).include('.hp-body').withTags(['wcag2a', 'wcag2aa']).analyze();
+      expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+      await shot(page, `voyage-${size.width}-${name}-body`, true);
+    };
+    await page.goto('/?flags=horizon_next,-ocean_intro#/work/voyage_start', { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('voyage-imo').fill('9074729');
+    await fits('ship');
+    await page.locator('.hp-root').evaluate((el) => el.scrollTo(0, 0));
+    await shot(page, `voyage-${size.width}`);
+    await page.getByTestId('voyage-use-imo').click();
+    await page.getByTestId('voyage-from').fill('NLRTM');
+    await page.getByTestId('voyage-to').fill('SGSIN');
+    await fits('route');
+    await page.getByTestId('voyage-route-next').click();
+    await page.getByTestId('voyage-cargo-container').click();
+    await fits('cargo');
+    await page.getByTestId('voyage-cargo-next').click();
+    await expect(page.getByTestId('voyage-papers-list')).toBeVisible();
+    await fits('papers');
+    await page.getByTestId('voyage-papers-next').click();
+    await page.getByTestId('voyage-no-agent').click();
+    await fits('agent');
+    await page.getByTestId('voyage-save').click();
+    await expect(page.getByTestId('voyage-saved')).toBeVisible();
+    await fits('saved');
+    await page.getByTestId('voyage-open-route').click();
+    await expect(page.getByTestId('voyage-start-page')).toHaveCount(0);
   });
 }
 

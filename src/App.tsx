@@ -305,6 +305,10 @@ const LettersPageLazy = lazy(() =>
 const DeckLogPageLazy = lazy(() =>
   import('./screens/horizon/DeckLogPage').then((m) => ({ default: m.DeckLogPage }))
 );
+const VoyageStartPageLazy = lazy(() => import('./screens/horizon/VoyageStartPage').then((m) => ({ default: m.VoyageStartPage })));
+const CompanyPageLazy = lazy(() => import('./screens/horizon/CompanyPage').then((m) => ({ default: m.CompanyPage })));
+const MarketPageLazy = lazy(() => import('./screens/horizon/MarketPage').then((m) => ({ default: m.MarketPage })));
+const SettingsPageLazy = lazy(() => import('./screens/horizon/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const GazettePageLazy = lazy(() => import('./screens/horizon/GazettePage').then((m) => ({ default: m.GazettePage })));
 const GaugesPageLazy = lazy(() =>
   import('./screens/horizon/GaugesPage').then((m) => ({ default: m.GaugesPage }))
@@ -892,6 +896,8 @@ const AppInner: React.FC = () => {
 
   const [redacted, setRedacted] = useState(false);
   const [boardMode, setBoardMode] = useState(false);
+  /** The old settings strip in its sheet, until the settings page has been approved. */
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [themeMode, setThemeMode] = useState<AppThemeMode>(readInitialThemeMode);
   const [forensicHudOpen, setForensicHudOpen] = useState(false);
   const [planLocked, setPlanLocked] = useState(false);
@@ -1790,6 +1796,7 @@ const AppInner: React.FC = () => {
 
   const handleAskCoreWithContext = useCallback(
     (ctx: CoreScreenContextPayload, customQuestion?: string) => {
+      setWorkPage(null);
       emitCoreFaceEvent('thinking', { source: 'ask-core-button' });
       const tags: string[] = [];
       if (ctx.shipName || ctx.shipImo) {
@@ -1837,6 +1844,8 @@ const AppInner: React.FC = () => {
 
   const handleCoreBarQuery = useCallback(
     (rawQuery: string) => {
+      // The answer may lie on the screen already under an open page, which then has to give way.
+      setWorkPage(null);
       emitCoreFaceEvent('thinking', { source: 'core-search-bar' });
       const pulseAnswer = () => {
         emitCoreFaceEvent('answering', { source: 'core-search-bar' });
@@ -1884,6 +1893,11 @@ const AppInner: React.FC = () => {
           const dest = getPortByUnlocode(intent.destUnlocode);
           if (dest) setDestinationPort(dest);
         }
+        if (frameOn && opensAsPage('voyage_start', featureFlags.horizon_next)) {
+          setWorkPage('voyage_start');
+          pulseAnswer();
+          return;
+        }
         setSeferSubTab('wizard');
         setSeferPortFocus(null);
         setScreen('home');
@@ -1915,6 +1929,8 @@ const AppInner: React.FC = () => {
       destinationPort,
       originPort,
       handleAskCoreWithContext,
+      frameOn,
+      featureFlags.horizon_next,
     ]
   );
 
@@ -2081,7 +2097,65 @@ const AppInner: React.FC = () => {
         onResetToHome={back}
       >
         <Suspense fallback={<SuspenseFallback oceanEnabled={featureFlags.ocean_intro} label={tf('status-loading-module')} />}>
-          {id === 'market_watch' ? (
+          {id === 'settings' ? (
+            <SettingsPageLazy
+              place={place}
+              light={lightingPref}
+              onLight={setLightingPref}
+              theme={themeMode}
+              onTheme={setThemeMode}
+              access={accessibilityPrefs}
+              onAccess={setAccessibilityPrefs}
+              persona={activeMenuPersona}
+              onPersona={handleChangeMenuPersona}
+              bridgeNight={{ on: bridgeNightOpen, toggle: () => setBridgeNightOpen((v) => !v) }}
+              offline={{ on: offlineMode, toggle: toggleOfflineMode }}
+              redaction={{ on: redacted, toggle: () => setRedacted((v) => !v) }}
+              board={{ on: boardMode, toggle: () => setBoardMode((v) => !v) }}
+              meter={{ on: forensicHudOpen, toggle: () => setForensicHudOpen((v) => !v) }}
+              flags={featureFlags}
+              onOpen={handleOpenWork}
+              onBack={back}
+            />
+          ) : id === 'voyage_start' ? (
+            <VoyageStartPageLazy
+              place={place}
+              fleet={allFleetVessels}
+              ship={selectedVessel}
+              from={originPort?.unlocode ?? ''}
+              to={destinationPort?.unlocode ?? ''}
+              onRoute={(a, b, imo) => {
+                setOriginPort(a);
+                setDestinationPort(b);
+                setViaPoints([]);
+                const chosen = allFleetVessels.find((v) => v.imo === imo);
+                if (chosen) setSelectedVessel(chosen);
+              }}
+              onAddShip={() => handleSelectPrimaryDomain('fleet')}
+              onMap={() => handleSelectPrimaryDomain('globe')}
+              onFollow={() => {
+                setWorkPage(null);
+                setActiveDrawer(null);
+                setScreen('passage');
+              }}
+              onLog={() => handleOpenWork('deck_logbook')}
+              onPort={() => {
+                handleSelectPrimaryDomain('ports_authorities');
+                setSeferSubTab('port');
+              }}
+              onBreaks={(question) =>
+                handleAskCoreWithContext(
+                  { screenId: 'voyage_start', shipImo: selectedVessel?.imo, shipName: selectedVessel?.name, portUnlocode: destinationPort?.unlocode, portName: destinationPort?.name },
+                  question
+                )
+              }
+              onBack={back}
+            />
+          ) : id === 'company_team' ? (
+            <CompanyPageLazy place={place} flags={featureFlags} onBack={back} />
+          ) : id === 'marketplace' ? (
+            <MarketPageLazy unlocode={port?.unlocode ?? ''} place={place} onOpenCompany={() => handleOpenWork('company_team')} onBack={back} />
+          ) : id === 'market_watch' ? (
             <GazettePageLazy place={place} onOpenStraits={() => handleSelectPrimaryDomain('worldmonitor')} onBack={back} />
           ) : id === 'gauges' ? (
             <GaugesPageLazy ctx={visionModulesCtx} place={place} onChoose={() => handleSelectPrimaryDomain('globe')} onBack={back} />
@@ -2125,6 +2199,10 @@ const AppInner: React.FC = () => {
   };
 
   const startVoyageFromShip = () => {
+    if (frameOn && opensAsPage('voyage_start', featureFlags.horizon_next)) {
+      setWorkPage('voyage_start');
+      return;
+    }
     setSeferSubTab('wizard');
     setSeferPortFocus(null);
     setScreen('home');
@@ -2517,6 +2595,10 @@ const AppInner: React.FC = () => {
         handleSelectPrimaryDomain('local_vault');
         return;
       case 'voyage_start':
+        if (opensAsPage(id, featureFlags.horizon_next)) {
+          setWorkPage(id);
+          return;
+        }
         handleSelectPrimaryDomain('ports_authorities');
         setSeferSubTab('wizard');
         return;
@@ -2533,12 +2615,24 @@ const AppInner: React.FC = () => {
         setCompareOpen(true);
         return;
       case 'marketplace':
+        if (opensAsPage(id, featureFlags.horizon_next)) {
+          setWorkPage(id);
+          return;
+        }
         handleSelectPrimaryDomain('ports_authorities');
         revealWhenMounted('[data-testid="port-call-marketplace-hub"]');
         return;
       case 'company_team':
+        if (opensAsPage(id, featureFlags.horizon_next)) {
+          setWorkPage(id);
+          return;
+        }
         handleSelectPrimaryDomain('fleet');
         revealWhenMounted('[data-testid="company-workspace"], [data-testid="company-onboarding"], [data-testid="company-auth"]');
+        return;
+      case 'settings':
+        if (opensAsPage(id, featureFlags.horizon_next)) setWorkPage(id);
+        else setSettingsOpen(true);
         return;
       case 'gauges':
         if (opensAsPage(id, featureFlags.horizon_next)) {
@@ -2660,6 +2754,8 @@ const AppInner: React.FC = () => {
               badgeCounts={menuBadgeCounts}
               companyBrand={featureFlags.company_white_label ? companyBrand : null}
               settings={renderTopBar(true)}
+              settingsOpen={settingsOpen}
+              onCloseSettings={() => setSettingsOpen(false)}
               current={currentWorkScreen}
               persona={activeMenuPersona}
               ship={selectedVessel ? { imo: selectedVessel.imo, name: selectedVessel.name } : null}

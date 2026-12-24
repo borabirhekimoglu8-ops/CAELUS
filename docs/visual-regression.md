@@ -24,4 +24,4 @@ CAELUS_VISUAL_SNAPSHOT_DIR=/tmp/caelus-visual npx playwright test -c playwright.
 
 The same job builds `main` and the PR, so it also writes their bundle sizes side by side to the run summary (`scripts/bundle-size-report.mjs`): the entry script, all JS and CSS (gzip), the whole `dist/`, and the chunks that grew or shrank the most. It only reports. The 250 KB gzip budget for the entry script stays in `caelus-ci.yml`.
 
-When a screen differs, the job's log lists the elements whose place, size, colour, type or words changed (`-` on main, `+` in the PR), so the cause can be read without opening the pictures.
+When a screen differs, the job's log lists the elements whose place, size, colour, type or words changed (`-` on main, `+` in the PR), so the cause can be read without opening the pictures. The app's own fonts load with `font-display: optional`, so a visitor may get the system font on a slow first visit; the comparison waits for them instead.

@@ -1,18 +1,12 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Building2, KeyRound, LogOut, Trash2, UserPlus, Users } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import {
   CompanyApiError,
   companyApi,
-  type ApiUser,
-  type CompanyDetail,
-  type CompanyInvite,
-  type CompanyMember,
-  type MyCompany,
 } from '../../data/companyApi';
 import { COMPANY_ROLES, roleAtLeast, type CompanyRole } from '../../domain/company/shipFields';
 import { computeProfileCompleteness, type CompletenessGap } from '../../domain/company/profileCompleteness';
-import { activeCompanyBrandStore } from '../../domain/company/whiteLabelTheme';
 import { computeFleetShowcase } from '../../domain/company/fleetShowcase';
 import { readBrowserFeatureFlags } from '../../domain/flags/featureFlags';
 import { PublicShowcaseSettings } from '../../components/company/PublicShowcaseSettings';
@@ -22,6 +16,7 @@ import { loadAllShipCertificates } from '../../data/browserCertificateStore';
 import { loadKnownUnlocodes } from '../../data/knownUnlocodes';
 import type { ApiShip } from '../../data/companyApi';
 import { CompetitorOverlapCard } from './CompetitorOverlapCard';
+import { useCompanyWorkspace, type ActiveCompanyContext } from './useCompanyWorkspace';
 
 /**
  * Company ecosystem, stage 1 of Fleet Studio: sign in, set up the company profile,
@@ -119,12 +114,7 @@ export function describeApiError(err: unknown, copy: Copy): string {
   return copy.errors.NETWORK;
 }
 
-export interface ActiveCompanyContext {
-  user: ApiUser;
-  company: CompanyDetail;
-  role: CompanyRole;
-  logoDataUrl: string | null;
-}
+export type { ActiveCompanyContext } from './useCompanyWorkspace';
 
 const COMPANY_FORM_FIELDS: Array<{ key: string; label: keyof Copy; required?: boolean; type?: string }> = [
   { key: 'legal_name', label: 'legalName', required: true },
@@ -191,7 +181,7 @@ export const ProfileCompletenessMeter: React.FC<{ company: Record<string, unknow
 };
 
 /** Prompt 27 (Part B.2 / 24.2): the review list wired to the company API, certificates and live AIS. */
-const FleetDraftsForCompany: React.FC<{ companyId: string; role: CompanyRole }> = ({ companyId, role }) => {
+export const FleetDraftsForCompany: React.FC<{ companyId: string; role: CompanyRole }> = ({ companyId, role }) => {
   const api = React.useMemo<FleetDraftsApi>(
     () => ({
       list: async () => (await companyApi.fleetDrafts(companyId)).drafts,
@@ -263,15 +253,6 @@ const input: React.CSSProperties = { fontSize: '12px', borderRadius: '0px', flex
 /** for inputs stacked in a column (a flex-basis there would become the height) */
 const inputCol: React.CSSProperties = { fontSize: '12px', borderRadius: '0px', width: '100%', minWidth: 0, boxSizing: 'border-box' };
 const btn: React.CSSProperties = { padding: '6px 12px', fontSize: '12px', fontWeight: 700, borderRadius: '0px', whiteSpace: 'nowrap' };
-
-function blobToDataUrl(b: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result));
-    r.onerror = () => reject(r.error);
-    r.readAsDataURL(b);
-  });
-}
 
 function CompanyForm({
   copy,
@@ -347,18 +328,9 @@ export const CompanyWorkspace: React.FC<{
   onNotify?: (msg: string) => void;
 }> = ({ fleetShips, onActiveCompanyChange, onNotify }) => {
   const copy = useCompanyCopy();
-  const [ships, setShips] = useState<ApiShip[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [user, setUser] = useState<ApiUser | null>(null);
-  const [companies, setCompanies] = useState<MyCompany[]>([]);
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const [company, setCompany] = useState<CompanyDetail | null>(null);
-  const [role, setRole] = useState<CompanyRole | null>(null);
-  const [logoUrl, setLogoUrl] = useState<string | null>(null);
-  const [members, setMembers] = useState<CompanyMember[]>([]);
-  const [invites, setInvites] = useState<CompanyInvite[]>([]);
-  const [newInvite, setNewInvite] = useState<CompanyInvite | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const ws = useCompanyWorkspace({ fleetShips, onActiveCompanyChange });
+  const { loading, user, companies, activeId, company, role, logoUrl, ships, members, invites, newInvite } = ws;
+  const error = ws.error ? describeApiError(ws.error, copy) : null;
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [auth, setAuth] = useState({ email: '', password: '', display_name: '' });
   const [inviteCode, setInviteCode] = useState('');
@@ -366,91 +338,6 @@ export const CompanyWorkspace: React.FC<{
   const [inviteNote, setInviteNote] = useState('');
   const [editing, setEditing] = useState(false);
   const [addingCompany, setAddingCompany] = useState(false);
-
-  const fail = useCallback((e: unknown) => setError(describeApiError(e, copy)), [copy]);
-
-  const refreshMe = useCallback(async (preferId?: string | null) => {
-    const me = await companyApi.me();
-    setUser(me.user);
-    setCompanies(me.companies);
-    const next = preferId ?? null;
-    setActiveId((cur) => {
-      const want = next ?? cur;
-      if (want && me.companies.some((c) => c.id === want)) return want;
-      return me.companies[0]?.id ?? null;
-    });
-  }, []);
-
-  useEffect(() => {
-    void refreshMe()
-      .catch(fail)
-      .finally(() => setLoading(false));
-  }, [refreshMe, fail]);
-
-  // Load the active company, its team and logo; tell Fleet Studio which company is active.
-  useEffect(() => {
-    if (!user || !activeId) {
-      setCompany(null);
-      setRole(null);
-      onActiveCompanyChange(null);
-      activeCompanyBrandStore.set(null);
-      return;
-    }
-    let cancelled = false;
-    void (async () => {
-      try {
-        const { company: detail, role: myRole } = await companyApi.getCompany(activeId);
-        if (cancelled) return;
-        setCompany(detail);
-        setRole(myRole);
-        let logoDataUrl: string | null = null;
-        if (detail.has_logo) {
-          const res = await fetch(companyApi.logoUrl(detail.id, detail.updated_at), { credentials: 'same-origin' });
-          if (res.ok) logoDataUrl = await blobToDataUrl(await res.blob());
-        }
-        if (cancelled) return;
-        setLogoUrl(logoDataUrl);
-        onActiveCompanyChange({ user, company: detail, role: myRole, logoDataUrl });
-        activeCompanyBrandStore.set({
-          companyId: detail.id,
-          legalName: detail.legal_name,
-          shortCode: detail.short_code,
-          brandColor: detail.brand_color,
-          accentColor: detail.accent_color,
-          logoUrl: logoDataUrl ?? (detail.has_logo ? companyApi.logoUrl(detail.id, detail.updated_at) : null),
-        });
-        const m = await companyApi.members(activeId);
-        if (!cancelled) setMembers(m.members);
-        // Ships only feed the completeness meter; a failure here must not hide the profile.
-        const fleet = await companyApi.ships(activeId).catch(() => null);
-        if (!cancelled && fleet) setShips(fleet.ships);
-        if (roleAtLeast(myRole, 'admin')) {
-          const inv = await companyApi.invites(activeId);
-          if (!cancelled) setInvites(inv.invites);
-        } else setInvites([]);
-      } catch (e) {
-        if (!cancelled) fail(e);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-    // onActiveCompanyChange is a parent callback; re-running on its identity would loop.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, activeId, fail]);
-
-  useEffect(() => {
-    if (fleetShips) setShips(fleetShips);
-  }, [fleetShips]);
-
-  const run = async (fn: () => Promise<void>) => {
-    setError(null);
-    try {
-      await fn();
-    } catch (e) {
-      fail(e);
-    }
-  };
 
   if (loading) {
     return <div data-testid="company-workspace-loading" style={{ fontSize: '12px', color: '#A3A3A3' }}>…</div>;
@@ -483,15 +370,8 @@ export const CompanyWorkspace: React.FC<{
           data-testid="company-auth-form"
           onSubmit={(e) => {
             e.preventDefault();
-            void run(async () => {
-              const r =
-                authMode === 'login'
-                  ? await companyApi.login(auth.email, auth.password)
-                  : await companyApi.register(auth.email, auth.password, auth.display_name);
-              setAuth({ email: '', password: '', display_name: '' });
-              setUser(r.user);
-              setCompanies(r.companies);
-              setActiveId(r.companies[0]?.id ?? null);
+            void (authMode === 'login' ? ws.login(auth.email, auth.password) : ws.register(auth.email, auth.password, auth.display_name)).then((ok) => {
+              if (ok) setAuth({ email: '', password: '', display_name: '' });
             });
           }}
           style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}
@@ -526,12 +406,10 @@ export const CompanyWorkspace: React.FC<{
       data-testid="company-join-form"
       onSubmit={(e) => {
         e.preventDefault();
-        void run(async () => {
-          const r = await companyApi.acceptInvite(inviteCode.trim());
+        void ws.join(inviteCode, onNotify).then((ok) => {
+          if (!ok) return;
           setInviteCode('');
           setAddingCompany(false);
-          await refreshMe(r.company.id);
-          onNotify?.(r.company.legal_name);
         });
       }}
       style={row}
@@ -552,11 +430,8 @@ export const CompanyWorkspace: React.FC<{
       submitLabel={copy.createCompany}
       onCancel={companies.length ? () => setAddingCompany(false) : undefined}
       onSubmit={(values) =>
-        run(async () => {
-          const r = await companyApi.createCompany(values);
-          setAddingCompany(false);
-          await refreshMe(r.company.id);
-          onNotify?.(r.company.legal_name);
+        ws.create(values, onNotify).then((ok) => {
+          if (ok) setAddingCompany(false);
         })
       }
     />
@@ -572,12 +447,7 @@ export const CompanyWorkspace: React.FC<{
         data-testid="company-logout-btn"
         className="caelus-btn-ghost"
         onClick={() =>
-          void run(async () => {
-            await companyApi.logout();
-            setUser(null);
-            setCompanies([]);
-            setActiveId(null);
-          })
+          void ws.logout()
         }
         style={{ ...btn, display: 'inline-flex', gap: '4px', alignItems: 'center' }}
       >
@@ -618,7 +488,7 @@ export const CompanyWorkspace: React.FC<{
             data-testid="company-active-select"
             className="caelus-input"
             value={activeId ?? ''}
-            onChange={(e) => setActiveId(e.target.value)}
+            onChange={(e) => ws.choose(e.target.value)}
             style={input}
           >
             {companies.map((c) => (
@@ -672,14 +542,7 @@ export const CompanyWorkspace: React.FC<{
                   style={{ display: 'none' }}
                   onChange={(e) => {
                     const f = e.target.files?.[0];
-                    if (f && company)
-                      void run(async () => {
-                        const r = await companyApi.uploadLogo(company.id, f);
-                        setCompany(r.company);
-                        const dataUrl = await blobToDataUrl(f);
-                        setLogoUrl(dataUrl);
-                        if (role) onActiveCompanyChange({ user, company: r.company, role, logoDataUrl: dataUrl });
-                      });
+                    if (f) void ws.uploadLogo(f);
                   }}
                 />
               </label>
@@ -716,12 +579,9 @@ export const CompanyWorkspace: React.FC<{
           submitLabel={copy.save}
           onCancel={() => setEditing(false)}
           onSubmit={(values) =>
-            run(async () => {
-              const r = await companyApi.updateCompany(company.id, values);
-              setCompany(r.company);
+            ws.update(values).then((ok) => {
+              if (!ok) return;
               setEditing(false);
-              if (role) onActiveCompanyChange({ user, company: r.company, role, logoDataUrl: logoUrl });
-              await refreshMe(company.id);
               onNotify?.(copy.saved);
             })
           }
@@ -752,10 +612,7 @@ export const CompanyWorkspace: React.FC<{
                   data-testid={`company-member-role-${m.email}`}
                   value={m.role}
                   onChange={(e) =>
-                    void run(async () => {
-                      const r = await companyApi.setRole(company!.id, m.user_id, e.target.value as CompanyRole);
-                      setMembers(r.members);
-                    })
+                    void ws.changeRole(m.user_id, e.target.value as CompanyRole)
                   }
                   style={{ ...input, flex: '0 0 150px' }}
                 >
@@ -775,11 +632,7 @@ export const CompanyWorkspace: React.FC<{
                   type="button"
                   className="caelus-btn-ghost"
                   onClick={() =>
-                    void run(async () => {
-                      await companyApi.removeMember(company!.id, m.user_id);
-                      if (m.user_id === user.id) await refreshMe(null);
-                      else setMembers((ms) => ms.filter((x) => x.user_id !== m.user_id));
-                    })
+                    void ws.removeMember(m.user_id)
                   }
                   style={{ ...btn, display: 'inline-flex', gap: '4px', alignItems: 'center' }}
                 >
@@ -808,14 +661,11 @@ export const CompanyWorkspace: React.FC<{
                             <input
                               type="checkbox"
                               checked={assigned.has(s.id)}
-                              onChange={(e) =>
-                                void run(async () => {
-                                  if (e.target.checked) assigned.add(s.id);
-                                  else assigned.delete(s.id);
-                                  const r = await companyApi.setMemberShips(company!.id, m.user_id, [...assigned]);
-                                  setMembers(r.members);
-                                })
-                              }
+                              onChange={(e) => {
+                                if (e.target.checked) assigned.add(s.id);
+                                else assigned.delete(s.id);
+                                void ws.assignShips(m.user_id, [...assigned]);
+                              }}
                             />
                             {s.name} <span style={{ color: '#737373' }}>{`${copy.imoLabel} ${s.imo}`}</span>
                           </label>
@@ -856,11 +706,8 @@ export const CompanyWorkspace: React.FC<{
               data-testid="company-invite-create"
               className="caelus-btn-primary"
               onClick={() =>
-                void run(async () => {
-                  const r = await companyApi.createInvite(company.id, inviteRole, inviteNote);
-                  setNewInvite(r.invite);
-                  setInviteNote('');
-                  setInvites((await companyApi.invites(company.id)).invites);
+                void ws.invite(inviteRole, inviteNote).then((ok) => {
+                  if (ok) setInviteNote('');
                 })
               }
               style={btn}
@@ -887,7 +734,7 @@ export const CompanyWorkspace: React.FC<{
                   <button
                     type="button"
                     className="caelus-btn-ghost"
-                    onClick={() => void run(async () => setInvites((await companyApi.revokeInvite(company.id, i.id)).invites))}
+                    onClick={() => void ws.revokeInvite(i.id)}
                     style={btn}
                   >
                     {copy.revoke}

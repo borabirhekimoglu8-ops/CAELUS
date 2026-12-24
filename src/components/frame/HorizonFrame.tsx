@@ -40,6 +40,8 @@ interface HorizonFrameProps
   readonly companyBrand: CompanyWhiteLabelBrand | null;
   /** The old settings strip with all its switches; shown in a sheet until the settings screen is redrawn. */
   readonly settings: ReactNode;
+  readonly settingsOpen: boolean;
+  readonly onCloseSettings: () => void;
   readonly onHome: () => void;
   readonly onPlace: (place: FramePlace) => void;
   readonly onEmergency: () => void;
@@ -74,6 +76,8 @@ export function HorizonFrame({
   badgeCounts,
   companyBrand,
   settings,
+  settingsOpen,
+  onCloseSettings,
   onHome,
   onPlace,
   onEmergency,
@@ -81,7 +85,7 @@ export function HorizonFrame({
 }: HorizonFrameProps) {
   const { locale } = useI18n();
   const copy = FRAME_COPY[locale] ?? FRAME_COPY.en;
-  const [open, setOpen] = useState<'menu' | 'settings' | null>(null);
+  const [open, setOpen] = useState(false);
   const [pins, setPins] = useState(readPins);
   const [visited, setVisited] = useState(readVisited);
   const onHomeSea = activeDomain === 'globe' && !inPassage && !page;
@@ -133,7 +137,7 @@ export function HorizonFrame({
         <div className="hf-acts">
           <button type="button" data-testid="topbar-crisis-btn" onClick={onEmergency}>{copy.emergency}</button>
           <button type="button" data-testid="topbar-cmd-os-btn" onClick={() => onSearch('')}>{copy.search}</button>
-          <button type="button" data-testid="frame-menu-btn" aria-haspopup="dialog" aria-expanded={open === 'menu'} onClick={() => setOpen('menu')}>{copy.menu}</button>
+          <button type="button" data-testid="frame-menu-btn" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>{copy.menu}</button>
         </div>
       </header>
 
@@ -143,18 +147,18 @@ export function HorizonFrame({
         </button>
       )}
 
-      {open === 'menu' && (
+      {open && (
         <HorizonMenu
           {...menu}
           pins={pins}
           visited={visited}
           onTogglePin={(id) => setPins((p) => togglePin(p, id))}
-          onSettings={() => setOpen('settings')}
-          onClose={() => setOpen(null)}
+          onSettings={() => menu.onOpen('settings')}
+          onClose={() => setOpen(false)}
         />
       )}
-      {open === 'settings' && (
-        <FrameSheet title={copy.settings[0]} closeLabel={copy.close} testId="frame-settings" wide onClose={() => setOpen(null)}>
+      {settingsOpen && (
+        <FrameSheet title={copy.screens.settings[0]} closeLabel={copy.close} testId="frame-settings" wide onClose={onCloseSettings}>
           {settings}
         </FrameSheet>
       )}

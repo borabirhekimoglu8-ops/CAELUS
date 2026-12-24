@@ -228,7 +228,7 @@ export function HorizonMenu(props: HorizonMenuProps) {
                     </select>
                   </label>
                 </li>
-                <Row testId="topbar-tools-drawer-btn" title={copy.settings[0]} summary={copy.settings[1]} onClick={go(props.onSettings)} />
+                <Row testId="topbar-tools-drawer-btn" title={copy.screens.settings[0]} summary={copy.screens.settings[1]} onClick={go(props.onSettings)} />
               </ul>
             </section>
           </div>
