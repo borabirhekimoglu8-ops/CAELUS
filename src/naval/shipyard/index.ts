@@ -8,7 +8,7 @@ import { proveShip, type Proof } from './proof';
 import { KIND_RULES } from './rules';
 import { segmentShip } from './segment';
 import { shipTexture, type ShipTexture } from './texture';
-import type { SegmentFailure, ShipyardInput } from './types';
+import type { PhotoPixels, SegmentFailure, ShipyardInput } from './types';
 
 /** Everything the drawing, the proof sheet and the export need; made of plain data, so a worker can hand it over. */
 export interface ShipModel {
@@ -52,6 +52,14 @@ const summary = (ship: BuiltShip, beamM: number): ShipModel['measured'] => ({
   houseBeamM: beamM * ship.houseWidth,
   airDraftM: ship.airDraftM,
 });
+
+export type OutlineResult = { readonly ok: true; readonly mask: Uint8Array } | { readonly ok: false; readonly reason: SegmentFailure };
+
+/** Only the ship's edge in the photo, for showing it while the line is being drawn. */
+export function outlineShip(input: PhotoPixels & Pick<ShipyardInput, 'waterline'>): OutlineResult {
+  const cut = segmentShip(input, input.waterline);
+  return cut.ok ? { ok: true, mask: cut.mask } : cut;
+}
 
 export function buildShip(input: ShipyardInput): BuildResult {
   const cut = segmentShip(input, input.waterline);
