@@ -327,7 +327,13 @@ for (const size of SIZES) {
   });
 }
 
-const MODULES = { class_fleet: ['iacs', 'certs', 'pi', 'drydock', 'fit'] } as const;
+const MODULES = {
+  class_fleet: ['iacs', 'certs', 'pi', 'drydock', 'fit'],
+  emergency_cards: ['cards'],
+  operations_ports: ['turnaround', 'schedule', 'pda_fda', 'laytime', 'nmea_bridge'],
+  port_dossier: ['dossier'],
+  suppliers_legal: ['quotes', 'authorities', 'desk'],
+} as const;
 
 for (const size of SIZES) {
   for (const [id, screens] of Object.entries(MODULES)) {

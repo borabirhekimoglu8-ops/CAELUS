@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, type CaelusLocale } from '../src/i18n';
 import { dayToIso, todayIstanbulDay } from '../src/engines/classFleet/certificates';
 import { localEntityRegistry } from '../src/data/localEntityRegistry';
+import type { ModulePageId } from '../src/domain/navigation/workPage';
 import { CaelusProvider } from '../src/platform/CaelusContext';
 import type { BaseContext } from '../src/platform/types';
 import { ModulePage } from '../src/screens/horizon/ModulePage';
@@ -12,14 +13,15 @@ import { buildTestContext, TEST_NOW } from './helpers/caelusTestContext';
 /** The app before a route and a ship are chosen. */
 const nothingChosen = (): BaseContext => ({ ...buildTestContext(), route: null, originPort: null, destinationPort: null, vessel: null, evalBundle: null });
 
-const show = (value: BaseContext, locale: CaelusLocale = 'tr') =>
+const show = (value: BaseContext, locale: CaelusLocale = 'tr', id: ModulePageId = 'class_fleet') =>
   render(
     <I18nProvider initialLocale={locale}>
       <CaelusProvider value={value}>
-        <ModulePage id="class_fleet" place={null} onBack={vi.fn()} />
+        <ModulePage id={id} place={null} onChooseRoute={chooseRoute} onBack={vi.fn()} />
       </CaelusProvider>
     </I18nProvider>,
   );
+const chooseRoute = vi.fn();
 const title = () => screen.getByTestId('work-page-title').textContent;
 const open = async (tab: string) => fireEvent.click(await screen.findByTestId(`screen-tab-${tab}`));
 
@@ -70,5 +72,36 @@ describe('a work module as a page', () => {
     await waitFor(() => expect(title()).toMatch(/€/));
     await open('fit');
     await waitFor(() => expect(screen.getByTestId('module-lead').textContent).toMatch(/\d/));
+  });
+
+  it('asks for the ports where a voyage is worked out, instead of taking the first two of the list', async () => {
+    show(nothingChosen(), 'tr', 'operations_ports');
+    await open('diversion');
+    await waitFor(() => expect(title()).toBe('Önce rotanızı seçin'));
+    expect(screen.queryByTestId('screen-diversion')).toBeNull();
+    fireEvent.click(screen.getByTestId('module-choose-route'));
+    expect(chooseRoute).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['operations_ports', { turnaround: /dakikada yeniden denizde/, schedule: /3 gemi/, pda_fda: /Liman gideri yaklaşık/, diversion: /En uygun liman|Menzilde uygun/, laytime: /USD|yetti/, nmea_bridge: /tutarlı mı/ }],
+    ['port_dossier', { dossier: /boş alan|hazır/ }],
+    ['suppliers_legal', { quotes: /teklif/i, authorities: /resmî kurum/, desk: /./ }],
+    ['emergency_cards', { cards: /./ }],
+  ] as const)('every screen of %s says its answer', async (id, screens) => {
+    show(buildTestContext(), 'tr', id);
+    for (const [tab, answer] of Object.entries(screens)) {
+      if (Object.keys(screens).length > 1) await open(tab);
+      await waitFor(() => expect(screen.getByTestId('module-body')).toHaveAttribute('data-screen', tab));
+      await waitFor(() => expect(screen.getByTestId('module-lead').textContent).not.toBe(''));
+      expect(title()).toMatch(answer);
+    }
+  });
+
+  it('gives no verdict on a ship while no sanctions list is loaded', async () => {
+    show(buildTestContext(), 'tr', 'suppliers_legal');
+    await open('desk');
+    expect(await screen.findByText('Taranmadı, liste yüklenmedi')).toBeInTheDocument();
+    expect(screen.queryByText('Temiz (CLEAR)')).toBeNull();
   });
 });

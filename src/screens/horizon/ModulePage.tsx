@@ -6,30 +6,42 @@ import { useState } from 'react';
 import './module.css';
 import { useI18n } from '../../i18n';
 import type { SeaPlace } from '../../sea/useSeaHere';
-import type { ModuleId } from '../../platform/types';
-import type { WorkPageId } from '../../domain/navigation/workPage';
+import { useBaseCaelus } from '../../platform/CaelusContext';
+import type { ModulePageId } from '../../domain/navigation/workPage';
 import { FindingContext, type Finding } from '../finding';
 import { useModuleScreen } from '../useModuleScreen';
 import { HorizonPage } from './HorizonPage';
 import { PAGE_COPY } from './pageCopy';
 
-export function ModulePage({ id, place, onBack }: {
-  readonly id: WorkPageId & ModuleId;
+export function ModulePage({ id, place, onChooseRoute, onBack }: {
+  readonly id: ModulePageId;
   readonly place: SeaPlace | null;
+  readonly onChooseRoute: () => void;
   readonly onBack: () => void;
 }) {
   const { locale } = useI18n();
   const copy = PAGE_COPY[locale] ?? PAGE_COPY.en;
   const { module, screen, select } = useModuleScreen(id);
   const [finding, setFinding] = useState<Finding | null>(null);
-  const Body = screen?.component;
+  const { route, evalBundle } = useBaseCaelus();
+  const waits = Boolean(screen?.needsRoute && !(route && evalBundle));
+  const Body = waits ? null : screen?.component;
 
   return (
     <HorizonPage
       testId="module-page"
       screen={id}
-      title={finding?.title ?? screen?.titleTr ?? copy.loading}
-      lead={finding && <p data-testid="module-lead">{finding.lead}</p>}
+      title={waits ? copy.route.title : (finding?.title ?? screen?.titleTr ?? copy.loading)}
+      lead={
+        waits ? (
+          <>
+            <p data-testid="module-lead">{copy.route.lead}</p>
+            <button type="button" className="hp-act" data-testid="module-choose-route" onClick={onChooseRoute}>{copy.route.choose}</button>
+          </>
+        ) : (
+          finding && <p data-testid="module-lead">{finding.lead}</p>
+        )
+      }
       place={place}
       onBack={onBack}
     >

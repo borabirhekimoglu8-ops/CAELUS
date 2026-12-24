@@ -103,6 +103,7 @@
 .hp-module .cx strong { font-weight: 500; }
 
 @media (max-width: 759px) {
+  .hp-module :is([style*='columns: 1fr 1fr'], [style*='columns: 2fr 1fr'], [style*='columns: repeat(2']) { grid-template-columns: minmax(0, 1fr) !important; }
   .hp-module .cx-section { display: block; padding: 24px 0; }
   .hp-module .cx-btn.primary { width: 100%; justify-content: center; }
   .hp-module .cx-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }

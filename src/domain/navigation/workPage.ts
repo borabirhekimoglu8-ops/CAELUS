@@ -3,15 +3,21 @@
  * With the horizon frame on they open here, at `#/work/<id>`, instead of in a drawer over the passage
  * map, so they need no route and Back works. A screen joins the list with its own PR.
  */
+import type { ModuleId } from '../../platform/types';
 import type { WorkScreenId } from './workScreens';
 
-export const WORK_PAGES = ['correspondence', 'deck_logbook', 'autonomous_wave2', 'local_vault', 'gauges', 'market_watch', 'settings', 'marketplace', 'company_team', 'voyage_start', 'class_fleet', 'crew_stcw'] as const satisfies readonly WorkScreenId[];
+/** Modules of the old drawers shown as a page with all their screens (`ModulePage`). */
+const MODULE_PAGES = ['class_fleet', 'emergency_cards', 'operations_ports', 'port_dossier', 'suppliers_legal'] as const satisfies readonly (WorkScreenId & ModuleId)[];
+export type ModulePageId = (typeof MODULE_PAGES)[number];
+export const isModulePage = (id: WorkPageId): id is ModulePageId => (MODULE_PAGES as readonly WorkPageId[]).includes(id);
+
+export const WORK_PAGES = ['correspondence', 'deck_logbook', 'autonomous_wave2', 'local_vault', 'gauges', 'market_watch', 'settings', 'marketplace', 'company_team', 'voyage_start', 'crew_stcw', ...MODULE_PAGES] as const satisfies readonly WorkScreenId[];
 export type WorkPageId = (typeof WORK_PAGES)[number];
 
 const isWorkPage = (id: unknown): id is WorkPageId => (WORK_PAGES as readonly unknown[]).includes(id);
 
 /** Pages the owner has not approved yet: they open only with the flag `horizon_next`, the old screen otherwise. */
-const UNSEEN_PAGES: readonly WorkPageId[] = ['gauges', 'market_watch', 'settings', 'marketplace', 'company_team', 'voyage_start', 'class_fleet', 'crew_stcw'];
+const UNSEEN_PAGES: readonly WorkPageId[] = ['gauges', 'market_watch', 'settings', 'marketplace', 'company_team', 'voyage_start', 'crew_stcw', ...MODULE_PAGES];
 
 /** Whether a screen opens as its redrawn page here. */
 export const opensAsPage = (id: unknown, next: boolean): id is WorkPageId => isWorkPage(id) && (next || !UNSEEN_PAGES.includes(id));
