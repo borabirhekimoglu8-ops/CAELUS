@@ -148,6 +148,12 @@ html[data-lighting='bridge'] .hp-root {
 .hp-old, .hp-old * { font-size: 16px !important; border-radius: 0 !important; color: inherit !important; background: none !important; }
 .hp-old :is(button, input:not([type='file'])) { min-height: 44px; }
 .hp-old div { flex-wrap: wrap; }
+/* A switch: what it does on the left, whether it is on at the end. */
+.hp-switch { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 64px; padding: 8px 0; border-top: 1px solid var(--hp-line); cursor: pointer; }
+.hp-switch input { appearance: none; flex: none; width: 46px; height: 24px; margin: 0; border: 1.5px solid var(--hp-quiet); border-radius: 0; background: linear-gradient(var(--hp-quiet), var(--hp-quiet)) 3px 50% / 17px 15px no-repeat; cursor: pointer; }
+.hp-switch input:checked { border-color: var(--hp-live); background: linear-gradient(var(--hp-live), var(--hp-live)) 22px 50% / 17px 15px no-repeat; }
+.hp-section .hp-tabs { padding-top: 0; }
+.hp-section details p { overflow-wrap: anywhere; color: var(--hp-quiet); }
 /* A story: its headline, where it is from, and its own picture where the source gave one. */
 .hp-news > li { display: flex; justify-content: space-between; gap: 24px; }
 .hp-news > li > div { min-width: 0; }

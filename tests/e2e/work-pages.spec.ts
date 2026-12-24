@@ -180,6 +180,23 @@ for (const size of SIZES) {
   });
 }
 
+for (const size of SIZES) {
+  test(`settings: every choice fits and takes effect at ${size.width}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.goto('/?flags=horizon_next,-ocean_intro#/work/settings', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('settings-page')).toBeVisible();
+    expect(await misfits(page)).toEqual([]);
+    const axe = await new AxeBuilder({ page }).include('.hp-body').withTags(['wcag2a', 'wcag2aa']).analyze();
+    expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+    await shot(page, `settings-${size.width}`);
+    await shot(page, `settings-${size.width}-body`, true);
+    await page.getByTestId('lighting-mode-night').click();
+    await expect(page.locator('html')).toHaveAttribute('data-lighting', 'night');
+    await page.getByTestId('settings-large-text-toggle').check();
+    expect(await misfits(page)).toEqual([]);
+  });
+}
+
 test('the page keeps its place: Back leaves it, reload returns to it', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?flags=-ocean_intro', { waitUntil: 'domcontentloaded' });

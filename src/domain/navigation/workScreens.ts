@@ -28,7 +28,8 @@ export type WorkScreenId =
   | 'data_status'
   | 'field_mode'
   | 'verification'
-  | 'design_system';
+  | 'design_system'
+  | 'settings';
 
 export interface WorkScreen {
   readonly id: WorkScreenId;
@@ -105,7 +106,8 @@ export const WORK_GROUPS: readonly WorkGroup[] = [
   },
 ];
 
-export const WORK_SCREENS: readonly WorkScreen[] = WORK_GROUPS.flatMap((g) => g.screens);
+/** Settings stand among the menu's actions, not in a group, and are found by the search like any screen. */
+export const WORK_SCREENS: readonly WorkScreen[] = [...WORK_GROUPS.flatMap((g) => g.screens), { id: 'settings' }];
 
 const KNOWN = new Set<string>(WORK_SCREENS.map((s) => s.id));
 
@@ -115,7 +117,7 @@ export function isWorkScreenId(value: unknown): value is WorkScreenId {
 
 /** The place whose group holds a screen. */
 export const placeOfScreen = (id: WorkScreenId): FramePlace | null =>
-  WORK_GROUPS.find((g) => g.screens.some((s) => s.id === id))?.place ?? null;
+  WORK_GROUPS.find((g) => g.screens.some((s) => s.id === id))?.place ?? (id === 'settings' ? 'cekirdek' : null);
 
 /** The place that is lit for a screen. The home sea belongs to none of the four: the emblem leads there. */
 export function placeForDomain(domain: PrimaryDomainId, inPassage: boolean): FramePlace | null {
