@@ -98,4 +98,11 @@ test('a ship is built from its photo on the device, saved and opened again, and 
   await expect(page.getByTestId('fleet-proof-verdict')).toHaveAttribute('data-verdict', /holds|roughly/, { timeout: 60_000 });
   await page.getByTestId('fleet-view').click();
   expect(await misfits(page)).toEqual([]);
+
+  // The page itself scrolls down to its last section, by hand and not only when a test asks for it.
+  await page.mouse.move(400, 300);
+  await expect(async () => {
+    await page.mouse.wheel(0, 1500);
+    await expect(page.getByTestId('fleet-open-workshop')).toBeInViewport({ timeout: 500 });
+  }).toPass({ timeout: 15_000 });
 });

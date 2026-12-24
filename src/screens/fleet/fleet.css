@@ -2,7 +2,15 @@
    below the water is light, as the water is dark in every light. */
 main:has(.fl-root) { padding: 0 !important; }
 main:has(.fl-root) > div { max-width: none !important; }
+/* The old row of module buttons over the studio: all of them are in the frame's menu. */
+main:has(.fl-root) .caelus-v6-funcbar { display: none; }
 .fl-root {
+  /* The box around it does not scroll, so the page does. */
+  flex: 1 1 auto;
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden auto;
   --fl-x: 40px;
   --fl-deep: #04101a;
   --fl-panel: #081c2a;
