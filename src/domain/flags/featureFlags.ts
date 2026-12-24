@@ -32,6 +32,7 @@ export const CAELUS_FEATURE_FLAGS = [
   'world_stage',
   'kahin',
   'horizon_frame',
+  'horizon_next',
 ] as const;
 
 export type CaelusFeatureFlag = (typeof CAELUS_FEATURE_FLAGS)[number];
@@ -95,6 +96,9 @@ export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   // On by the owner's choice of 24 Dec 2026; KV `flags:v1` with `"horizon_frame":false` brings the old
   // frame back without a deploy, and `?flags=-horizon_frame` on one device.
   horizon_frame: true,
+  // Redrawn work screens the owner has not seen yet: `?flags=horizon_next` shows them on one device; everyone
+  // else gets the old screen until a page is approved and leaves `UNSEEN_PAGES`.
+  horizon_next: false,
 };
 
 export function isCaelusFeatureFlag(name: string): name is CaelusFeatureFlag {
