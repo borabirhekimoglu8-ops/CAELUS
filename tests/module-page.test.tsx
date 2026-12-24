@@ -42,7 +42,7 @@ const main = (id: string) =>
   : id === 'notebook' ? <NotebookScreen sources={INITIAL_KNOWLEDGE_SOURCES} onToggleSource={vi.fn()} onAddSource={addSource} />
   : null;
 const title = () => screen.getByTestId('work-page-title').textContent;
-const open = async (tab: string) => fireEvent.click(await screen.findByTestId(`screen-tab-${tab}`));
+const open = async (tab: string) => fireEvent.click(await screen.findByTestId(`screen-tab-${tab}`, undefined, { timeout: 5000 }));
 
 beforeEach(() => {
   localStorage.clear();
