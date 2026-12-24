@@ -4,7 +4,7 @@
  *
  * `whisper.cpp` çevrimdışı ses köprüsüyle dikte edilen operasyonel notları:
  *   1) Otomatik yerel & UTC zaman damgası,
- *   2) Aktif gemi koordinatı (enlem/boylam DMS) ve canlı hava gözlemi,
+ *   2) Gemi koordinatı ve notta söylenen rüzgâr ile dalga; bilinmeyen boş kalır, yerine değer konmaz,
  *   3) Saf RFC 8032 Ed25519 kriptografik imza + SHA-256 hash zinciri
  * ile resmi seyir defteri satırına ve doğrulanabilir imzalı JSON kaydına dönüştürür.
  * %100 çevrimdışı çalışır; tarayıcı, worker ve Node/JSDOM ortamlarında tam uyumludur.
@@ -16,10 +16,6 @@ import {
   processOfflineVoicePcm16k,
 } from './whisperWorkerBridge';
 import type { WhisperWorkerAnalysisResult } from '../workers/whisperAudio.worker';
-import {
-  computeDeterministicWeatherFallback,
-  type PortWeatherSnapshot,
-} from '../data/liveWeather';
 import { persistDeckLogbookRecord } from '../corporate/gbrainPgliteStore';
 import { getActiveIntlLocale, getActiveLocale, pickLocaleText } from '../i18n/activeLocale';
 
@@ -321,7 +317,7 @@ function clampSecretScalar(hash32: Uint8Array): bigint {
 }
 
 /**
- * Verilen 32 baytlık tohumdan deterministik RFC 8032 Ed25519 anahtar çifti üretir.
+ * Verilen 32 baytlık tohumdan RFC 8032 Ed25519 anahtar çifti üretir; tohum verilmezse rastgele bir anahtar.
  */
 export function generateEd25519KeypairFromSeed(seedHexOrBytes?: string | Uint8Array): Ed25519Keypair {
   let seed: Uint8Array;
@@ -342,8 +338,7 @@ export function generateEd25519KeypairFromSeed(seedHexOrBytes?: string | Uint8Ar
       seed = hexToBytes(sha256HexSync(seedHexOrBytes));
     }
   } else {
-    // Varsayılan gemi köprüüstü cihaz anahtarı (deterministik çevrimdışı köprüüstü tohumu)
-    seed = hexToBytes(sha256HexSync('CAELUS-BRIDGE-ED25519-MASTER-KEY-2026'));
+    seed = crypto.getRandomValues(new Uint8Array(32));
   }
 
   const h = sha512Bytes(seed);
@@ -408,12 +403,10 @@ export interface DeckCoordinatesSnapshot {
   formattedDms: string;
 }
 
+/** Only what the note itself says; a log never holds weather nobody observed. */
 export interface DeckWeatherSnapshot {
-  windSpeedKnots: number;
-  windDirectionDeg: number;
-  windLabelTr: string;
-  waveHeightMeters: number;
-  beaufortScale: number;
+  windSpeedKnots: number | null;
+  waveHeightMeters: number | null;
 }
 
 export interface Ed25519DeckLogEntry {
@@ -423,12 +416,15 @@ export interface Ed25519DeckLogEntry {
   eventTimeLocal: string;
   berthOrPosition: string;
   category: DeckLogCategory;
-  coordinates: DeckCoordinatesSnapshot;
+  /** Null when the ship's position is not known. */
+  coordinates: DeckCoordinatesSnapshot | null;
   weather: DeckWeatherSnapshot;
   windSummary: string | null;
   seaStateSummary: string | null;
+  /** Empty when no ship is chosen. */
   vesselImo: string;
   vesselName: string;
+  /** Empty when no route is chosen. */
   corridorCode: string;
   rawTranscript: string;
   officialLogRowTr: string;
@@ -440,7 +436,7 @@ export interface Ed25519DeckLogEntry {
   };
   previousHash: string;
   contentHashHex: string;
-  signatureAlgorithm: 'ED25519-SHA256-CHAIN-V2';
+  signatureAlgorithm: 'ED25519-SHA256-CHAIN-V3';
   publicKeyHex: string;
   ed25519SignatureHex: string;
   shortSignature: string;
@@ -515,25 +511,42 @@ export function buildCanonicalEd25519Payload(
     eventTimeLocal: entry.eventTimeLocal,
     berthOrPosition: entry.berthOrPosition,
     category: entry.category,
-    lat: Number(entry.coordinates.lat.toFixed(5)),
-    lon: Number(entry.coordinates.lon.toFixed(5)),
+    lat: entry.coordinates ? Number(entry.coordinates.lat.toFixed(5)) : null,
+    lon: entry.coordinates ? Number(entry.coordinates.lon.toFixed(5)) : null,
     windKt: entry.weather.windSpeedKnots,
     waveM: entry.weather.waveHeightMeters,
     vesselImo: entry.vesselImo,
+    vesselName: entry.vesselName,
     corridorCode: entry.corridorCode,
     rawTranscript: entry.rawTranscript,
+    // The row people read is signed too, not only the note it was made from.
+    officialRow: entry.officialLogRowTr,
     previousHash: entry.previousHash,
     publicKeyHex: entry.publicKeyHex,
   });
 }
 
-let cachedDefaultKeypair: Ed25519Keypair | null = null;
+const DEVICE_KEY = 'caelus_deck_log_key_v1';
+let deviceKeypair: Ed25519Keypair | null = null;
 
-export function getBridgeSigningKeypair(): Ed25519Keypair {
-  if (!cachedDefaultKeypair) {
-    cachedDefaultKeypair = generateEd25519KeypairFromSeed();
+/** This device's own key, made at random on first use. A key written in the code would let anyone sign a row. */
+function getBridgeSigningKeypair(): Ed25519Keypair {
+  if (deviceKeypair) return deviceKeypair;
+  let seed: string | null = null;
+  try {
+    seed = localStorage.getItem(DEVICE_KEY);
+  } catch {
+    // Storage closed: the key lives until the page closes.
   }
-  return cachedDefaultKeypair;
+  deviceKeypair = generateEd25519KeypairFromSeed(seed && /^[0-9a-f]{64}$/.test(seed) ? seed : undefined);
+  if (deviceKeypair.privateSeedHex !== seed) {
+    try {
+      localStorage.setItem(DEVICE_KEY, deviceKeypair.privateSeedHex);
+    } catch {
+      // As above.
+    }
+  }
+  return deviceKeypair;
 }
 
 export interface CreateEd25519DeckLogParams {
@@ -545,14 +558,13 @@ export interface CreateEd25519DeckLogParams {
   corridorCode?: string;
   lat?: number;
   lon?: number;
-  weatherOverride?: Partial<PortWeatherSnapshot>;
   voiceCapture?: Ed25519DeckLogEntry['voiceCapture'];
   keypair?: Ed25519Keypair;
   now?: Date;
 }
 
 /**
- * Dikte edilen veya yazılan operasyonel notu aktif koordinat, canlı hava ve
+ * Dikte edilen veya yazılan operasyonel notu, biliniyorsa koordinatıyla ve
  * gerçek RFC 8032 Ed25519 dijital imzasıyla resmi seyir defteri satırına dönüştürür.
  */
 export function createEd25519DeckLogEntry(params: CreateEd25519DeckLogParams): Ed25519DeckLogEntry {
@@ -577,17 +589,15 @@ export function createEd25519DeckLogEntry(params: CreateEd25519DeckLogParams): E
   const berthOrPosition = berthMatch
     ? berthMatch[1].replace(/^./, (c) => c.toUpperCase())
     : params.corridorCode ||
-      pickLocaleText({ tr: 'Açık Deniz / Koridor', en: 'Open Sea / Corridor' });
+      pickLocaleText({ tr: 'Yer yazılmadı', en: 'Place not given' });
 
-  const lat = Number((params.lat ?? 38.1956).toFixed(5));
-  const lon = Number((params.lon ?? 26.7842).toFixed(5));
-  const coordinates: DeckCoordinatesSnapshot = {
-    lat,
-    lon,
-    formattedDms: formatCoordDms(lat, lon),
-  };
+  let coordinates: DeckCoordinatesSnapshot | null = null;
+  if (params.lat !== undefined && params.lon !== undefined) {
+    const lat = Number(params.lat.toFixed(5));
+    const lon = Number(params.lon.toFixed(5));
+    coordinates = { lat, lon, formattedDms: formatCoordDms(lat, lon) };
+  }
 
-  const fallbackWeather = computeDeterministicWeatherFallback(lat, lon);
   const windMatch = clean.match(
     /(?:rüzgar|ruzgar|rüzgâr|wind)\s*[:=]?\s*(\d{1,2}(?:[.,]\d)?)\s*(?:kt|kn|knot|knots|bft)?(?:\s*(kd|kb|gd|gb|k|g|d|b|ne|nw|se|sw|n|s|e|w|poyraz|lodos|yıldız|karayel))?/i
   );
@@ -596,36 +606,25 @@ export function createEd25519DeckLogEntry(params: CreateEd25519DeckLogParams): E
   const dictatedWindKt = windMatch ? Number(windMatch[1].replace(',', '.')) : null;
   const dictatedWaveM = waveMatch ? Number(waveMatch[1].replace(',', '.')) : null;
 
-  const weather: DeckWeatherSnapshot = {
-    windSpeedKnots:
-      dictatedWindKt ?? params.weatherOverride?.windSpeedKnots ?? fallbackWeather.windSpeedKnots,
-    windDirectionDeg:
-      params.weatherOverride?.windDirectionDeg ?? fallbackWeather.windDirectionDeg,
-    windLabelTr: sanitizeWindLabel(
-      params.weatherOverride?.windLabelTr ?? fallbackWeather.windLabelTr
-    ),
-    waveHeightMeters:
-      dictatedWaveM ?? params.weatherOverride?.waveHeightMeters ?? fallbackWeather.waveHeightMeters,
-    beaufortScale: params.weatherOverride?.beaufortScale ?? fallbackWeather.beaufortScale,
-  };
-
+  const weather: DeckWeatherSnapshot = { windSpeedKnots: dictatedWindKt, waveHeightMeters: dictatedWaveM };
   const windSummary = windMatch
     ? `${windMatch[1].replace(',', '.')} kt${windMatch[2] ? ` ${sanitizeWindLabel(windMatch[2].toUpperCase())}` : ''}`
-    : `${weather.windSpeedKnots} kt ${weather.windLabelTr}`;
-  const waveWord = pickLocaleText({ tr: 'Dalga', en: 'Wave' });
+    : null;
   const seaStateSummary = waveMatch
-    ? `${waveWord} ${waveMatch[1].replace(',', '.')} m`
-    : `${waveWord} ${weather.waveHeightMeters} m`;
+    ? `${pickLocaleText({ tr: 'Dalga', en: 'Wave' })} ${waveMatch[1].replace(',', '.')} m`
+    : null;
 
   const category = detectLogCategory(clean);
-  const vesselImo = params.vesselImo || 'UNCONFIGURED_NO_VESSEL';
+  const vesselImo = params.vesselImo ?? '';
   const vesselName =
     params.vesselName || pickLocaleText({ tr: 'Seçili Gemi Yok', en: 'No Vessel Selected' });
-  const corridorCode = params.corridorCode || 'UNCONFIGURED_NO_CORRIDOR';
+  const corridorCode = params.corridorCode ?? '';
 
   const bodyText = clean.replace(/^\d{1,2}[:.]\d{2}\s*/, '');
-  const weatherPrefix = pickLocaleText({ tr: 'Hava', en: 'Weather' });
-  const officialLogRowTr = `[${eventTimeLocal}] ${berthOrPosition} (${coordinates.formattedDms}): ${bodyText} • ${weatherPrefix}: ${windSummary}, ${seaStateSummary}`;
+  const observed = [windSummary, seaStateSummary].filter(Boolean).join(', ');
+  const officialLogRowTr =
+    `[${eventTimeLocal}] ${berthOrPosition}${coordinates ? ` (${coordinates.formattedDms})` : ''}: ${bodyText}` +
+    (observed ? ` • ${pickLocaleText({ tr: 'Hava', en: 'Weather' })}: ${observed}` : '');
 
   const unsignedBase: Omit<
     Ed25519DeckLogEntry,
@@ -648,7 +647,7 @@ export function createEd25519DeckLogEntry(params: CreateEd25519DeckLogParams): E
     officialLogRowTr,
     voiceCapture: params.voiceCapture,
     previousHash: params.previousHash,
-    signatureAlgorithm: 'ED25519-SHA256-CHAIN-V2',
+    signatureAlgorithm: 'ED25519-SHA256-CHAIN-V3',
     publicKeyHex: keypair.publicKeyHex,
   };
 
@@ -734,7 +733,6 @@ export async function dictateOfflineVoiceDeckLogEntry(params: {
   corridorCode?: string;
   lat?: number;
   lon?: number;
-  weatherOverride?: Partial<PortWeatherSnapshot>;
   keypair?: Ed25519Keypair;
   persistToGBrain?: boolean;
 }): Promise<{
@@ -762,7 +760,6 @@ export async function dictateOfflineVoiceDeckLogEntry(params: {
     corridorCode: params.corridorCode,
     lat: params.lat,
     lon: params.lon,
-    weatherOverride: params.weatherOverride,
     keypair: params.keypair,
     voiceCapture: {
       durationSec: whisperTelemetry.durationSeconds ?? 1.1,
@@ -797,7 +794,7 @@ export function exportEd25519DeckLogJson(entries: Ed25519DeckLogEntry[]): string
   const verification = verifyEd25519DeckLogChain(entries);
   return JSON.stringify(
     {
-      schema: 'caelus.deck_logbook.ed25519.v2',
+      schema: 'caelus.deck_logbook.ed25519.v3',
       signatureStandard: 'RFC-8032-Ed25519 + SHA-256 Chain',
       exportedAtIso: new Date().toISOString(),
       chainIntegrity: verification,

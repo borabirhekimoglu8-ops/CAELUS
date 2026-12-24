@@ -25,6 +25,7 @@ import {
 import { useUserRegionalPrefs } from './domain/preferences/useUserRegionalPrefs';
 import type { BridgeNightTelemetrySnapshot } from './components/bridge/BridgeNightModeView';
 import { readBrowserFeatureFlags } from './domain/flags/featureFlags';
+import { isWorkPage, readWorkPage, workPageHash, type WorkPageId } from './domain/navigation/workPage';
 import type { FramePlace, WorkScreenId } from './domain/navigation/workScreens';
 import {
   activeCompanyBrandStore,
@@ -105,6 +106,8 @@ import {
   createEd25519DeckLogEntry,
   type Ed25519DeckLogEntry,
 } from './voice/OfflineVoiceDeckLogbook';
+import { readDeckLog, writeDeckLog } from './voice/deckLogStore';
+import { pickLocaleText } from './i18n/activeLocale';
 import { persistDeckLogbookRecord } from './corporate/gbrainPgliteStore';
 import {
   scanProactiveWatchlistAlerts,
@@ -147,6 +150,7 @@ import {
 } from './data/fleetVaultStore';
 
 // Lazy-loaded heavy modules to strictly enforce <= 250 KB gzip initial JS bundle budget
+const FleetHorizon = lazy(() => import('./screens/fleet/FleetHorizon').then((m) => ({ default: m.FleetHorizon })));
 const FleetStudioView = lazy(() =>
   import('./views/FleetStudio/FleetStudioView').then((m) => ({ default: m.FleetStudioView }))
 );
@@ -294,6 +298,18 @@ const ExecutiveFeasibilityReportView = lazy(() =>
 );
 const DeckLogbookDrawer = lazy(() =>
   import('./components/DeckLogbookDrawer').then((m) => ({ default: m.DeckLogbookDrawer }))
+);
+const LettersPageLazy = lazy(() =>
+  import('./screens/horizon/LettersPage').then((m) => ({ default: m.LettersPage }))
+);
+const DeckLogPageLazy = lazy(() =>
+  import('./screens/horizon/DeckLogPage').then((m) => ({ default: m.DeckLogPage }))
+);
+const VaultPageLazy = lazy(() =>
+  import('./screens/horizon/VaultPage').then((m) => ({ default: m.VaultPage }))
+);
+const DayEndPageLazy = lazy(() =>
+  import('./screens/horizon/DayEndPage').then((m) => ({ default: m.DayEndPage }))
 );
 const CorrespondenceTranslatorDrawer = lazy(() =>
   import('./components/CorrespondenceTranslatorDrawer').then((m) => ({
@@ -553,6 +569,10 @@ const AppInner: React.FC = () => {
   const featureFlags = useMemo(() => readBrowserFeatureFlags(), []);
   const newMenuEnabled = featureFlags.new_menu;
   const frameOn = featureFlags.horizon_frame && newMenuEnabled;
+  /** The redrawn work screen that is open over whatever was there before it. */
+  const [workPage, setWorkPage] = useState<WorkPageId | null>(() =>
+    frameOn && typeof window !== 'undefined' ? readWorkPage(window.location.hash) : null
+  );
   const [homePanel, setHomePanel] = useState<HomePanelRequest | null>(null);
   const [accessibilityPrefs, setAccessibilityPrefs] = useState<AccessibilityPrefs>(readAccessibilityPrefs);
   useLayoutEffect(() => {
@@ -730,6 +750,8 @@ const AppInner: React.FC = () => {
     let targetHash = '#/passage';
     if (guidedDemoActive) {
       targetHash = '#/demo';
+    } else if (workPage) {
+      targetHash = workPageHash(workPage);
     } else if (screen === 'passage' && originPort && destinationPort) {
       const qs = new URLSearchParams();
       qs.set('origin', originPort.unlocode);
@@ -748,10 +770,12 @@ const AppInner: React.FC = () => {
 
     if (currentHash !== targetHash) {
       const sameRouteBase = currentHash.split('?')[0] === targetHash.split('?')[0];
+      // Flags given in the address stay in it, so a reload shows the same screens.
+      const search = new URLSearchParams(window.location.search).has('flags') ? window.location.search : '';
       if (sameRouteBase) {
-        window.history.replaceState({ screen, homeTab }, '', `/${targetHash}`);
+        window.history.replaceState({ screen, homeTab }, '', `/${search}${targetHash}`);
       } else {
-        window.history.pushState({ screen, homeTab }, '', `/${targetHash}`);
+        window.history.pushState({ screen, homeTab }, '', `/${search}${targetHash}`);
       }
     }
   }, [
@@ -764,13 +788,26 @@ const AppInner: React.FC = () => {
     selectedVessel?.imo,
     guidedDemoActive,
     commandShellMode,
+    workPage,
   ]);
+
+  // Whatever moves the app underneath (the search, CAELUS, a dropped file, the tour) also closes the page over it.
+  const underPage = `${screen}|${homeTab}|${activeDrawer ?? ''}|${guidedDemoActive}`;
+  const underPageRef = useRef(underPage);
+  useEffect(() => {
+    if (underPageRef.current === underPage) return;
+    underPageRef.current = underPage;
+    setWorkPage(null);
+  }, [underPage]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const syncFromLocation = () => {
       // Back to the world is the stage's to load; reading it here would push a route over its address.
       if (/^#\/world($|[/?])/.test(window.location.hash) && readBrowserFeatureFlags().world_stage) return;
+      const page = frameOn ? readWorkPage(window.location.hash) : null;
+      setWorkPage(page);
+      if (page) return;
       const next = readInitialUrlBootState();
       setCommandShellMode(next.commandShellMode);
       if (next.launchDemo) {
@@ -825,7 +862,7 @@ const AppInner: React.FC = () => {
       window.removeEventListener('popstate', syncFromLocation);
       window.removeEventListener('hashchange', syncFromLocation);
     };
-  }, [originPort, destinationPort]);
+  }, [originPort, destinationPort, frameOn]);
 
   // Unified CARBON 127.0.0.1:8787 Reactive Store (Zero Duplicate Polling, Fail-Closed)
   const daemonState = useCarbonDaemonStore();
@@ -933,7 +970,7 @@ const AppInner: React.FC = () => {
 
   // Çevrimdışı Sesli Seyir & Olay Defteri (Ed25519 İmzalı)
   // Defter boş açılır; kodda yazılı örnek kayıt gösterilmez.
-  const [deckLogEntries, setDeckLogEntries] = useState<Ed25519DeckLogEntry[]>([]);
+  const [deckLogEntries, setDeckLogEntries] = useState<Ed25519DeckLogEntry[]>(readDeckLog);
   const deckLogEntriesRef = useRef<Ed25519DeckLogEntry[]>(deckLogEntries);
   deckLogEntriesRef.current = deckLogEntries;
 
@@ -1302,6 +1339,11 @@ const AppInner: React.FC = () => {
 
   const ensureRouteAndEnterPassage = useCallback(
     (drawerToOpen?: PassageDrawerId) => {
+      if (frameOn && isWorkPage(drawerToOpen)) {
+        setWorkPage(drawerToOpen);
+        return;
+      }
+      setWorkPage(null);
       if (originPort && destinationPort && originPort.unlocode !== destinationPort.unlocode) {
         setScreen('passage');
         if (drawerToOpen !== undefined) {
@@ -1321,7 +1363,7 @@ const AppInner: React.FC = () => {
         );
       }
     },
-    [originPort, destinationPort, notifyCalmSuccess, locale]
+    [originPort, destinationPort, notifyCalmSuccess, locale, frameOn]
   );
 
   // A module asked for by address (`?module=`, the world screen's search) opens once, on arrival.
@@ -1340,20 +1382,28 @@ const AppInner: React.FC = () => {
       const prevHash = latest?.contentHashHex ?? 'GENESIS-CAELUS-ED25519-0000';
       const corridorCode = activeRoute
         ? `${activeRoute.origin.unlocode}-${activeRoute.destination.unlocode}`
-        : 'UNASSIGNED';
+        : undefined;
       const entry = createEd25519DeckLogEntry({
         rawTranscript,
         sequenceNumber: nextSeq,
         previousHash: prevHash,
-        vesselImo: selectedVessel?.imo ?? '0000000',
-        vesselName: selectedVessel?.name ?? (locale === 'tr' ? 'Seçilmemiş Gemi' : 'Unselected Vessel'),
+        vesselImo: selectedVessel?.imo,
+        vesselName: selectedVessel?.name,
         corridorCode,
-        lat: activeRoute?.origin.lat ?? originPort?.lat ?? 0,
-        lon: activeRoute?.origin.lon ?? originPort?.lon ?? 0,
-        weatherOverride: liveWeather,
+        // Where the ship is and what the weather does are not known here: the log says only what the note says.
       });
 
-      setDeckLogEntries((prev) => [entry, ...prev]);
+      const rows = [entry, ...deckLogEntriesRef.current];
+      deckLogEntriesRef.current = rows;
+      setDeckLogEntries(rows);
+      if (!writeDeckLog(rows)) {
+        notifyCalmSuccess(
+          pickLocaleText({
+            tr: 'Cihaz bu kaydı saklayamadı. Sayfayı kapatmadan imzalı dosyayı indirin.',
+            en: 'This device could not keep the entry. Download the signed file before you close the page.',
+          })
+        );
+      }
 
       await persistDeckLogbookRecord({
         id: entry.id,
@@ -1419,6 +1469,8 @@ const AppInner: React.FC = () => {
     } else if (job.targetAction === 'ship360') {
       ensureRouteAndEnterPassage(null);
       setViewMode('ship360');
+    } else if (job.targetAction === 'gbrain' && frameOn) {
+      setWorkPage('local_vault');
     } else if (job.targetAction === 'gbrain') {
       setScreen('home');
       setHomeTab('gbrain');
@@ -1437,11 +1489,13 @@ const AppInner: React.FC = () => {
       void fetchVerifiedVesselByImo(hit.entity_id).then((v) => {
         if (v) setSelectedVessel(v);
       });
+    } else if (frameOn) {
+      setWorkPage('local_vault');
     } else {
       setScreen('home');
       setHomeTab('gbrain');
     }
-  }, []);
+  }, [frameOn]);
 
   const activeWatchlistAlerts = useMemo(
     () => watchlistAlerts.filter((a) => !a.dismissed),
@@ -1693,6 +1747,7 @@ const AppInner: React.FC = () => {
 
   const handleSelectPrimaryDomain = useCallback(
     (domain: PrimaryDomainId) => {
+      setWorkPage(null);
       if (domain === 'globe') {
         setScreen('home');
         setHomeTab('passage');
@@ -2002,6 +2057,101 @@ const AppInner: React.FC = () => {
     </CaelusErrorBoundary>
   );
 
+  const counterPlan = useMemo(
+    () =>
+      activeRoute && resolvedBundle
+        ? { route: activeRoute, vessel: selectedVessel, evalBundle: resolvedBundle, commercial: commercialSummary, maintenance: maintenanceSummary, avgTicketFareEur, expectedLoadFactorPct, fuelPriceEurPerTon }
+        : null,
+    [activeRoute, selectedVessel, resolvedBundle, commercialSummary, maintenanceSummary, avgTicketFareEur, expectedLoadFactorPct, fuelPriceEurPerTon]
+  );
+
+  /** A redrawn screen names itself from the frame's list, so its words stay out of the entry bundle. */
+  const renderWorkPage = (id: WorkPageId) => {
+    const port = destinationPort ?? originPort;
+    const place = port ? { lat: port.lat, lon: port.lon, name: port.name } : null;
+    const back = () => setWorkPage(null);
+    return (
+      <CaelusErrorBoundary
+        key={id}
+        fallbackTitle={locale === 'tr' ? 'Modül Yüklenemedi' : 'Module Failed to Load'}
+        onResetToHome={back}
+      >
+        <Suspense fallback={<SuspenseFallback oceanEnabled={featureFlags.ocean_intro} label={tf('status-loading-module')} />}>
+          {id === 'local_vault' ? (
+            <VaultPageLazy place={place} onVerify={() => handleSelectPrimaryDomain('local_vault')} onBack={back} />
+          ) : id === 'autonomous_wave2' ? (
+            <DayEndPageLazy
+              place={place}
+              corridor={activeRoute ? `${activeRoute.origin.unlocode}-${activeRoute.destination.unlocode}` : null}
+              plan={counterPlan}
+              latestTariff={latestCompetitorParse}
+              startAtTariff={wave2Tab === 'competitor_parser'}
+              onFindRoutes={() => {
+                setWave2Tab('whitespace');
+                if (!activeRoute) {
+                  ensureRouteAndEnterPassage();
+                  return;
+                }
+                // The route finder is still in the old drawer, over the passage map.
+                setWorkPage(null);
+                setScreen('passage');
+                setActiveDrawer('autonomous_wave2');
+              }}
+              onBack={back}
+            />
+          ) : id === 'deck_logbook' ? (
+            <DeckLogPageLazy entries={deckLogEntries} place={place} onAddEntry={async (note) => void (await handleAddDeckLog(note))} onBack={back} />
+          ) : (
+            <LettersPageLazy
+              vessel={selectedVessel}
+              route={activeRoute}
+              place={place}
+              latestResult={latestCorrespondence}
+              onResultReady={setLatestCorrespondence}
+              onBack={back}
+            />
+          )}
+        </Suspense>
+      </CaelusErrorBoundary>
+    );
+  };
+
+  const startVoyageFromShip = () => {
+    setSeferSubTab('wizard');
+    setSeferPortFocus(null);
+    setScreen('home');
+    setHomeTab('agencies');
+  };
+  const openShipOnGlobe = (v: VerifiedImoVessel) => {
+    setSelectedVessel(v);
+    // No voyage chosen: ask for its ports, never make up a route.
+    if (!activeRoute) {
+      ensureRouteAndEnterPassage();
+      return;
+    }
+    setScreen('passage');
+    setViewMode('globe3d');
+  };
+  const renderFleetWorkshop = () => (
+    <FleetStudioView
+      newMenuEnabled={newMenuEnabled}
+      oceanIntroEnabled={featureFlags.ocean_intro}
+      selectedVessel={selectedVessel}
+      destinationUnlocode={destinationPort?.unlocode ?? originPort?.unlocode ?? null}
+      destinationName={destinationPort?.name ?? originPort?.name ?? null}
+      deckLogCount={deckLogEntries.length}
+      pendingCoreShipQuery={pendingCoreShipQuery}
+      onStartVoyageFromShip={startVoyageFromShip}
+      onAskCore={handleAskCoreWithContext}
+      onShipOnboarded={handleShipOnboarded}
+      activeBerthDepthMeters={originPort?.maxDepthMeters ?? destinationPort?.maxDepthMeters}
+      onVesselSealed={(v) => setSelectedVessel(v)}
+      onSelectVaultedVessel={(v) => setSelectedVessel(v)}
+      onOpenOnGlobe={openShipOnGlobe}
+      onNotifySuccess={notifyCalmSuccess}
+    />
+  );
+
   const renderHomeTabContent = (tab: Exclude<HomeHubTab, 'passage'>) => (
     <CaelusErrorBoundary
       fallbackTitle={locale === 'tr' ? 'Modül Yüklenemedi' : 'Module Failed to Load'}
@@ -2012,37 +2162,21 @@ const AppInner: React.FC = () => {
     >
       <Suspense fallback={<SuspenseFallback oceanEnabled={featureFlags.ocean_intro} label={tf('status-loading-module')} />}>
       {tab === 'fleet_studio' ? (
-        <FleetStudioView
-          newMenuEnabled={newMenuEnabled}
-          oceanIntroEnabled={featureFlags.ocean_intro}
-          selectedVessel={selectedVessel}
-          destinationUnlocode={destinationPort?.unlocode ?? originPort?.unlocode ?? null}
-          destinationName={destinationPort?.name ?? originPort?.name ?? null}
-          deckLogCount={deckLogEntries.length}
-          pendingCoreShipQuery={pendingCoreShipQuery}
-          onStartVoyageFromShip={() => {
-            setSeferSubTab('wizard');
-            setSeferPortFocus(null);
-            setScreen('home');
-            setHomeTab('agencies');
-          }}
-          onAskCore={handleAskCoreWithContext}
-          onShipOnboarded={handleShipOnboarded}
-          activeBerthDepthMeters={originPort?.maxDepthMeters ?? destinationPort?.maxDepthMeters}
-          onVesselSealed={(v) => setSelectedVessel(v)}
-          onSelectVaultedVessel={(v) => setSelectedVessel(v)}
-          onOpenOnGlobe={(v) => {
-            setSelectedVessel(v);
-            // No voyage chosen: ask for its ports, never make up a route.
-            if (!activeRoute) {
-              ensureRouteAndEnterPassage();
-              return;
-            }
-            setScreen('passage');
-            setViewMode('globe3d');
-          }}
-          onNotifySuccess={notifyCalmSuccess}
-        />
+        frameOn ? (
+          <FleetHorizon
+            selectedVessel={selectedVessel}
+            homePort={destinationPort?.unlocode ?? originPort?.unlocode ?? null}
+            asked={pendingCoreShipQuery}
+            onSelectVessel={setSelectedVessel}
+            onStartVoyage={startVoyageFromShip}
+            onAskCore={handleAskCoreWithContext}
+            onOpenOnGlobe={openShipOnGlobe}
+            onBack={goHomeSea}
+            workshop={renderFleetWorkshop()}
+          />
+        ) : (
+          renderFleetWorkshop()
+        )
       ) : tab === 'agencies' ? (
         <PortsAuthoritiesOperationalView
           initialUnlocode={destinationPort?.unlocode ?? originPort?.unlocode ?? ''}
@@ -2283,6 +2417,7 @@ const AppInner: React.FC = () => {
 
   const inPassage = screen === 'passage' && Boolean(activeRoute);
   const goHomeSea = () => {
+    setWorkPage(null);
     setScreen('home');
     setHomeTab('passage');
     setLogoResetPulse((n) => n + 1);
@@ -2306,6 +2441,7 @@ const AppInner: React.FC = () => {
     },
   };
   const handleSelectNavRecent = (rec: NavRecentEntry) => {
+    setWorkPage(null);
     if (rec.kind === 'ship') {
       const found = allFleetVessels.find((v) => v.imo === rec.id);
       if (found) setSelectedVessel(found);
@@ -2323,9 +2459,11 @@ const AppInner: React.FC = () => {
   };
 
   /** The horizon frame's list has the open passage drawer and the voyage form as screens of their own. */
-  const currentWorkScreen: WorkScreenId | null = inPassage
-    ? (activeDrawer ?? 'globe')
-    : homeTab === 'agencies' && seferSubTab === 'wizard'
+  const currentWorkScreen: WorkScreenId | null = workPage
+    ? workPage
+    : inPassage
+      ? (activeDrawer ?? 'globe')
+      : homeTab === 'agencies' && seferSubTab === 'wizard'
       ? 'voyage_start'
       : activePrimaryDomain === 'globe'
         ? null
@@ -2345,6 +2483,7 @@ const AppInner: React.FC = () => {
     switch (id) {
       case 'globe':
         if (activeRoute) {
+          setWorkPage(null);
           setActiveDrawer(null);
           setScreen('passage');
         } else {
@@ -2357,9 +2496,11 @@ const AppInner: React.FC = () => {
       case 'executive_finance':
       case 'worldmonitor':
       case 'market_watch':
-      case 'local_vault':
       case 'assistant':
         handleSelectPrimaryDomain(id);
+        return;
+      case 'local_vault':
+        setWorkPage('local_vault');
         return;
       case 'verification':
         handleSelectPrimaryDomain('local_vault');
@@ -2500,6 +2641,7 @@ const AppInner: React.FC = () => {
             <HorizonFrameLazy
               activeDomain={activePrimaryDomain}
               inPassage={inPassage}
+              page={workPage}
               badgeCounts={menuBadgeCounts}
               companyBrand={featureFlags.company_white_label ? companyBrand : null}
               settings={renderTopBar(true)}
@@ -2585,7 +2727,9 @@ const AppInner: React.FC = () => {
           )}
 
           <div className="caelus-workspace-main">
-            {screen === 'passage' && activeRoute ? (
+            {workPage ? (
+              renderWorkPage(workPage)
+            ) : screen === 'passage' && activeRoute ? (
               <CaelusErrorBoundary
                 fallbackTitle={locale === 'tr' ? '3B Sefer Sahnesi Yüklenemedi' : '3D Passage Scene Failed to Load'}
                 onResetToHome={() => {

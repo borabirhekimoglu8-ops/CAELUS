@@ -13,12 +13,14 @@ import {
 } from '../../domain/navigation/menuModel';
 import {
   placeForDomain,
+  placeOfScreen,
   readPins,
   readVisited,
   recordVisited,
   togglePin,
   type FramePlace,
 } from '../../domain/navigation/workScreens';
+import type { WorkPageId } from '../../domain/navigation/workPage';
 import type { CompanyWhiteLabelBrand } from '../../domain/company/whiteLabelTheme';
 import type { PrimaryDomainId } from '../layout/PrimaryNavigationRail';
 import { CompanyCoBrandBadge } from '../brand/CompanyCoBrandBadge';
@@ -32,6 +34,8 @@ interface HorizonFrameProps
   readonly activeDomain: PrimaryDomainId;
   /** The passage screen is open, whatever domain it reports. */
   readonly inPassage: boolean;
+  /** The redrawn work screen that is open, if one is. */
+  readonly page: WorkPageId | null;
   readonly badgeCounts: MenuBadgeCountsInput;
   readonly companyBrand: CompanyWhiteLabelBrand | null;
   /** The old settings strip with all its switches; shown in a sheet until the settings screen is redrawn. */
@@ -66,6 +70,7 @@ function useScrolled(resetOn: string): boolean {
 export function HorizonFrame({
   activeDomain,
   inPassage,
+  page,
   badgeCounts,
   companyBrand,
   settings,
@@ -79,10 +84,10 @@ export function HorizonFrame({
   const [open, setOpen] = useState<'menu' | 'settings' | null>(null);
   const [pins, setPins] = useState(readPins);
   const [visited, setVisited] = useState(readVisited);
-  const onHomeSea = activeDomain === 'globe' && !inPassage;
-  const scrolled = useScrolled(`${activeDomain}|${inPassage}`);
+  const onHomeSea = activeDomain === 'globe' && !inPassage && !page;
+  const scrolled = useScrolled(`${activeDomain}|${inPassage}|${page}`);
   const badges = useMemo(() => computeMenuBadges(badgeCounts), [badgeCounts]);
-  const place = placeForDomain(activeDomain, inPassage);
+  const place = page ? placeOfScreen(page) : placeForDomain(activeDomain, inPassage);
 
   const { current } = menu;
   useEffect(() => {
@@ -109,7 +114,7 @@ export function HorizonFrame({
 
   return (
     <>
-      <header className="hf-bar caelus-no-print" data-testid="horizon-frame" data-over-sea={onHomeSea && !scrolled ? 'true' : undefined}>
+      <header className="hf-bar caelus-no-print" data-testid="horizon-frame" data-over-sea={(onHomeSea || page || activeDomain === 'fleet') && !scrolled ? 'true' : undefined}>
         <button type="button" className="hf-emblem" data-testid="header-caelus-logo" aria-label={copy.home} aria-current={onHomeSea ? 'page' : undefined} onClick={onHome}>
           <PortholeEmblem size={44} alt="" imgTestId="rail-sacred-logo" testId="header-porthole-emblem" />
         </button>

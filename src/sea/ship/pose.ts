@@ -58,3 +58,22 @@ export function inShipAxes([x, y, z]: Vec3, heading: number): Vec3 {
   const a = heading * RAD;
   return [x * Math.sin(a) + z * Math.cos(a), y, x * Math.cos(a) - z * Math.sin(a)];
 }
+
+/**
+ * Where a point of the ship (metres to the bow, up and to starboard) is on the screen, as shares of its
+ * width and height, for a camera that keeps the horizon at `horizon`. Null when it is behind the camera.
+ */
+export function onScreen(point: Vec3, pose: ShipPose, aspect: number, horizon: number): { x: number; y: number } | null {
+  const { basis } = shipPlace(pose, 1000, 0, 0);
+  const a = pose.azimuth * RAD;
+  const world = [0, 1, 2].map((i) => basis[i] * point[0] + basis[3 + i] * point[1] + basis[6 + i] * point[2]);
+  const ahead = pose.distanceM + world[0] * Math.sin(a) + world[2] * Math.cos(a);
+  const aside = world[0] * Math.cos(a) - world[2] * Math.sin(a);
+  const up = world[1] - pose.eyeM;
+  const ty = Math.tan(verticalField(aspect));
+  const pitch = -Math.atan(ty * (1 - 2 * horizon));
+  const depth = ahead * Math.cos(pitch) + up * Math.sin(pitch);
+  if (depth <= 1) return null;
+  const high = up * Math.cos(pitch) - ahead * Math.sin(pitch);
+  return { x: 0.5 + aside / (depth * ty * aspect) / 2, y: 0.5 - high / (depth * ty) / 2 };
+}

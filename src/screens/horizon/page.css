@@ -1,0 +1,146 @@
+/* A page of the horizon design. The words over the sky are dark by day and light by night; everything on and
+   below the water is light, as the water is dark in every light. */
+.caelus-workspace-main:has(> .hp-root) { padding: 0 !important; }
+.hp-root {
+  --hp-x: 40px;
+  --hp-deep: #04101a;
+  --hp-ink: #eef3f7;
+  --hp-quiet: #b9c8d4;
+  --hp-line: rgba(169, 188, 203, 0.26);
+  --hp-live: #57e0d2;
+  --hp-warn: #f5b34d;
+  box-sizing: border-box;
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--hp-deep);
+  color: var(--hp-ink);
+  color-scheme: dark;
+  font: 400 17px/1.45 var(--caelus-font-sans);
+}
+html[data-bridge-night='true'] .hp-root,
+html[data-lighting='bridge'] .hp-root {
+  --hp-deep: #0b0101;
+  --hp-ink: #ff6a52;
+  --hp-quiet: #d04a30;
+  --hp-line: rgba(255, 90, 60, 0.35);
+  --hp-live: #ff6a52;
+  --hp-warn: #ff6a52;
+}
+
+.hp-stage {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: clamp(380px, 56svh, 560px);
+  overflow: hidden;
+}
+.hp-stage > .horizon-sea { z-index: -1; }
+.hp-sky { padding: calc(var(--hf-bar-h, 64px) + 4px) var(--hp-x) 0; color: #f3f5f8; text-shadow: 0 1px 8px rgba(4, 11, 20, 0.85); }
+.hp-sky > p { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; margin: 0; font-size: 16px; }
+.hp-sky h1 { margin: 0; max-width: 20ch; font-weight: 300; font-size: clamp(32px, 4.4vw, 58px); line-height: 1.1; letter-spacing: -0.02em; color: inherit; overflow-wrap: anywhere; text-wrap: balance; }
+.hp-stage[data-day]:has(.horizon-sea canvas) .hp-sky { color: #0a1f30; text-shadow: 0 0 8px rgba(238, 243, 247, 0.8); }
+/* The water darkens towards the foot, so the words on it stay readable over any wave and the page goes on from it. */
+.hp-water { margin-top: auto; padding: 72px var(--hp-x) 20px; background: linear-gradient(180deg, rgba(4, 16, 26, 0), rgba(4, 16, 26, 0.78) 46%, var(--hp-deep)); }
+.hp-lead { max-width: 56ch; }
+.hp-lead p { margin: 0 0 6px; }
+.hp-root small { display: block; font-size: 15px; font-weight: 400; color: var(--hp-quiet); }
+
+.hp-root :is(button, summary, a, input, textarea, select):focus-visible,
+.hp-root label:focus-within { outline: 2px solid currentColor; outline-offset: 3px; }
+.hp-root button { border: 0; border-radius: 0; font: inherit; color: inherit; cursor: pointer; }
+.hp-root button:disabled { opacity: 0.62; cursor: default; }
+.hp-root input[type='file'] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.hp-word, .hp-root label.hp-word {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  color: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+  cursor: pointer;
+}
+.hp-word[aria-expanded='true'] { font-weight: 500; text-decoration-thickness: 2px; }
+/* Gold stands only on the one decision of a screen. */
+.hp-act { min-height: 48px; padding: 0 28px; background: #e2c68e !important; color: #0a1f30 !important; font-weight: 500 !important; }
+
+.hp-body { padding: 12px var(--hp-x) 72px; }
+.hp-section { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 0 56px; max-width: 1240px; padding: 32px 0; }
+.hp-section > div { min-width: 0; }
+.hp-section h2 { margin: 0 0 6px; font-weight: 300; font-size: clamp(25px, 2.4vw, 34px); line-height: 1.18; letter-spacing: -0.01em; color: inherit; text-wrap: balance; }
+.hp-section > div:first-child p { margin: 0 0 8px; color: var(--hp-quiet); font-size: 16px; }
+.hp-section > div:last-child > p { margin: 0 0 14px; max-width: 64ch; }
+.hp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; }
+.hp-rows { margin: 0; }
+.hp-rows > div { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; padding: 12px 0; border-top: 1px solid var(--hp-line); }
+.hp-rows dt { min-width: 0; flex: 1 1 auto; }
+.hp-rows dd { margin: 0; flex: 0 1 auto; max-width: 60%; text-align: end; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.hp-list { margin: 0; padding: 0; list-style: none; }
+.hp-list li { padding: 14px 0; border-top: 1px solid var(--hp-line); }
+.hp-list li[data-urgent] { padding-inline-start: 13px; border-inline-start: 3px solid var(--hp-warn); }
+.hp-root textarea {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: 176px;
+  padding: 14px 16px;
+  border: 1px solid var(--hp-quiet);
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+.hp-root textarea::placeholder { color: var(--hp-quiet); opacity: 1; }
+/* One line to write in, with its button at the end. */
+.hp-ask { display: flex; align-items: center; gap: 20px; border-bottom: 1px solid var(--hp-quiet); }
+.hp-ask:focus-within { border-bottom: 2px solid var(--hp-live); }
+.hp-ask input { flex: 1; min-width: 0; height: 52px; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; font-size: 20px; }
+.hp-ask input::placeholder { color: var(--hp-quiet); opacity: 1; }
+.hp-root .hp-ask input:focus-visible { outline: none; }
+.hp-ask button { flex: none; min-height: 44px; padding: 0; background: none; font-weight: 500; }
+.hp-chips { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
+.hp-root .hp-chips button { min-height: 44px; padding: 0 16px; border: 1px solid var(--hp-quiet); background: none; }
+/* Named fields, two to a row where there is room. */
+.hp-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 18px 32px; margin: 0 0 8px; }
+.hp-form > button { justify-self: start; align-self: end; }
+.hp-field { display: block; min-width: 0; }
+.hp-field > span { display: block; color: var(--hp-quiet); font-size: 16px; }
+.hp-field :is(input, select) { box-sizing: border-box; width: 100%; height: 48px; padding: 0; border: 0; border-bottom: 1px solid var(--hp-quiet); border-radius: 0; background: none; color: inherit; font: inherit; font-size: 19px; }
+.hp-field option { background: var(--hp-deep); color: var(--hp-ink); }
+.hp-field small { color: var(--hp-warn) !important; }
+.hp-late { color: var(--hp-warn); }
+/* A plan and what became of it, side by side. */
+.hp-figures { width: 100%; border-collapse: collapse; }
+.hp-figures th { padding: 4px 16px 4px 0; font-weight: 400; text-align: start; }
+.hp-figures thead th { color: var(--hp-quiet); font-size: 16px; text-align: end; padding-inline-end: 0; }
+.hp-figures tbody tr { border-top: 1px solid var(--hp-line); }
+.hp-figures td { width: 28%; padding: 0 0 0 16px; }
+.hp-figures input { box-sizing: border-box; width: 100%; height: 48px; padding: 0; border: 0; border-bottom: 1px solid var(--hp-quiet); border-radius: 0; background: none; color: inherit; font: inherit; font-size: 19px; font-variant-numeric: tabular-nums; text-align: end; }
+.hp-figures input::placeholder { color: var(--hp-quiet); opacity: 1; }
+.hp-figures input[aria-invalid] { border-bottom: 2px solid var(--hp-warn); }
+.hp-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* Each bar starts in the middle: money gained to the right, money lost to the left. */
+.hp-bars { margin: 24px 0 0; padding: 0; list-style: none; }
+.hp-bars li { position: relative; display: flex; justify-content: space-between; gap: 20px; padding: 12px 0 22px; border-top: 1px solid var(--hp-line); font-variant-numeric: tabular-nums; }
+.hp-bars i { position: absolute; inset-block-end: 10px; inset-inline-start: 50%; height: 5px; background: var(--hp-live); }
+.hp-bars i[data-loss] { inset-inline: auto 50%; background: var(--hp-warn); }
+/* A letter as it would be on paper. */
+.hp-paper { margin: 0 0 16px; padding: 22px 24px; background: #f4f1ea; color: #16232c; font: 400 16px/1.55 var(--caelus-font-sans); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.hp-paper strong { display: block; margin-bottom: 12px; font-weight: 500; }
+html[data-bridge-night='true'] .hp-paper,
+html[data-lighting='bridge'] .hp-paper { background: none; border: 1px solid var(--hp-line); color: var(--hp-ink); }
+
+@media (max-width: 759px) {
+  .hp-root { --hp-x: 20px; }
+  .hp-stage { min-height: clamp(360px, 58svh, 500px); }
+  .hp-section { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 24px 0; }
+  .hp-act, .hp-form > button { width: 100%; }
+  .hp-paper { margin-inline: calc(-1 * var(--hp-x)); padding: 20px; }
+}
+@media print { .hp-stage { display: none; } .hp-root { height: auto; overflow: visible; background: none; color: #000; } }

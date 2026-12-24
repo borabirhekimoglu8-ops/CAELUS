@@ -43,7 +43,7 @@ export function HorizonSea({ forecast, letter, thinking = false, horizon = 0.54,
   const { waveM, periodS, waveFromDeg, windMs, windFromDeg, cloud, place: at, timeMs } = forecast;
   useEffect(() => {
     changed.current = true;
-  }, [waveM, periodS, waveFromDeg, windMs, windFromDeg, cloud?.join(), at?.lat, at?.lon, timeMs, horizon, words, ship]);
+  }, [waveM, periodS, waveFromDeg, windMs, windFromDeg, cloud?.join(), at?.lat, at?.lon, timeMs, horizon, words, ship?.model, ship?.pose]);
   useEffect(() => {
     now.current = { forecast, thinking, horizon, words, ship };
     redraw.current();

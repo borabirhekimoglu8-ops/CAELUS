@@ -90,7 +90,7 @@ test('the frame leads to the screens the old rail and home dialogs led to', asyn
 
   // The page under the bar starts below it.
   await open(page);
-  await page.getByTestId('nav-heading-filo').click();
+  await page.getByTestId('nav-heading-sefer').click();
   const top = await page.evaluate(() => document.querySelector('.caelus-workspace-main')!.getBoundingClientRect().top);
   expect(top).toBeGreaterThanOrEqual(64);
 

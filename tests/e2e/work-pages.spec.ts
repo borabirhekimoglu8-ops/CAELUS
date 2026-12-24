@@ -1,0 +1,153 @@
+import { test, expect, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+/** Work screens redrawn as pages of the horizon design (K1b step 4, K5), behind `horizon_frame`. */
+const SIZES = [
+  { width: 360, height: 640 },
+  { width: 390, height: 844 },
+  { width: 1440, height: 900 },
+] as const;
+
+/** Controls that are too small for a finger or leave the window, small text, and words wider than the page. */
+const misfits = (page: Page) =>
+  page.evaluate(() => {
+    const out: string[] = [];
+    for (const el of document.querySelectorAll<HTMLElement>('.hp-root *')) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || el.closest('.horizon-sea')) continue;
+      const name = `${el.dataset.testid ?? el.tagName} "${(el.textContent ?? '').trim().slice(0, 30)}"`;
+      const input = el.matches('input[type=file]');
+      if (el.matches('button, select, textarea, label') && r.height < 43.5) out.push(`${name}: ${r.height} px high`);
+      if (!input && (r.left < -0.5 || r.right > window.innerWidth + 0.5)) out.push(`${name}: outside the window`);
+      if (el.textContent?.trim() && parseFloat(getComputedStyle(el).fontSize) < 14) out.push(`${name}: text under 14 px`);
+      if (getComputedStyle(el).borderTopLeftRadius !== '0px') out.push(`${name}: round corner`);
+    }
+    const root = document.querySelector('.hp-root')!;
+    if (root.scrollWidth > root.clientWidth) out.push('the page scrolls sideways');
+    return out;
+  });
+
+const shot = (page: Page, name: string, fullPage = false) =>
+  fullPage
+    ? page.locator('.hp-body').screenshot({ path: `audit-artifacts/horizon/${name}.png` })
+    : page.screenshot({ path: `audit-artifacts/horizon/${name}.png` });
+
+for (const size of SIZES) {
+  test(`letters: read, act and answer at ${size.width}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.goto('/?flags=horizon_frame,-ocean_intro#/work/correspondence', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('letters-page')).toBeVisible();
+    // The words start in the sky, under a bar without a ground of its own.
+    expect(await page.evaluate(() => document.querySelector('.hp-stage')!.getBoundingClientRect().top)).toBeLessThan(1);
+    expect(await misfits(page)).toEqual([]);
+    await shot(page, `letters-${size.width}`);
+
+    await page.getByTestId('correspondence-load-sample-toggle').click();
+    await page.getByTestId('correspondence-sample-en').click();
+    await expect(page.getByTestId('correspondence-result-card')).toBeVisible();
+    expect(await misfits(page)).toEqual([]);
+    const axe = await new AxeBuilder({ page }).include('.hp-body').withTags(['wcag2a', 'wcag2aa']).analyze();
+    expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+    await page.locator('.hp-root').evaluate((el) => el.scrollTo(0, 0));
+    await shot(page, `letters-${size.width}-read`);
+    await shot(page, `letters-${size.width}-read-body`, true);
+  });
+}
+
+for (const size of SIZES) {
+  test(`deck log: write, check and keep at ${size.width}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const address = '/?flags=horizon_frame,-ocean_intro#/work/deck_logbook';
+    await page.goto(address, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('deck-log-page')).toBeVisible();
+    expect(await misfits(page)).toEqual([]);
+    await shot(page, `deck-log-${size.width}`);
+
+    for (const note of ['04.00, rüzgar 12 kt KD, dalga 0.6 m', 'Kılavuz gemide']) {
+      await page.getByTestId('logbook-note-input').fill(note);
+      await page.getByTestId('logbook-submit-btn').click();
+    }
+    await expect(page.getByTestId('deck-logbook-entry')).toHaveCount(2);
+    await page.getByTestId('logbook-check').click();
+    await expect(page.getByTestId('logbook-check-result')).toHaveAttribute('data-valid', 'true');
+    expect(await misfits(page)).toEqual([]);
+    const axe = await new AxeBuilder({ page }).include('.hp-body').withTags(['wcag2a', 'wcag2aa']).analyze();
+    expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+    await shot(page, `deck-log-${size.width}-body`, true);
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('deck-logbook-entry')).toHaveCount(2);
+  });
+}
+
+for (const size of SIZES) {
+  test(`end of day: figures, jobs and a rival's tariff at ${size.width}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.goto('/?flags=horizon_frame,-ocean_intro#/work/autonomous_wave2', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('day-end-page')).toBeVisible();
+    expect(await misfits(page)).toEqual([]);
+    await shot(page, `day-end-${size.width}`);
+
+    const typed = { 'planned-passengers': '1.180', 'planned-fareEur': '38', 'planned-fuelKg': '2.240', 'planned-fuelEurPerTon': '815', 'actual-passengers': '1.035', 'actual-fareEur': '39,5', 'actual-fuelKg': '2.690', 'actual-fuelEurPerTon': '815' };
+    for (const [field, value] of Object.entries(typed)) await page.getByTestId(`day-${field}`).fill(value);
+    await expect(page.getByTestId('day-parts')).toBeVisible();
+    await page.getByTestId('meeting-input').fill('Ayşe: Cumaya kadar klas teklifi hazırlanmalı.');
+    await page.getByTestId('meeting-extract-btn').click();
+    await expect(page.getByTestId('meeting-extraction-result')).toBeVisible();
+    await page.getByTestId('tariff-input').fill('08:30 Tek yön 35 EUR');
+    await page.getByTestId('competitor-parse-btn').click();
+    await expect(page.getByTestId('competitor-parse-result')).toBeVisible();
+    expect(await misfits(page)).toEqual([]);
+    const axe = await new AxeBuilder({ page }).include('.hp-body').withTags(['wcag2a', 'wcag2aa']).analyze();
+    expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+    await page.locator('.hp-root').evaluate((el) => el.scrollTo(0, 0));
+    await shot(page, `day-end-${size.width}-filled`);
+    await shot(page, `day-end-${size.width}-body`, true);
+  });
+}
+
+for (const size of SIZES) {
+  test(`vault: documents, decisions and where they are kept at ${size.width}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.goto('/?flags=horizon_frame,-ocean_intro#/work/local_vault', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('vault-page')).toBeVisible();
+    expect(await misfits(page)).toEqual([]);
+    await shot(page, `vault-${size.width}`);
+
+    for (const [name, days] of [['Klas sertifikası', 24], ['P&I mavi kart', 210]] as const) {
+      await page.getByTestId('gbrain-doc-title-input').fill(name);
+      await page.getByTestId('vault-doc-until').fill(new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10));
+      await page.getByTestId('gbrain-add-doc-btn').click();
+    }
+    await expect(page.getByTestId('vault-documents').locator('li')).toHaveCount(2);
+    await page.getByTestId('vault-decision-title').fill('İkinci sefer');
+    await page.getByTestId('vault-decision-ground').fill('Kurul raporu');
+    await page.getByTestId('vault-decision-add').click();
+    await expect(page.getByTestId('vault-decisions')).toBeVisible();
+    await page.getByTestId('gbrain-semantic-search-input').fill('mavi kart');
+    await expect(page.getByTestId('gbrain-semantic-search-results')).toBeVisible();
+    expect(await misfits(page)).toEqual([]);
+    const axe = await new AxeBuilder({ page }).include('.hp-body').withTags(['wcag2a', 'wcag2aa']).analyze();
+    expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+    await page.locator('.hp-root').evaluate((el) => el.scrollTo(0, 0));
+    await shot(page, `vault-${size.width}-filled`);
+    await shot(page, `vault-${size.width}-body`, true);
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('vault-documents').locator('li')).toHaveCount(2);
+  });
+}
+
+test('the page keeps its place: Back leaves it, reload returns to it', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/?flags=horizon_frame,-ocean_intro', { waitUntil: 'domcontentloaded' });
+  await page.getByTestId('frame-menu-btn').click();
+  await page.getByTestId('primary-rail-correspondence').click();
+  await expect(page).toHaveURL(/#\/work\/correspondence$/);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.getByTestId('letters-page')).toBeVisible();
+  await page.getByTestId('header-caelus-logo').click();
+  await expect(page.getByTestId('letters-page')).toHaveCount(0);
+  await page.goBack();
+  await expect(page.getByTestId('letters-page')).toBeVisible();
+});

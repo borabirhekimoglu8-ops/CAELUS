@@ -1,17 +1,11 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Mic, ShieldCheck, Download, PlusCircle, Wind, Anchor, Lock, MapPin } from 'lucide-react';
 import {
-  exportEd25519DeckLogJson,
   verifyEd25519DeckLogChain,
   type Ed25519DeckLogEntry,
 } from '../voice/OfflineVoiceDeckLogbook';
-import {
-  captureLiveMicrophonePcm16k,
-  getActiveVoiceEngineDisplayLabel,
-  processOfflineVoicePcm16k,
-  resolveCurrentVoicePipelineStatus,
-} from '../voice/whisperWorkerBridge';
-import { useCarbonDaemonStore } from '../modules/carbonDaemonStore';
+import { saveSignedDeckLog } from '../voice/deckLogStore';
+import { useSpokenNote } from '../voice/useSpokenNote';
 import { useI18n, type CaelusLocale } from '../i18n';
 
 interface DeckLogbookDrawerProps {
@@ -45,7 +39,7 @@ const DECK_LOG_UI: Record<
     micTitle: 'Çevrimdışı sesli seyir notu kaydet',
     inputPlaceholder: 'Örn. 08:42 rıhtım 3 palamar verildi, rüzgar 22 kt KD',
     signBtn: 'İmzala',
-    addedStatus: 'Seyir defterine koordinat, hava ve Ed25519 imzalı kayıt eklendi.',
+    addedStatus: 'Kayıt imzalanıp seyir defterine eklendi.',
     voiceAddedStatus: 'Sesli not işlenerek Ed25519 imzalı seyir defterine yazıldı.',
     voiceUnavailableStatus:
       'Mikrofon veya konuşma tanıma bu tarayıcıda kapalı; notu metin alanına yazıp İmzala düğmesine basın.',
@@ -65,7 +59,7 @@ const DECK_LOG_UI: Record<
     micTitle: 'Record offline voice deck log note',
     inputPlaceholder: 'e.g. 08:42 berth 3 all fast, wind 22 kt NE',
     signBtn: 'Sign',
-    addedStatus: 'Entry added with coordinates, weather, and Ed25519 signature.',
+    addedStatus: 'Entry signed and added to the deck log.',
     voiceAddedStatus: 'Voice dictation processed and signed into the deck logbook.',
     voiceUnavailableStatus:
       'Microphone or speech recognition is unavailable here; enter the log note manually and click Sign.',
@@ -85,7 +79,7 @@ const DECK_LOG_UI: Record<
     micTitle: 'Εγγραφή φωνητικής σημείωσης ημερολογίου',
     inputPlaceholder: 'π.χ. 08:42 προβλήτα 3 πρόσδεση, άνεμος 22 kt ΒΑ',
     signBtn: 'Υπογραφή',
-    addedStatus: 'Η καταχώρηση προστέθηκε με συντεταγμένες, καιρό και υπογραφή Ed25519.',
+    addedStatus: 'Η καταχώρηση υπογράφηκε και προστέθηκε στο ημερολόγιο.',
     voiceAddedStatus: 'Η φωνητική σημείωση καταχωρήθηκε με υπογραφή Ed25519.',
     voiceUnavailableStatus:
       'Η αναγνώριση ομιλίας δεν είναι διαθέσιμη· πληκτρολογήστε τη σημείωση και πατήστε Υπογραφή.',
@@ -104,7 +98,7 @@ const DECK_LOG_UI: Record<
     micTitle: 'Dicter une note au journal de passerelle',
     inputPlaceholder: 'ex. 08:42 quai 3 amarré, vent 22 nd NE',
     signBtn: 'Signer',
-    addedStatus: 'Entrée ajoutée avec coordonnées, météo et signature Ed25519.',
+    addedStatus: 'Entrée signée et ajoutée au journal de bord.',
     voiceAddedStatus: 'Dictée vocale traitée et signée au journal de passerelle.',
     voiceUnavailableStatus:
       'Microphone ou reconnaissance vocale indisponible ; saisissez la note et cliquez sur Signer.',
@@ -121,17 +115,14 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
   entries,
   onAddEntry,
 }) => {
-  const { locale, speechLang, t } = useI18n();
-  useCarbonDaemonStore();
+  const { locale, t } = useI18n();
   const ui = DECK_LOG_UI[locale] ?? DECK_LOG_UI.tr;
   const [noteInput, setNoteInput] = useState('');
-  const [recording, setRecording] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
   const [showTemplates, setShowTemplates] = useState(false);
 
-  const voiceStatus = resolveCurrentVoicePipelineStatus();
-  const engineLabel = getActiveVoiceEngineDisplayLabel(voiceStatus.activeEngine, locale);
-  const chainCheck = verifyEd25519DeckLogChain(entries);
+  // Checking a signature takes milliseconds, so the chain is checked when it changes and not on every key press.
+  const chainCheck = useMemo(() => verifyEd25519DeckLogChain(entries), [entries]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -141,75 +132,9 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
     setStatusMsg(ui.addedStatus);
   };
 
-  const handleVoiceMic = async () => {
-    if (recording) {
-      setRecording(false);
-      return;
-    }
-
-    if (voiceStatus.daemonConnected || voiceStatus.browserWasmLoaded) {
-      setRecording(true);
-      const pcm = await captureLiveMicrophonePcm16k(2200);
-      setRecording(false);
-      if (pcm && pcm.length > 0) {
-        const res = await processOfflineVoicePcm16k({ samples: pcm, lang: locale });
-        if (res.transcript && res.transcript.trim()) {
-          await onAddEntry(res.transcript.trim());
-          setStatusMsg(`${ui.voiceAddedStatus} (${res.estimatedSnrDb ?? 0} dB)`);
-          return;
-        }
-      }
-    }
-
-    const SpeechRec =
-      (window as unknown as Record<string, unknown>).SpeechRecognition ||
-      (window as unknown as Record<string, unknown>).webkitSpeechRecognition;
-
-    if (typeof SpeechRec === 'function') {
-      try {
-        const rec = new (SpeechRec as new () => {
-          lang: string;
-          interimResults: boolean;
-          onresult: (ev: { results?: ArrayLike<ArrayLike<{ transcript?: string }>> }) => void;
-          onerror: () => void;
-          onend: () => void;
-          start: () => void;
-        })();
-        rec.lang = speechLang;
-        rec.interimResults = false;
-        setRecording(true);
-        rec.onresult = async (ev) => {
-          const transcript = ev?.results?.[0]?.[0]?.transcript || '';
-          setRecording(false);
-          if (transcript.trim()) {
-            await onAddEntry(transcript.trim());
-            setStatusMsg(ui.voiceAddedStatus);
-          }
-        };
-        rec.onerror = () => setRecording(false);
-        rec.onend = () => setRecording(false);
-        rec.start();
-        return;
-      } catch {
-        setRecording(false);
-      }
-    }
-
-    setStatusMsg(ui.voiceUnavailableStatus);
-  };
-
-  const handleExportSignedJson = () => {
-    const json = exportEd25519DeckLogJson(entries);
-    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `CAELUS_Ed25519_Seyir_Defteri_${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  };
+  const { recording, listen, engineLabel } = useSpokenNote(onAddEntry, (o) =>
+    setStatusMsg(!o.heard ? ui.voiceUnavailableStatus : o.signalDb === null ? ui.voiceAddedStatus : `${ui.voiceAddedStatus} (${o.signalDb} dB)`),
+  );
 
   return (
     <div data-testid="deck-logbook-drawer" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -241,7 +166,7 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
         <button
           type="button"
           data-testid="export-signed-logbook-btn"
-          onClick={handleExportSignedJson}
+          onClick={() => saveSignedDeckLog(entries)}
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -287,7 +212,7 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
           <button
             type="button"
             data-testid="logbook-voice-btn"
-            onClick={() => void handleVoiceMic()}
+            onClick={() => void listen()}
             style={{
               width: '38px',
               height: '38px',
@@ -446,15 +371,17 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
                 color: '#94A3B8',
               }}
             >
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', color: '#CBD5E1' }}>
-                <MapPin size={10} color="#38BDF8" /> {entry.coordinates.formattedDms}
-              </span>
+              {entry.coordinates && (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', color: '#CBD5E1' }}>
+                  <MapPin size={10} color="#38BDF8" /> {entry.coordinates.formattedDms}
+                </span>
+              )}
               {entry.windSummary && (
                 <span style={{ color: '#CBD5E1', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
                   <Wind size={11} color="#38BDF8" /> {entry.windSummary}
                 </span>
               )}
-              <span>{`IMO ${entry.vesselImo} • ${entry.corridorCode}`}</span>
+              <span>{[entry.vesselImo && `IMO ${entry.vesselImo}`, entry.corridorCode].filter(Boolean).join(' • ') || entry.vesselName}</span>
             </div>
           </div>
         ))}
