@@ -1,7 +1,5 @@
-import {
-  convertDocumentToMarkdown,
-  type KnowledgeSourceDocument,
-} from '../notebook/knowledgeNotebook';
+import type { KnowledgeSourceDocument } from '../notebook/knowledgeNotebook';
+import { convertDocumentToMarkdown } from '../notebook/notebookTools';
 import {
   translateAndExtractCorrespondence,
   type TranslatedCorrespondenceResult,

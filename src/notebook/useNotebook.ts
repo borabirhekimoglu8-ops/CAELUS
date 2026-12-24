@@ -6,7 +6,8 @@ import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
 import { pickLocaleText, useI18n } from '../i18n';
 import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
 import { speakOfflineText, stopOfflineSpeech, type AssistantLocale } from '../voice/whisperOfflineAssistant';
-import { buildClipperMarkdownNote, convertDocumentToMarkdown, generateDeterministicStudioBriefing, type KnowledgeSourceDocument } from './knowledgeNotebook';
+import type { KnowledgeSourceDocument } from './knowledgeNotebook';
+import { buildClipperMarkdownNote, convertDocumentToMarkdown, generateDeterministicStudioBriefing } from './notebookTools';
 
 export interface NotebookSources {
   readonly sources: KnowledgeSourceDocument[];

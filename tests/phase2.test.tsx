@@ -6,12 +6,8 @@ import {
   evaluateDeterministicQuadCore,
   searchCheckedNotebookDocsOrama,
 } from '../src/core/deterministicQuadEngine';
-import {
-  buildClipperMarkdownNote,
-  convertDocumentToMarkdown,
-  generateDeterministicStudioBriefing,
-  INITIAL_KNOWLEDGE_SOURCES,
-} from '../src/notebook/knowledgeNotebook';
+import { INITIAL_KNOWLEDGE_SOURCES } from '../src/notebook/knowledgeNotebook';
+import { buildClipperMarkdownNote, convertDocumentToMarkdown, generateDeterministicStudioBriefing } from '../src/notebook/notebookTools';
 import { answerExecutiveQueryDeterministic } from '../src/voice/whisperOfflineAssistant';
 import { findForbiddenJargon } from '../src/utils/jargonGuard';
 
