@@ -80,8 +80,9 @@ function NewDocument({ copy, onAdded }: { readonly copy: VaultCopy; readonly onA
   const add = async (e: FormEvent) => {
     e.preventDefault();
     if (!typed.title.trim() || badImo) return;
-    onAdded(await addCompanyDocumentRecord({ docTitle: typed.title, docType: typed.type, vesselImo: typed.imo.replace(/\D/g, ''), validUntil: typed.until }));
+    // Emptied before the save, so that what is typed while it runs stays.
     setTyped(NO_DOCUMENT);
+    onAdded(await addCompanyDocumentRecord({ docTitle: typed.title, docType: typed.type, vesselImo: typed.imo.replace(/\D/g, ''), validUntil: typed.until }));
   };
   return (
     <form className="hp-form" onSubmit={(e) => void add(e)}>
@@ -113,8 +114,8 @@ function Decisions({ copy, decisions, onAdded }: { readonly copy: VaultCopy; rea
   const add = async (e: FormEvent) => {
     e.preventDefault();
     if (!ready || target === null) return;
-    onAdded(await addCorporateDecisionRecord({ decisionTitle: typed.title, corridorCode: typed.route, citationSource: typed.ground, expectedAnnualEbitdaEur: target }));
     setTyped(NO_DECISION);
+    onAdded(await addCorporateDecisionRecord({ decisionTitle: typed.title, corridorCode: typed.route, citationSource: typed.ground, expectedAnnualEbitdaEur: target }));
   };
   const field = (key: keyof typeof NO_DECISION, name: string, error?: string | null) => (
     <PageField name={name} error={error}>

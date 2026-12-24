@@ -52,6 +52,16 @@ describe('the vault page', () => {
     expect(screen.getByTestId('vault-documents')).not.toHaveTextContent(/IMO|UN/);
   });
 
+  it('keeps what is typed while the one before it is being saved', async () => {
+    show();
+    await screen.findByText(tr.empty);
+    type('gbrain-doc-title-input', 'Birinci');
+    fireEvent.click(screen.getByTestId('gbrain-add-doc-btn'));
+    type('gbrain-doc-title-input', 'İkinci');
+    expect(await screen.findByTestId('vault-documents')).toHaveTextContent('Birinci');
+    expect(screen.getByTestId('gbrain-doc-title-input')).toHaveValue('İkinci');
+  });
+
   it('puts what has run out first', async () => {
     resetCorporateMemoryForTests({ documents: [doc('Uzun', inDays(400)), doc('Eski', inDays(-3))] });
     show();

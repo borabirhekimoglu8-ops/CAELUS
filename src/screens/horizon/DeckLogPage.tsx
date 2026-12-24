@@ -29,7 +29,8 @@ export function DeckLogPage({ entries, place, onAddEntry, onBack }: {
     e.preventDefault();
     if (!note.trim()) return;
     await onAddEntry(note.trim());
-    setNote('');
+    // What was typed while it was being signed stays.
+    setNote((now) => (now === note ? '' : now));
     setSaid(copy.added);
   };
 
