@@ -26,7 +26,7 @@
 .hp-module .cx-section > * { grid-column: 2; margin-block: 0 16px !important; }
 .hp-module .cx-section > .cx-between:first-child { grid-column: 1; grid-row: 1 / span 40; display: block; }
 .hp-module .cx-h { margin: 0 0 6px; font-weight: 300; font-size: clamp(25px, 2.4vw, 34px); line-height: 1.18; letter-spacing: -0.01em; text-transform: none; text-wrap: balance; }
-.hp-module :is(.cx-sub, .cx-note, .cx-fresh, .cx-proof, .cx-label, .cx-slider-head, .cx-kpi-l, .cx-kpi-s, .cx-pill, .cx-linkbtn, .cx-btn) { font-size: 16px; letter-spacing: 0; text-transform: none; }
+.hp-module :is(.cx-sub, .cx-note, .cx-fresh, .cx-proof, .cx-label, .cx-slider-head, .cx-kpi-l, .cx-kpi-s, .cx-pill, .cx-linkbtn, .cx-btn, .cx-seg button) { font-size: 16px; letter-spacing: 0; text-transform: none; }
 .hp-module .cx-note { max-width: 64ch; line-height: 1.45; }
 .hp-module :is(.cx-num, .cx-kpi-v, .cx-proof dd, .cx-proof-f, .cx-slider-head output, .cx table .num) { font-family: inherit; font-variant-numeric: tabular-nums; color: inherit; }
 
@@ -45,6 +45,7 @@
 .hp-module :is(.cx-btn, .cx-linkbtn, .cx-iconbtn, .cx-seg button) {
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
   min-height: 44px;
   padding: 0;
   border: 0;
@@ -62,7 +63,7 @@
 .hp-module .cx-btn:disabled { opacity: 0.62; }
 .hp-module .cx-btn[aria-expanded] { width: 100%; padding: 14px 0 !important; text-decoration: none; font-weight: 400; }
 .hp-module .cx-seg { gap: 0 24px; padding: 0; border: 0; background: none; }
-.hp-module .cx-seg button { flex: 0 0 auto; white-space: normal; text-decoration: none; border-bottom: 3px solid transparent; }
+.hp-module .cx-seg button { flex: 0 1 auto; white-space: normal; text-decoration: none; border-bottom: 3px solid transparent; }
 .hp-module .cx-seg button:is([aria-pressed='true'], [aria-selected='true']) { background: none; color: inherit; border-color: transparent transparent currentColor; }
 
 .hp-module .cx :is(input:not([type='range'], [type='checkbox'], [type='radio'], [type='file']), select) {
