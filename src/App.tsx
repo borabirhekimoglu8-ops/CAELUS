@@ -311,6 +311,8 @@ const ModulePageLazy = lazy(() => import('./screens/horizon/ModulePage').then((m
 const ChannelsScreenLazy = lazy(() => import('./screens/horizon/ChannelsScreen').then((m) => ({ default: m.ChannelsScreen })));
 const SafetyScreenLazy = lazy(() => import('./screens/horizon/SafetyScreen').then((m) => ({ default: m.SafetyScreen })));
 const RivalsScreenLazy = lazy(() => import('./screens/horizon/RivalsScreen').then((m) => ({ default: m.RivalsScreen })));
+const ReportScreenLazy = lazy(() => import('./screens/horizon/ReportScreen').then((m) => ({ default: m.ReportScreen })));
+const NotebookScreenLazy = lazy(() => import('./screens/horizon/NotebookScreen').then((m) => ({ default: m.NotebookScreen })));
 const VoyageStartPageLazy = lazy(() => import('./screens/horizon/VoyageStartPage').then((m) => ({ default: m.VoyageStartPage })));
 const CompanyPageLazy = lazy(() => import('./screens/horizon/CompanyPage').then((m) => ({ default: m.CompanyPage })));
 const MarketPageLazy = lazy(() => import('./screens/horizon/MarketPage').then((m) => ({ default: m.MarketPage })));
@@ -1961,6 +1963,10 @@ const AppInner: React.FC = () => {
       <SafetyScreenLazy shock={shockScenario} onShock={setShockScenario} />
     ) : id === 'agents_competitors' ? (
       <RivalsScreenLazy onAgents={() => handleSelectPrimaryDomain('ports_authorities')} />
+    ) : id === 'executive_report' ? (
+      <ReportScreenLazy />
+    ) : id === 'notebook' ? (
+      <NotebookScreenLazy sources={sources} onToggleSource={toggleSource} onAddSource={addSource} />
     ) : null;
 
   const renderLegacyDrawer = (drawerId: NonNullable<PassageDrawerId>) => {

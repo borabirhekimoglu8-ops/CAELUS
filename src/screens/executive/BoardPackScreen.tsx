@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
 import { pickLocaleText, useI18n } from '../../i18n';
+import { isOptimizationUnconfigured } from '../../core/deterministicQuadEngine';
+import { useFinding } from '../finding';
+import { REPORT_FINDINGS } from '../reportFindings';
 import { useBaseCaelus } from '../../platform/CaelusContext';
 import { modelProvenance } from '../../platform/freshness';
 import {
@@ -105,7 +108,11 @@ export const BoardPackScreen: React.FC<{ fontLoader?: FontLoader }> = ({ fontLoa
     }
   };
 
-  const opt = ctx.evalBundle?.optimization;
+  // Zeros of a calculation that never ran are not a result.
+  const result = ctx.evalBundle?.optimization;
+  const opt = result && !isOptimizationUnconfigured(result) ? result : undefined;
+  const say = REPORT_FINDINGS[locale].pack;
+  useFinding({ title: pack ? say.done(String(pack.sectionCount)) : say.title, lead: opt ? say.lead : say.bare });
   const prov = modelProvenance(
     pickLocaleText(
       { tr: 'CAELUS Kurul Sunumu Paketi', en: 'CAELUS Board Presentation Pack' },

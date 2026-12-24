@@ -33,6 +33,8 @@ export function computeExecutiveFeasibilityMetrics(params: {
   evalBundle: QuadCoreEvaluationBundle;
   commercial: SixChannelCommercialSummary;
   maintenance: AnnualMaintenanceBreakdown;
+  /** What the ship costs, when someone knows it; otherwise a rough price by tonnage. */
+  vesselCapexEur?: number;
 }): FeasibilityExecutiveMetrics {
   const opDays = params.commercial.operatingDaysPerYear;
   const opt = params.evalBundle.optimization;
@@ -54,7 +56,8 @@ export function computeExecutiveFeasibilityMetrics(params: {
 
   // Gerçekçi piyasa gemi yatırım / tahsis değeri (38.8m HSC ~3.2M €, büyük Ro-Pax ~18M €)
   const estimatedVesselCapexEur =
-    params.vessel && params.vessel.grossTonnage > 3000 ? 16500000 : 3200000;
+    params.vesselCapexEur ??
+    (params.vessel && params.vessel.grossTonnage > 3000 ? 16500000 : 3200000);
 
   const paybackYears =
     annualEbitdaEur > 10000
@@ -160,7 +163,7 @@ export function buildStandaloneHtmlReport(params: {
       </div>
       <div class="kpi">
         <div class="kpi-title">${lbl.kpiPaybackNpv}</div>
-        <div class="kpi-val">${metrics.paybackYears} yr</div>
+        <div class="kpi-val">${metrics.paybackYears < 99 ? `${metrics.paybackYears} yr` : '—'}</div>
         <div class="kpi-sub">NPV: ${metrics.fiveYearNpvEur.toLocaleString(lbl.intlLocale)} €</div>
       </div>
       <div class="kpi">

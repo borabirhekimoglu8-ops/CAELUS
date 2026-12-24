@@ -9,6 +9,9 @@ import type { ModulePageId } from '../src/domain/navigation/workPage';
 import { CaelusProvider } from '../src/platform/CaelusContext';
 import type { BaseContext } from '../src/platform/types';
 import { ChannelsScreen } from '../src/screens/horizon/ChannelsScreen';
+import { INITIAL_KNOWLEDGE_SOURCES } from '../src/notebook/knowledgeNotebook';
+import { NotebookScreen } from '../src/screens/horizon/NotebookScreen';
+import { ReportScreen } from '../src/screens/horizon/ReportScreen';
 import { RivalsScreen } from '../src/screens/horizon/RivalsScreen';
 import { SafetyScreen } from '../src/screens/horizon/SafetyScreen';
 import { ModulePage } from '../src/screens/horizon/ModulePage';
@@ -30,10 +33,13 @@ const chooseRoute = vi.fn();
 const chooseShip = vi.fn();
 const shipFigures = vi.fn();
 const passengers = vi.fn();
+const addSource = vi.fn();
 const main = (id: string) =>
   id === 'commercial_class' ? <ChannelsScreen society="RINA" scenario="baseline" onSociety={vi.fn()} onScenario={vi.fn()} onPassengers={passengers} />
   : id === 'route_safety' ? <SafetyScreen shock="nominal" onShock={vi.fn()} />
   : id === 'agents_competitors' ? <RivalsScreen onAgents={vi.fn()} />
+  : id === 'executive_report' ? <ReportScreen />
+  : id === 'notebook' ? <NotebookScreen sources={INITIAL_KNOWLEDGE_SOURCES} onToggleSource={vi.fn()} onAddSource={addSource} />
   : null;
 const title = () => screen.getByTestId('work-page-title').textContent;
 const open = async (tab: string) => fireEvent.click(await screen.findByTestId(`screen-tab-${tab}`));
@@ -107,6 +113,8 @@ describe('a work module as a page', () => {
     ['commercial_class', { channels: /^Yılda .* net bilet geliri$/, pricing: /kademe|Tek fiyat/, campaign: /^Kampanya/, allotment: /^Koltuk başına en çok|^Kontenjan/, segments: /yolcu/, onboard: /yan gelir$/ }],
     ['route_safety', { safety: /Omurganın altında|emniyet sınırı/, whatif: /^Hat günde|sefer yok/, split: /^Daha iyisi|aynı sonucu/ }],
     ['agents_competitors', { agents: /rakip/, goldenslot: /^En iyi kalkış/ }],
+    ['executive_report', { report: /^Hat yılda/, board_pack: /^Kurul paketi/, nato_dataroom: /TRL \d/ }],
+    ['notebook', { notebook: /^Ne öğrenmek/ }],
     ['network_strategy', { hub: /aktarmalı|Doğrudan hatlar/, nash: /^Rakip indirirse/ }],
   ] as const)('every screen of %s says its answer', async (id, screens) => {
     show(buildTestContext(), 'tr', id);
@@ -166,6 +174,27 @@ describe('a work module as a page', () => {
     fireEvent.change(delay, { target: { value: '500' } });
     await waitFor(() => expect(title()).toBe('Plandan 500 € eksik'));
     expect(screen.getByTestId('module-lead').textContent).toMatch(/−500/);
+  });
+
+  it('finds a word in the notebook, says a ready note is not a source, and leaves out what needs a voyage', async () => {
+    show(nothingChosen(), 'tr', 'notebook');
+    expect(await screen.findByText(/önce rota seçin/)).toBeInTheDocument();
+    fireEvent.change(screen.getByTestId('notebook-search'), { target: { value: 'katamaran' } });
+    await waitFor(() => expect(title()).toMatch(/belgede geçiyor$/));
+    expect(screen.getByTestId('notebook-hits').textContent).toContain('kaynağı doğrulanmadı');
+    fireEvent.click(screen.getByTestId('notebook-clip'));
+    fireEvent.change(screen.getByTestId('notebook-clip-title'), { target: { value: 'Duyuru' } });
+    fireEvent.change(screen.getByTestId('notebook-clip-body'), { target: { value: 'Rıhtım kapalı' } });
+    fireEvent.click(screen.getByTestId('notebook-clip-save'));
+    expect(addSource).toHaveBeenCalledOnce();
+  });
+
+  it('works the report out with the price someone wrote', async () => {
+    show(buildTestContext(), 'tr', 'executive_report');
+    await open('report');
+    const price = await screen.findByLabelText('Geminin fiyatı (€)');
+    fireEvent.change(price, { target: { value: '5000000' } });
+    await waitFor(() => expect(screen.getByTestId('module-lead').textContent).toContain('5.000.000 €'));
   });
 
   it('follows the finger along the year and the cash', async () => {

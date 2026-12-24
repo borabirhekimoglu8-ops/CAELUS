@@ -341,6 +341,8 @@ const MODULE_META_SPEC: Record<ModuleId, ModuleMetaTextSpec> = {
     focusRoles: ['executive', 'compliance_class'],
     legacy: {
       id: 'report',
+      needsRoute: true,
+      needsShip: true,
       title: {
         tr: 'Yönetici Nihai Fizibilite Raporu',
         en: 'Executive Feasibility Report',

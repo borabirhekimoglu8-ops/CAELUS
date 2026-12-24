@@ -146,6 +146,9 @@ const INITIAL_KNOWLEDGE_SEEDS: readonly InitialKnowledgeSeed[] = [
   },
 ];
 
+/** Notes that came with the app: they name no document, so nothing shows them as a checked source. */
+export const isReadyNote = (id: string): boolean => INITIAL_KNOWLEDGE_SEEDS.some((s) => s.id === id);
+
 export const INITIAL_KNOWLEDGE_SOURCES: KnowledgeSourceDocument[] = INITIAL_KNOWLEDGE_SEEDS.map(
   (s) => ({
     id: s.id,

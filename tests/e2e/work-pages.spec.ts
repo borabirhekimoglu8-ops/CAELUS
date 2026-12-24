@@ -336,6 +336,7 @@ const MODULES = {
   port_dossier: ['dossier'],
   suppliers_legal: ['quotes', 'authorities', 'desk'],
   season_calendar: ['heatmap'],
+  notebook: ['notebook'],
 } as const;
 
 /** Pages that work out a voyage: they open with the route and ship in the address, and ask for the ship's figures. */
@@ -345,6 +346,7 @@ const VOYAGE_MODULES = {
   network_strategy: ['hub', 'nash'],
   commercial_class: ['channels', 'pricing', 'campaign', 'allotment', 'segments', 'onboard'],
   route_safety: ['whatif', 'split', 'safety'],
+  executive_report: ['report', 'board_pack', 'nato_dataroom'],
   agents_competitors: ['agents', 'goldenslot'],
 } as const;
 

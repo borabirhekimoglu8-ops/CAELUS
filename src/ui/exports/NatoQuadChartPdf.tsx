@@ -5,6 +5,8 @@ import { browserFontLoader, type FontLoader } from '../../exports/pdfKit';
 import { assessTrl, loadTrlEvidence, type TrlEvidence } from '../../exports/trlEvidence';
 import { loadPrebuiltSbom, summarizeSbom, type CycloneDxBom, type SbomSummary } from '../../exports/sbom';
 import { MIME, downloadBytes } from '../../exports/download';
+import { useFinding } from '../../screens/finding';
+import { REPORT_FINDINGS } from '../../screens/reportFindings';
 import { useBaseCaelus } from '../../platform/CaelusContext';
 import { modelProvenance } from '../../platform/freshness';
 import type { BaseContext } from '../../platform/types';
@@ -774,6 +776,7 @@ export const NatoQuadChartPdf: React.FC<{ fontLoader?: FontLoader }> = ({ fontLo
   }, []);
 
   const trl = assessTrl(trlEv);
+  useFinding({ title: REPORT_FINDINGS[locale].room.trl(String(trl.claimed)), lead: REPORT_FINDINGS[locale].room.lead });
   const trlBasis = locale === 'tr' ? trl.basisTr : trl.basisEn;
   const sbomSummary = sbom ? summarizeSbom(sbom) : null;
   const prov = modelProvenance(
