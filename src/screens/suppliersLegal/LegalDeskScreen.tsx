@@ -197,13 +197,10 @@ export const LegalDeskScreen: React.FC = () => {
   const listMissingReason = listLoaded ? null : sanctionsCsvText.trim() ? say.unreadable : say.notScreened;
   const unscreened = sanctionsScreening.verdict === 'CLEAR' ? listMissingReason : null;
 
-  const localizedSanctionsReasons = useMemo(() => {
-    const base = localizeSanctionsReasons(sanctionsScreening, hasSanctionsId, locale, listLoaded);
-    if (listMissingReason && hasSanctionsId && !base.includes(listMissingReason)) {
-      return [...base, listMissingReason];
-    }
-    return base;
-  }, [sanctionsScreening, hasSanctionsId, locale, listLoaded, listMissingReason]);
+  const localizedSanctionsReasons = useMemo(
+    () => localizeSanctionsReasons(sanctionsScreening, hasSanctionsId, locale, listLoaded),
+    [sanctionsScreening, hasSanctionsId, locale, listLoaded]
+  );
 
   const contractFindings = useMemo<RiskFinding[]>(() => {
     const active = revisedContractText.trim() || baseContractText.trim();
@@ -583,17 +580,25 @@ export const LegalDeskScreen: React.FC = () => {
                 locale
               ),
               value: `${sanctionsScreening.darkFleetScore} / 100`,
-              sub:
-                listMissingReason ??
-                pickLocaleText(
-                  {
-                    tr: `${sanctionsScreening.hits.length} liste eşleşmesi`,
-                    en: `${sanctionsScreening.hits.length} list match(es)`,
-                    el: `Αντιστοιχίες λίστας: ${sanctionsScreening.hits.length}`,
-                    fr: `${sanctionsScreening.hits.length} correspondance(s) liste`,
-                  },
-                  locale
-                ),
+              sub: listLoaded
+                ? pickLocaleText(
+                    {
+                      tr: `${sanctionsScreening.hits.length} liste eşleşmesi`,
+                      en: `${sanctionsScreening.hits.length} list match(es)`,
+                      el: `Αντιστοιχίες λίστας: ${sanctionsScreening.hits.length}`,
+                      fr: `${sanctionsScreening.hits.length} correspondance(s) liste`,
+                    },
+                    locale
+                  )
+                : pickLocaleText(
+                    {
+                      tr: 'liste kaydı yok',
+                      en: 'no list records',
+                      el: 'χωρίς εγγραφές λίστας',
+                      fr: 'aucun enregistrement de liste',
+                    },
+                    locale
+                  ),
             },
           ]}
         />

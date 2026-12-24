@@ -93,8 +93,7 @@ describe('PR #360 Horizon module pages & sanctions screening', () => {
       show(buildTestContext(), locale, 'suppliers_legal');
       await open('desk');
       const expectedNotScreened = SUPPLIER_FINDINGS[locale].notScreened;
-      const matches = await screen.findAllByText(expectedNotScreened, {}, { timeout: 5000 });
-      expect(matches.length).toBeGreaterThanOrEqual(2);
+      expect(await screen.findByText(expectedNotScreened, {}, { timeout: 5000 })).toBeInTheDocument();
       expect(screen.queryByText('Temiz (CLEAR)')).toBeNull();
       expect(screen.queryByText('Clear (CLEAR)')).toBeNull();
       expect(screen.queryByText('No sanctions match found in the loaded offline dataset.')).toBeNull();
