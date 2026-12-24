@@ -367,7 +367,7 @@ export function DataTable<T>({
               <React.Fragment key={k}>
                 <tr className="has-meta">
                   {columns.map((c) => (
-                    <td key={c.key} className={c.numeric ? 'num' : undefined}>
+                    <td key={c.key} className={c.numeric ? 'num' : undefined} data-label={c.headerTr}>
                       {c.render(row)}
                     </td>
                   ))}

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { pickLocaleText, useI18n, type CaelusLocale } from '../../i18n';
-import { useCaelus } from '../../platform/CaelusContext';
+import { useBaseCaelus } from '../../platform/CaelusContext';
 import { modelProvenance } from '../../platform/freshness';
 import type { CalcEvidence, Provenance } from '../../platform/types';
 import { DataTable, Kpis, Note, Pill, ScreenRoot, Section } from '../../ui/primitives';
@@ -20,6 +20,8 @@ import { readCertificateText, type CertificateReading } from '../../engines/clas
 import { todayIstanbulIso } from '../../engines/classFleet/certificates';
 import { readPdfTextLayer } from '../../ingestion/pdfTextLayer';
 import { fmtIsoDateLocale } from '../screenLocale';
+import { useFinding } from '../finding';
+import { CLASS_FINDINGS } from './findings';
 import { PiRiskSection } from './PiRiskSection';
 import { PiIncidentSection } from './PiIncidentSection';
 
@@ -67,7 +69,7 @@ const EMPTY_FORM: DraftForm = { kind: '', number: '', issuedBy: '', issuedOn: ''
 
 export const PiScreen: React.FC = () => {
   const { locale } = useI18n();
-  const ctx = useCaelus();
+  const ctx = useBaseCaelus();
   const now = ctx.now();
   const today = todayIstanbulIso(now);
 
@@ -91,6 +93,13 @@ export const PiScreen: React.FC = () => {
     today,
     ship: { passenger: triToBool(passenger), tanker: triToBool(tanker) },
   });
+
+  const say = CLASS_FINDINGS[locale].pi;
+  useFinding(
+    imoOk
+      ? { title: say.ready(board.readiness.ready, board.readiness.required), lead: say.alerts(board.alerts.filter((a) => a.tone !== 'info').length, board.renewal.daysTo) }
+      : { title: say.noShip, lead: say.noShipLead }
+  );
 
   const t2 = (tr: string, en: string) => pickLocaleText({ tr, en }, locale);
   const userProvenance: Provenance = modelProvenance(

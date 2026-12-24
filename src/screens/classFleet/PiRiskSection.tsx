@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { pickLocaleText, useI18n } from '../../i18n';
-import { useCaelus } from '../../platform/CaelusContext';
+import { useBaseCaelus } from '../../platform/CaelusContext';
 import { Kpis, Note, Pill, Section } from '../../ui/primitives';
 import {
   INSURANCE_MODEL_VERSION,
@@ -54,7 +54,7 @@ const isNonNegNumber = (s: string) => s.trim() !== '' && Number.isFinite(Number(
 
 export const PiRiskSection: React.FC = () => {
   const { locale } = useI18n();
-  const ctx = useCaelus();
+  const ctx = useBaseCaelus();
   const year = ctx.now().getUTCFullYear();
   const t2 = (tr: string, en: string) => pickLocaleText({ tr, en }, locale);
 

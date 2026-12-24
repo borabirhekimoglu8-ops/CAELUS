@@ -305,6 +305,8 @@ const LettersPageLazy = lazy(() =>
 const DeckLogPageLazy = lazy(() =>
   import('./screens/horizon/DeckLogPage').then((m) => ({ default: m.DeckLogPage }))
 );
+const CrewPageLazy = lazy(() => import('./screens/horizon/CrewPage').then((m) => ({ default: m.CrewPage })));
+const ModulePageLazy = lazy(() => import('./screens/horizon/ModulePage').then((m) => ({ default: m.ModulePage })));
 const VoyageStartPageLazy = lazy(() => import('./screens/horizon/VoyageStartPage').then((m) => ({ default: m.VoyageStartPage })));
 const CompanyPageLazy = lazy(() => import('./screens/horizon/CompanyPage').then((m) => ({ default: m.CompanyPage })));
 const MarketPageLazy = lazy(() => import('./screens/horizon/MarketPage').then((m) => ({ default: m.MarketPage })));
@@ -2151,6 +2153,10 @@ const AppInner: React.FC = () => {
               }
               onBack={back}
             />
+          ) : id === 'class_fleet' ? (
+            <ModulePageLazy id={id} place={place} onBack={back} />
+          ) : id === 'crew_stcw' ? (
+            <CrewPageLazy place={place} onBack={back} />
           ) : id === 'company_team' ? (
             <CompanyPageLazy place={place} flags={featureFlags} onBack={back} />
           ) : id === 'marketplace' ? (

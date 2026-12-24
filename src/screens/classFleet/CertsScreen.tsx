@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { pickLocaleText, useI18n, type CaelusLocale } from '../../i18n';
-import { useCaelus } from '../../platform/CaelusContext';
+import { useBaseCaelus } from '../../platform/CaelusContext';
 import { modelProvenance } from '../../platform/freshness';
 import type { CalcEvidence, EvidenceInput, Provenance } from '../../platform/types';
 import { DataTable, Note, Pill, ScreenRoot, Section } from '../../ui/primitives';
@@ -25,6 +25,8 @@ import {
 import { addShipCertificate, loadShipCertificates } from '../../data/browserCertificateStore';
 import { CLASS_CERT_TO_VAULT_KIND, vaultExpiryOverrides } from '../../engines/classFleet/classVault';
 import { validateImoNumber } from '../../data/imoVesselsRegistry';
+import { useFinding } from '../finding';
+import { CLASS_FINDINGS } from './findings';
 
 const TONE_OF: Record<CertBucketId, 'risk' | 'warn' | 'info' | 'ok'> = Object.fromEntries(
   CERT_BUCKETS.map((b) => [b.id, b.tone])
@@ -161,7 +163,7 @@ export function certEvidence(e: CertEvaluation, locale?: CaelusLocale): CalcEvid
 
 export const CertsScreen: React.FC = () => {
   const { t, locale } = useI18n();
-  const ctx = useCaelus();
+  const ctx = useBaseCaelus();
   const now = ctx.now();
   const [overrides, setOverrides] = useState<Record<string, string>>({});
   const [, bumpVault] = useState(0);
@@ -219,6 +221,14 @@ export const CertsScreen: React.FC = () => {
     const found = evals.find((e) => e.def.id === id);
     return found ? localizeCertDef(found.def, locale).title : id;
   };
+
+  const dated = evals.filter((e) => e.daysRemaining !== null && e.expiryIso !== null).sort((a, b) => a.daysRemaining! - b.daysRemaining!);
+  const next = dated[0];
+  const say = CLASS_FINDINGS[locale].certs;
+  useFinding({
+    title: !next ? say.none : counts.expired > 0 ? say.expired(counts.expired) : say.next(next.daysRemaining!),
+    lead: next ? say.ends(localizeCertDef(next.def, locale).title, fmtIsoDateLocale(next.expiryIso!, locale)) : say.noneLead,
+  });
 
   const calStartLabel = fmtCalendarMonthLabel(calendar[0].year, calendar[0].month, locale);
   const calEndLabel = fmtCalendarMonthLabel(

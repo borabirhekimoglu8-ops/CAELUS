@@ -139,7 +139,7 @@ html[data-lighting='bridge'] .hp-root {
 /* Whose questions are shown. */
 .hp-tabs { display: flex; flex-wrap: wrap; gap: 0 28px; max-width: 1240px; padding-top: 20px; border-bottom: 1px solid var(--hp-line); }
 .hp-tabs button { min-height: 48px; padding: 0; background: none; border-bottom: 3px solid transparent; font-weight: 500; }
-.hp-tabs button[aria-pressed='true'] { border-bottom-color: currentColor; }
+.hp-tabs button:is([aria-pressed='true'], [aria-selected='true']) { border-bottom-color: currentColor; }
 /* One question to a line, its answer at the end; pressing it says how it is worked out. */
 .hp-gauges { max-width: 1240px; margin: 0; padding: 0; list-style: none; }
 .hp-gauges > li { border-bottom: 1px solid var(--hp-line); }
@@ -160,6 +160,14 @@ html[data-lighting='bridge'] .hp-root {
 .hp-switch input:checked { border-color: var(--hp-live); background: linear-gradient(var(--hp-live), var(--hp-live)) 22px 50% / 17px 15px no-repeat; }
 .hp-section .hp-tabs { padding-top: 0; }
 .hp-section details p { overflow-wrap: anywhere; color: var(--hp-quiet); }
+/* A week of watches: a row a day, a cell an hour. A finger drawn sideways paints; up and down still scrolls the page. */
+.hp-week { margin: 18px 0; touch-action: pan-y; user-select: none; cursor: crosshair; }
+.hp-week > div { display: grid; grid-template-columns: 52px repeat(24, minmax(0, 1fr)); gap: 1px; margin-bottom: 4px; }
+.hp-week > div > span { align-self: center; color: var(--hp-quiet); font-size: 16px; }
+.hp-week i { height: 32px; background: rgba(43, 125, 144, 0.28); }
+.hp-week i[data-watch] { background: var(--hp-ink); }
+.hp-week > p { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; padding-inline-start: 52px; color: var(--hp-quiet); font-size: 15px; font-variant-numeric: tabular-nums; }
+.hp-section h3 { margin: 18px 0 4px; font-weight: 500; font-size: 18px; }
 /* A story: its headline, where it is from, and its own picture where the source gave one. */
 .hp-news > li { display: flex; justify-content: space-between; gap: 24px; }
 .hp-news > li > div { min-width: 0; }
