@@ -7,7 +7,7 @@ import type { ModuleId } from '../../platform/types';
 import type { WorkScreenId } from './workScreens';
 
 /** Modules of the old drawers shown as a page with all their screens (`ModulePage`). */
-const MODULE_PAGES = ['class_fleet', 'emergency_cards', 'operations_ports', 'port_dossier', 'suppliers_legal', 'season_calendar', 'finance_cash', 'fleet_investment', 'network_strategy', 'commercial_class'] as const satisfies readonly (WorkScreenId & ModuleId)[];
+const MODULE_PAGES = ['class_fleet', 'emergency_cards', 'operations_ports', 'port_dossier', 'suppliers_legal', 'season_calendar', 'finance_cash', 'fleet_investment', 'network_strategy', 'commercial_class', 'route_safety', 'agents_competitors'] as const satisfies readonly (WorkScreenId & ModuleId)[];
 export type ModulePageId = (typeof MODULE_PAGES)[number];
 export const isModulePage = (id: WorkPageId): id is ModulePageId => (MODULE_PAGES as readonly WorkPageId[]).includes(id);
 

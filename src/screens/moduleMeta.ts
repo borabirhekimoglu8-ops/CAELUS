@@ -53,6 +53,7 @@ const MODULE_META_SPEC: Record<ModuleId, ModuleMetaTextSpec> = {
     focusRoles: ['executive', 'operations_captain'],
     legacy: {
       id: 'safety',
+      needsRoute: true,
       title: {
         tr: 'Rota Emniyeti ve Hız Optimizasyonu',
         en: 'Route Safety & Speed Optimization',
@@ -117,6 +118,7 @@ const MODULE_META_SPEC: Record<ModuleId, ModuleMetaTextSpec> = {
     focusRoles: ['executive', 'operations_captain'],
     legacy: {
       id: 'agents',
+      needsRoute: true,
       title: {
         tr: 'Liman Acenteleri ve Ege Rakip Analizi',
         en: 'Port Agents & Aegean Competitor Analysis',

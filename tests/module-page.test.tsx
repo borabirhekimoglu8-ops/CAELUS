@@ -9,6 +9,8 @@ import type { ModulePageId } from '../src/domain/navigation/workPage';
 import { CaelusProvider } from '../src/platform/CaelusContext';
 import type { BaseContext } from '../src/platform/types';
 import { ChannelsScreen } from '../src/screens/horizon/ChannelsScreen';
+import { RivalsScreen } from '../src/screens/horizon/RivalsScreen';
+import { SafetyScreen } from '../src/screens/horizon/SafetyScreen';
 import { ModulePage } from '../src/screens/horizon/ModulePage';
 import { resetNavigationState } from '../src/screens/navigation';
 import { buildTestContext, TEST_NOW } from './helpers/caelusTestContext';
@@ -29,7 +31,10 @@ const chooseShip = vi.fn();
 const shipFigures = vi.fn();
 const passengers = vi.fn();
 const main = (id: string) =>
-  id === 'commercial_class' ? <ChannelsScreen society="RINA" scenario="baseline" onSociety={vi.fn()} onScenario={vi.fn()} onPassengers={passengers} /> : null;
+  id === 'commercial_class' ? <ChannelsScreen society="RINA" scenario="baseline" onSociety={vi.fn()} onScenario={vi.fn()} onPassengers={passengers} />
+  : id === 'route_safety' ? <SafetyScreen shock="nominal" onShock={vi.fn()} />
+  : id === 'agents_competitors' ? <RivalsScreen onAgents={vi.fn()} />
+  : null;
 const title = () => screen.getByTestId('work-page-title').textContent;
 const open = async (tab: string) => fireEvent.click(await screen.findByTestId(`screen-tab-${tab}`));
 
@@ -100,6 +105,8 @@ describe('a work module as a page', () => {
     ['finance_cash', { cashflow: /^Kasanız/, hedge: /^Kur sarsıntısı/, autopsy: /kaç para bıraktı/ }],
     ['fleet_investment', { studio: /en iyisi|kendini ödemiyor/, valuation: /eder$/, shock: /zararla/ }],
     ['commercial_class', { channels: /^Yılda .* net bilet geliri$/, pricing: /kademe|Tek fiyat/, campaign: /^Kampanya/, allotment: /^Koltuk başına en çok|^Kontenjan/, segments: /yolcu/, onboard: /yan gelir$/ }],
+    ['route_safety', { safety: /Omurganın altında|emniyet sınırı/, whatif: /^Hat günde|sefer yok/, split: /^Daha iyisi|aynı sonucu/ }],
+    ['agents_competitors', { agents: /rakip/, goldenslot: /^En iyi kalkış/ }],
     ['network_strategy', { hub: /aktarmalı|Doğrudan hatlar/, nash: /^Rakip indirirse/ }],
   ] as const)('every screen of %s says its answer', async (id, screens) => {
     show(buildTestContext(), 'tr', id);

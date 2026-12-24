@@ -159,3 +159,5 @@
 .hp-module .cx :is(.cm-cell-present, .cm-cell-free) { font-weight: 500; }
 .hp-module .cx .cm-golden-row td:first-child { border: 0; font-weight: 500; }
 .hp-module .cx .cm-seasons span { border-radius: 0; }
+.hp-module .cx svg.hp-picture .hp-hull { fill: var(--hp-ink); font-size: 16px; font-weight: 500; }
+.hp-picture .hp-ship { fill: var(--hp-ink); fill-opacity: 0.2; stroke: var(--hp-ink); stroke-width: 1.5; }

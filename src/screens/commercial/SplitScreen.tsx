@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { pickLocaleText, useI18n, type CaelusLocale } from '../../i18n';
+import { useFinding } from '../finding';
+import { ROUTE_FINDINGS } from '../routeFindings';
 import { useCaelus } from '../../platform/CaelusContext';
 import type { CalcEvidence } from '../../platform/types';
 import {
@@ -126,6 +128,12 @@ export const SplitScreen: React.FC = () => {
     };
   };
 
+  const say = ROUTE_FINDINGS[locale].split;
+  useFinding(
+    cmp.best === 'tie'
+      ? { title: say.same, lead: `${locA.name}, ${locB.name}` }
+      : { title: say.better(cmp.best === 'A' ? locA.name : locB.name), lead: say.by(fmtLocaleEur(Math.abs(cmp.marginDeltaEur), locale)) }
+  );
   const bestText =
     cmp.best === 'tie'
       ? pickLocaleText(

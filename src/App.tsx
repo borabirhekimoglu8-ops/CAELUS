@@ -309,6 +309,8 @@ const DeckLogPageLazy = lazy(() =>
 const CrewPageLazy = lazy(() => import('./screens/horizon/CrewPage').then((m) => ({ default: m.CrewPage })));
 const ModulePageLazy = lazy(() => import('./screens/horizon/ModulePage').then((m) => ({ default: m.ModulePage })));
 const ChannelsScreenLazy = lazy(() => import('./screens/horizon/ChannelsScreen').then((m) => ({ default: m.ChannelsScreen })));
+const SafetyScreenLazy = lazy(() => import('./screens/horizon/SafetyScreen').then((m) => ({ default: m.SafetyScreen })));
+const RivalsScreenLazy = lazy(() => import('./screens/horizon/RivalsScreen').then((m) => ({ default: m.RivalsScreen })));
 const VoyageStartPageLazy = lazy(() => import('./screens/horizon/VoyageStartPage').then((m) => ({ default: m.VoyageStartPage })));
 const CompanyPageLazy = lazy(() => import('./screens/horizon/CompanyPage').then((m) => ({ default: m.CompanyPage })));
 const MarketPageLazy = lazy(() => import('./screens/horizon/MarketPage').then((m) => ({ default: m.MarketPage })));
@@ -1955,6 +1957,10 @@ const AppInner: React.FC = () => {
         onScenario={setMaintenanceScenario}
         onPassengers={() => handleSelectPrimaryDomain('manifests_commercial')}
       />
+    ) : id === 'route_safety' ? (
+      <SafetyScreenLazy shock={shockScenario} onShock={setShockScenario} />
+    ) : id === 'agents_competitors' ? (
+      <RivalsScreenLazy onAgents={() => handleSelectPrimaryDomain('ports_authorities')} />
     ) : null;
 
   const renderLegacyDrawer = (drawerId: NonNullable<PassageDrawerId>) => {

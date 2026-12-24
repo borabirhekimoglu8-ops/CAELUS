@@ -344,6 +344,8 @@ const VOYAGE_MODULES = {
   fleet_investment: ['studio', 'valuation', 'shock'],
   network_strategy: ['hub', 'nash'],
   commercial_class: ['channels', 'pricing', 'campaign', 'allotment', 'segments', 'onboard'],
+  route_safety: ['whatif', 'split', 'safety'],
+  agents_competitors: ['agents', 'goldenslot'],
 } as const;
 
 for (const size of SIZES) {
@@ -377,13 +379,16 @@ for (const size of SIZES) {
       await page.setViewportSize(size);
       await page.goto(`/?flags=horizon_next,-ocean_intro#/work/${id}?origin=GRPIR&dest=GRSMI&imo=${ship.imo}`, { waitUntil: 'domcontentloaded' });
       await page.getByTestId(`screen-tab-${screens[0]}`).click();
-      await expect(page.getByTestId('ship-figures')).toBeVisible();
-      expect(await misfits(page)).toEqual([]);
-      await shot(page, `${id}-asks-${size.width}`);
-      await page.getByTestId('ship-figures-speed').fill('20');
-      await page.getByTestId('ship-figures-seats').fill('900');
-      await page.getByTestId('ship-figures-fuel').fill('1800');
-      await page.getByTestId('ship-figures-save').click();
+      // Only the rivals page works without knowing the ship.
+      if (id !== 'agents_competitors') {
+        await expect(page.getByTestId('ship-figures')).toBeVisible();
+        expect(await misfits(page)).toEqual([]);
+        await shot(page, `${id}-asks-${size.width}`);
+        await page.getByTestId('ship-figures-speed').fill('20');
+        await page.getByTestId('ship-figures-seats').fill('900');
+        await page.getByTestId('ship-figures-fuel').fill('1800');
+        await page.getByTestId('ship-figures-save').click();
+      }
       for (const screen of screens) {
         await page.getByTestId(`screen-tab-${screen}`).click();
         await expect(page.locator(`[data-testid="module-body"][data-screen="${screen}"] .cx`).first()).toBeVisible();

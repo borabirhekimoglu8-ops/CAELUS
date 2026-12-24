@@ -8,8 +8,8 @@ const TEXT = 15;
 const GUESS = 720;
 
 /** `onPoint` gets how far along the picture the finger is, 0 to 1. */
-export function Picture({ height, label, testId, onPoint, onStep, children }: {
-  readonly height: number;
+export function Picture({ height: tall, label, testId, onPoint, onStep, children }: {
+  readonly height: number | ((width: number) => number);
   readonly label: string;
   readonly testId?: string;
   readonly onPoint?: (along: number) => void;
@@ -27,6 +27,7 @@ export function Picture({ height, label, testId, onPoint, onStep, children }: {
     sized.observe(el);
     return () => sized.disconnect();
   }, []);
+  const height = typeof tall === 'number' ? tall : tall(width);
   const point = (e: PointerEvent<SVGSVGElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
     if (box.width > 0) onPoint?.(Math.min(1, Math.max(0, (e.clientX - box.left) / box.width)));
@@ -229,17 +230,20 @@ export function StepsPicture({ label, steps }: {
   readonly label: string;
   readonly steps: readonly { readonly id: string; readonly name: string; readonly from: number; readonly to: number; readonly whole: boolean; readonly said: string }[];
 }) {
-  const row = 46;
+  // Where a name and its amount do not fit side by side, the amount goes on a line of its own.
+  const rowOf = (w: number) => (steps.some((s) => s.name.length * 8 + s.said.length * 10 + 12 > w) ? 68 : 46);
   const { lo, hi } = span(steps.flatMap((s) => [s.from, s.to]));
   return (
-    <Picture height={steps.length * row} label={label}>
+    <Picture height={(w) => steps.length * rowOf(w)} label={label}>
       {(w) => {
+        const row = rowOf(w);
+        const amount = row - 46 + TEXT + 3;
         const x = (v: number) => ((v - lo) / (hi - lo)) * w;
         return steps.map((s, i) => (
           <g key={s.id}>
             <text x={0} y={i * row + TEXT + 3}>{s.name}</text>
-            <text x={w} y={i * row + TEXT + 3} textAnchor="end" className="hp-said">{s.said}</text>
-            {s.from !== s.to && <rect className={s.whole ? 'hp-bar whole' : s.to < s.from ? 'hp-bar low' : 'hp-bar'} x={Math.min(x(s.from), x(s.to))} y={i * row + TEXT + 11} width={Math.max(2, Math.abs(x(s.to) - x(s.from)))} height={8} />}
+            <text x={w} y={i * row + amount} textAnchor="end" className="hp-said">{s.said}</text>
+            {s.from !== s.to && <rect className={s.whole ? 'hp-bar whole' : s.to < s.from ? 'hp-bar low' : 'hp-bar'} x={Math.min(x(s.from), x(s.to))} y={i * row + amount + 8} width={Math.max(2, Math.abs(x(s.to) - x(s.from)))} height={8} />}
           </g>
         ));
       }}
@@ -315,6 +319,42 @@ export function NetworkPicture({ label, hub, spokes, height = 320 }: {
                 </g>
               );
             })}
+          </>
+        );
+      }}
+    </Picture>
+  );
+}
+
+/** The ship across the water: what it draws, what speed and sea take, and the bottom. Heights are to scale. */
+export function KeelPicture({ label, draught, sinks, bed, words, short, height = 280 }: {
+  readonly label: string;
+  readonly draught: number;
+  readonly sinks: number;
+  readonly bed: number;
+  readonly words: { readonly draught: string; readonly sinks: string; readonly bed: string };
+  readonly short: boolean;
+  readonly height?: number;
+}) {
+  const sea = 56;
+  const deepest = Math.max(bed, draught + sinks, 1);
+  const y = (metres: number) => sea + (metres / deepest) * (height - sea - 34);
+  return (
+    <Picture height={height} label={label} testId="keel-picture">
+      {(w) => {
+        const left = w * 0.08;
+        const right = w * 0.92;
+        const keel = y(draught);
+        return (
+          <>
+            <rect className="hp-under" x={0} y={sea} width={w} height={Math.max(0, y(bed) - sea)} />
+            <path className="hp-ship" d={`M${left} ${sea - 26}H${right}L${right - 14} ${keel}H${left + 22}Z`} />
+            <rect className="hp-fill low" x={left + 22} y={keel} width={right - left - 36} height={Math.max(0, y(draught + sinks) - keel)} />
+            <line className="hp-surface" x1={0} x2={w} y1={sea} y2={sea} />
+            <rect className={short ? 'hp-bar low' : 'hp-bar'} x={0} y={y(bed)} width={w} height={4} />
+            <text className="hp-hull" x={left + 34} y={Math.max(sea + TEXT + 2, (sea + keel) / 2 + 5)}>{words.draught}</text>
+            <text x={left + 34} y={Math.min(y(bed) - 6, y(draught + sinks) + TEXT + 2)}>{words.sinks}</text>
+            <text x={0} y={height - 8}>{words.bed}</text>
           </>
         );
       }}
