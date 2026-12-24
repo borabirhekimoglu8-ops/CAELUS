@@ -113,6 +113,10 @@ export function isWorkScreenId(value: unknown): value is WorkScreenId {
   return typeof value === 'string' && KNOWN.has(value);
 }
 
+/** The place whose group holds a screen. */
+export const placeOfScreen = (id: WorkScreenId): FramePlace | null =>
+  WORK_GROUPS.find((g) => g.screens.some((s) => s.id === id))?.place ?? null;
+
 /** The place that is lit for a screen. The home sea belongs to none of the four: the emblem leads there. */
 export function placeForDomain(domain: PrimaryDomainId, inPassage: boolean): FramePlace | null {
   if (inPassage) return 'sefer';

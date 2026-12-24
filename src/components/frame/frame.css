@@ -59,11 +59,11 @@ html[data-lighting='bridge'] .hf-root {
 .hf-places small[data-tone='alert'] { opacity: 1; font-weight: 600; }
 
 /* Over the home sea the bar has no ground of its own: the emblem and the words stand in the sky. */
-.hf-root:has(.caelus-workspace-main :is(.caelus-sea, .caelus-home-sea-wait)) > .caelus-workspace-shell { padding-top: 0; }
+.hf-root:has(.caelus-workspace-main :is(.caelus-sea, .caelus-home-sea-wait, .hp-stage)) > .caelus-workspace-shell { padding-top: 0; }
 .hf-root .caelus-sea-talk { padding-top: calc(var(--hf-bar-h) + 4px); }
 .hf-root .caelus-sea { min-height: clamp(584px, 86svh, 884px); }
-.hf-root:has(.caelus-sea) > .hf-bar[data-over-sea] { background: none; color: #f3f5f8; text-shadow: 0 1px 8px rgba(4, 11, 20, 0.85); }
-.hf-root:has(.caelus-sea.is-day .horizon-sea canvas) > .hf-bar[data-over-sea] { color: #0a1f30; text-shadow: 0 0 8px rgba(238, 243, 247, 0.8); }
+.hf-root:has(:is(.caelus-sea, .hp-stage)) > .hf-bar[data-over-sea] { background: none; color: #f3f5f8; text-shadow: 0 1px 8px rgba(4, 11, 20, 0.85); }
+.hf-root:has(:is(.caelus-sea.is-day, .hp-stage[data-day]) .horizon-sea canvas) > .hf-bar[data-over-sea] { color: #0a1f30; text-shadow: 0 0 8px rgba(238, 243, 247, 0.8); }
 
 .hf-modes {
   position: absolute;

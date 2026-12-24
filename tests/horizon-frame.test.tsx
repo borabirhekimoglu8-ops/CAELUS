@@ -33,6 +33,7 @@ function setup(over: Partial<Parameters<typeof HorizonFrame>[0]> = {}) {
   const props = {
     activeDomain: 'fleet' as const,
     inPassage: false,
+    page: null,
     badgeCounts: { fleetCount: 0, activeVoyageCount: 0, openIngestCount: 0, warningCount: 0 },
     companyBrand: null,
     settings: <p>settings strip</p>,

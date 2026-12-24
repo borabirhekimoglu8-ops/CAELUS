@@ -1,0 +1,69 @@
+import { test, expect, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+/** Work screens redrawn as pages of the horizon design (K1b step 4, K5), behind `horizon_frame`. */
+const SIZES = [
+  { width: 360, height: 640 },
+  { width: 390, height: 844 },
+  { width: 1440, height: 900 },
+] as const;
+
+/** Controls that are too small for a finger or leave the window, small text, and words wider than the page. */
+const misfits = (page: Page) =>
+  page.evaluate(() => {
+    const out: string[] = [];
+    for (const el of document.querySelectorAll<HTMLElement>('.hp-root *')) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || el.closest('.horizon-sea')) continue;
+      const name = `${el.dataset.testid ?? el.tagName} "${(el.textContent ?? '').trim().slice(0, 30)}"`;
+      const input = el.matches('input[type=file]');
+      if (el.matches('button, select, textarea, label') && r.height < 43.5) out.push(`${name}: ${r.height} px high`);
+      if (!input && (r.left < -0.5 || r.right > window.innerWidth + 0.5)) out.push(`${name}: outside the window`);
+      if (el.textContent?.trim() && parseFloat(getComputedStyle(el).fontSize) < 14) out.push(`${name}: text under 14 px`);
+      if (getComputedStyle(el).borderTopLeftRadius !== '0px') out.push(`${name}: round corner`);
+    }
+    const root = document.querySelector('.hp-root')!;
+    if (root.scrollWidth > root.clientWidth) out.push('the page scrolls sideways');
+    return out;
+  });
+
+const shot = (page: Page, name: string, fullPage = false) =>
+  fullPage
+    ? page.locator('.hp-body').screenshot({ path: `audit-artifacts/horizon/${name}.png` })
+    : page.screenshot({ path: `audit-artifacts/horizon/${name}.png` });
+
+for (const size of SIZES) {
+  test(`letters: read, act and answer at ${size.width}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.goto('/?flags=horizon_frame,-ocean_intro#/work/correspondence', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('letters-page')).toBeVisible();
+    // The words start in the sky, under a bar without a ground of its own.
+    expect(await page.evaluate(() => document.querySelector('.hp-stage')!.getBoundingClientRect().top)).toBeLessThan(1);
+    expect(await misfits(page)).toEqual([]);
+    await shot(page, `letters-${size.width}`);
+
+    await page.getByTestId('correspondence-load-sample-toggle').click();
+    await page.getByTestId('correspondence-sample-en').click();
+    await expect(page.getByTestId('correspondence-result-card')).toBeVisible();
+    expect(await misfits(page)).toEqual([]);
+    const axe = await new AxeBuilder({ page }).include('.hp-body').withTags(['wcag2a', 'wcag2aa']).analyze();
+    expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+    await page.locator('.hp-root').evaluate((el) => el.scrollTo(0, 0));
+    await shot(page, `letters-${size.width}-read`);
+    await shot(page, `letters-${size.width}-read-body`, true);
+  });
+}
+
+test('the page keeps its place: Back leaves it, reload returns to it', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/?flags=horizon_frame,-ocean_intro', { waitUntil: 'domcontentloaded' });
+  await page.getByTestId('frame-menu-btn').click();
+  await page.getByTestId('primary-rail-correspondence').click();
+  await expect(page).toHaveURL(/#\/work\/correspondence$/);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.getByTestId('letters-page')).toBeVisible();
+  await page.getByTestId('header-caelus-logo').click();
+  await expect(page.getByTestId('letters-page')).toHaveCount(0);
+  await page.goBack();
+  await expect(page.getByTestId('letters-page')).toBeVisible();
+});

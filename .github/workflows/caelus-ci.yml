@@ -502,6 +502,15 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      - name: Upload Horizon Screens Visual Proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: horizon-visual-proof-${{ matrix.shard }}
+          path: audit-artifacts/horizon
+          if-no-files-found: ignore
+          retention-days: 14
+
   caelus-full-verification:
     name: Rust Kernel, Clippy, Manifest, TypeScript, Vitest, Bench & Playwright CSP Gate
     needs: [static-checks, rust-checks, native-build, vitest, e2e]
