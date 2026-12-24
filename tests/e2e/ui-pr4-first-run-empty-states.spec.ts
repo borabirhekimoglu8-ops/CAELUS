@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { useOldFrame } from './oldFrame';
+
+test.beforeEach(useOldFrame);
 
 const FORBIDDEN_WORDS_RE =
   /\b(asistan|assistant|komuta alanı|egemen komuta|egemen platform|yeni nesil|operasyon resmi|taktik|devrimsel|sinerji|Local Mode|CTRL\+K)\b/i;

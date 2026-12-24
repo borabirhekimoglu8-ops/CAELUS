@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
-/** Work screens redrawn as pages of the horizon design (K1b step 4, K5), behind `horizon_frame`. */
+/** Work screens redrawn as pages of the horizon design (K1b step 4, K5). */
 const SIZES = [
   { width: 360, height: 640 },
   { width: 390, height: 844 },
@@ -35,7 +35,7 @@ const shot = (page: Page, name: string, fullPage = false) =>
 for (const size of SIZES) {
   test(`letters: read, act and answer at ${size.width}`, async ({ page }) => {
     await page.setViewportSize(size);
-    await page.goto('/?flags=horizon_frame,-ocean_intro#/work/correspondence', { waitUntil: 'domcontentloaded' });
+    await page.goto('/?flags=-ocean_intro#/work/correspondence', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('letters-page')).toBeVisible();
     // The words start in the sky, under a bar without a ground of its own.
     expect(await page.evaluate(() => document.querySelector('.hp-stage')!.getBoundingClientRect().top)).toBeLessThan(1);
@@ -57,7 +57,7 @@ for (const size of SIZES) {
 for (const size of SIZES) {
   test(`deck log: write, check and keep at ${size.width}`, async ({ page }) => {
     await page.setViewportSize(size);
-    const address = '/?flags=horizon_frame,-ocean_intro#/work/deck_logbook';
+    const address = '/?flags=-ocean_intro#/work/deck_logbook';
     await page.goto(address, { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('deck-log-page')).toBeVisible();
     expect(await misfits(page)).toEqual([]);
@@ -83,7 +83,7 @@ for (const size of SIZES) {
 for (const size of SIZES) {
   test(`end of day: figures, jobs and a rival's tariff at ${size.width}`, async ({ page }) => {
     await page.setViewportSize(size);
-    await page.goto('/?flags=horizon_frame,-ocean_intro#/work/autonomous_wave2', { waitUntil: 'domcontentloaded' });
+    await page.goto('/?flags=-ocean_intro#/work/autonomous_wave2', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('day-end-page')).toBeVisible();
     expect(await misfits(page)).toEqual([]);
     await shot(page, `day-end-${size.width}`);
@@ -109,7 +109,7 @@ for (const size of SIZES) {
 for (const size of SIZES) {
   test(`vault: documents, decisions and where they are kept at ${size.width}`, async ({ page }) => {
     await page.setViewportSize(size);
-    await page.goto('/?flags=horizon_frame,-ocean_intro#/work/local_vault', { waitUntil: 'domcontentloaded' });
+    await page.goto('/?flags=-ocean_intro#/work/local_vault', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('vault-page')).toBeVisible();
     expect(await misfits(page)).toEqual([]);
     await shot(page, `vault-${size.width}`);
@@ -140,7 +140,7 @@ for (const size of SIZES) {
 
 test('the page keeps its place: Back leaves it, reload returns to it', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/?flags=horizon_frame,-ocean_intro', { waitUntil: 'domcontentloaded' });
+  await page.goto('/?flags=-ocean_intro', { waitUntil: 'domcontentloaded' });
   await page.getByTestId('frame-menu-btn').click();
   await page.getByTestId('primary-rail-correspondence').click();
   await expect(page).toHaveURL(/#\/work\/correspondence$/);

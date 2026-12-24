@@ -5,6 +5,9 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { serveNightLightTiles } from './nightLightsTiles';
 import { buildStraitFixture } from './straitFixture';
+import { useOldFrame } from './oldFrame';
+
+test.beforeEach(useOldFrame);
 
 const PROOF_DIR = process.env.CAELUS_PR5_PROOF_DIR || '';
 

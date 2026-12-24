@@ -186,7 +186,7 @@ describe('CARBON MİMARİ OMURGA — Küresel SeaRoute, Marka Kabuğu, 4 Görsel
 
   it('4. Space tuşu ile tek tıkla Zen Modu ve >= %85 açık sahne + WebGLRenderer === 1 bütçesi korunur', async () => {
     render(<App />);
-    expect(screen.getByTestId('caelus-header-brand')).toBeInTheDocument();
+    expect(await screen.findByTestId('header-caelus-logo', undefined, { timeout: 6000 })).toBeInTheDocument();
 
     // Rotterdam -> Singapur seç ve sahneyi başlat
     fireEvent.click(screen.getByTestId('origin-port-trigger'));

@@ -13,10 +13,10 @@ test.describe('Prompt 27 Part A.2 — Compare mode (compare_mode)', () => {
     });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByTestId('neon-top-telemetry-bar')).toBeVisible({ timeout: 20_000 });
-    await page.getByTestId('topbar-tools-menu-btn').click();
-    await expect(page.getByTestId('topbar-tools-menu')).toBeVisible();
-    await expect(page.getByTestId('topbar-compare-btn')).toHaveCount(0);
+    await expect(page.getByTestId('horizon-frame')).toBeVisible({ timeout: 20_000 });
+    await page.getByTestId('frame-menu-btn').click();
+    await expect(page.getByTestId('frame-menu')).toBeVisible();
+    await expect(page.getByTestId('primary-rail-compare')).toHaveCount(0);
   });
 
   test('compares two ships and two ports side by side with trust dots and honest unknowns', async ({ page }) => {
@@ -82,9 +82,9 @@ test.describe('Prompt 27 Part A.2 — Compare mode (compare_mode)', () => {
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await page.getByTestId('topbar-tools-menu-btn').click();
-    await expect(page.getByTestId('topbar-compare-btn')).toBeVisible({ timeout: 20_000 });
-    await page.getByTestId('topbar-compare-btn').click();
+    await page.getByTestId('frame-menu-btn').click();
+    await expect(page.getByTestId('primary-rail-compare')).toBeVisible({ timeout: 20_000 });
+    await page.getByTestId('primary-rail-compare').click();
     await expect(page.getByTestId('compare-drawer')).toBeVisible();
     await expect(page.getByTestId('compare-empty-state')).toBeVisible();
 
