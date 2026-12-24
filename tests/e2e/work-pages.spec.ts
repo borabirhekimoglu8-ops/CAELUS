@@ -471,6 +471,7 @@ for (const size of SIZES) {
       expect(await misfits(page)).toEqual([]);
       const axe = await new AxeBuilder({ page }).include('.hp-body').withTags(['wcag2a', 'wcag2aa']).analyze();
       expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+      await page.locator('.hp-root').evaluate((el) => el.scrollTo(0, 0));
       await shot(page, `agents-${name}-${size.width}`);
       await shot(page, `agents-${name}-${size.width}-body`, true);
     };
