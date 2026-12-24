@@ -6,7 +6,7 @@
 
 export interface FuzzySearchDoc<T = unknown> {
   readonly id: string;
-  readonly category: "module" | "port" | "vessel" | "action";
+  readonly category: "screen" | "module" | "port" | "vessel" | "action";
   readonly code: string;
   readonly title: string;
   readonly subtitle: string;
