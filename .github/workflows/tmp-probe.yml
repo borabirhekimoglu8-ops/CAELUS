@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: [1, 2]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,4 +20,5 @@ jobs:
           cache: "npm"
       - run: npm ci --legacy-peer-deps
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test tests/e2e/world-stage.spec.ts:135 --repeat-each=5 --timeout=90000 --reporter=list
+      - run: npx vite build --minify false
+      - run: npx playwright test tests/e2e/world-stage.spec.ts:135 --repeat-each=2 --timeout=90000 --reporter=list

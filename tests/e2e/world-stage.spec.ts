@@ -171,11 +171,30 @@ test.describe('world stage (world_stage)', () => {
       document.addEventListener('click', () => { say('click'); setTimeout(() => say('timer 0 ran')); }, true);
       look();
     });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Profiler.enable');
+    await cdp.send('Profiler.setSamplingInterval', { interval: 1000 });
+    await cdp.send('Profiler.start');
     await page.getByTestId('world-stage-tour-next').click();
     await expect(tour).toHaveAttribute('data-tour-stop', 'that-hour');
     const from = Date.now();
     const came = await expect(page.getByTestId('world-stage-world-time-value')).toHaveText(/\+\d/, { timeout: 15_000 }).then(() => true, () => false);
     console.log(`PROBE came=${came} after=${Date.now() - from}ms\n${(await page.evaluate(() => (window as unknown as { __log: string[] }).__log)).map((l) => 'PROBE   ' + l).join('\n')}`);
+    const { profile } = await cdp.send('Profiler.stop');
+    const byId = new Map(profile.nodes.map((n) => [n.id, n]));
+    const parent = new Map<number, number>();
+    profile.nodes.forEach((n) => n.children?.forEach((k) => parent.set(k, n.id)));
+    const name = (id: number) => { const f = byId.get(id)!.callFrame; return `${f.functionName || '?'} ${f.url.split('/').pop()}:${f.lineNumber}`; };
+    const self = new Map<string, number>(); const total = new Map<string, number>(); const paths = new Map<string, number>();
+    profile.samples!.forEach((id, i) => {
+      const ms = (profile.timeDeltas![i] ?? 0) / 1000;
+      self.set(name(id), (self.get(name(id)) ?? 0) + ms);
+      const seen = new Set<string>(); const way: string[] = [];
+      for (let at: number | undefined = id; at !== undefined; at = parent.get(at)) { const n = name(at); way.push(n); if (!seen.has(n)) { seen.add(n); total.set(n, (total.get(n) ?? 0) + ms); } }
+      const key = way.slice(0, 12).join(' < '); paths.set(key, (paths.get(key) ?? 0) + ms);
+    });
+    const top = (m: Map<string, number>, n: number) => [...m].sort((x, y) => y[1] - x[1]).slice(0, n).map(([k, v]) => `PROBE   ${Math.round(v)}ms ${k}`).join('\n');
+    console.log(`PROBE SELF\n${top(self, 14)}\nPROBE TOTAL\n${top(total, 40)}\nPROBE PATHS\n${top(paths, 6)}`);
     expect(came).toBe(true);
     await page.getByTestId('world-stage-tour-end').click();
     await expect(page.getByTestId('world-stage-tour-start')).toBeVisible();
