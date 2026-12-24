@@ -2,7 +2,7 @@
 // grid at this hour. Without the grid the height stays unknown; nothing stands in for it.
 import { useEffect, useState } from 'react';
 import type { WaveGridFile } from '../domain/seaLayers/grid';
-import { nearestSea } from '../screens/port/openSea';
+import { loadSameSea, nearestSea, type SameSea } from '../screens/port/openSea';
 import { fetchWaveGrid, stepNear } from '../world/data/seaGrid';
 
 export interface SeaPlace {
@@ -61,11 +61,11 @@ export function positionLabel(lat: number, lon: number): string {
   return `${part(lat, 'N', 'S')} ${part(wrapLon(lon), 'E', 'W')}`;
 }
 
-export function seaHere(place: SeaPlace | null, file: WaveGridFile | null, source: string | null, nowMs: number): SeaHere {
+export function seaHere(place: SeaPlace | null, file: WaveGridFile | null, source: string | null, nowMs: number, sameSea: SameSea | null): SeaHere {
   if (place && Number.isFinite(place.lat) && Number.isFinite(place.lon)) {
     const normalized = { lat: place.lat, lon: wrapLon(place.lon) };
     const cleanName = place.name.trim() || null;
-    const sea = file ? nearestSea(file, normalized, nowMs) : null;
+    const sea = file && sameSea ? nearestSea(file, normalized, nowMs, sameSea) : null;
     const step = sea && file ? stepNear(file.steps.map((s) => s.valid_utc), nowMs) : null;
     const trimmedSource = source?.trim() || null;
     return {
@@ -98,8 +98,24 @@ export function useSeaHere(place: SeaPlace | null, timeMs?: number | null): SeaH
     });
     return () => abort.abort();
   }, []);
+  const [sameSea, setSameSea] = useState<{ rule: SameSea } | null>(null);
+  const named = place !== null;
+  useEffect(() => {
+    if (!named) return;
+    let left = false;
+    // Without the table the sea of the place cannot be told, so its wave stays unknown.
+    loadSameSea().then(
+      (rule) => {
+        if (!left) setSameSea({ rule });
+      },
+      () => undefined
+    );
+    return () => {
+      left = true;
+    };
+  }, [named]);
   const [openedMs] = useState(() => Date.now());
   const atMs = timeMs != null && Number.isFinite(timeMs) ? timeMs : (grid?.atMs ?? openedMs);
-  const here = seaHere(place, grid?.file ?? null, grid?.source ?? null, atMs);
+  const here = seaHere(place, grid?.file ?? null, grid?.source ?? null, atMs, sameSea?.rule ?? null);
   return { ...here, atMs: here.place ? atMs : null };
 }

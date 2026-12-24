@@ -127,8 +127,9 @@ describe('CaelusSea', () => {
         <CaelusSea place={{ lat: 51.9, lon: 4.5, name: 'Rotterdam' }} />
       </I18nProvider>,
     );
-    await waitFor(() => expect(screen.getByTestId('caelus-sea-wave').textContent).toContain('Rotterdam'));
-    expect(screen.getByTestId('caelus-sea-wave').textContent).toContain('4,6');
+    // The wave comes with the grid and the table of seas; until both are there it is unknown.
+    await waitFor(() => expect(screen.getByTestId('caelus-sea-wave').textContent).toContain('4,6'));
+    expect(screen.getByTestId('caelus-sea-wave').textContent).toContain('Rotterdam');
     expect(screen.getByTestId('caelus-sea-from').textContent).toContain('NOAA GFS-Wave ·');
 
     // Uncomputed enclosed cell (waveM = 0) must render as unknown ("dalga bilinmiyor"), never "0,0 m".
