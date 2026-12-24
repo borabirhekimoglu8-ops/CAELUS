@@ -419,3 +419,46 @@ test('the page keeps its place: Back leaves it, reload returns to it', async ({ 
   await page.goBack();
   await expect(page.getByTestId('letters-page')).toBeVisible();
 });
+
+for (const size of SIZES) {
+  test(`fuel, route options and compare: say their answer and fit at ${size.width}`, async ({ page }) => {
+    test.slow();
+    await page.setViewportSize(size);
+    const fits = async (name: string) => {
+      expect(await misfits(page)).toEqual([]);
+      const axe = await new AxeBuilder({ page }).include('.hp-body').withTags(['wcag2a', 'wcag2aa']).analyze();
+      expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+      await shot(page, `${name}-${size.width}`);
+      await shot(page, `${name}-${size.width}-body`, true);
+    };
+    const title = page.getByTestId('work-page-title');
+
+    await page.goto('/?flags=horizon_next,-ocean_intro#/work/fuel_emissions', { waitUntil: 'domcontentloaded' });
+    const typed = { 'tonnes-0': '320', year: '2026', distance: '3295', capacity: '50000' };
+    for (const [field, value] of Object.entries(typed)) await page.getByTestId(`fuel-emissions-${field}`).fill(value);
+    await page.getByTestId('fuel-emissions-ship-type').selectOption('container');
+    await expect(page.getByTestId('fuel-grades')).toBeVisible();
+    await fits('fuel');
+
+    await page.goto('/?flags=horizon_next,-ocean_intro#/work/route_alternatives?origin=NLRTM&dest=SGSIN', { waitUntil: 'domcontentloaded' });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('route-alternative-avoid-suez')).toBeVisible({ timeout: 40_000 });
+    await page.getByTestId('route-alternatives-speed').fill('14');
+    await page.getByTestId('closure-scenario-preset-suez').click();
+    await page.getByTestId('closure-scenario-input-speedKnots').fill('14');
+    await expect(page.getByTestId('closure-scenario-better')).toBeVisible({ timeout: 40_000 });
+    await fits('route-options');
+
+    await page.goto('/?flags=horizon_next,-ocean_intro#/work/compare', { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('compare-tab-ports').click();
+    const before = await title.textContent();
+    await page.getByTestId('compare-port-input-left').fill('NLRTM');
+    await page.getByTestId('compare-port-load-left').click();
+    await page.getByTestId('compare-port-input-right').fill('SGSIN');
+    await page.getByTestId('compare-port-load-right').click();
+    await expect(title).not.toHaveText(before!);
+    await page.getByTestId('compare-cell-country-left').getByTestId('trust-dot').click();
+    await expect(page.getByTestId('trust-dot-evidence')).toBeVisible();
+    await fits('compare');
+  });
+}

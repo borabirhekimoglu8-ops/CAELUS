@@ -1,0 +1,26 @@
+/* The drawings (Picture.tsx): at their real width, in the page's type and colours. */
+.hp-body svg.hp-picture.hp-picture { display: block; width: 100%; max-width: none; margin: 8px 0; overflow: visible; touch-action: pan-y; }
+.hp-body svg.hp-picture.hp-picture:focus-visible { outline: 2px solid currentColor; outline-offset: 6px; }
+.hp-body svg.hp-picture.hp-picture text { fill: var(--hp-quiet); stroke: var(--hp-deep); stroke-width: 5px; stroke-linejoin: round; paint-order: stroke; font-size: 15px; font-variant-numeric: tabular-nums; }
+.hp-body svg.hp-picture.hp-picture .hp-said { fill: var(--hp-ink); font-size: 17px; font-weight: 500; }
+.hp-picture .hp-surface { stroke: var(--hp-ink); stroke-opacity: 0.6; }
+.hp-picture .hp-limit { stroke: var(--hp-ink); stroke-dasharray: 6 5; }
+.hp-picture .hp-under { fill: var(--hp-live); fill-opacity: 0.1; }
+.hp-picture .hp-fill { fill: var(--hp-live); fill-opacity: 0.32; }
+.hp-picture .hp-fill.low { fill: var(--hp-warn); }
+.hp-picture .hp-over { fill: none; stroke: var(--hp-warn); }
+.hp-picture .hp-ticks { stroke: var(--hp-ink); }
+.hp-picture .hp-bar { fill: var(--hp-live); }
+.hp-picture .hp-bar.low { fill: var(--hp-warn); }
+.hp-picture .hp-bar.whole { fill: var(--hp-ink); }
+.hp-picture .hp-mark { fill: var(--hp-live); }
+.hp-picture .hp-mark.low { fill: var(--hp-warn); }
+.hp-picture .hp-stroke path { fill: none; stroke: var(--hp-live); stroke-width: 2.5; }
+.hp-picture .hp-stroke.s1 path { stroke: var(--hp-ink); }
+.hp-picture .hp-stroke.s2 path { stroke: var(--hp-warn); }
+.hp-picture .hp-spoke { stroke: var(--hp-live); stroke-width: 2.5; }
+.hp-picture .hp-direct { stroke: var(--hp-ink); stroke-opacity: 0.24; }
+.hp-picture .hp-harbour { fill: var(--hp-ink); }
+.hp-picture .hp-harbour.hub { fill: var(--hp-live); }
+.hp-body svg.hp-picture.hp-picture .hp-hull { fill: var(--hp-ink); font-size: 16px; font-weight: 500; }
+.hp-picture .hp-ship { fill: var(--hp-ink); fill-opacity: 0.2; stroke: var(--hp-ink); stroke-width: 1.5; }

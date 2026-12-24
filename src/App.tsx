@@ -313,6 +313,9 @@ const SafetyScreenLazy = lazy(() => import('./screens/horizon/SafetyScreen').the
 const RivalsScreenLazy = lazy(() => import('./screens/horizon/RivalsScreen').then((m) => ({ default: m.RivalsScreen })));
 const ReportScreenLazy = lazy(() => import('./screens/horizon/ReportScreen').then((m) => ({ default: m.ReportScreen })));
 const NotebookScreenLazy = lazy(() => import('./screens/horizon/NotebookScreen').then((m) => ({ default: m.NotebookScreen })));
+const FuelPageLazy = lazy(() => import('./screens/horizon/FuelPage').then((m) => ({ default: m.FuelPage })));
+const ComparePageLazy = lazy(() => import('./screens/horizon/ComparePage').then((m) => ({ default: m.ComparePage })));
+const RouteOptionsPageLazy = lazy(() => import('./screens/horizon/RouteOptionsPage').then((m) => ({ default: m.RouteOptionsPage })));
 const VoyageStartPageLazy = lazy(() => import('./screens/horizon/VoyageStartPage').then((m) => ({ default: m.VoyageStartPage })));
 const CompanyPageLazy = lazy(() => import('./screens/horizon/CompanyPage').then((m) => ({ default: m.CompanyPage })));
 const MarketPageLazy = lazy(() => import('./screens/horizon/MarketPage').then((m) => ({ default: m.MarketPage })));
@@ -2188,6 +2191,23 @@ const AppInner: React.FC = () => {
             />
           ) : isModulePage(id) ? (
             <ModulePageLazy id={id} place={place} onChooseRoute={() => handleSelectPrimaryDomain('globe')} onChooseShip={() => handleSelectPrimaryDomain('fleet')} onShipFigures={handleShipFigures} renderMain={renderPageMain} onBack={back} />
+          ) : id === 'fuel_emissions' ? (
+            <FuelPageLazy place={place} onBack={back} />
+          ) : id === 'compare' ? (
+            <ComparePageLazy place={place} fleetVessels={allFleetVessels} activeShipImo={selectedVessel?.imo ?? null} onBack={back} />
+          ) : id === 'route_alternatives' ? (
+            <RouteOptionsPageLazy
+              place={place}
+              origin={originPort ?? null}
+              destination={destinationPort ?? null}
+              speedKnots={speedOverrideKnots ?? (selectedVessel && selectedVessel.serviceSpeedKnots > 0 ? selectedVessel.serviceSpeedKnots : null)}
+              vessel={selectedVessel ?? null}
+              routeOptions={routeOptions}
+              showAlternatives={featureFlags.route_alternatives}
+              showScenario={featureFlags.scenario_simulator}
+              onChooseRoute={() => handleSelectPrimaryDomain('globe')}
+              onBack={back}
+            />
           ) : id === 'crew_stcw' ? (
             <CrewPageLazy place={place} onBack={back} />
           ) : id === 'company_team' ? (
@@ -2645,13 +2665,16 @@ const AppInner: React.FC = () => {
         window.location.hash = '#/world';
         return;
       case 'route_alternatives':
-        setRouteAlternativesOpen(true);
+        if (opensAsPage(id, featureFlags.horizon_next)) setWorkPage(id);
+        else setRouteAlternativesOpen(true);
         return;
       case 'fuel_emissions':
-        setFuelEmissionsOpen(true);
+        if (opensAsPage(id, featureFlags.horizon_next)) setWorkPage(id);
+        else setFuelEmissionsOpen(true);
         return;
       case 'compare':
-        setCompareOpen(true);
+        if (opensAsPage(id, featureFlags.horizon_next)) setWorkPage(id);
+        else setCompareOpen(true);
         return;
       case 'marketplace':
         if (opensAsPage(id, featureFlags.horizon_next)) {
