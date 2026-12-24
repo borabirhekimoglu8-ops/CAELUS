@@ -2,6 +2,8 @@
 // computed for the sun's place, with rings that run over the water while CAELUS speaks.
 import { seaInputs, type SeaForecast, type SeaInputs } from './forecast';
 import { BFS, FFT, PACK, PANO, SFS, SPEC, SVS, VS } from './shaders';
+import { verticalField, type ShipPose } from './ship/pose';
+import type { ShipLayer, SeaFrame, SeaTools } from './ship/shipLayer';
 import { clamp, exposure, isDay, mix, skyLight, smooth, sunLight, type Vec3 } from './sky';
 
 export type SeaTier = 'full' | 'phone' | 'still';
@@ -29,18 +31,22 @@ export interface SeaView {
   voiceTime: number;
   turn: number;
   tilt: number;
+  /** The ship on the water, when one was given with `setShip`. */
+  ship?: ShipPose;
 }
 
 export interface HorizonSeaEngine {
   set(forecast: SeaForecast): void;
   draw(dt: number, view: SeaView): void;
+  /** Puts a ship on the water, or takes it off; the one before gives back all it held. */
+  setShip(make: ((tools: SeaTools) => ShipLayer) | null): void;
   dispose(): void;
 }
 
 type Target = WebGLFramebuffer & { t: WebGLTexture[] };
 type Uniform = { at: WebGLUniformLocation | null; type: number; unit: number };
-type Program = { p: WebGLProgram; u: Map<string, Uniform> };
-type Value = number | number[] | Float32Array | WebGLTexture;
+export type Program = { p: WebGLProgram; u: Map<string, Uniform> };
+export type Value = number | number[] | Float32Array | WebGLTexture;
 
 /** Returns null where the browser cannot draw it (no WebGL 2 or no floating point textures). */
 export function createHorizonSea(canvas: HTMLCanvasElement, tier: SeaTier): HorizonSeaEngine | null {
@@ -53,6 +59,13 @@ export function createHorizonSea(canvas: HTMLCanvasElement, tier: SeaTier): Hori
   const anisotropy = gl.getExtension('EXT_texture_filter_anisotropic');
   const size = SIZES[tier];
   const N = size.n;
+
+  const SAMPLERS = new Map<number, number>([
+    [gl.SAMPLER_2D, gl.TEXTURE_2D],
+    [gl.SAMPLER_3D, gl.TEXTURE_3D],
+    [gl.SAMPLER_2D_SHADOW, gl.TEXTURE_2D],
+    [gl.SAMPLER_2D_ARRAY_SHADOW, gl.TEXTURE_2D_ARRAY],
+  ]);
 
   const program = (vertex: string, fragment: string): Program => {
     const p = gl.createProgram();
@@ -70,8 +83,9 @@ export function createHorizonSea(canvas: HTMLCanvasElement, tier: SeaTier): Hori
     const count: number = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) ?? 0;
     for (let i = 0, unit = 0; i < count; i += 1) {
       const info = gl.getActiveUniform(p, i)!;
-      const sampler = info.type === gl.SAMPLER_2D || info.type === gl.SAMPLER_3D;
-      u.set(info.name, { at: gl.getUniformLocation(p, info.name), type: info.type, unit: sampler ? unit++ : -1 });
+      const sampler = SAMPLERS.has(info.type);
+      // An array is listed by its first element.
+      u.set(info.name.replace('[0]', ''), { at: gl.getUniformLocation(p, info.name), type: info.type, unit: sampler ? unit++ : -1 });
     }
     return { p, u };
   };
@@ -84,7 +98,7 @@ export function createHorizonSea(canvas: HTMLCanvasElement, tier: SeaTier): Hori
       const { at, type, unit } = uniform;
       if (unit >= 0) {
         gl.activeTexture(gl.TEXTURE0 + unit);
-        gl.bindTexture(type === gl.SAMPLER_3D ? gl.TEXTURE_3D : gl.TEXTURE_2D, value as WebGLTexture);
+        gl.bindTexture(SAMPLERS.get(type)!, value as WebGLTexture);
         gl.uniform1i(at, unit);
       } else if (type === gl.FLOAT) gl.uniform1f(at, value as number);
       else if (type === gl.INT) gl.uniform1i(at, value as number);
@@ -264,15 +278,12 @@ export function createHorizonSea(canvas: HTMLCanvasElement, tier: SeaTier): Hori
   };
 
   const camera = (w: number, h: number, view: SeaView) => {
-    const aspect = w / h;
-    const fov = 34;
-    const vertical = ((aspect < 1 ? mix(fov * 1.45, fov, clamp(aspect, 0.4, 1)) : fov) * Math.PI) / 360;
-    const ty = Math.tan(vertical);
+    const ty = Math.tan(verticalField(w / h));
     const tx = (ty * w) / h;
     // The horizon stays at the asked height of the screen.
     const pitch = view.tilt - Math.atan(ty * (1 - 2 * view.horizon));
     // Look a little to the side of the sun, so its road lies on the water.
-    const az = Math.atan2(sea.sky.sun[0], sea.sky.sun[2]) + 0.3 + view.turn;
+    const az = (view.ship ? (view.ship.azimuth * Math.PI) / 180 : Math.atan2(sea.sky.sun[0], sea.sky.sun[2]) + 0.3) + view.turn;
     const f: Vec3 = [Math.sin(az) * Math.cos(pitch), Math.sin(pitch), Math.cos(az) * Math.cos(pitch)];
     const r: Vec3 = [Math.cos(az), 0, -Math.sin(az)];
     const u: Vec3 = [-Math.sin(az) * Math.sin(pitch), Math.cos(pitch), -Math.cos(az) * Math.sin(pitch)];
@@ -295,25 +306,33 @@ export function createHorizonSea(canvas: HTMLCanvasElement, tier: SeaTier): Hori
     skyStep();
     waves(dt);
     const cam = camera(w, h, view);
+    const eye = view.ship?.eyeM ?? EYE;
+    const layer = view.ship ? ship : null;
     const common = {
       // The sky behind the words is lifted by day and deepened by night; the water darkens towards the foot.
       res: [w, h], gg: isDay(sea.sky.sun) ? [0.93, 0.95, 0.94, 0.55] : [0.035, 0.08, 0.15, 0.66], // The day's water is bright, so it darkens sooner under the horizon.
-      deep: isDay(sea.sky.sun) ? 0.17 : 0.4, alt: [0.95, 1 - view.horizon, Math.max(1 - view.words, 1 - view.horizon + 0.08)],
+      // Round a ship the water stays clear, for its reflection and its wake, and darkens only towards the foot.
+      deep: view.ship ? 1.5 : isDay(sea.sky.sun) ? 0.17 : 0.4, alt: [0.95, 1 - view.horizon, Math.max(1 - view.words, 1 - view.horizon + 0.08)],
       pano: shownSky.t[0], sun: sea.sky.sun, moon: sea.sky.moon, sunC: light.sun, amb: light.ambient,
-      ml: light.moon, ex: light.exposure, vis: 26e3, nz: noise, eye: EYE, vp: cam.matrix,
+      ml: light.moon, ex: light.exposure, vis: 26e3, nz: noise, eye, vp: cam.matrix,
     };
     use(programs.sky, { ...common, cam: cam.basis, tn: cam.tn });
     quad(null, w, h);
+    const shown = cascades.map((c) => c.buffers[c.i].t);
+    const frame: SeaFrame = {
+      common, sun: sea.sky.sun, moon: sea.sky.moon, waveM: sea.height, seconds: time, dt, patches: PATCH,
+      heights: [shown[0][0], shown[1][0], shown[2][0]],
+    };
+    const onWater = layer?.before(frame, view.ship!, w, h) ?? {};
     gl.enable(gl.DEPTH_TEST);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     const half = Math.atan(cam.tn[0] / Math.cos(cam.pitch - Math.atan(cam.tn[1]))) + 0.24;
     const step = (2 * half) / X;
     const bottom = -(cam.pitch - Math.atan(cam.tn[1]));
-    const nearest = Math.max(3, (EYE / Math.tan(clamp(bottom + 0.12, 0.12, 1.4))) * 0.55);
+    const nearest = Math.max(3, (eye / Math.tan(clamp(bottom + 0.12, 0.12, 1.4))) * 0.55);
     const farthest = 18200;
-    const shown = cascades.map((c) => c.buffers[c.i].t);
-    use(programs.sea, {
-      ...common, LL: PATCH, off: [0, 0], yaw: [Math.round(cam.az / step) * step, half],
+    use(layer?.seaProgram ?? programs.sea, {
+      ...common, ...onWater, LL: PATCH, off: layer?.offset ?? [0, 0], yaw: [Math.round(cam.az / step) * step, half],
       d0: shown[0][0], d1: shown[1][0], d2: shown[2][0], g0: shown[0][1], g1: shown[1][1], g2: shown[2][1],
       rm: farthest, rn: nearest, dr: Math.log(farthest / nearest) / Y, U: sea.wind, Hs: sea.height,
       voice: view.voice, vt: view.voiceTime, vc: [Math.sin(cam.az) * 95, 0, Math.cos(cam.az) * 95], T: time,
@@ -321,10 +340,17 @@ export function createHorizonSea(canvas: HTMLCanvasElement, tier: SeaTier): Hori
     gl.bindVertexArray(mesh);
     gl.drawElements(gl.TRIANGLES, index.length, gl.UNSIGNED_INT, 0);
     gl.bindVertexArray(null);
+    layer?.after(frame, view.ship!, w, h);
+  };
+
+  let ship: ShipLayer | null = null;
+  const setShip: HorizonSeaEngine['setShip'] = (make) => {
+    ship?.dispose();
+    ship = make?.({ gl, program, use, quad }) ?? null;
   };
 
   // The context is given back whole, so every program, texture and buffer goes with it.
-  return { set, draw, dispose: () => gl.getExtension('WEBGL_lose_context')?.loseContext() };
+  return { set, draw, setShip, dispose: () => gl.getExtension('WEBGL_lose_context')?.loseContext() };
 }
 
 /** Repeating value noise in three dimensions; the clouds and the foam take their shapes from it. */

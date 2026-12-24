@@ -1,7 +1,8 @@
 /** From pixels, a line and the official particulars to a finished ship. Pure: runs in a worker, on the page or in a test. */
 import { solveShip, type BuiltShip } from './build';
 import { findLettering, findLifeboats } from './details';
-import type { Mast } from './fittings';
+import { creaseEdges } from './edges';
+import { bridgeDeck, navigationLights, type NavigationLight } from './lights';
 import { measureShip } from './measure';
 import { proveShip, type Proof } from './proof';
 import { KIND_RULES } from './rules';
@@ -16,7 +17,11 @@ export interface ShipModel {
   readonly indices: Uint32Array;
   readonly cardVertices: Float32Array;
   readonly cardIndices: Uint32Array;
+  /** Vertex pairs of the wireframe. */
   readonly lines: Uint32Array;
+  readonly lengthM: number;
+  readonly beamM: number;
+  readonly draftM: number;
   readonly texture: ShipTexture;
   readonly mask: Uint8Array;
   readonly proof: Proof;
@@ -30,7 +35,9 @@ export interface ShipModel {
     readonly houseBeamM: number;
     readonly airDraftM: number;
   };
-  readonly masts: readonly Mast[];
+  readonly lights: readonly NavigationLight[];
+  /** Heights of the bridge deck; its windows stay dark at night. */
+  readonly bridge: { readonly y0: number; readonly y1: number } | null;
 }
 
 export type BuildResult = { readonly ok: true; readonly ship: ShipModel } | { readonly ok: false; readonly reason: SegmentFailure };
@@ -52,19 +59,27 @@ export function buildShip(input: ShipyardInput): BuildResult {
   const { mask } = cut;
   const boats = findLifeboats(input, mask, measureShip(input, mask, KIND_RULES[input.kind].houseWidth));
   const ship = solveShip(input, mask, boats);
+  const { lengthM, beamM, draftM } = input.particulars;
+  const vertices = new Float32Array(ship.mesh.vertices);
+  const indices = new Uint32Array(ship.mesh.indices);
+  const bridge = bridgeDeck(ship);
   return {
     ok: true,
     ship: {
-      vertices: new Float32Array(ship.mesh.vertices),
-      indices: new Uint32Array(ship.mesh.indices),
+      vertices,
+      indices,
       cardVertices: new Float32Array(ship.cards.vertices),
       cardIndices: new Uint32Array(ship.cards.indices),
-      lines: new Uint32Array(ship.lines),
+      lines: creaseEdges(vertices, indices, new Uint32Array(ship.lines)),
+      lengthM,
+      beamM,
+      draftM,
       texture: shipTexture(input, mask, ship, findLettering(input, mask, ship)),
       mask,
       proof: proveShip(input, ship),
-      measured: summary(ship, input.particulars.beamM),
-      masts: ship.masts,
+      measured: summary(ship, beamM),
+      lights: navigationLights(ship, lengthM, beamM),
+      bridge: bridge && { y0: bridge.y0, y1: bridge.y1 },
     },
   };
 }
