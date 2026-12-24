@@ -127,7 +127,7 @@
 .hp-module .cx .cm-alert { padding: 0 0 0 16px; border: 0; border-inline-start: 2px solid var(--hp-line); border-radius: 0; font-size: 17px; }
 .hp-module .cx .cm-alert.risk { border-color: var(--hp-warn); }
 .hp-module .cx .cm-alert strong { font-weight: 500; }
-.hp-module .cx .cm-sub-line { color: var(--hp-quiet); font-size: 15px; }
+.hp-module .cx .cm-sub-line { display: block; color: var(--hp-quiet); font-size: 15px; }
 .hp-module .cx .cm-grid2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 24px 48px; }
 .hp-module .cx .cm-split-col { padding: 0; border: 0; border-radius: 0; }
 .hp-module .cx .cm-split-col h4 { color: inherit; font-size: 20px; font-weight: 400; }
