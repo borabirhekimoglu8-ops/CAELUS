@@ -1,17 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { Mic, ShieldCheck, Download, PlusCircle, Wind, Anchor, Lock, MapPin } from 'lucide-react';
 import {
-  exportEd25519DeckLogJson,
   verifyEd25519DeckLogChain,
   type Ed25519DeckLogEntry,
 } from '../voice/OfflineVoiceDeckLogbook';
-import {
-  captureLiveMicrophonePcm16k,
-  getActiveVoiceEngineDisplayLabel,
-  processOfflineVoicePcm16k,
-  resolveCurrentVoicePipelineStatus,
-} from '../voice/whisperWorkerBridge';
-import { useCarbonDaemonStore } from '../modules/carbonDaemonStore';
+import { saveSignedDeckLog } from '../voice/deckLogStore';
+import { useSpokenNote } from '../voice/useSpokenNote';
 import { useI18n, type CaelusLocale } from '../i18n';
 
 interface DeckLogbookDrawerProps {
@@ -121,16 +115,12 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
   entries,
   onAddEntry,
 }) => {
-  const { locale, speechLang, t } = useI18n();
-  useCarbonDaemonStore();
+  const { locale, t } = useI18n();
   const ui = DECK_LOG_UI[locale] ?? DECK_LOG_UI.tr;
   const [noteInput, setNoteInput] = useState('');
-  const [recording, setRecording] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
   const [showTemplates, setShowTemplates] = useState(false);
 
-  const voiceStatus = resolveCurrentVoicePipelineStatus();
-  const engineLabel = getActiveVoiceEngineDisplayLabel(voiceStatus.activeEngine, locale);
   // Checking a signature takes milliseconds, so the chain is checked when it changes and not on every key press.
   const chainCheck = useMemo(() => verifyEd25519DeckLogChain(entries), [entries]);
 
@@ -142,75 +132,9 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
     setStatusMsg(ui.addedStatus);
   };
 
-  const handleVoiceMic = async () => {
-    if (recording) {
-      setRecording(false);
-      return;
-    }
-
-    if (voiceStatus.daemonConnected || voiceStatus.browserWasmLoaded) {
-      setRecording(true);
-      const pcm = await captureLiveMicrophonePcm16k(2200);
-      setRecording(false);
-      if (pcm && pcm.length > 0) {
-        const res = await processOfflineVoicePcm16k({ samples: pcm, lang: locale });
-        if (res.transcript && res.transcript.trim()) {
-          await onAddEntry(res.transcript.trim());
-          setStatusMsg(`${ui.voiceAddedStatus} (${res.estimatedSnrDb ?? 0} dB)`);
-          return;
-        }
-      }
-    }
-
-    const SpeechRec =
-      (window as unknown as Record<string, unknown>).SpeechRecognition ||
-      (window as unknown as Record<string, unknown>).webkitSpeechRecognition;
-
-    if (typeof SpeechRec === 'function') {
-      try {
-        const rec = new (SpeechRec as new () => {
-          lang: string;
-          interimResults: boolean;
-          onresult: (ev: { results?: ArrayLike<ArrayLike<{ transcript?: string }>> }) => void;
-          onerror: () => void;
-          onend: () => void;
-          start: () => void;
-        })();
-        rec.lang = speechLang;
-        rec.interimResults = false;
-        setRecording(true);
-        rec.onresult = async (ev) => {
-          const transcript = ev?.results?.[0]?.[0]?.transcript || '';
-          setRecording(false);
-          if (transcript.trim()) {
-            await onAddEntry(transcript.trim());
-            setStatusMsg(ui.voiceAddedStatus);
-          }
-        };
-        rec.onerror = () => setRecording(false);
-        rec.onend = () => setRecording(false);
-        rec.start();
-        return;
-      } catch {
-        setRecording(false);
-      }
-    }
-
-    setStatusMsg(ui.voiceUnavailableStatus);
-  };
-
-  const handleExportSignedJson = () => {
-    const json = exportEd25519DeckLogJson(entries);
-    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `CAELUS_Ed25519_Seyir_Defteri_${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  };
+  const { recording, listen, engineLabel } = useSpokenNote(onAddEntry, (o) =>
+    setStatusMsg(!o.heard ? ui.voiceUnavailableStatus : o.signalDb === null ? ui.voiceAddedStatus : `${ui.voiceAddedStatus} (${o.signalDb} dB)`),
+  );
 
   return (
     <div data-testid="deck-logbook-drawer" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -242,7 +166,7 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
         <button
           type="button"
           data-testid="export-signed-logbook-btn"
-          onClick={handleExportSignedJson}
+          onClick={() => saveSignedDeckLog(entries)}
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -288,7 +212,7 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
           <button
             type="button"
             data-testid="logbook-voice-btn"
-            onClick={() => void handleVoiceMic()}
+            onClick={() => void listen()}
             style={{
               width: '38px',
               height: '38px',

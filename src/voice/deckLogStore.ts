@@ -2,7 +2,7 @@
  * The deck log on this device. Rows are kept whole, with their signatures, so the chain goes on after a
  * reload instead of starting again at 1.
  */
-import type { Ed25519DeckLogEntry } from './OfflineVoiceDeckLogbook';
+import { exportEd25519DeckLogJson, type Ed25519DeckLogEntry } from './OfflineVoiceDeckLogbook';
 
 const KEY = 'caelus_deck_log_v3';
 
@@ -33,4 +33,16 @@ export function writeDeckLog(rows: readonly Ed25519DeckLogEntry[]): boolean {
   } catch {
     return false;
   }
+}
+
+/** The whole log as a signed file. */
+export function saveSignedDeckLog(rows: Ed25519DeckLogEntry[]): void {
+  const url = URL.createObjectURL(new Blob([exportEd25519DeckLogJson(rows)], { type: 'application/json;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `CAELUS_Ed25519_Seyir_Defteri_${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
 }

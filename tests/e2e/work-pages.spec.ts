@@ -54,6 +54,32 @@ for (const size of SIZES) {
   });
 }
 
+for (const size of SIZES) {
+  test(`deck log: write, check and keep at ${size.width}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const address = '/?flags=horizon_frame,-ocean_intro#/work/deck_logbook';
+    await page.goto(address, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('deck-log-page')).toBeVisible();
+    expect(await misfits(page)).toEqual([]);
+    await shot(page, `deck-log-${size.width}`);
+
+    for (const note of ['04.00, rüzgar 12 kt KD, dalga 0.6 m', 'Kılavuz gemide']) {
+      await page.getByTestId('logbook-note-input').fill(note);
+      await page.getByTestId('logbook-submit-btn').click();
+    }
+    await expect(page.getByTestId('deck-logbook-entry')).toHaveCount(2);
+    await page.getByTestId('logbook-check').click();
+    await expect(page.getByTestId('logbook-check-result')).toHaveAttribute('data-valid', 'true');
+    expect(await misfits(page)).toEqual([]);
+    const axe = await new AxeBuilder({ page }).include('.hp-body').withTags(['wcag2a', 'wcag2aa']).analyze();
+    expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+    await shot(page, `deck-log-${size.width}-body`, true);
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('deck-logbook-entry')).toHaveCount(2);
+  });
+}
+
 test('the page keeps its place: Back leaves it, reload returns to it', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?flags=horizon_frame,-ocean_intro', { waitUntil: 'domcontentloaded' });

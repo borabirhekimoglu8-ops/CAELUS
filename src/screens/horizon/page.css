@@ -97,6 +97,15 @@ html[data-lighting='bridge'] .hp-root {
   resize: vertical;
 }
 .hp-root textarea::placeholder { color: var(--hp-quiet); opacity: 1; }
+/* One line to write in, with its button at the end. */
+.hp-ask { display: flex; align-items: center; gap: 20px; border-bottom: 1px solid var(--hp-quiet); }
+.hp-ask:focus-within { border-bottom: 2px solid var(--hp-live); }
+.hp-ask input { flex: 1; min-width: 0; height: 52px; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; font-size: 20px; }
+.hp-ask input::placeholder { color: var(--hp-quiet); opacity: 1; }
+.hp-root .hp-ask input:focus-visible { outline: none; }
+.hp-ask button { flex: none; min-height: 44px; padding: 0; background: none; font-weight: 500; }
+.hp-chips { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
+.hp-root .hp-chips button { min-height: 44px; padding: 0 16px; border: 1px solid var(--hp-quiet); background: none; }
 /* A letter as it would be on paper. */
 .hp-paper { margin: 0 0 16px; padding: 22px 24px; background: #f4f1ea; color: #16232c; font: 400 16px/1.55 var(--caelus-font-sans); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .hp-paper strong { display: block; margin-bottom: 12px; font-weight: 500; }

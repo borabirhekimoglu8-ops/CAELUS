@@ -301,6 +301,9 @@ const DeckLogbookDrawer = lazy(() =>
 const LettersPageLazy = lazy(() =>
   import('./screens/horizon/LettersPage').then((m) => ({ default: m.LettersPage }))
 );
+const DeckLogPageLazy = lazy(() =>
+  import('./screens/horizon/DeckLogPage').then((m) => ({ default: m.DeckLogPage }))
+);
 const CorrespondenceTranslatorDrawer = lazy(() =>
   import('./components/CorrespondenceTranslatorDrawer').then((m) => ({
     default: m.CorrespondenceTranslatorDrawer,
@@ -2041,6 +2044,7 @@ const AppInner: React.FC = () => {
   /** A redrawn screen names itself from the frame's list, so its words stay out of the entry bundle. */
   const renderWorkPage = (id: WorkPageId) => {
     const port = destinationPort ?? originPort;
+    const place = port ? { lat: port.lat, lon: port.lon, name: port.name } : null;
     const back = () => setWorkPage(null);
     return (
       <CaelusErrorBoundary
@@ -2049,14 +2053,18 @@ const AppInner: React.FC = () => {
         onResetToHome={back}
       >
         <Suspense fallback={<SuspenseFallback oceanEnabled={featureFlags.ocean_intro} label={tf('status-loading-module')} />}>
-          <LettersPageLazy
-            vessel={selectedVessel}
-            route={activeRoute}
-            place={port ? { lat: port.lat, lon: port.lon, name: port.name } : null}
-            latestResult={latestCorrespondence}
-            onResultReady={setLatestCorrespondence}
-            onBack={back}
-          />
+          {id === 'deck_logbook' ? (
+            <DeckLogPageLazy entries={deckLogEntries} place={place} onAddEntry={async (note) => void (await handleAddDeckLog(note))} onBack={back} />
+          ) : (
+            <LettersPageLazy
+              vessel={selectedVessel}
+              route={activeRoute}
+              place={place}
+              latestResult={latestCorrespondence}
+              onResultReady={setLatestCorrespondence}
+              onBack={back}
+            />
+          )}
         </Suspense>
       </CaelusErrorBoundary>
     );
