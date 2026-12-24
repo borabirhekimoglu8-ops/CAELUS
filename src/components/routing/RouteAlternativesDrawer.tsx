@@ -70,7 +70,14 @@ export const RouteAlternativesPanel: React.FC<RouteAlternativesPanelProps> = ({
         <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '10px' }}>
           {alternatives.map((alt) => {
             const { tone, text, detail } = checkWords(checks[alt.id], copy);
-            const statusColor = tone ? `var(--caelus-status-${tone}-fg)` : 'var(--caelus-ink-muted, #9EB3CA)';
+            const statusColor =
+              tone === 'cleared'
+                ? 'var(--caelus-status-cleared-fg, #6EE7B7)'
+                : tone === 'halt'
+                  ? 'var(--caelus-status-halt-fg, #FCA5A5)'
+                  : tone === 'advisory'
+                    ? 'var(--caelus-status-advisory-fg, #FCD34D)'
+                    : 'var(--caelus-ink-muted, #9EB3CA)';
             const title = alt.avoidedPassage
               ? `${copy.avoidTitlePrefix} ${copy.passageNames[alt.avoidedPassage] ?? alt.avoidedPassage}`
               : copy.primaryTitle;

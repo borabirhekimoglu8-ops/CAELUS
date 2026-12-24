@@ -208,7 +208,7 @@ html[data-lighting='bridge'] .hp-paper { background: none; border: 1px solid var
 .hp-value > span { position: static !important; }
 .hp-value [data-testid='trust-dot'] { width: 44px !important; height: 44px !important; margin-inline-start: -14px; border: 0 !important; }
 .hp-pair tr { position: relative; }
-.hp-pair [data-testid='trust-dot-evidence'] { max-width: 100% !important; border: 1px solid var(--hp-quiet) !important; background: var(--hp-deep) !important; color: var(--hp-ink) !important; }
+.hp-pair [data-testid='trust-dot-evidence'] { max-width: 100% !important; border: 1px solid var(--hp-quiet) !important; background: var(--hp-deep) !important; color: var(--hp-ink) !important; font-size: 15px !important; }
 .hp-pair [data-testid='trust-dot-evidence'] * { color: inherit !important; font-size: 15px !important; }
 .hp-pair [data-testid='trust-dot-evidence'] button { min-width: 44px; min-height: 44px; justify-content: center; align-items: center; }
 .hp-section h3 { margin: 4px 0; font-weight: 500; font-size: 18px; }

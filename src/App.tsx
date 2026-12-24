@@ -778,7 +778,8 @@ const AppInner: React.FC = () => {
     if (guidedDemoActive) {
       targetHash = '#/demo';
     } else if (workPage) {
-      targetHash = workPageHash(workPage);
+      const base = workPageHash(workPage);
+      targetHash = currentHash.split('?')[0].replace(/\/+$/, '') === base ? currentHash : base;
     } else if (screen === 'passage' && originPort && destinationPort) {
       const qs = new URLSearchParams();
       qs.set('origin', originPort.unlocode);
@@ -834,8 +835,17 @@ const AppInner: React.FC = () => {
       if (/^#\/world($|[/?])/.test(window.location.hash) && readBrowserFeatureFlags().world_stage) return;
       const page = frameOn ? readWorkPage(window.location.hash, featureFlags.horizon_next) : null;
       setWorkPage(page);
-      if (page) return;
       const next = readInitialUrlBootState();
+      if (page) {
+        if (next.originPort) setOriginPort(next.originPort);
+        if (next.destinationPort) setDestinationPort(next.destinationPort);
+        if (next.initialImo) {
+          void fetchVerifiedVesselByImo(next.initialImo).then((v) => {
+            if (v) setSelectedVessel(v);
+          });
+        }
+        return;
+      }
       setCommandShellMode(next.commandShellMode);
       if (next.launchDemo) {
         setGuidedDemoElapsedSec(0);
