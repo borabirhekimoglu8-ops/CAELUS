@@ -105,6 +105,8 @@ import {
   createEd25519DeckLogEntry,
   type Ed25519DeckLogEntry,
 } from './voice/OfflineVoiceDeckLogbook';
+import { readDeckLog, writeDeckLog } from './voice/deckLogStore';
+import { pickLocaleText } from './i18n/activeLocale';
 import { persistDeckLogbookRecord } from './corporate/gbrainPgliteStore';
 import {
   scanProactiveWatchlistAlerts,
@@ -933,7 +935,7 @@ const AppInner: React.FC = () => {
 
   // Çevrimdışı Sesli Seyir & Olay Defteri (Ed25519 İmzalı)
   // Defter boş açılır; kodda yazılı örnek kayıt gösterilmez.
-  const [deckLogEntries, setDeckLogEntries] = useState<Ed25519DeckLogEntry[]>([]);
+  const [deckLogEntries, setDeckLogEntries] = useState<Ed25519DeckLogEntry[]>(readDeckLog);
   const deckLogEntriesRef = useRef<Ed25519DeckLogEntry[]>(deckLogEntries);
   deckLogEntriesRef.current = deckLogEntries;
 
@@ -1335,20 +1337,28 @@ const AppInner: React.FC = () => {
       const prevHash = latest?.contentHashHex ?? 'GENESIS-CAELUS-ED25519-0000';
       const corridorCode = activeRoute
         ? `${activeRoute.origin.unlocode}-${activeRoute.destination.unlocode}`
-        : 'UNASSIGNED';
+        : undefined;
       const entry = createEd25519DeckLogEntry({
         rawTranscript,
         sequenceNumber: nextSeq,
         previousHash: prevHash,
-        vesselImo: selectedVessel?.imo ?? '0000000',
-        vesselName: selectedVessel?.name ?? (locale === 'tr' ? 'Seçilmemiş Gemi' : 'Unselected Vessel'),
+        vesselImo: selectedVessel?.imo,
+        vesselName: selectedVessel?.name,
         corridorCode,
-        lat: activeRoute?.origin.lat ?? originPort?.lat ?? 0,
-        lon: activeRoute?.origin.lon ?? originPort?.lon ?? 0,
-        weatherOverride: liveWeather,
+        // Where the ship is and what the weather does are not known here: the log says only what the note says.
       });
 
-      setDeckLogEntries((prev) => [entry, ...prev]);
+      const rows = [entry, ...deckLogEntriesRef.current];
+      deckLogEntriesRef.current = rows;
+      setDeckLogEntries(rows);
+      if (!writeDeckLog(rows)) {
+        notifyCalmSuccess(
+          pickLocaleText({
+            tr: 'Cihaz bu kaydı saklayamadı. Sayfayı kapatmadan imzalı dosyayı indirin.',
+            en: 'This device could not keep the entry. Download the signed file before you close the page.',
+          })
+        );
+      }
 
       await persistDeckLogbookRecord({
         id: entry.id,
