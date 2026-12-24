@@ -1,4 +1,4 @@
-import React from "react";
+import React, { createContext, useContext } from "react";
 import type { ComputedSeaRoute } from "../routing/maritimeSeaRouter";
 import type { VerifiedImoVessel } from "../data/imoVesselsRegistry";
 import type { QuadCoreEvaluationBundle } from "../core/deterministicQuadEngine";
@@ -82,6 +82,9 @@ export interface VisionCardSpec {
   extraFooter?: React.ReactNode;
 }
 
+/** A page can draw the fifty cards its own way; without one they are the cards of the old panels. */
+export const ModuleCardLook = createContext<((card: VisionCardSpec, onWhy: () => void) => React.ReactNode) | null>(null);
+
 export function buildDaemonModuleSearchUrl(moduleCode: string, query = ""): string {
   const qs = new URLSearchParams({ module: moduleCode.trim() });
   if (query.trim().length > 0) {
@@ -104,6 +107,7 @@ export const VisionModuleCard: React.FC<{
 }> = ({ card, onShowProvenance }) => {
   const { tf } = useI18n();
   const daemon = useCarbonDaemonStore();
+  const look = useContext(ModuleCardLook);
 
   const buildEnvelope = (): ProvenanceEnvelope => ({
     sourceUri:
@@ -125,6 +129,8 @@ export const VisionModuleCard: React.FC<{
     schemaVersion:
       card.customProvenance?.schemaVersion ?? daemon.health?.version ?? "v6.2-offline",
   });
+
+  if (look) return <>{look(card, () => onShowProvenance(buildEnvelope(), card.lineage))}</>;
 
   const resolvedStatus = card.status ?? (card.metricValue != null ? "fresh" : "stale");
   // Verisi olmayan kartlar ızgaranın sonuna, "Veri bekleyenler" başlığının altına iner (bkz. simplify.css)
