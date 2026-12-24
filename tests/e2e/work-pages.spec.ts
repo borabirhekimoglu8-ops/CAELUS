@@ -257,6 +257,46 @@ for (const size of SIZES) {
   });
 }
 
+for (const size of SIZES) {
+  test(`voyage start: five steps to a saved voyage at ${size.width}`, async ({ page }) => {
+    await page.route('**/api/v1/port-entry/requirements*', (route) =>
+      route.fulfill({
+        json: { ok: true, port: { authority: { name: 'Test Authority' } }, summary: { required: 1, conditional: 0 }, requirements: [{ id: 'd1', title: { tr: 'Test belgesi', en: 'Test paper' }, basis: 'FAL 1', status: 'required' }] },
+      })
+    );
+    await page.setViewportSize(size);
+    const fits = async (name: string) => {
+      expect(await misfits(page)).toEqual([]);
+      const axe = await new AxeBuilder({ page }).include('.hp-body').withTags(['wcag2a', 'wcag2aa']).analyze();
+      expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+      await shot(page, `voyage-${size.width}-${name}-body`, true);
+    };
+    await page.goto('/?flags=horizon_next,-ocean_intro#/work/voyage_start', { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('voyage-imo').fill('9074729');
+    await fits('ship');
+    await page.locator('.hp-root').evaluate((el) => el.scrollTo(0, 0));
+    await shot(page, `voyage-${size.width}`);
+    await page.getByTestId('voyage-use-imo').click();
+    await page.getByTestId('voyage-from').fill('NLRTM');
+    await page.getByTestId('voyage-to').fill('SGSIN');
+    await fits('route');
+    await page.getByTestId('voyage-route-next').click();
+    await page.getByTestId('voyage-cargo-container').click();
+    await fits('cargo');
+    await page.getByTestId('voyage-cargo-next').click();
+    await expect(page.getByTestId('voyage-papers-list')).toBeVisible();
+    await fits('papers');
+    await page.getByTestId('voyage-papers-next').click();
+    await page.getByTestId('voyage-no-agent').click();
+    await fits('agent');
+    await page.getByTestId('voyage-save').click();
+    await expect(page.getByTestId('voyage-saved')).toBeVisible();
+    await fits('saved');
+    await page.getByTestId('voyage-open-route').click();
+    await expect(page.getByTestId('voyage-start-page')).toHaveCount(0);
+  });
+}
+
 test('the page keeps its place: Back leaves it, reload returns to it', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?flags=-ocean_intro', { waitUntil: 'domcontentloaded' });
