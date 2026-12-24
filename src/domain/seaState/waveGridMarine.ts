@@ -7,11 +7,14 @@
  *  - Only `wave_height` is populated; swell, wave period, direction, SST, and current remain unset
  *    so the parser returns `null` (unknown) rather than inventing them.
  *  - Grid cells with `null` (land) or `<= 0` (enclosed waters that GFS-Wave does not model, such
- *    as the Black Sea or Marmara) are skipped; unknown stays unknown.
+ *    as the Black Sea) are skipped; unknown stays unknown.
+ *  - A cell counts only when it lies in the same sea as the point (`sameSea.ts`): the Aegean says
+ *    nothing about Marmara, however near it is across the land.
  *  - Grids with no forecast step within `WAVE_GRID_STEP_REACH_MS` (3 h) of `nowMs` return `null`.
  */
 import { haversineNm } from '../math/geo';
 import type { WaveGridFile } from '../seaLayers/grid';
+import { isSameSea } from './sameSea';
 import type { OpenMeteoMarineJson } from './seaState';
 
 /** A 2.5° cell is ~150 nm wide, so the nearest open-sea cell for a coastal port can lie up to 180 nm off. */
@@ -79,7 +82,7 @@ function normalizeLon180(lon: number): number {
 function readPositiveWaveHeight(file: WaveGridFile, stepIdx: number, row: number, col: number): number | null {
   if (row < 0 || row >= file.nlat || col < 0 || col >= file.nlon) return null;
   const val = file.steps[stepIdx]?.wave_height_m?.[row * file.nlon + col];
-  // GFS-Wave writes 0 for enclosed waters it does not model (Black Sea, Marmara, Caspian).
+  // GFS-Wave writes 0 for enclosed waters it does not model (Black Sea, Caspian).
   return typeof val === 'number' && Number.isFinite(val) && val > 0 ? val : null;
 }
 
@@ -116,7 +119,7 @@ export function sampleWaveGridAsOpenMeteoMarine(
       if (heightM === null) continue;
       const cellLon = Number(normalizeLon180(file.lon_min + col * file.step_deg).toFixed(4));
       const distanceNm = haversineNm(lat, lon, cellLat, cellLon);
-      if (distanceNm > maxReachNm) continue;
+      if (distanceNm > maxReachNm || !isSameSea({ lat, lon }, { lat: cellLat, lon: cellLon })) continue;
       if (!best || distanceNm < best.distanceNm) {
         best = { row, col, cellLat, cellLon, distanceNm, heightM };
       }

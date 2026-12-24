@@ -231,7 +231,7 @@ describe('Kâhin on the horizon sea (K3)', () => {
     await waitFor(() =>
       expect(screen.getByTestId('caelus-kahin-speech')).toHaveTextContent('Rıhtım size ne zaman açılıyor?'),
     );
-    expect(screen.getByTestId('caelus-sea-wave')).toHaveTextContent('Rotterdam · açıkta dalga 0,6 m');
+    await waitFor(() => expect(screen.getByTestId('caelus-sea-wave')).toHaveTextContent('Rotterdam · açıkta dalga 0,6 m'));
 
     // Answer all 7 questions — including a 480-hour stay (> 400) to verify zero TypeScript cap.
     submitAnswer('2027-01-10T06:00');
