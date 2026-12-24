@@ -222,7 +222,21 @@ export const DiversionScreen: React.FC = () => {
   const say = OPERATION_FINDINGS[locale].diversion;
   useFinding(
     best
-      ? { title: say.best(best.port.name), lead: say.extra(destination.name, n1(best.extraNm, locale), n0(best.extraMin, locale)) }
+      ? {
+          title: say.best(best.port.name),
+          lead:
+            best.extraNm < 0
+              ? say.closer(
+                  destination.name,
+                  n1(Math.abs(best.extraNm), locale),
+                  n0(Math.abs(best.extraMin), locale)
+                )
+              : say.extra(
+                  destination.name,
+                  n1(best.extraNm, locale),
+                  n0(Math.max(0, best.extraMin), locale)
+                ),
+        }
       : { title: say.none, lead: say.noneLead }
   );
   const eliminated = showAll ? res.eliminated : res.eliminated.slice(0, 8);
@@ -233,7 +247,19 @@ export const DiversionScreen: React.FC = () => {
         title={t('screens.diversion.title')}
         subtitle={`${origin.name} → ${destination.name} · ${vessel.labelTr}`}
       >
-        {vessel.isDefault ? <Note>{t('screens.diversion.defaultVesselBanner')}</Note> : null}
+        {vessel.isDefault ? (
+          <Note>
+            {pickLocaleText(
+              {
+                tr: 'Gemi seçilmedi — gemiye bağlı ölçüler için IMO sicilinden bir gemi seçin.',
+                en: 'No vessel selected — choose a vessel from the IMO registry for ship-specific figures.',
+                el: 'Δεν επιλέχθηκε πλοίο — επιλέξτε πλοίο από το μητρώο IMO για στοιχεία πλοίου.',
+                fr: 'Aucun navire sélectionné — choisissez un navire dans le registre IMO pour les mesures propres au navire.',
+              },
+              locale
+            )}
+          </Note>
+        ) : null}
         <Segmented<CrisisType>
           label={pickLocaleText({ tr: 'Kriz tipi', en: 'Crisis scenario' }, locale)}
           value={crisis}

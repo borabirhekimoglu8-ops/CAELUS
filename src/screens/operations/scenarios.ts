@@ -65,6 +65,7 @@ export interface TurnaroundParams {
 }
 
 export function defaultTurnaroundParams(ctx: BaseContext): TurnaroundParams {
+  const optTurn = ctx.evalBundle?.optimization?.turnaroundMinutes ?? 0;
   return {
     loadFactorPct: ctx.params.expectedLoadFactorPct,
     schengenGate: ctx.destinationPort?.schengenGate ?? false,
@@ -73,7 +74,7 @@ export function defaultTurnaroundParams(ctx: BaseContext): TurnaroundParams {
     passportServiceSec: DEFAULT_QUEUE_ASSUMPTIONS.passportServiceSec,
     visaSharePct: DEFAULT_QUEUE_ASSUMPTIONS.visaSharePct,
     targetWaitMin: DEFAULT_QUEUE_ASSUMPTIONS.targetWaitMin,
-    plannedSlotMin: ctx.evalBundle?.optimization?.turnaroundMinutes ?? 35,
+    plannedSlotMin: optTurn > 0 ? optTurn : 35,
   };
 }
 

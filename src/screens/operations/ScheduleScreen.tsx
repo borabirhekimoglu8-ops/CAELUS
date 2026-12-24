@@ -113,17 +113,27 @@ export const ScheduleScreen: React.FC = () => {
   const { t: tr, locale } = useI18n();
   const ctx = useBaseCaelus();
   const now = ctx.now();
+  const optTurn = ctx.evalBundle?.optimization?.turnaroundMinutes ?? 0;
   const turnDefault = useMemo(
     () =>
-      Math.round(
-        ctx.evalBundle?.optimization?.turnaroundMinutes ??
-          runTurnaround(ctx, defaultTurnaroundParams(ctx)).result.turnaroundMin
+      Math.max(
+        5,
+        Math.round(
+          optTurn > 0
+            ? optTurn
+            : runTurnaround(ctx, defaultTurnaroundParams(ctx)).result.turnaroundMin
+        )
       ),
-    [ctx]
+    [ctx, optTurn]
   );
-  const oneWayDefault = Math.round(
-    ctx.evalBundle?.optimization?.oneWayDurationMinutes ??
-      ((ctx.route?.totalDistanceNm ?? 15) / Math.max(1, ctx.params.speedKnots)) * 60
+  const optOneWay = ctx.evalBundle?.optimization?.oneWayDurationMinutes ?? 0;
+  const oneWayDefault = Math.max(
+    5,
+    Math.round(
+      optOneWay > 0
+        ? optOneWay
+        : ((ctx.route?.totalDistanceNm ?? 15) / Math.max(1, ctx.params.speedKnots)) * 60
+    )
   );
 
   const [ships, setShips] = useState(3);
@@ -188,7 +198,7 @@ export const ScheduleScreen: React.FC = () => {
   const say = OPERATION_FINDINGS[locale].schedule;
   useFinding({
     title: res.conflictFree ? say.clear(res.input.ships, res.trips.length) : say.clash(res.conflicts.length + res.infeasibleShips.length),
-    lead: say.gap(Math.round(res.headwayMin), minGap),
+    lead: say.gap(Math.round(res.headwayMin), minGap === null ? null : Math.round(minGap)),
   });
 
   const proofEvidence: CalcEvidence = {
