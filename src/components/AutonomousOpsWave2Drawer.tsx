@@ -1189,7 +1189,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                 <AlertTriangle size={13} color="#38BDF8" />
                 <span>{compResult.summaryTr}</span>
               </div>
-              <table style={{ width: '100%', fontSize: '12px', borderCollapse: 'collapse', color: '#E2E8F0' }}>
+              {compResult.sailings.length > 0 && <table style={{ width: '100%', fontSize: '12px', borderCollapse: 'collapse', color: '#E2E8F0' }}>
                 <thead>
                   <tr style={{ color: '#38BDF8', borderBottom: '1px solid var(--caelus-border-subtle)' }}>
                     <th style={{ textAlign: 'left', padding: '4px' }}>{t('ui.departureHeader')}</th>
@@ -1202,13 +1202,13 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                   {compResult.sailings.map((s) => (
                     <tr key={s.id} style={{ borderBottom: '1px solid var(--caelus-border-subtle)' }}>
                       <td style={{ padding: '4px' }}>{s.departureTime}</td>
-                      <td style={{ padding: '4px', color: '#F1F5F9', fontWeight: 700 }}>{s.oneWayAdultEur} €</td>
-                      <td style={{ padding: '4px' }}>{s.sameDayReturnEur} €</td>
-                      <td style={{ padding: '4px' }}>{s.openReturnEur} €</td>
+                      <td style={{ padding: '4px', color: '#F1F5F9', fontWeight: 700 }}>{s.oneWayAdultEur === null ? '—' : `${s.oneWayAdultEur} €`}</td>
+                      <td style={{ padding: '4px' }}>{s.sameDayReturnEur === null ? '—' : `${s.sameDayReturnEur} €`}</td>
+                      <td style={{ padding: '4px' }}>{s.openReturnEur === null ? '—' : `${s.openReturnEur} €`}</td>
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table>}
             </div>
           )}
         </div>
