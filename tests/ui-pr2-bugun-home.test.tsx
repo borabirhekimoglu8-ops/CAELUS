@@ -288,6 +288,22 @@ describe('Task 11 PR 2 — Pure "Bugün" Situation Engine, Role Metrics & Daily 
     expect(finMetrics[2].value).toBe('2');
   });
 
+  it('says a wave or a wind nobody measured is unknown instead of showing zero', () => {
+    const headline = (locale: 'tr' | 'en' | 'el' | 'fr', payload: object) =>
+      buildBugunSituationCards({
+        locale, role: 'captain', todayIso: '2026-12-24', fleetVessels: [], selectedVessel: null, certificates: [], liveWeather: null, straits: [], openIngestCount: 0,
+        openVoyages: [], activeCorridorLabel: null, commercialNetEur: null, portNameLookup: () => 'Sydney', voyageStepLabelLookup: () => '',
+        watchEvents: [{
+          id: 'w', kind: 'watch_alert', subjectKind: 'port', subjectId: 'AUSYD', createdUtc: '2026-12-24T09:00:00Z',
+          payload: { severity: 'elevated', rule_ids: ['WEATHER_WIND_LIMIT'], ...payload },
+        }],
+      })[0].headline;
+    expect(headline('en', { wind_kn: 37, wave_height_m: null })).toContain('wind 37 kn, wave unknown');
+    expect(headline('tr', { wind_kn: 37 })).toContain('dalga bilinmiyor');
+    expect(headline('el', { wave_height_m: 4.2 })).toContain('άνεμος άγνωστος, κύμα 4.2 m');
+    expect(headline('fr', { wind_kn: 37, wave_height_m: 0 })).toContain('houle 0.0 m');
+  });
+
   it('builds a deterministic 1-minute Morning Brief with zero banned words', () => {
     const trBrief = buildDeterministicMorningBrief({
       locale: 'tr',

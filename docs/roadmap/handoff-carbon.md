@@ -26,6 +26,7 @@ Since 24 Dec 2026 (owner: "gemini limit i tükendi kalan işleri devral devam et
 | `K1b` step 3 c and f, the ship on the sea (`src/sea/ship/`) and its GLB file | `claude/ship-on-sea` | PR #342, checks green, waits for the owner's word to merge |
 | `K1b` step 3 d, Fleet Studio screen and the line on the photo (`src/screens/fleet/`) | `claude/fleet-horizon` | in review, behind `horizon_frame`; holds #342 |
 | `K5`, made-up route on the globe removed | `claude/no-invented-route` | merged (PR #340) |
+| `K5`, a wave or wind nobody measured no longer shows as zero in a watch alert | `claude/unknown-watch-weather` | in review |
 | Port page contrast test waits for the colours to settle | `claude/port-light-settled` | PR #344 |
 
 How the frame goes live: it merges switched off, the owner looks at it on their own phone at `/?flags=horizon_frame`, and after their yes a second small PR turns it on by default, moves the old frame's e2e tests over and removes the old bar, rail and tab bar. No branch with Carbon's unpushed work was found among the open PRs on 24 Dec 2026.
