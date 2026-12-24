@@ -87,7 +87,19 @@ export const TurnaroundScreen: React.FC = () => {
           locale
         )}
       >
-        {run.vessel.isDefault ? <Note>{t('screens.turnaround.defaultVesselBanner')}</Note> : null}
+        {run.vessel.isDefault ? (
+          <Note>
+            {pickLocaleText(
+              {
+                tr: 'Gemi seçilmedi — gemiye bağlı ölçüler için IMO sicilinden bir gemi seçin.',
+                en: 'No vessel selected — choose a vessel from the IMO registry for ship-specific figures.',
+                el: 'Δεν επιλέχθηκε πλοίο — επιλέξτε πλοίο από το μητρώο IMO για στοιχεία πλοίου.',
+                fr: 'Aucun navire sélectionné — choisissez un navire dans le registre IMO pour les mesures propres au navire.',
+              },
+              locale
+            )}
+          </Note>
+        ) : null}
         <FormGrid>
           <SliderField
             label={pickLocaleText({ tr: 'Doluluk', en: 'Load factor' }, locale)}

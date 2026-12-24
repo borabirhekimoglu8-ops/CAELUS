@@ -82,7 +82,13 @@ export const DossierScreen: React.FC<{ fontLoader?: FontLoader }> = ({ fontLoade
     breakwaterExit: [0, 0] as [number, number],
   };
   const destination = ctx.destinationPort ?? ctx.route?.destination ?? origin;
-  const oneWayMin = ctx.evalBundle?.optimization?.oneWayDurationMinutes ?? 0;
+  const optOneWay = ctx.evalBundle?.optimization?.oneWayDurationMinutes ?? 0;
+  const oneWayMin =
+    optOneWay > 0
+      ? optOneWay
+      : ctx.route
+        ? ((ctx.route.totalDistanceNm || 0) / Math.max(1, ctx.params.speedKnots)) * 60
+        : 0;
 
   const steps = [
     { id: 'voyage', labelTr: pickLocaleText({ tr: 'Sefer', en: 'Voyage' }, locale) },
@@ -286,7 +292,19 @@ export const DossierScreen: React.FC<{ fontLoader?: FontLoader }> = ({ fontLoade
             </li>
           ))}
         </ol>
-        {vessel.isDefault ? <Note>{t('screens.dossier.defaultVesselBanner')}</Note> : null}
+        {vessel.isDefault ? (
+          <Note>
+            {pickLocaleText(
+              {
+                tr: 'Gemi seçilmedi — gemi alanları bir gemi seçilene kadar belgede boş çizgi olarak kalır.',
+                en: 'No vessel selected — vessel fields remain blank lines on generated documents until a ship is chosen.',
+                el: 'Δεν επιλέχθηκε πλοίο — τα πεδία πλοίου μένουν κενά στα έγγραφα έως ότου επιλεγεί πλοίο.',
+                fr: 'Aucun navire sélectionné — les champs du navire restent vierges sur les documents tant qu’un navire n’est pas choisi.',
+              },
+              locale
+            )}
+          </Note>
+        ) : null}
         <FreshnessBadge
           provenance={calcProvenance(
             pickLocaleText(

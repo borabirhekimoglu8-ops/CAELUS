@@ -92,9 +92,10 @@ export const LegalDeskScreen: React.FC = () => {
     ctx.params.avgTicketFareEur,
   ]);
 
+  const rawOneWayMin = ctx.evalBundle?.optimization?.oneWayDurationMinutes ?? 0;
   const scheduledHours = Math.max(
     0.5,
-    Number((((ctx.evalBundle?.optimization?.oneWayDurationMinutes ?? 45)) / 60).toFixed(2))
+    Number((((rawOneWayMin > 0 ? rawOneWayMin : 45)) / 60).toFixed(2))
   );
   const templateMeta = LEGAL_TEMPLATES.find((t) => t.id === templateId) ?? LEGAL_TEMPLATES[0];
   const templateLoc = localizeLegalTemplate(templateMeta.id, locale);
@@ -189,10 +190,20 @@ export const LegalDeskScreen: React.FC = () => {
     });
   }, [sanctionsIndex, vesselName, vesselImo, aisGapHours, flagChanges12m, locale]);
 
-  const localizedSanctionsReasons = useMemo(
-    () => localizeSanctionsReasons(sanctionsScreening, hasSanctionsId, locale),
-    [sanctionsScreening, hasSanctionsId, locale]
-  );
+  const say = SUPPLIER_FINDINGS[locale];
+  useFinding({ title: templateLoc.label, lead: say.desk.lead(templateLoc.basis) });
+  // Against an empty list every ship looks clear, so without one there is no verdict to give.
+  const listLoaded = sanctionsIndex.rowCount > 0;
+  const listMissingReason = listLoaded ? null : sanctionsCsvText.trim() ? say.unreadable : say.notScreened;
+  const unscreened = sanctionsScreening.verdict === 'CLEAR' ? listMissingReason : null;
+
+  const localizedSanctionsReasons = useMemo(() => {
+    const base = localizeSanctionsReasons(sanctionsScreening, hasSanctionsId, locale, listLoaded);
+    if (listMissingReason && hasSanctionsId && !base.includes(listMissingReason)) {
+      return [...base, listMissingReason];
+    }
+    return base;
+  }, [sanctionsScreening, hasSanctionsId, locale, listLoaded, listMissingReason]);
 
   const contractFindings = useMemo<RiskFinding[]>(() => {
     const active = revisedContractText.trim() || baseContractText.trim();
@@ -203,11 +214,6 @@ export const LegalDeskScreen: React.FC = () => {
     if (!baseContractText.trim() || !revisedContractText.trim()) return null;
     return diffContracts(baseContractText, revisedContractText);
   }, [baseContractText, revisedContractText]);
-
-  const say = SUPPLIER_FINDINGS[locale];
-  useFinding({ title: templateLoc.label, lead: say.desk.lead(templateLoc.basis) });
-  // Against an empty list every ship looks clear, so without one there is no verdict to give.
-  const unscreened = sanctionsScreening.verdict !== 'CLEAR' || sanctionsIndex.rowCount > 0 ? null : sanctionsCsvText.trim() ? say.unreadable : say.notScreened;
 
   const handleCopy = async () => {
     try {
@@ -577,13 +583,17 @@ export const LegalDeskScreen: React.FC = () => {
                 locale
               ),
               value: `${sanctionsScreening.darkFleetScore} / 100`,
-              sub: pickLocaleText(
-                {
-                  tr: `${sanctionsScreening.hits.length} liste eşleşmesi`,
-                  en: `${sanctionsScreening.hits.length} list match(es)`,
-                },
-                locale
-              ),
+              sub:
+                listMissingReason ??
+                pickLocaleText(
+                  {
+                    tr: `${sanctionsScreening.hits.length} liste eşleşmesi`,
+                    en: `${sanctionsScreening.hits.length} list match(es)`,
+                    el: `Αντιστοιχίες λίστας: ${sanctionsScreening.hits.length}`,
+                    fr: `${sanctionsScreening.hits.length} correspondance(s) liste`,
+                  },
+                  locale
+                ),
             },
           ]}
         />

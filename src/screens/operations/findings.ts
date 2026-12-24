@@ -5,7 +5,7 @@ interface OperationFindings {
   readonly turnaround: { readonly noShip: string; readonly noShipLead: string; readonly back: (min: string) => string; readonly late: (min: string) => string; readonly intime: (slot: string) => string; readonly backlog: string };
   readonly schedule: { readonly clear: (ships: number, trips: number) => string; readonly clash: (n: number) => string; readonly gap: (headway: number, gap: number | null) => string };
   readonly pda: { readonly noShip: string; readonly noShipLead: string; readonly cost: (euros: string) => string; readonly estimate: string; readonly over: (euros: string, of: string) => string; readonly under: (euros: string, of: string) => string };
-  readonly diversion: { readonly best: (port: string) => string; readonly none: string; readonly extra: (from: string, nm: string, min: string) => string; readonly noneLead: string };
+  readonly diversion: { readonly best: (port: string) => string; readonly none: string; readonly extra: (from: string, nm: string, min: string) => string; readonly closer: (from: string, nm: string, min: string) => string; readonly noneLead: string };
   readonly laytime: { readonly owes: (dollars: string) => string; readonly earns: (dollars: string) => string; readonly even: string; readonly days: (allowed: string, counted: string) => string; readonly example: string; readonly fix: string };
   readonly nmea: { readonly empty: string; readonly emptyLead: string; readonly odd: (n: number) => string; readonly fine: string; readonly lines: (ok: number, all: number, bad: number) => string };
   readonly dossier: { readonly ready: string; readonly open: (n: number) => string; readonly docs: (docs: number, port: string) => string };
@@ -24,7 +24,7 @@ export const OPERATION_FINDINGS: Record<CaelusLocale, OperationFindings> = {
     schedule: {
       clear: (s, n) => `${s} gemi, ${n} sefer, çakışma yok`,
       clash: (n) => `Rıhtımda ${n} çakışma var`,
-      gap: (h, g) => `${h} dakikada bir kalkış${g === null ? '' : `, iki geminin arası en az ${g} dakika`}.`,
+      gap: (h, g) => `${h} dakikada bir kalkış${g === null ? '' : g < 0 ? `, rıhtımda ${Math.abs(g)} dakika üst üste binme var` : `, iki geminin arası en az ${g} dakika`}.`,
     },
     pda: {
       noShip: 'Bu liman kaça mal olur?',
@@ -38,6 +38,7 @@ export const OPERATION_FINDINGS: Record<CaelusLocale, OperationFindings> = {
       best: (p) => `En uygun liman ${p}`,
       none: 'Menzilde uygun liman yok',
       extra: (f, nm, m) => `${f} yerine ${nm} mil fazla yol, ${m} dakika.`,
+      closer: (f, nm, m) => `${f} yerine ${nm} mil daha kısa yol, ${m} dakika daha erken.`,
       noneLead: 'Sapma menzilini artırın ya da şartları gevşetin.',
     },
     laytime: {
@@ -73,7 +74,7 @@ export const OPERATION_FINDINGS: Record<CaelusLocale, OperationFindings> = {
     schedule: {
       clear: (s, n) => `${s} ships, ${n} trips, no clash`,
       clash: (n) => `${n} ${n === 1 ? 'clash' : 'clashes'} at the berth`,
-      gap: (h, g) => `A departure every ${h} minutes${g === null ? '' : `, at least ${g} minutes between two ships`}.`,
+      gap: (h, g) => `A departure every ${h} minutes${g === null ? '' : g < 0 ? `, with ${Math.abs(g)} minutes of overlap at the berth` : `, at least ${g} minutes between two ships`}.`,
     },
     pda: {
       noShip: 'What will this port cost?',
@@ -87,6 +88,7 @@ export const OPERATION_FINDINGS: Record<CaelusLocale, OperationFindings> = {
       best: (p) => `The best port is ${p}`,
       none: 'No suitable port in range',
       extra: (f, nm, m) => `${nm} miles more than ${f}, ${m} minutes.`,
+      closer: (f, nm, m) => `${nm} miles closer than ${f}, ${m} minutes sooner.`,
       noneLead: 'Raise the range or loosen the conditions.',
     },
     laytime: {
@@ -122,7 +124,7 @@ export const OPERATION_FINDINGS: Record<CaelusLocale, OperationFindings> = {
     schedule: {
       clear: (s, n) => `${s} πλοία, ${n} δρομολόγια, καμία σύγκρουση`,
       clash: (n) => `Συγκρούσεις στην αποβάθρα: ${n}`,
-      gap: (h, g) => `Αναχώρηση κάθε ${h} λεπτά${g === null ? '' : `, τουλάχιστον ${g} λεπτά μεταξύ δύο πλοίων`}.`,
+      gap: (h, g) => `Αναχώρηση κάθε ${h} λεπτά${g === null ? '' : g < 0 ? `, με επικάλυψη ${Math.abs(g)} λεπτών στην αποβάθρα` : `, τουλάχιστον ${g} λεπτά μεταξύ δύο πλοίων`}.`,
     },
     pda: {
       noShip: 'Πόσο κοστίζει αυτό το λιμάνι;',
@@ -136,6 +138,7 @@ export const OPERATION_FINDINGS: Record<CaelusLocale, OperationFindings> = {
       best: (p) => `Καταλληλότερο λιμάνι: ${p}`,
       none: 'Κανένα κατάλληλο λιμάνι σε εμβέλεια',
       extra: (f, nm, m) => `${nm} μίλια περισσότερα από ${f}, ${m} λεπτά.`,
+      closer: (f, nm, m) => `${nm} μίλια πιο κοντά από ${f}, ${m} λεπτά νωρίτερα.`,
       noneLead: 'Αυξήστε την εμβέλεια ή χαλαρώστε τους όρους.',
     },
     laytime: {
@@ -171,7 +174,7 @@ export const OPERATION_FINDINGS: Record<CaelusLocale, OperationFindings> = {
     schedule: {
       clear: (s, n) => `${s} navires, ${n} voyages, aucun conflit`,
       clash: (n) => `${n} ${n === 1 ? 'conflit' : 'conflits'} à quai`,
-      gap: (h, g) => `Un départ toutes les ${h} minutes${g === null ? '' : `, au moins ${g} minutes entre deux navires`}.`,
+      gap: (h, g) => `Un départ toutes les ${h} minutes${g === null ? '' : g < 0 ? `, avec ${Math.abs(g)} minutes de chevauchement à quai` : `, au moins ${g} minutes entre deux navires`}.`,
     },
     pda: {
       noShip: 'Que coûtera ce port ?',
@@ -185,6 +188,7 @@ export const OPERATION_FINDINGS: Record<CaelusLocale, OperationFindings> = {
       best: (p) => `Le meilleur port est ${p}`,
       none: 'Aucun port adapté à portée',
       extra: (f, nm, m) => `${nm} milles de plus que ${f}, ${m} minutes.`,
+      closer: (f, nm, m) => `${nm} milles plus près que ${f}, ${m} minutes plus tôt.`,
       noneLead: 'Augmentez le rayon ou assouplissez les conditions.',
     },
     laytime: {

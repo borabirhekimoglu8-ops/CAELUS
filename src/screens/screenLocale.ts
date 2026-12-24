@@ -1633,12 +1633,23 @@ export function localizeSanctionsReasons(
     reasonsTr: readonly string[];
   },
   hasIdentifier: boolean,
-  locale?: ActiveLocaleCode
+  locale?: ActiveLocaleCode,
+  listLoaded = true
 ): string[] {
   const loc = locale ?? getActiveLocale();
   if (loc === 'tr') return [...screening.reasonsTr];
   if (!hasIdentifier) {
-    return ['Enter a vessel name or 7-digit IMO number to run offline sanctions screening.'];
+    return [
+      pickLocaleText(
+        {
+          tr: 'Tarama için gemi adı veya 7 haneli IMO numarası girin.',
+          en: 'Enter a vessel name or 7-digit IMO number to run offline sanctions screening.',
+          el: 'Εισαγάγετε όνομα πλοίου ή 7ψήφιο IMO για έλεγχο κυρώσεων εκτός σύνδεσης.',
+          fr: 'Saisissez le nom du navire ou le numéro IMO à 7 chiffres pour lancer le contrôle hors ligne.',
+        },
+        loc
+      ),
+    ];
   }
   const out: string[] = [];
   if (screening.imoValid === false) {
@@ -1657,7 +1668,7 @@ export function localizeSanctionsReasons(
   if (screening.darkFleetScore >= 50) {
     out.push(`Elevated shadow-fleet behaviour score (${screening.darkFleetScore}/100) — compliance officer review required.`);
   }
-  if (out.length === 0) {
+  if (out.length === 0 && listLoaded) {
     out.push('No sanctions match found in the loaded offline dataset.');
   }
   return out;
