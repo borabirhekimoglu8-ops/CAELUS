@@ -5,6 +5,8 @@ export interface PortEntry {
   lat: number;
   lon: number;
   functionCode: string;
+  /** Only on entries this script added: where their position comes from. */
+  coordSource?: 'unece' | 'nga_wpi_pub150' | 'searoute_ts';
 }
 
 export interface UnlocodeRow {
@@ -12,6 +14,7 @@ export interface UnlocodeRow {
   name: string;
   nameWoDiacritics: string;
   country: string;
+  subdivision: string;
   functionCode: string;
   status: string;
   coords: { lat: number; lon: number } | null;
@@ -40,11 +43,17 @@ export interface IndexedWpiFeature {
   candidates: Set<string>;
 }
 
+export interface Gazetteer {
+  places: Map<string, Array<{ subdivision: string; lat: number; lon: number }>>;
+  codesByName: Map<string, Set<string>>;
+}
+
 export interface MergeUnlocodeOptions {
   existingIndex: { ports: PortEntry[] };
   unlocodeRows: UnlocodeRow[];
   wpiFeatures?: WpiRawFeature[];
   searoutePorts?: Record<string, { name?: string; country?: string; coordinates?: number[]; coords?: number[] }> | null;
+  gazetteer?: Gazetteer | null;
   onlyCodes?: Set<string> | null;
   meta?: {
     release?: string;
@@ -72,6 +81,7 @@ export interface MergeUnlocodeResult {
     };
     skippedNoCoords: number;
     skippedImplausibleCoords: number;
+    skippedOtherPlace: number;
   };
   ports: PortEntry[];
   added: PortEntry[];
@@ -89,6 +99,13 @@ export declare function parseUnlocodeCoordToken(tok: string, isLat: boolean): nu
 export declare function isValidCoord(lat: number, lon: number): boolean;
 export declare function parseUnlocodeCoords(raw: string): { lat: number; lon: number } | null;
 export declare function parseUnlocodeCsv(csvText: string): UnlocodeRow[];
+export declare function readGazetteer(csvText: string): Gazetteer;
+export declare function fitsGazetteer(
+  row: Pick<UnlocodeRow, 'country' | 'subdivision' | 'name' | 'nameWoDiacritics'>,
+  lat: number,
+  lon: number,
+  gazetteer: Gazetteer | null
+): boolean;
 export declare function portNameCandidates(raw: string): Set<string>;
 export declare function indexWpiFeaturesByCountry(wpiFeatures: WpiRawFeature[]): Map<string, IndexedWpiFeature[]>;
 export declare function matchWpiFeature(
@@ -102,5 +119,5 @@ export declare function isPlausibleForCountry(
   peersByCountry: Map<string, Array<{ lat: number; lon: number }>>
 ): boolean;
 export declare function mergeUnlocodePorts(opts: MergeUnlocodeOptions): MergeUnlocodeResult;
-export declare function fetchUneceReleaseRows(release?: string): Promise<UnlocodeRow[]>;
+export declare function fetchUneceReleaseCsv(release?: string): Promise<string>;
 export declare function fetchAllNgaWpiFeatures(): Promise<WpiRawFeature[]>;

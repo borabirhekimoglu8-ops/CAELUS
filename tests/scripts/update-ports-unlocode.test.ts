@@ -4,10 +4,12 @@ import { describe, expect, it } from 'vitest';
 import {
   indexWpiFeaturesByCountry,
   isPlausibleForCountry,
+  fitsGazetteer,
   matchWpiFeature,
   mergeUnlocodePorts,
   parseUnlocodeCoords,
   parseUnlocodeCsv,
+  readGazetteer,
 } from '../../scripts/update-ports-unlocode.mjs';
 import { parsePorts, searchPorts } from '../../src/world/data/ports';
 
@@ -134,6 +136,82 @@ describe('UNECE UN/LOCODE deterministic port importer', () => {
     expect(run1.ports.find((p) => p.unlocode === 'ZZUNK')).toBeUndefined();
   });
 
+  it('places a port only by its own name, in its own subdivision', () => {
+    const csv = [
+      ',US,CHS,Charleston,Charleston,SC,1--45---,AI,9601,,3247N 07955W,',
+      ',US,CRW,Charleston,Charleston,WV,1-34----,AI,9601,,,',
+      ',US,HTS,Huntington,Huntington,WV,1-34----,AI,9601,,3825N 08226W,',
+      ',PH,PPS,Puerto Princesa,Puerto Princesa,PLW,1--4----,AI,9601,,0944N 11844E,',
+      ',PH,TAY,Taytay/Puerto Princesa,Taytay/Puerto Princesa,PLW,1-------,RL,0207,,,',
+      ',PH,NAS,Nasipit/Masao,Nasipit/Masao,,1-------,RL,0207,,,',
+      ',IN,PNY,Pondicherry,Pondicherry,PY,1-------,AI,9601,,1156N 07950E,',
+      ',IN,NPT,Nagappattinam,Nagappattinam,TN,1-------,AI,9601,,1046N 07951E,',
+      ',IN,KRK,Karaikal,Karaikal,PY,1-------,AI,9601,,,',
+    ].join('\n');
+    const wpiFeatures = [
+      { INDEX_NO: 1, PORT_NAME: 'CHARLESTON', COUNTRY: 'US', LATITUDE: 32.7833, LONGITUDE: -79.9167 },
+      { INDEX_NO: 2, PORT_NAME: 'PUERTO PRINCESA', COUNTRY: 'PH', LATITUDE: 9.7333, LONGITUDE: 118.7333 },
+      { INDEX_NO: 3, PORT_NAME: 'NASIPIT', COUNTRY: 'PH', LATITUDE: 8.9833, LONGITUDE: 125.3333 },
+      { INDEX_NO: 4, PORT_NAME: 'KARAIKAL', COUNTRY: 'IN', LATITUDE: 10.8333, LONGITUDE: 79.8667 },
+    ];
+    const gazetteer = readGazetteer(csv);
+    const { ports, added } = mergeUnlocodePorts({ existingIndex: { ports: [] }, unlocodeRows: parseUnlocodeCsv(csv), wpiFeatures, gazetteer });
+    const at = (code: string) => ports.find((p) => p.unlocode === code);
+
+    expect(at('USCHS')).toMatchObject({ lat: 32.7833, coordSource: 'unece' });
+    expect(at('USCRW')).toBeUndefined(); // West Virginia, not the harbour in South Carolina
+    expect(at('PHTAY')).toBeUndefined(); // Taytay, not Puerto Princesa
+    expect(at('PHNAS')).toMatchObject({ lat: 8.9833, lon: 125.3333, coordSource: 'nga_wpi_pub150' }); // by its own name
+    expect(at('INKRK')).toMatchObject({ lat: 10.8333 }); // 120 km from the rest of its territory, but the only Karaikal
+    expect(added.every((p) => p.coordSource)).toBe(true);
+
+    const row = { country: 'US', subdivision: 'WV', name: 'Charleston', nameWoDiacritics: 'Charleston' };
+    expect(fitsGazetteer(row, 32.7833, -79.9167, gazetteer)).toBe(false);
+    expect(fitsGazetteer(row, 38.35, -81.63, gazetteer)).toBe(true); // the real one: West Virginia is the nearest known
+    expect(fitsGazetteer({ ...row, subdivision: 'SC' }, 32.8, -79.9, gazetteer)).toBe(true);
+    expect(fitsGazetteer({ ...row, subdivision: '' }, 32.8, -79.9, gazetteer)).toBe(true);
+  });
+
+  it('gives one index port to the rows whose name it bears, and shared geocoder positions to none', () => {
+    const csv = [
+      ',VE,CUM,Cumana,Cumana,,1-------,AI,9601,,,',
+      ',VE,PSU,Puerto Sucre,Puerto Sucre,,1-------,AI,9601,,,',
+      ',AU,STA,Stanley,Stanley,,1-------,AI,9601,,,',
+      ',AU,PSY,Port Stanley,Port Stanley,,1-------,AI,9601,,,',
+      ',JP,THS,Toyohashi,Toyohashi,,1-------,AI,9601,,,',
+      ',JP,KNU,Kinuura,Kinuura,,1-------,AI,9601,,,',
+      ',PH,LGN,Laguindingan,Laguindingan,,1-------,AI,9601,,,',
+      ',PH,MLS,Magellanes/Masao,Magellanes/Masao,,1-------,AI,9601,,,',
+    ].join('\n');
+    const { ports } = mergeUnlocodePorts({
+      existingIndex: { ports: [] },
+      unlocodeRows: parseUnlocodeCsv(csv),
+      wpiFeatures: [
+        { INDEX_NO: 1, PORT_NAME: 'PUERTO SUCRE (CUMANA)', COUNTRY: 'VE', LATITUDE: 10.4667, LONGITUDE: -64.1833 },
+        { INDEX_NO: 2, PORT_NAME: 'STANLEY', COUNTRY: 'AU', LATITUDE: -40.7667, LONGITUDE: 145.2833 },
+        { INDEX_NO: 3, PORT_NAME: 'MASAO', COUNTRY: 'PH', LATITUDE: 9.0167, LONGITUDE: 125.5 },
+      ],
+      searoutePorts: {
+        JPTHS: { coordinates: [136.906565, 35.180188] },
+        JPKNU: { coordinates: [136.906565, 35.180188] },
+        PHLGN: { coordinates: [124.45, 8.62] },
+        PHMLS: { coordinates: [121.774017, 12.879721] },
+      },
+      gazetteer: readGazetteer(csv),
+    });
+    // The index writes both names for one port; "Stanley" is written, "Port Stanley" is not. Toyohashi and
+    // Kinuura share the middle of Nagoya, and Masao lies nowhere near the middle of the Philippines.
+    expect(ports.map((p) => p.unlocode)).toEqual(['AUSTA', 'PHLGN', 'VECUM', 'VEPSU']);
+  });
+
+  it('works out its own earlier entries again and leaves all others alone', () => {
+    const older = { unlocode: 'NLRTM', name: 'Rotterdam', country: 'NL', lat: 51.9167, lon: 4.4833, functionCode: '12345---' };
+    const wrong = { unlocode: 'USCRW', name: 'Charleston', country: 'US', lat: 32.7833, lon: -79.9167, functionCode: '1-34----', coordSource: 'nga_wpi_pub150' as const };
+    const run = mergeUnlocodePorts({ existingIndex: { ports: [older, wrong] }, unlocodeRows: parseUnlocodeCsv(',US,CRW,Charleston,Charleston,WV,1-34----,AI,9601,,,') });
+    expect(run.ports).toEqual([older]);
+    expect(run.meta.existingPreserved).toBe(1);
+  });
+
   it('shipped public/data/ports_index.json records UNECE 2025-1 metadata, preserves all 11,938 original entries, and includes all 7 missing major ports', () => {
     const raw = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/data/ports_index.json'), 'utf8')) as {
       meta: {
@@ -143,7 +221,7 @@ describe('UNECE UN/LOCODE deterministic port importer', () => {
         existingPreserved: number;
         addedCount: number;
       };
-      ports: Array<{ unlocode: string; name: string; country: string; lat: number; lon: number; functionCode: string }>;
+      ports: Array<{ unlocode: string; name: string; country: string; lat: number; lon: number; functionCode: string; coordSource?: string }>;
     };
 
     expect(raw.meta.source).toBe('UNECE UN/LOCODE');
@@ -178,6 +256,22 @@ describe('UNECE UN/LOCODE deterministic port importer', () => {
       expect(Number.isFinite(hit!.lon) && hit!.lon !== 0, `${code} lon`).toBe(true);
       expect(searchPorts(parsed, code)[0]?.unlocode, `search ${code}`).toBe(code);
     }
+
+    // Ports of the same name elsewhere are gone, and their namesakes are still where they belong.
+    for (const namesake of ['USCRW', 'USDVN', 'PHTAY', 'USDTT', 'USRCH', 'AUPTD', 'CNCYH']) {
+      expect(byCode.has(namesake), `${namesake} has no position of its own`).toBe(false);
+    }
+    expect(byCode.get('USCHS')).toMatchObject({ country: 'US' });
+
+    // Two new ports share a point only where the World Port Index writes both names for one port.
+    const added = raw.ports.filter((p) => p.coordSource);
+    expect(added.length).toBe(raw.meta.addedCount);
+    const atPoint = new Map<string, string[]>();
+    for (const p of added) atPoint.set(`${p.lat},${p.lon}`, [...(atPoint.get(`${p.lat},${p.lon}`) ?? []), p.unlocode]);
+    expect([...atPoint.values()].filter((codes) => codes.length > 1)).toEqual([
+      ['CABKN', 'CALIV'],
+      ['VECUM', 'VEPSU'],
+    ]);
 
     // Corrupted swapped/typo coordinates were rejected.
     for (const bad of ['CLPPD', 'ISESK', 'VEGUB', 'JPRYA']) {
