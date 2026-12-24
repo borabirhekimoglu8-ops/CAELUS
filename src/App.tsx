@@ -304,6 +304,9 @@ const LettersPageLazy = lazy(() =>
 const DeckLogPageLazy = lazy(() =>
   import('./screens/horizon/DeckLogPage').then((m) => ({ default: m.DeckLogPage }))
 );
+const VaultPageLazy = lazy(() =>
+  import('./screens/horizon/VaultPage').then((m) => ({ default: m.VaultPage }))
+);
 const DayEndPageLazy = lazy(() =>
   import('./screens/horizon/DayEndPage').then((m) => ({ default: m.DayEndPage }))
 );
@@ -1460,6 +1463,8 @@ const AppInner: React.FC = () => {
     } else if (job.targetAction === 'ship360') {
       ensureRouteAndEnterPassage(null);
       setViewMode('ship360');
+    } else if (job.targetAction === 'gbrain' && frameOn) {
+      setWorkPage('local_vault');
     } else if (job.targetAction === 'gbrain') {
       setScreen('home');
       setHomeTab('gbrain');
@@ -1478,11 +1483,13 @@ const AppInner: React.FC = () => {
       void fetchVerifiedVesselByImo(hit.entity_id).then((v) => {
         if (v) setSelectedVessel(v);
       });
+    } else if (frameOn) {
+      setWorkPage('local_vault');
     } else {
       setScreen('home');
       setHomeTab('gbrain');
     }
-  }, []);
+  }, [frameOn]);
 
   const activeWatchlistAlerts = useMemo(
     () => watchlistAlerts.filter((a) => !a.dismissed),
@@ -2066,7 +2073,9 @@ const AppInner: React.FC = () => {
         onResetToHome={back}
       >
         <Suspense fallback={<SuspenseFallback oceanEnabled={featureFlags.ocean_intro} label={tf('status-loading-module')} />}>
-          {id === 'autonomous_wave2' ? (
+          {id === 'local_vault' ? (
+            <VaultPageLazy place={place} onVerify={() => handleSelectPrimaryDomain('local_vault')} onBack={back} />
+          ) : id === 'autonomous_wave2' ? (
             <DayEndPageLazy
               place={place}
               corridor={activeRoute ? `${activeRoute.origin.unlocode}-${activeRoute.destination.unlocode}` : null}
@@ -2476,9 +2485,11 @@ const AppInner: React.FC = () => {
       case 'executive_finance':
       case 'worldmonitor':
       case 'market_watch':
-      case 'local_vault':
       case 'assistant':
         handleSelectPrimaryDomain(id);
+        return;
+      case 'local_vault':
+        setWorkPage('local_vault');
         return;
       case 'verification':
         handleSelectPrimaryDomain('local_vault');

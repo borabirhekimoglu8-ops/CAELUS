@@ -106,6 +106,38 @@ for (const size of SIZES) {
   });
 }
 
+for (const size of SIZES) {
+  test(`vault: documents, decisions and where they are kept at ${size.width}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.goto('/?flags=horizon_frame,-ocean_intro#/work/local_vault', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('vault-page')).toBeVisible();
+    expect(await misfits(page)).toEqual([]);
+    await shot(page, `vault-${size.width}`);
+
+    for (const [name, days] of [['Klas sertifikası', 24], ['P&I mavi kart', 210]] as const) {
+      await page.getByTestId('gbrain-doc-title-input').fill(name);
+      await page.getByTestId('vault-doc-until').fill(new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10));
+      await page.getByTestId('gbrain-add-doc-btn').click();
+    }
+    await expect(page.getByTestId('vault-documents').locator('li')).toHaveCount(2);
+    await page.getByTestId('vault-decision-title').fill('İkinci sefer');
+    await page.getByTestId('vault-decision-ground').fill('Kurul raporu');
+    await page.getByTestId('vault-decision-add').click();
+    await expect(page.getByTestId('vault-decisions')).toBeVisible();
+    await page.getByTestId('gbrain-semantic-search-input').fill('mavi kart');
+    await expect(page.getByTestId('gbrain-semantic-search-results')).toBeVisible();
+    expect(await misfits(page)).toEqual([]);
+    const axe = await new AxeBuilder({ page }).include('.hp-body').withTags(['wcag2a', 'wcag2aa']).analyze();
+    expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+    await page.locator('.hp-root').evaluate((el) => el.scrollTo(0, 0));
+    await shot(page, `vault-${size.width}-filled`);
+    await shot(page, `vault-${size.width}-body`, true);
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('vault-documents').locator('li')).toHaveCount(2);
+  });
+}
+
 test('the page keeps its place: Back leaves it, reload returns to it', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?flags=horizon_frame,-ocean_intro', { waitUntil: 'domcontentloaded' });

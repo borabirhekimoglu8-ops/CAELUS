@@ -76,6 +76,15 @@ export function PageSection({ title, note, testId, children }: { readonly title:
   );
 }
 
+/** A named place to type or choose; the name stands above it. */
+export const PageField = ({ name, error, children }: { readonly name: string; readonly error?: string | null; readonly children: ReactNode }) => (
+  <label className="hp-field">
+    <span>{name}</span>
+    {children}
+    {error && <small role="alert">{error}</small>}
+  </label>
+);
+
 export interface PageRow {
   readonly name: string;
   readonly value: ReactNode;

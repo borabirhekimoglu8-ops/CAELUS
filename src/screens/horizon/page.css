@@ -106,6 +106,15 @@ html[data-lighting='bridge'] .hp-root {
 .hp-ask button { flex: none; min-height: 44px; padding: 0; background: none; font-weight: 500; }
 .hp-chips { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
 .hp-root .hp-chips button { min-height: 44px; padding: 0 16px; border: 1px solid var(--hp-quiet); background: none; }
+/* Named fields, two to a row where there is room. */
+.hp-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 18px 32px; margin: 0 0 8px; }
+.hp-form > button { justify-self: start; align-self: end; }
+.hp-field { display: block; min-width: 0; }
+.hp-field > span { display: block; color: var(--hp-quiet); font-size: 16px; }
+.hp-field :is(input, select) { box-sizing: border-box; width: 100%; height: 48px; padding: 0; border: 0; border-bottom: 1px solid var(--hp-quiet); border-radius: 0; background: none; color: inherit; font: inherit; font-size: 19px; }
+.hp-field option { background: var(--hp-deep); color: var(--hp-ink); }
+.hp-field small { color: var(--hp-warn) !important; }
+.hp-late { color: var(--hp-warn); }
 /* A plan and what became of it, side by side. */
 .hp-figures { width: 100%; border-collapse: collapse; }
 .hp-figures th { padding: 4px 16px 4px 0; font-weight: 400; text-align: start; }
@@ -131,7 +140,7 @@ html[data-lighting='bridge'] .hp-paper { background: none; border: 1px solid var
   .hp-root { --hp-x: 20px; }
   .hp-stage { min-height: clamp(360px, 58svh, 500px); }
   .hp-section { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 24px 0; }
-  .hp-act { width: 100%; }
+  .hp-act, .hp-form > button { width: 100%; }
   .hp-paper { margin-inline: calc(-1 * var(--hp-x)); padding: 20px; }
 }
 @media print { .hp-stage { display: none; } .hp-root { height: auto; overflow: visible; background: none; color: #000; } }
