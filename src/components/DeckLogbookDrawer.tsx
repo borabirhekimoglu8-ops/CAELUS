@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Mic, ShieldCheck, Download, PlusCircle, Wind, Anchor, Lock, MapPin } from 'lucide-react';
 import {
   exportEd25519DeckLogJson,
@@ -131,7 +131,8 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
 
   const voiceStatus = resolveCurrentVoicePipelineStatus();
   const engineLabel = getActiveVoiceEngineDisplayLabel(voiceStatus.activeEngine, locale);
-  const chainCheck = verifyEd25519DeckLogChain(entries);
+  // Checking a signature takes milliseconds, so the chain is checked when it changes and not on every key press.
+  const chainCheck = useMemo(() => verifyEd25519DeckLogChain(entries), [entries]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
