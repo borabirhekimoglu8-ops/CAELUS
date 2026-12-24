@@ -758,10 +758,12 @@ const AppInner: React.FC = () => {
 
     if (currentHash !== targetHash) {
       const sameRouteBase = currentHash.split('?')[0] === targetHash.split('?')[0];
+      // Flags given in the address stay in it, so a reload shows the same screens.
+      const search = new URLSearchParams(window.location.search).has('flags') ? window.location.search : '';
       if (sameRouteBase) {
-        window.history.replaceState({ screen, homeTab }, '', `/${targetHash}`);
+        window.history.replaceState({ screen, homeTab }, '', `/${search}${targetHash}`);
       } else {
-        window.history.pushState({ screen, homeTab }, '', `/${targetHash}`);
+        window.history.pushState({ screen, homeTab }, '', `/${search}${targetHash}`);
       }
     }
   }, [
