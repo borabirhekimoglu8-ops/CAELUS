@@ -283,10 +283,6 @@ export async function buildPortEntitiesPayload(options: EntitiesAggregationOptio
         records: lineupRes.calls.length,
         ok: lineupRes.ok,
         has_config: lineupRes.hasConfig,
-        name: lineupRes.config?.sourceName ?? null,
-        page_url: lineupRes.config?.pageUrl ?? null,
-        licence: lineupRes.config?.licence ?? null,
-        licence_url: lineupRes.config?.licenceUrl ?? null,
       },
       ...(aisDwellRes
         ? [{ id: aisDwellRes.sourceId, url: aisDwellRes.sourceUrl, records: aisDwellRes.detections.length, ok: true }]

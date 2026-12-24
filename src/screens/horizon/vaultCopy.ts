@@ -1,4 +1,4 @@
-/** Words of the vault page in the app's first four languages; the others show English until translated. */
+/** Words of the vault page in the first four languages; the other ten are in `words/`. */
 import type { CaelusLocale } from '../../i18n';
 
 export const VAULT_DOC_TYPES = ['CLASS_CERT', 'P_AND_I_BLUE_CARD', 'BERTH_PERMIT', 'ISM_SMC', 'CONTRACT', 'OTHER'] as const;

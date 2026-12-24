@@ -1,12 +1,12 @@
 /** The deck log: say or write what happened; each row is signed on this device and chained to the one before. */
 import { useState, type FormEvent } from 'react';
-import { useI18n } from '../../i18n';
 import type { SeaPlace } from '../../sea/useSeaHere';
 import { saveSignedDeckLog } from '../../voice/deckLogStore';
 import { verifyEd25519DeckLogChain, type Ed25519DeckLogEntry } from '../../voice/OfflineVoiceDeckLogbook';
 import { useSpokenNote } from '../../voice/useSpokenNote';
 import { DECK_LOG_COPY } from './deckLogCopy';
 import { HorizonPage, PageRows, PageSection } from './HorizonPage';
+import { useHorizonWords } from './words';
 
 const isToday = (iso: string) => new Date(iso).toDateString() === new Date().toDateString();
 
@@ -17,8 +17,7 @@ export function DeckLogPage({ entries, place, onAddEntry, onBack }: {
   readonly onAddEntry: (note: string) => Promise<void>;
   readonly onBack: () => void;
 }) {
-  const { locale } = useI18n();
-  const copy = DECK_LOG_COPY[locale] ?? DECK_LOG_COPY.en;
+  const copy = useHorizonWords('deckLog', DECK_LOG_COPY);
   const [note, setNote] = useState('');
   const [said, setSaid] = useState<string | null>(null);
   // Held with the rows it was made for, so a new row takes it off the screen.

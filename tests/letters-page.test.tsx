@@ -46,7 +46,7 @@ afterEach(() => {
 describe('the address of a work page', () => {
   it('leads back to the same page, and nowhere for one that is not redrawn', () => {
     for (const id of WORK_PAGES) {
-      expect(readWorkPage(workPageHash(id))).toBe(id);
+      expect(readWorkPage(workPageHash(id), true)).toBe(id);
       expect(WORK_SCREENS.some((s) => s.id === id)).toBe(true);
       expect(placeOfScreen(id)).not.toBeNull();
     }

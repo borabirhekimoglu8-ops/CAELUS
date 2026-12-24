@@ -78,18 +78,6 @@ describe('port page', () => {
     expect(screen.getByTestId('port-agent-line')).toHaveTextContent('Kleine Cargadoor');
   });
 
-  it('names the port that publishes the ship list and links its licence', () => {
-    const working = parseWorking({
-      ok: true,
-      sources: [{ id: 'PORT_LINEUP_EXTRACTOR', ok: true, has_config: true, name: 'Port de Barcelona Open Data', page_url: 'https://port.example/list', licence: 'CC BY-SA 4.0', licence_url: 'https://creativecommons.org/licenses/by-sa/4.0/' }],
-      lineup_calls: [{ agentName: 'ALFASHIP MARITIME SERVICES SL', operatorName: null, vesselName: 'SHIP ONE' }],
-    });
-    show({ ...SILENT, working });
-    const card = within(screen.getByTestId('port-agents-card'));
-    expect(card.getByText('Port de Barcelona Open Data')).toHaveAttribute('href', 'https://port.example/list');
-    expect(card.getByText('CC BY-SA 4.0')).toHaveAttribute('href', 'https://creativecommons.org/licenses/by-sa/4.0/');
-  });
-
   it('does not guess who works with whom when the port publishes no ship list', () => {
     const working = parseWorking({ ok: true, sources: [{ id: 'PORT_LINEUP_EXTRACTOR', ok: false, has_config: false }] });
     show({ ...SILENT, working, offices: { release: '2026-12-16.0', offices: [] }, mapped: [] });

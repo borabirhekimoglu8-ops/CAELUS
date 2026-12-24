@@ -107,7 +107,7 @@ export async function fetchPortLineupEvidence(
         signal: ctrl.signal,
         headers: {
           'User-Agent': CAELUS_EDGE_UA,
-          Accept: { json: 'application/json', csv: 'text/csv', html_table: 'text/html' }[config.format],
+          Accept: config.format === 'json' ? 'application/json' : 'text/html',
         },
       });
       if (!resp.ok) {

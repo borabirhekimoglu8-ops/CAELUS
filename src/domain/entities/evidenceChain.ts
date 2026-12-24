@@ -342,15 +342,11 @@ export interface LineupExtractorConfig {
   sourceUrl: string;
   termsNote: string;
   licence: string;
-  /** Where the licence text is, when the licence asks for a link to it. */
-  licenceUrl?: string;
-  /** The page about the source, for people; `sourceUrl` is what the program reads. */
-  pageUrl?: string;
-  format: 'json' | 'html_table' | 'csv';
+  format: 'json' | 'html_table';
   approved: boolean;
   /** JSON array path (e.g. "portCalls") when format === 'json'. */
   jsonArrayPath?: string;
-  /** Field selectors (JSON dot/array paths, CSV column names, or HTML table column header aliases / zero-based indexes). */
+  /** Field selectors (JSON dot/array paths or HTML table column header aliases / zero-based indexes). */
   fields: {
     vesselName: string | number;
     imo?: string | number;
@@ -435,23 +431,8 @@ function normalizeMaybeIsoDate(raw: string | null): string | null {
     const parsed = Date.parse(iso);
     return Number.isFinite(parsed) ? new Date(parsed).toISOString() : null;
   }
-  // A UTC column without a zone would otherwise be read in the zone of the machine.
-  const bare = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}(?::\d{2})?)$/.exec(s);
-  const ms = Date.parse(bare ? `${bare[1]}T${bare[2]}Z` : s);
+  const ms = Date.parse(s);
   return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
-}
-
-/** Rows of a comma-separated file; a quoted cell may hold commas, line breaks and doubled quotes. */
-function csvRows(body: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  for (const m of body.replace(/^\uFEFF/, '').matchAll(/(?:"((?:[^"]|"")*)"|([^",\r\n]*))(,|\r?\n|$)/g)) {
-    row.push((m[1]?.replace(/""/g, '"') ?? m[2] ?? '').trim());
-    if (m[3] === ',') continue;
-    if (row.length > 1 || row[0]) rows.push(row);
-    row = [];
-  }
-  return rows;
 }
 
 export function extractLineupRows(
@@ -499,33 +480,6 @@ export function extractLineupRows(
         terminal: getJsonPathValue(row, config.fields.terminal),
         prevPort: getJsonPathValue(row, config.fields.prevPort),
         nextPort: getJsonPathValue(row, config.fields.nextPort),
-        sourceUrl: config.sourceUrl,
-        observedUtc: nowIso,
-      });
-    }
-    return calls;
-  }
-
-  if (config.format === 'csv') {
-    const [header, ...rows] = csvRows(typeof rawBody === 'string' ? rawBody : '');
-    const column = (spec: string | number | undefined): number => (typeof spec === 'number' ? spec : spec ? (header?.indexOf(spec) ?? -1) : -1);
-    // Without these two columns it is another file, or an error page.
-    if (column(config.fields.vesselName) < 0 || column(config.fields.agentName) < 0) return [];
-    for (const row of rows) {
-      const cell = (spec: string | number | undefined): string | null => row[column(spec)] || null;
-      const vesselName = cell(config.fields.vesselName);
-      if (!vesselName) continue;
-      calls.push({
-        unlocode: config.unlocode,
-        vesselName,
-        imo: normalizeMaybeImo(cell(config.fields.imo)),
-        mmsi: cell(config.fields.mmsi),
-        agentName: cell(config.fields.agentName),
-        operatorName: cell(config.fields.operatorName),
-        etaUtc: normalizeMaybeIsoDate(cell(config.fields.etaUtc)),
-        terminal: cell(config.fields.terminal),
-        prevPort: cell(config.fields.prevPort),
-        nextPort: cell(config.fields.nextPort),
         sourceUrl: config.sourceUrl,
         observedUtc: nowIso,
       });

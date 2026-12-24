@@ -8,7 +8,6 @@ import fipor from '../../../data/lineups/FIPOR.json';
 import fikok from '../../../data/lineups/FIKOK.json';
 import finli from '../../../data/lineups/FINLI.json';
 import fikem from '../../../data/lineups/FIKEM.json';
-import esbcn from '../../../data/lineups/ESBCN.json';
 import type { LineupExtractorConfig } from './evidenceChain';
 
 export const APPROVED_LINEUP_CONFIGS: readonly LineupExtractorConfig[] = [
@@ -22,7 +21,6 @@ export const APPROVED_LINEUP_CONFIGS: readonly LineupExtractorConfig[] = [
   fikok as LineupExtractorConfig,
   finli as LineupExtractorConfig,
   fikem as LineupExtractorConfig,
-  esbcn as LineupExtractorConfig,
 ];
 
 const BY_UNLOCODE = new Map<string, LineupExtractorConfig>(

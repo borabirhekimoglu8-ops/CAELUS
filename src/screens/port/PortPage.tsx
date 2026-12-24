@@ -41,7 +41,7 @@ type Wpi = Awaited<ReturnType<typeof lookupWpiPort>>;
 const NARROW = '(max-width: 760px)';
 const isNarrow = () => typeof window !== 'undefined' && Boolean(window.matchMedia?.(NARROW).matches);
 
-const Section: React.FC<{ testId: string; title: string; evidence?: TrustEvidenceChain; source?: React.ReactNode; focused?: boolean; wide?: boolean; children: React.ReactNode }> = ({ testId, title, evidence, source, focused, wide, children }) => {
+const Section: React.FC<{ testId: string; title: string; evidence?: TrustEvidenceChain; source?: string; focused?: boolean; wide?: boolean; children: React.ReactNode }> = ({ testId, title, evidence, source, focused, wide, children }) => {
   const [open] = useState(() => wide || !isNarrow());
   return (
     <details className="port-section" data-testid={testId} data-focused={focused || undefined} data-wide={wide || undefined} open={open || focused}>
@@ -58,8 +58,6 @@ const Section: React.FC<{ testId: string; title: string; evidence?: TrustEvidenc
     </details>
   );
 };
-
-const Linked: React.FC<{ url: string | null; children: string }> = ({ url, children }) => (url ? <a href={url} target="_blank" rel="noreferrer noopener">{children}</a> : <>{children}</>);
 
 /** The agent's ships that report a position off the port right now. */
 const shipsOf = (agent: PortAgent | null, ships: readonly StageShip[]): readonly StageShip[] =>
@@ -398,18 +396,7 @@ export const PortPage: React.FC<PortPageProps> = ({ port, live, shipImo, focus, 
               method: ta.note,
               officialSource: Boolean(working?.published),
             })}
-            source={
-              <>
-                {working?.credit && (
-                  <>
-                    {ta.sourceShips}: <Linked url={working.credit.url}>{working.credit.name}</Linked>
-                    {working.credit.licence && <> (<Linked url={working.credit.licenceUrl}>{working.credit.licence}</Linked>)</>}
-                    {(offices || agents) && ' · '}
-                  </>
-                )}
-                {[working?.published && !working.credit ? ta.sourceShips : null, offices ? ta.sourceOffices(offices.release) : null, agents ? 'GLEIF · FONASBA' : null].filter(Boolean).join(' · ') || (working?.credit ? null : old.unknownText)}
-              </>
-            }
+            source={[working?.published ? ta.sourceShips : null, offices ? ta.sourceOffices(offices.release) : null, agents ? 'GLEIF · FONASBA' : null].filter(Boolean).join(' · ') || old.unknownText}
           >
             <AgentList
               key={port.unlocode}

@@ -1,7 +1,7 @@
-/** Words every page of the horizon design shares, in the app's first four languages; the others show English until translated. */
+/** Words every page of the horizon design shares, in the first four languages; the other ten are in `words/`. */
 import type { CaelusLocale } from '../../i18n';
 
-interface PageCopy {
+export interface PageCopy {
   readonly locale: string;
   readonly back: string;
   /** Where the sea in the picture is, how high it is and who computed it. */

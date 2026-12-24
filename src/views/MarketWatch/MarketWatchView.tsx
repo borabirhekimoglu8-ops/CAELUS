@@ -1,37 +1,16 @@
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { ExternalLink, Pause, Play, RefreshCw, Search, SkipBack, SkipForward, Square, Volume2 } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import { readBrowserFeatureFlags } from '../../domain/flags/featureFlags';
-import {
-  buildBulletin,
-  formatAge,
-  loadGazette,
-  dateLocaleFor,
-  speechLangFor,
-  straitDisplayName,
-  peekGazette,
-  peekStraitWatch,
-  loadStraitWatch,
-  type BulletinSegment,
-  type GazetteItem,
-  type GazettePayload,
-  type GazetteSection,
-  type LoadResult,
-  type StraitWatchPayload,
-} from '../../services/marketIntel';
+import { formatAge, dateLocaleFor, straitDisplayName, type GazetteItem } from '../../services/marketIntel';
 import { bulletinHub } from '../../services/bulletinHub';
-import { keepIfSame, usePolling } from '../../services/usePolling';
-import { ARCHIVE_PHOTOS, marketWatchCopyFor, type MarketWatchCopy } from './marketWatchCopy';
+import { ARCHIVE_PHOTOS, type MarketWatchCopy } from './marketWatchCopy';
+import { isSectionChoice, searchStories, SECTION_ORDER, useGazette, type SectionChoice } from './useGazette';
 import './marketWatch.css';
 
 const SavedFiltersBarLazy = lazy(() =>
   import('../../components/filters/SavedFiltersBar').then((m) => ({ default: m.SavedFiltersBar }))
 );
-
-const REFRESH_MS = 5 * 60 * 1000;
-const EMPTY_ITEMS: GazetteItem[] = [];
-const EMPTY_SEGMENTS: BulletinSegment[] = [];
-const SECTION_ORDER: GazetteSection[] = ['mevzuat', 'piyasa', 'bogaz', 'sosyal', 'sektor'];
 
 interface MarketWatchViewProps {
   onOpenStraits?: () => void;
@@ -82,96 +61,18 @@ const Meta: React.FC<{ item: GazetteItem; c: MarketWatchCopy }> = ({ item, c }) 
 
 export const MarketWatchView: React.FC<MarketWatchViewProps> = ({ onOpenStraits }) => {
   const { locale } = useI18n();
-  const c = marketWatchCopyFor(locale);
-
-  const [gz, setGz] = useState<LoadResult<GazettePayload> | null>(() => peekGazette());
-  const [straits, setStraits] = useState<LoadResult<StraitWatchPayload> | null>(() => peekStraitWatch());
-  const [busy, setBusy] = useState(true);
-  const [section, setSection] = useState<GazetteSection | 'all'>('all');
+  const { c, gz, payload, items, lead, editionDate, straits: strait, busy, refresh, bulletin, segments, currentSeg, currentItemId, rate, chooseRate, listenTo } =
+    useGazette(locale);
+  const [section, setSection] = useState<SectionChoice>('all');
   const [query, setQuery] = useState('');
   const savedFiltersEnabled = useMemo(() => readBrowserFeatureFlags().saved_filters, []);
-  const bulletin = useSyncExternalStore(bulletinHub.subscribe, bulletinHub.getState);
-  const hubSegments = useSyncExternalStore(bulletinHub.subscribe, bulletinHub.getSegments);
-  const [rate, setRate] = useState(1);
-
-  const refresh = useCallback(async () => {
-    setBusy(true);
-    const [g, s] = await Promise.all([loadGazette(), loadStraitWatch()]);
-    setGz((prev) => keepIfSame(prev, g));
-    setStraits((prev) => keepIfSame(prev, s));
-    setBusy(false);
-  }, []);
-
-  usePolling(refresh, REFRESH_MS);
-
-  const payload = gz?.data ?? null;
-  const items = payload?.items ?? EMPTY_ITEMS;
-
-  const lead = useMemo(() => {
-    const top = items.slice(0, 8);
-    return top.find((i) => i.image) ?? top[0] ?? null;
-  }, [items]);
 
   const flash = useMemo(
     () => [...items].sort((a, b) => a.age_minutes - b.age_minutes).slice(0, 8),
     [items]
   );
 
-  const editionDate = useMemo(() => {
-    if (!payload) return '';
-    const d = new Date(`${payload.edition.date_iso}T12:00:00`);
-    return d.toLocaleDateString(dateLocaleFor(locale), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  }, [payload, locale]);
-
-  const segments = useMemo(() => {
-    if (!payload) return EMPTY_SEGMENTS;
-    const picks = items.filter((i) => i.section !== 'sosyal').slice(0, 8);
-    return buildBulletin(
-      payload.edition,
-      picks,
-      {
-        chromeLang: speechLangFor(locale),
-        intro: c.bulletinIntro,
-        sectionTitles: c.sections,
-        sourcePrefix: c.bulletinSourcePrefix,
-        outro: c.bulletinOutro,
-      },
-      8,
-      editionDate
-    );
-  }, [payload, items, c, locale, editionDate]);
-
-  // The bulletin lives in a shared hub, so it keeps playing when this page is closed.
-  useEffect(() => {
-    bulletinHub.load(segments);
-  }, [segments]);
-
-  const listenTo = (item: GazetteItem) => {
-    if (!payload) return;
-    const one = buildBulletin(
-      payload.edition,
-      [item],
-      {
-        chromeLang: speechLangFor(locale),
-        intro: c.bulletinIntro,
-        sectionTitles: c.sections,
-        sourcePrefix: c.bulletinSourcePrefix,
-        outro: c.bulletinOutro,
-      },
-      1,
-      editionDate
-    ).filter((s) => s.itemId === item.id);
-    bulletinHub.playQueue(one, 0);
-  };
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLocaleLowerCase(locale === 'tr' ? 'tr' : 'en');
-    return items.filter((i) => {
-      if (section !== 'all' && i.section !== section) return false;
-      if (!q) return true;
-      return `${i.title} ${i.summary} ${i.source}`.toLocaleLowerCase(locale === 'tr' ? 'tr' : 'en').includes(q);
-    });
-  }, [items, section, query, locale]);
+  const filtered = useMemo(() => searchStories(items, section, query, locale), [items, section, query, locale]);
 
   const gridItems = useMemo(
     () => (section === 'all' && !query.trim() && lead ? filtered.filter((i) => i.id !== lead.id) : filtered),
@@ -182,11 +83,6 @@ export const MarketWatchView: React.FC<MarketWatchViewProps> = ({ onOpenStraits 
   const regulation = useMemo(() => items.filter((i) => i.section === 'mevzuat').slice(0, 8), [items]);
 
   const speaking = bulletin.status === 'playing';
-  const playing = bulletin.status === 'idle' ? segments : hubSegments;
-  const currentSeg = playing[bulletin.index];
-  const currentItemId = bulletin.status === 'idle' ? null : (currentSeg?.itemId ?? null);
-
-  const strait = straits?.data?.straits ?? [];
 
   if (!payload) {
     return (
@@ -346,11 +242,7 @@ export const MarketWatchView: React.FC<MarketWatchViewProps> = ({ onOpenStraits 
                 <span>{c.bulletinRate}</span>
                 <select
                   value={rate}
-                  onChange={(e) => {
-                    const r = Number(e.target.value);
-                    setRate(r);
-                    bulletinHub.setRate(r);
-                  }}
+                  onChange={(e) => chooseRate(Number(e.target.value))}
                 >
                   <option value={0.9}>{'0.9×'}</option>
                   <option value={1}>{'1×'}</option>
@@ -402,12 +294,7 @@ export const MarketWatchView: React.FC<MarketWatchViewProps> = ({ onOpenStraits 
               screen="market"
               currentQuery={{ section, query }}
               onApply={(q) => {
-                if (
-                  q.section === 'all' ||
-                  (typeof q.section === 'string' && (SECTION_ORDER as string[]).includes(q.section))
-                ) {
-                  setSection(q.section as GazetteSection | 'all');
-                }
+                if (isSectionChoice(q.section)) setSection(q.section);
                 if (typeof q.query === 'string') setQuery(q.query);
               }}
             />

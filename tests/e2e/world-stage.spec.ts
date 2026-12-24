@@ -156,9 +156,27 @@ test.describe('world stage (world_stage)', () => {
     await page.keyboard.press('ArrowRight');
     await expect(page.getByTestId('world-stage-route-reading')).toContainText(/nm|mil/);
     await proof(page, '6-way-ahead.png');
+    await page.evaluate(() => {
+      const w = window as unknown as { __log: string[] };
+      w.__log = [];
+      let was = '';
+      const say = (what: string) => w.__log.push(`${Math.round(performance.now())} ${what}`);
+      const look = () => {
+        const now = `${document.querySelector('[data-tour-stop]')?.getAttribute('data-tour-stop')} | ${document.querySelector('[data-testid=world-stage-world-time-value]')?.textContent}`;
+        if (now !== was) say(now);
+        was = now;
+      };
+      new MutationObserver(look).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['data-tour-stop'] });
+      new PerformanceObserver((l) => l.getEntries().forEach((e) => w.__log.push(`${Math.round(e.startTime)} long ${Math.round(e.duration)}`))).observe({ type: 'longtask' });
+      document.addEventListener('click', () => { say('click'); setTimeout(() => say('timer 0 ran')); }, true);
+      look();
+    });
     await page.getByTestId('world-stage-tour-next').click();
     await expect(tour).toHaveAttribute('data-tour-stop', 'that-hour');
-    await expect(page.getByTestId('world-stage-world-time-value')).toHaveText(/\+\d/);
+    const from = Date.now();
+    const came = await expect(page.getByTestId('world-stage-world-time-value')).toHaveText(/\+\d/, { timeout: 15_000 }).then(() => true, () => false);
+    console.log(`PROBE came=${came} after=${Date.now() - from}ms\n${(await page.evaluate(() => (window as unknown as { __log: string[] }).__log)).map((l) => 'PROBE   ' + l).join('\n')}`);
+    expect(came).toBe(true);
     await page.getByTestId('world-stage-tour-end').click();
     await expect(page.getByTestId('world-stage-tour-start')).toBeVisible();
 

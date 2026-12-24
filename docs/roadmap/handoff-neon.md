@@ -13,7 +13,7 @@ Gemini Neon ran out of its limit; the owner asked Claude to take the queue over 
 - Next: N4, only for screens Carbon has marked merged (none yet, so nothing of this half can start now).
 - Left out by #338 although they are real ports, because no approved source gives them a position of their own: Chiba, Kisarazu, Sodegaura, Toyama, Toyohashi, Kinuura, Port Blair, Wyndham, Road Town, San Lorenzo (AR).
 - Found on the way, not live today: `_weather_router.ts` takes wind and wave from a fallback tile up to 650 nm away when the tile pack is fresh. Its wave needs the same-sea rule before `CAELUS_WEATHER_FALLBACK_URL` is ever set.
-- N2g: the owner approved Barcelona and its CC BY-SA 4.0 licence on 24 December. Melbourne needs a source whose licence allows reuse before it can be proposed again.
+- Still waiting for the owner: N2g.
 - Merging: the owner said yes on 24 December to merging every PR of this half once all checks are green. Still the owner's: `visual-change-approved`, regulatory rule edits, new sources and licences.
 
 ## Queue
@@ -31,7 +31,7 @@ Gemini Neon ran out of its limit; the owner asked Claude to take the queue over 
 | N2f | Diagnose and fix `tests/e2e/ui-pr5-ocean-intro.spec.ts` flakiness (Skip-click race against 2.05 s auto-dissolve, `page.clock.install()` leaking into subsequent map/Axe checks, and 8 scenarios packed into one 90 s test) + fix pre-existing UTC midnight ISO-week flake in `tests/functions/competitor-overlap.test.ts` | merged | #332 |
 | N2h | Wave taken from another sea (Marmara, Suez, Balboa); the API names the cell and its distance | merged | #337 |
 | N2i | New ports placed at another town of the same name (152 removed, 13 found by their own name, 3 corrected) | merged | #338 |
-| N2g | Extra port agent lists. Barcelona: its open data ship list (CC BY-SA 4.0, owner approved 24 December 2026) read live through `data/lineups/ESBCN.json`. Melbourne left out: the port's agents page says "All rights reserved", so the CC BY noted here before is not confirmed. NSW excluded (reuse forbidden) | in progress | `claude/barcelona-agents` |
+| N2g | Extra port agent registries (Barcelona CC BY-SA, Melbourne CC BY; NSW excluded — reuse forbidden): **blocked on owner written approval with licence text** (new data sources) | blocked: awaiting owner source & licence approval | — |
 | N3 | CAELUS answers in the 10 new languages (`es`, `de`, `it`, `pl`, `nb`, `hr`, `ru`, `uk`, `zh`, `ar`): 14-locale Worker Core (`_locales.ts`, `chat.ts`, `_stream.ts`, `_entry_docs.ts`, `_planner.ts`, `_corridor_ranking.ts`), browser UI-locale forwarding (`activeLocale.ts`, `src/i18n/index.tsx`, `dualBrainAssistant.ts`, `offlineCore.ts`, `localModel.ts`), deterministic unit tests with injected fakes (zero live model calls); ask owner before merging (merging triggers `core-eval.yml`) | merged | #334 |
 | N4 | Translate remaining screens (566 FTL messages, 1,055 JSON keys, inline `{tr,en,el,fr}` maps, and `el`/`fr` + 10 languages for `PortEntryPanel.tsx`) screen-by-screen with missing-key test | blocked: awaiting Carbon K5 screen merges (`docs/roadmap/handoff-carbon.md`) | — |
 
@@ -116,7 +116,7 @@ Static checks and full Vitest ran on `e61005bb` (`npm ci` installed 698 packages
 - **N2d (`src/domain/regulations/ruleSources.ts`, `ruleReviews.json`, `src/domain/portEntry/requirementsEngine.ts`):** live `world-data-latest/rule-sources.json` (`2026-12-23T08:33:16Z`) confirms source `usNoa` (rule `us-noa`, 33 CFR 160 Subpart C, `requirementsEngine.ts:604-609`) and source `usVrp` (rule `us-vrp`, 33 CFR 155 Subpart D, `requirementsEngine.ts:616-622`) both show `version: "2026-12-16"` against `RULES_WRITTEN_ON = "2026-12-10"`. `src/domain/regulations/ruleReviews.json` is currently `[]` (matches on `source: "usNoa"` / `"usVrp"`).
 - **N2e (`functions/api/v1/_gazette_edge.ts`):** `GAZETTE_FEEDS` defines 17 feeds; Turkish Google News queries (`gn-mevzuat`, `gn-kegm`, `gn-bogaz`) carry `weight: 1.1`, above international feeds (`gcaptain`, `splash247`, `hellenic`, `seatrade`: `1.0`; `shiptech`, `marinelink`, `fedreg`: `0.9`; `cyprus`: `0.8`).
 - **N2f (`tests/e2e/ui-pr5-ocean-intro.spec.ts`):** lines 84–98 use `page.clock.install()` + `pauseAt` added in PR #309 (`29deca19`); needs root-cause check in N2f.
-- **N2g (extra port agent lists):** Barcelona (CC BY-SA 4.0) approved by the owner on 24 December 2026. Melbourne is not CC BY as written here before: portofmelbourne.com says "All rights reserved". NSW is excluded (reuse not permitted). PortWatch pack (`#224`, reverted by `#300`) will not be restored.
+- **N2g (extra port agent lists):** Barcelona (CC BY-SA) and Melbourne (CC BY) are new external sources and require written owner approval with licence text before addition; NSW is excluded (reuse not permitted). PortWatch pack (`#224`, reverted by `#300`) will not be restored.
 - **N4 (remaining screen translations):** verified `src/i18n/locales/{tr-TR,en-US,el-GR,fr-FR}.ftl` each contain 566 messages, `src/locales/{tr,en,el,fr}.json` each contain 1,055 leaf keys, and `src/views/PortEntry/PortEntryPanel.tsx:240` restricts UI copy to `tr`/`en` only (`locale === 'tr' ? 'tr' : 'en'`).
 
 ### Not verified in N0

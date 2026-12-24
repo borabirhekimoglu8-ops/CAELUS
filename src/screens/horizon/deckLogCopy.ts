@@ -1,7 +1,7 @@
-/** Words of the deck log page in the app's first four languages; the others show English until translated. */
+/** Words of the deck log page in the first four languages; the other ten are in `words/`. */
 import type { CaelusLocale } from '../../i18n';
 
-interface DeckLogCopy {
+export interface DeckLogCopy {
   readonly locale: string;
   readonly question: string;
   readonly today: (rows: number) => string;
@@ -106,7 +106,7 @@ const el: DeckLogCopy = {
   listening: 'Ακούω',
   download: 'Λήψη υπογεγραμμένου αρχείου',
   write: 'Γράψτε εγγραφή',
-  writeNote: 'Ώρα, θέση, άνεμος και κύμα ξεχωρίζουν όταν τα γράφετε. Ό,τι παραλείπετε μένει κενό.',
+  writeNote: 'Άνεμος και κύμα ξεχωρίζουν όταν τα γράφετε στα αγγλικά: wind 12, wave 1.5 m. Ό,τι παραλείπετε μένει κενό.',
   example: '04:00, ο άνεμος γύρισε βόρειος',
   sign: 'Προσθήκη',
   phrasesAria: 'Έτοιμες φράσεις',
@@ -138,7 +138,7 @@ const fr: DeckLogCopy = {
   listening: 'J’écoute',
   download: 'Télécharger le fichier signé',
   write: 'Écrire une entrée',
-  writeNote: 'L’heure, le poste, le vent et les vagues sont relevés quand vous les écrivez. Ce que vous omettez reste vide.',
+  writeNote: 'Le vent et les vagues sont relevés à part quand vous les écrivez en anglais : wind 12, wave 1.5 m. Ce que vous omettez reste vide.',
   example: '04:00, vent passé au nord',
   sign: 'Ajouter',
   phrasesAria: 'Phrases prêtes',

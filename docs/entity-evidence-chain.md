@@ -41,7 +41,7 @@ This document describes the evidence-chain model, keyless source agent modules, 
 
 ---
 
-## 3. Eleven Openly Published Port Line-Up Configs (`data/lineups/`)
+## 3. Ten Openly Published Port Line-Up Configs (`data/lineups/`)
 
 | UN/LOCODE | Port | Source | Format | Terms / Licence |
 |---|---|---|---|---|
@@ -55,7 +55,6 @@ This document describes the evidence-chain model, keyless source agent modules, 
 | `FIKOK` | Kokkola, Finland | Fintraffic Digitraffic Port Call API v1 | JSON | CC BY 4.0 |
 | `FINLI` | Naantali, Finland | Fintraffic Digitraffic Port Call API v1 | JSON | CC BY 4.0 |
 | `FIKEM` | Kemi, Finland | Fintraffic Digitraffic Port Call API v1 | JSON | CC BY 4.0 |
-| `ESBCN` | Barcelona, Spain | Port de Barcelona Open Data, arrivals planned for the next 7 days (`opendata.portdebarcelona.cat`) | CSV | CC BY-SA 4.0 (attribution: Port de Barcelona; a list derived from it is shared under the same licence) |
 
 ---
 
