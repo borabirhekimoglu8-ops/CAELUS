@@ -37,7 +37,8 @@ export interface BugunLocaleCopy {
   readonly certExpiresInDays: (ship: string, certTitle: string, days: number) => string;
   readonly certExpiredDaysAgo: (ship: string, certTitle: string, days: number) => string;
   readonly certReasonExpiry: (expiryIso: string, issuer: string | null) => string;
-  readonly weatherBreachHeadline: (portName: string, windKn: number, waveM: number) => string;
+  /** What was not measured is null and is said to be unknown. */
+  readonly weatherBreachHeadline: (portName: string, windKn: number | null, waveM: number | null) => string;
   readonly weatherBreachReason: (rules: string) => string;
   readonly straitQueueHeadline: (straitName: string, queueCount: number) => string;
   readonly straitQueueReason: (inTransit: number) => string;
@@ -117,7 +118,7 @@ export const BUGUN_COPY_BY_LOCALE: Record<CaelusLocale, BugunLocaleCopy> = {
     certReasonExpiry: (expiryIso, issuer) =>
       issuer ? `Bitiş: ${expiryIso} · Düzenleyen: ${issuer} (liman girişi için geçerli olmalı)` : `Bitiş: ${expiryIso} (liman girişi ve PSC denetimi için yenilenmeli)`,
     weatherBreachHeadline: (portName, windKn, waveM) =>
-      `${portName}: rüzgâr ${windKn.toFixed(0)} kn, dalga ${waveM.toFixed(1)} m — yanaşma penceresini kontrol et`,
+      `${portName}: rüzgâr ${windKn === null ? 'bilinmiyor' : `${windKn.toFixed(0)} kn`}, dalga ${waveM === null ? 'bilinmiyor' : `${waveM.toFixed(1)} m`} — yanaşma penceresini kontrol et`,
     weatherBreachReason: (rules) => `Durum motoru hava/yanaşma eşiği uyarısı (${rules}).`,
     straitQueueHeadline: (straitName, queueCount) => `${straitName}: ${queueCount} gemi sırada bekliyor`,
     straitQueueReason: (inTransit) => `Canlı AIS akışında ${inTransit} gemi geçişte; geçiş penceresi planlaması gerekir.`,
@@ -200,7 +201,7 @@ export const BUGUN_COPY_BY_LOCALE: Record<CaelusLocale, BugunLocaleCopy> = {
     certReasonExpiry: (expiryIso, issuer) =>
       issuer ? `Expiry: ${expiryIso} · Issuer: ${issuer} (required valid for port entry)` : `Expiry: ${expiryIso} (renew before port entry and PSC inspection)`,
     weatherBreachHeadline: (portName, windKn, waveM) =>
-      `${portName}: wind ${windKn.toFixed(0)} kn, wave ${waveM.toFixed(1)} m — check berthing window`,
+      `${portName}: wind ${windKn === null ? 'unknown' : `${windKn.toFixed(0)} kn`}, wave ${waveM === null ? 'unknown' : `${waveM.toFixed(1)} m`} — check berthing window`,
     weatherBreachReason: (rules) => `Situation engine weather/berthing threshold flagged (${rules}).`,
     straitQueueHeadline: (straitName, queueCount) => `${straitName}: ${queueCount} vessels queued`,
     straitQueueReason: (inTransit) => `Live AIS reports ${inTransit} vessels in transit; review transit window.`,
@@ -283,7 +284,7 @@ export const BUGUN_COPY_BY_LOCALE: Record<CaelusLocale, BugunLocaleCopy> = {
     certReasonExpiry: (expiryIso, issuer) =>
       issuer ? `Λήξη: ${expiryIso} · Εκδότης: ${issuer}` : `Λήξη: ${expiryIso} (απαιτείται ανανέωση πριν τον κατάπλου)`,
     weatherBreachHeadline: (portName, windKn, waveM) =>
-      `${portName}: άνεμος ${windKn.toFixed(0)} kn, κύμα ${waveM.toFixed(1)} m — έλεγχος πρόσδεσης`,
+      `${portName}: άνεμος ${windKn === null ? 'άγνωστος' : `${windKn.toFixed(0)} kn`}, κύμα ${waveM === null ? 'άγνωστο' : `${waveM.toFixed(1)} m`} — έλεγχος πρόσδεσης`,
     weatherBreachReason: (rules) => `Υπέρβαση ορίου καιρού/πρόσδεσης μηχανής κατάστασης (${rules}).`,
     straitQueueHeadline: (straitName, queueCount) => `${straitName}: ${queueCount} πλοία σε αναμονή`,
     straitQueueReason: (inTransit) => `Ζωντανό AIS: ${inTransit} πλοία σε διέλευση.`,
@@ -366,7 +367,7 @@ export const BUGUN_COPY_BY_LOCALE: Record<CaelusLocale, BugunLocaleCopy> = {
     certReasonExpiry: (expiryIso, issuer) =>
       issuer ? `Échéance : ${expiryIso} · Émetteur : ${issuer}` : `Échéance : ${expiryIso} (à renouveler avant escale)`,
     weatherBreachHeadline: (portName, windKn, waveM) =>
-      `${portName} : vent ${windKn.toFixed(0)} kn, houle ${waveM.toFixed(1)} m — vérifier le créneau de quai`,
+      `${portName} : vent ${windKn === null ? 'inconnu' : `${windKn.toFixed(0)} kn`}, houle ${waveM === null ? 'inconnue' : `${waveM.toFixed(1)} m`} — vérifier le créneau de quai`,
     weatherBreachReason: (rules) => `Seuil météo/accostage signalé par le moteur de situation (${rules}).`,
     straitQueueHeadline: (straitName, queueCount) => `${straitName} : ${queueCount} navires en attente`,
     straitQueueReason: (inTransit) => `AIS en direct : ${inTransit} navires en transit.`,

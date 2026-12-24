@@ -8,7 +8,7 @@ test.describe('Prompt 27 Part B.5 — Public fleet showcase', () => {
     await page.setViewportSize({ width: 1024, height: 768 });
     await page.goto('/#/vitrin/no-such-company', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('public-showcase-not-found')).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByTestId('neon-top-telemetry-bar')).toHaveCount(0);
+    await expect(page.getByTestId('horizon-frame')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 });

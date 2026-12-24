@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { useOldFrame } from "./oldFrame";
 
 test.describe("CAELUS NEON — Site (caelusmaritime.dev) & App Deep-Links, Mobile 390px, Edge /api/* & Axe Contrast", () => {
   test("site/index.html has zero overflow at 1440/1280/768/390, passes WCAG AA/contrast, links all 10 live deep-links & serves evidence.json + sbom.cdx.json", async ({
@@ -184,6 +185,7 @@ test.describe("CAELUS NEON — Site (caelusmaritime.dev) & App Deep-Links, Mobil
 });
 
 test("the page keeps its width while the side menu is open on hover", async ({ page }) => {
+  await useOldFrame({ page });
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.addInitScript(() => window.sessionStorage.setItem("caelus:ocean_intro_seen_v1", "1"));
   await page.goto("/#/agencies");
