@@ -35,7 +35,10 @@ test("finds any port of the world by name and reads well in every light", async 
 
   for (const light of ["day", "dusk", "night"]) {
     await page.evaluate((value) => document.documentElement.setAttribute("data-lighting", value), light);
-    await page.waitForTimeout(300);
+    // Buttons fade to the new light's colours; on a busy machine a fixed wait measured them half-way.
+    await page.evaluate(() =>
+      Promise.all(document.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished.catch(() => undefined)))
+    );
     const axe = await new AxeBuilder({ page }).include('[data-testid="operational-view-ports-authorities"]').withTags(["wcag2a", "wcag2aa"]).analyze();
     expect(axe.violations.map((v) => `${light} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
   }
