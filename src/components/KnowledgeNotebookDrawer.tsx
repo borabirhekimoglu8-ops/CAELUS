@@ -10,12 +10,8 @@ import {
   Database,
 } from 'lucide-react';
 import { addCorporateDecisionRecord } from '../corporate/gbrainPgliteStore';
-import {
-  buildClipperMarkdownNote,
-  convertDocumentToMarkdown,
-  generateDeterministicStudioBriefing,
-  type KnowledgeSourceDocument,
-} from '../notebook/knowledgeNotebook';
+import type { KnowledgeSourceDocument } from '../notebook/knowledgeNotebook';
+import { buildClipperMarkdownNote, convertDocumentToMarkdown, generateDeterministicStudioBriefing } from '../notebook/notebookTools';
 import {
   searchCheckedNotebookDocsOrama,
   type NotebookSearchHit,

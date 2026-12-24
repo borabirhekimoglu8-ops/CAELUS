@@ -2,8 +2,6 @@ import type { CaelusLocale } from '../../i18n';
 import type { CrisisKind } from './crisisRoom';
 
 export interface CrisisRoomCopy {
-  readonly triggerLabel: string;
-  readonly triggerAria: string;
   readonly title: string;
   readonly noContactNote: string;
   readonly closeAria: string;
@@ -43,8 +41,6 @@ export interface CrisisRoomCopy {
 
 export const CRISIS_ROOM_COPY: Record<CaelusLocale, CrisisRoomCopy> = {
   tr: {
-    triggerLabel: 'Kriz odası',
-    triggerAria: 'Kaza, fırtına ya da korsanlık için olay görünümünü aç',
     title: 'Kriz odası',
     noContactNote: 'CAELUS kimseyi aramaz ve kimseye mesaj göndermez. Kayıt yalnızca bu tarayıcıda tutulur.',
     closeAria: 'Kapat',
@@ -82,8 +78,6 @@ export const CRISIS_ROOM_COPY: Record<CaelusLocale, CrisisRoomCopy> = {
     kinds: { accident: 'Kaza', storm: 'Fırtına', piracy: 'Korsanlık', pollution: 'Kirlilik', medical: 'Tıbbi', other: 'Diğer' },
   },
   en: {
-    triggerLabel: 'Crisis room',
-    triggerAria: 'Open the incident view for an accident, storm or piracy',
     title: 'Crisis room',
     noContactNote: 'CAELUS calls no one and sends no message. The record is kept only in this browser.',
     closeAria: 'Close',
@@ -121,8 +115,6 @@ export const CRISIS_ROOM_COPY: Record<CaelusLocale, CrisisRoomCopy> = {
     kinds: { accident: 'Accident', storm: 'Storm', piracy: 'Piracy', pollution: 'Pollution', medical: 'Medical', other: 'Other' },
   },
   el: {
-    triggerLabel: 'Αίθουσα κρίσης',
-    triggerAria: 'Άνοιγμα προβολής συμβάντος για ατύχημα, καταιγίδα ή πειρατεία',
     title: 'Αίθουσα κρίσης',
     noContactNote: 'Το CAELUS δεν καλεί κανέναν και δεν στέλνει μηνύματα. Η καταγραφή μένει μόνο σε αυτό το πρόγραμμα περιήγησης.',
     closeAria: 'Κλείσιμο',
@@ -160,8 +152,6 @@ export const CRISIS_ROOM_COPY: Record<CaelusLocale, CrisisRoomCopy> = {
     kinds: { accident: 'Ατύχημα', storm: 'Καταιγίδα', piracy: 'Πειρατεία', pollution: 'Ρύπανση', medical: 'Ιατρικό', other: 'Άλλο' },
   },
   fr: {
-    triggerLabel: 'Cellule de crise',
-    triggerAria: "Ouvrir la vue d'incident pour un accident, une tempête ou de la piraterie",
     title: 'Cellule de crise',
     noContactNote: "CAELUS n'appelle personne et n'envoie aucun message. Le dossier reste dans ce navigateur.",
     closeAria: 'Fermer',
