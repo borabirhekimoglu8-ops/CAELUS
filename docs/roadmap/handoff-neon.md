@@ -8,10 +8,13 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 
 Gemini Neon ran out of its limit; the owner asked Claude to take the queue over (and to hand it to GitLab Duet if Claude's own limit runs out). Read this section first.
 
-- Now: red Playwright E2E on `main` `1e28361` (ui-pr5: Bosphorus cover depends on the live strait source). Fix on branch `claude/project-thread-oqq4w2`.
-- Next: wave taken from another sea (`src/domain/seaState/waveGridMarine.ts`), then wrong new port coordinates (`scripts/update-ports-unlocode.mjs`), one PR each. Then N4, only for screens Carbon has marked merged.
+- Since 24 December 02:30 TR this half runs in the owner's Duet task (branches named `claude/<subject>`), because the CAELUS project's own limit ran out too.
+- Done: ui-pr5 no longer depends on the live strait source (#336).
+- Now: the wave of another sea, branch `claude/wave-same-sea`. One rule for `/api/v1/sea-state` and the screens: `src/domain/seaState/sameSea.ts`, table built by `scripts/build-same-sea.mjs` from `public/geo/ne_50m_land.geojson`.
+- Next: wrong new port coordinates (`scripts/update-ports-unlocode.mjs`). Then N4, only for screens Carbon has marked merged (none yet).
+- Found on the way, not live today: `_weather_router.ts` takes wind and wave from a fallback tile up to 650 nm away when the tile pack is fresh. Its wave needs the same-sea rule before `CAELUS_WEATHER_FALLBACK_URL` is ever set.
 - Still waiting for the owner: N2g.
-- Merging needs the owner's clear yes.
+- Merging: the owner said yes on 24 December to merging every PR of this half once all checks are green. Still the owner's: `visual-change-approved`, regulatory rule edits, new sources and licences.
 
 ## Queue
 
