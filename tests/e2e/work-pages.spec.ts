@@ -21,7 +21,9 @@ const misfits = (page: Page) =>
       if (r.width === 0 || el.closest('.horizon-sea')) continue;
       const name = `${el.dataset.testid ?? el.tagName} "${(el.textContent ?? '').trim().slice(0, 30)}"`;
       const input = el.matches('input[type=file]');
-      if (el.matches('button, select, textarea, label') && r.height < 43.5) out.push(`${name}: ${r.height} px high`);
+      // A caption that stands apart from its field is not what a finger aims at: the field is, and it is measured itself.
+      const caption = el instanceof HTMLLabelElement && el.control !== null && !el.contains(el.control);
+      if (el.matches('button, select, textarea, label') && !caption && r.height < 43.5) out.push(`${name}: ${r.height} px high`);
       if (!input && (r.left < -0.5 || r.right > window.innerWidth + 0.5)) out.push(`${name}: outside the window`);
       if (el.textContent?.trim() && parseFloat(getComputedStyle(el).fontSize) < 14) out.push(`${name}: text under 14 px`);
       if (getComputedStyle(el).borderTopLeftRadius !== '0px') out.push(`${name}: round corner`);
