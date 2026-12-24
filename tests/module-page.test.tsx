@@ -195,6 +195,11 @@ describe('a work module as a page', () => {
     const price = await screen.findByLabelText('Geminin fiyatı (€)');
     fireEvent.change(price, { target: { value: '5000000' } });
     await waitFor(() => expect(screen.getByTestId('module-lead').textContent).toContain('5.000.000 €'));
+    fireEvent.click(screen.getByTestId('report-print'));
+    const sheet = document.querySelector('iframe')!;
+    expect(sheet.getAttribute('sandbox')).not.toContain('scripts');
+    expect(sheet.srcdoc).toContain('<!');
+    sheet.remove();
   });
 
   it('follows the finger along the year and the cash', async () => {
