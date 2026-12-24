@@ -1,0 +1,24 @@
+{
+  "unlocode": "ESBCN",
+  "portName": "Barcelona",
+  "country": "ES",
+  "sourceName": "Port de Barcelona Open Data",
+  "sourceUrl": "https://opendata.portdebarcelona.cat/en/dataset/21315800-f5c7-40b1-9154-716272108775/resource/d7a6cc76-0795-48a3-90ea-b5fa8e6ee599/download/arribadessetdies.csv",
+  "pageUrl": "https://opendata.portdebarcelona.cat/en/dataset/arribades-previstes-pels-propers-7-dies",
+  "termsNote": "Port Authority of Barcelona open data, 'Arrivals planned for the next 7 days'. CC BY-SA 4.0: name the port as the source, link the licence, and share any list derived from it under the same licence. Owner approved the source and its licence on 24 December 2026.",
+  "licence": "CC BY-SA 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "format": "csv",
+  "approved": true,
+  "fields": {
+    "vesselName": "VAIXELLNOM",
+    "imo": "IMO",
+    "mmsi": "MMSI",
+    "agentName": "CONSIGNATARI",
+    "operatorName": "NAVIERA",
+    "etaUtc": "ETAUTC",
+    "terminal": "TERMINALNOM",
+    "prevPort": "PORTORIGENNOM",
+    "nextPort": "PORTDESTINOM"
+  }
+}

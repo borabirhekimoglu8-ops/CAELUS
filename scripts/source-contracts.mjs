@@ -138,6 +138,16 @@ export const CONTRACTS = [
     },
   },
   {
+    id: 'barcelona-calls',
+    name: 'Port de Barcelona open data, arrivals of the next 7 days (CC BY-SA 4.0)',
+    url: 'https://opendata.portdebarcelona.cat/en/dataset/21315800-f5c7-40b1-9154-716272108775/resource/d7a6cc76-0795-48a3-90ea-b5fa8e6ee599/download/arribadessetdies.csv',
+    kind: 'text',
+    check: (b) => {
+      const columns = String(b).replace(/^\uFEFF/, '').split(/\r?\n/, 1)[0].split(',').map((c) => c.replace(/"/g, '').trim());
+      return ['VAIXELLNOM', 'CONSIGNATARI', 'NAVIERA', 'ETAUTC', 'TERMINALNOM', 'IMO', 'MMSI'].filter((c) => !columns.includes(c)).map((c) => `column ${c} missing`);
+    },
+  },
+  {
     id: 'gleif',
     name: 'GLEIF LEI records',
     url: 'https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalAddress.country%5D=GR&page%5Bsize%5D=1',
