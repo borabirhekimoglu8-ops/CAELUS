@@ -1,4 +1,4 @@
-import { addMonthsToDay, localDayNumber, isoOfDay, parseIsoDay } from './dateUtil';
+import { addMonthsToDay, isoOfDay, parseIsoDay } from './dateUtil';
 import { pickLocaleText } from '../../i18n/activeLocale';
 
 /**
@@ -173,7 +173,8 @@ export const CREW_ROLES: readonly CrewRoleDef[] = [
 /*  Belge durumu: 90 / 60 / 30                                                */
 /* -------------------------------------------------------------------------- */
 
-export type DocBand = 'expired' | 'd30' | 'd60' | 'd90' | 'valid';
+/** `missing`: the role needs the document and nobody has written its expiry yet. */
+export type DocBand = 'expired' | 'd30' | 'd60' | 'd90' | 'missing' | 'valid';
 
 export interface DocStatus {
   band: DocBand;
@@ -189,7 +190,7 @@ export function docBand(daysLeft: number): DocBand {
   return 'valid';
 }
 
-const BAND_ORDER: Record<DocBand, number> = { expired: 0, d30: 1, d60: 2, d90: 3, valid: 4 };
+const BAND_ORDER: Record<DocBand, number> = { expired: 0, d30: 1, d60: 2, d90: 3, missing: 4, valid: 5 };
 
 export function docStatus(daysLeft: number): DocStatus {
   const band = docBand(daysLeft);
@@ -236,9 +237,10 @@ export interface CrewMemberRecord {
   /** Kişi adı tutulmaz; yalnızca pozisyon kodu. */
   code: string;
   under18: boolean;
-  totalSeaDays: number;
-  /** Mevcut görevde (rütbede) denizde hizmet günü. */
-  rankSeaDays: number;
+  /** null: not written yet. */
+  totalSeaDays: number | null;
+  /** Mevcut görevde (rütbede) denizde hizmet günü. null: yazılmadı. */
+  rankSeaDays: number | null;
   docs: Partial<Record<CrewDocId, CrewDocRecord>>;
 }
 
@@ -249,7 +251,8 @@ export interface DocEvaluation {
   enteredExpiryIso: string;
   /** Sağlık raporunda azami süre uygulanmış etkin bitiş. */
   effectiveExpiryIso: string;
-  daysLeft: number;
+  /** null: no readable expiry, so nothing to count. */
+  daysLeft: number | null;
   status: DocStatus;
   /** Girilen bitiş, MLC azami süresini aşıyor mu? */
   medicalOverMax: boolean;
@@ -265,8 +268,8 @@ export interface SeaTimeEvaluation {
   /** Kural açıklaması. */
   ruleTr: string;
   basisTr: string;
-  totalSeaDays: number;
-  rankSeaDays: number;
+  totalSeaDays: number | null;
+  rankSeaDays: number | null;
   meets: boolean | null;
   shortfallDays: number | null;
   /** 36 ay yerine 24 ay kuralı uygulandı mı? */
@@ -286,8 +289,8 @@ const m2d = (months: number): number => months * DAYS_PER_SERVICE_MONTH;
 
 export function evaluateSeaTime(
   roleId: CrewRoleId,
-  totalSeaDays: number,
-  rankSeaDays: number
+  totalSeaDays: number | null,
+  rankSeaDays: number | null
 ): SeaTimeEvaluation {
   const base = {
     roleId,
@@ -314,12 +317,12 @@ export function evaluateSeaTime(
           tr: 'STCW Kodu Tablo A-II/2 (≥3000 GT birinci zabit)',
           en: 'STCW Code Table A-II/2 (Chief Mate ≥3000 GT)',
         }),
-        meets: rankSeaDays >= req,
-        shortfallDays: Math.max(0, req - rankSeaDays),
+        meets: rankSeaDays === null ? null : rankSeaDays >= req,
+        shortfallDays: rankSeaDays === null ? null : Math.max(0, req - rankSeaDays),
       };
     }
     case 'chief_officer': {
-      const reduced = rankSeaDays >= m2d(12);
+      const reduced = rankSeaDays !== null && rankSeaDays >= m2d(12);
       const req = reduced ? m2d(24) : m2d(36);
       return {
         ...base,
@@ -337,13 +340,13 @@ export function evaluateSeaTime(
           tr: 'STCW Kodu Tablo A-II/2 (≥3000 GT kaptan)',
           en: 'STCW Code Table A-II/2 (Master ≥3000 GT)',
         }),
-        meets: totalSeaDays >= req,
-        shortfallDays: Math.max(0, req - totalSeaDays),
+        meets: totalSeaDays === null ? null : totalSeaDays >= req,
+        shortfallDays: totalSeaDays === null ? null : Math.max(0, req - totalSeaDays),
         reducedRuleApplied: reduced,
       };
     }
     case 'second_engineer': {
-      const reduced = rankSeaDays >= m2d(12);
+      const reduced = rankSeaDays !== null && rankSeaDays >= m2d(12);
       const req = reduced ? m2d(24) : m2d(36);
       return {
         ...base,
@@ -361,8 +364,8 @@ export function evaluateSeaTime(
           tr: 'STCW Kodu Tablo A-III/2 (≥3000 kW başmühendis)',
           en: 'STCW Code Table A-III/2 (Chief Engineer ≥3000 kW)',
         }),
-        meets: totalSeaDays >= req,
-        shortfallDays: Math.max(0, req - totalSeaDays),
+        meets: totalSeaDays === null ? null : totalSeaDays >= req,
+        shortfallDays: totalSeaDays === null ? null : Math.max(0, req - totalSeaDays),
         reducedRuleApplied: reduced,
       };
     }
@@ -407,7 +410,21 @@ export function evaluateMember(member: CrewMemberRecord, todayDay: number): Memb
   for (const docId of role.docs) {
     const def = CREW_DOCS.find((d) => d.id === docId);
     const rec = member.docs[docId];
-    if (!def || !rec) continue;
+    if (!def) continue;
+    if (!rec?.expiryIso) {
+      docs.push({
+        docId,
+        nameTr: def.nameTr,
+        regTr: def.regTr,
+        enteredExpiryIso: '',
+        effectiveExpiryIso: '',
+        daysLeft: null,
+        status: { band: 'missing', labelTr: pickLocaleText({ tr: 'Tarih girilmedi', en: 'No date entered', el: 'Χωρίς ημερομηνία', fr: 'Date non saisie' }), tone: 'warn' },
+        medicalOverMax: false,
+        invalidDate: false,
+      });
+      continue;
+    }
     const entered = parseIsoDay(rec.expiryIso);
     let effective = entered;
     let over = false;
@@ -422,7 +439,7 @@ export function evaluateMember(member: CrewMemberRecord, todayDay: number): Memb
       }
     }
     const invalid = entered === null || effective === null;
-    const daysLeft = invalid ? -9999 : (effective as number) - todayDay;
+    const daysLeft = invalid ? null : (effective as number) - todayDay;
     docs.push({
       docId,
       nameTr: def.nameTr,
@@ -430,7 +447,7 @@ export function evaluateMember(member: CrewMemberRecord, todayDay: number): Memb
       enteredExpiryIso: rec.expiryIso,
       effectiveExpiryIso: invalid ? rec.expiryIso : isoOfDay(effective as number),
       daysLeft,
-      status: invalid
+      status: daysLeft === null
         ? { band: 'expired', labelTr: pickLocaleText({ tr: 'Tarih geçersiz', en: 'Invalid date' }), tone: 'risk' }
         : docStatus(daysLeft),
       medicalOverMax: over,
@@ -440,7 +457,7 @@ export function evaluateMember(member: CrewMemberRecord, todayDay: number): Memb
   let nearest: DocEvaluation | null = null;
   let worst: DocBand = 'valid';
   for (const d of docs) {
-    if (!nearest || d.daysLeft < nearest.daysLeft) nearest = d;
+    if (d.daysLeft !== null && (nearest?.daysLeft === undefined || nearest.daysLeft === null || d.daysLeft < nearest.daysLeft)) nearest = d;
     worst = worseBand(worst, d.status.band);
   }
   return {
@@ -457,42 +474,44 @@ export function evaluateMember(member: CrewMemberRecord, todayDay: number): Memb
  * Yerel Mürettebat Kasası (`USER_VAULT`) — Sıfır Sahtelik (Zero-Fake):
  * Başlangıçta boş (`[]`) başlar; uydurma 7 kişilik kadro veya sahte bitiş tarihi eklenmez.
  */
-let vaultCrewRoster: CrewMemberRecord[] = [];
+const ROSTER_KEY = 'caelus_crew_roster_v1';
+let vaultCrewRoster: CrewMemberRecord[] | null = null;
+
+/** Kept on this device only; a record names a post, never a person. */
+function readRoster(): CrewMemberRecord[] {
+  try {
+    const parsed: unknown = JSON.parse(globalThis.localStorage?.getItem(ROSTER_KEY) ?? '[]');
+    return Array.isArray(parsed) ? parsed.filter((m) => CREW_ROLES.some((r) => r.id === m?.roleId) && m.docs && typeof m.docs === 'object') : [];
+  } catch {
+    return [];
+  }
+}
+
+const copyOf = (roster: readonly CrewMemberRecord[]) => roster.map((m) => ({ ...m, docs: { ...m.docs } }));
 
 export function getVaultCrewRoster(): CrewMemberRecord[] {
-  return vaultCrewRoster.map((m) => ({ ...m, docs: { ...m.docs } }));
+  vaultCrewRoster ??= readRoster();
+  return copyOf(vaultCrewRoster);
 }
 
 export function setVaultCrewRoster(next: readonly CrewMemberRecord[]): void {
-  vaultCrewRoster = next.map((m) => ({ ...m, docs: { ...m.docs } }));
-}
-
-export function resetVaultCrewRoster(): void {
-  vaultCrewRoster = [];
-}
-
-export function createBlankCrewRoleRecord(
-  roleId: CrewRoleId,
-  now: Date
-): CrewMemberRecord {
-  const role = CREW_ROLES.find((r) => r.id === roleId) ?? CREW_ROLES[0];
-  const defaultExpiry = isoOfDay(localDayNumber(now) + 365);
-  const defaultIssue = isoOfDay(addMonthsToDay(localDayNumber(now) + 365, -24));
-  const docs: Partial<Record<CrewDocId, CrewDocRecord>> = {};
-  for (const id of role.docs) {
-    docs[id] =
-      id === 'medical'
-        ? { expiryIso: defaultExpiry, issueIso: defaultIssue }
-        : { expiryIso: defaultExpiry };
+  vaultCrewRoster = copyOf(next);
+  try {
+    globalThis.localStorage?.setItem(ROSTER_KEY, JSON.stringify(vaultCrewRoster));
+  } catch {
+    // Storage full or closed: the list lives until the page closes.
   }
-  return {
-    roleId: role.id,
-    code: role.code,
-    under18: false,
-    totalSeaDays: 0,
-    rankSeaDays: 0,
-    docs,
-  };
+}
+
+/** Forgets what this page holds, so the next read comes from the device again. */
+export function resetVaultCrewRoster(): void {
+  vaultCrewRoster = null;
+}
+
+/** A post without a single date: what has not been written is not filled in. */
+export function createBlankCrewRoleRecord(roleId: CrewRoleId): CrewMemberRecord {
+  const role = CREW_ROLES.find((r) => r.id === roleId) ?? CREW_ROLES[0];
+  return { roleId: role.id, code: role.code, under18: false, totalSeaDays: null, rankSeaDays: null, docs: {} };
 }
 
 /**
@@ -504,19 +523,22 @@ export function buildSampleRoster(_now?: Date): CrewMemberRecord[] {
 
 export interface RosterSummary {
   roles: number;
+  /** Documents with a written date. */
   docs: number;
   expired: number;
   d30: number;
   d60: number;
   d90: number;
   valid: number;
+  /** Documents a role needs that have no date yet. */
+  missing: number;
 }
 
 export function summarizeRoster(evals: readonly MemberEvaluation[]): RosterSummary {
-  const s: RosterSummary = { roles: evals.length, docs: 0, expired: 0, d30: 0, d60: 0, d90: 0, valid: 0 };
+  const s: RosterSummary = { roles: evals.length, docs: 0, expired: 0, d30: 0, d60: 0, d90: 0, valid: 0, missing: 0 };
   for (const e of evals) {
     for (const d of e.docs) {
-      s.docs += 1;
+      if (d.status.band !== 'missing') s.docs += 1;
       s[d.status.band] += 1;
     }
   }

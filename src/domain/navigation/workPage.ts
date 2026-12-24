@@ -5,13 +5,13 @@
  */
 import type { WorkScreenId } from './workScreens';
 
-export const WORK_PAGES = ['correspondence', 'deck_logbook', 'autonomous_wave2', 'local_vault', 'gauges', 'market_watch', 'settings', 'marketplace', 'company_team', 'voyage_start', 'class_fleet'] as const satisfies readonly WorkScreenId[];
+export const WORK_PAGES = ['correspondence', 'deck_logbook', 'autonomous_wave2', 'local_vault', 'gauges', 'market_watch', 'settings', 'marketplace', 'company_team', 'voyage_start', 'class_fleet', 'crew_stcw'] as const satisfies readonly WorkScreenId[];
 export type WorkPageId = (typeof WORK_PAGES)[number];
 
 const isWorkPage = (id: unknown): id is WorkPageId => (WORK_PAGES as readonly unknown[]).includes(id);
 
 /** Pages the owner has not approved yet: they open only with the flag `horizon_next`, the old screen otherwise. */
-const UNSEEN_PAGES: readonly WorkPageId[] = ['gauges', 'market_watch', 'settings', 'marketplace', 'company_team', 'voyage_start', 'class_fleet'];
+const UNSEEN_PAGES: readonly WorkPageId[] = ['gauges', 'market_watch', 'settings', 'marketplace', 'company_team', 'voyage_start', 'class_fleet', 'crew_stcw'];
 
 /** Whether a screen opens as its redrawn page here. */
 export const opensAsPage = (id: unknown, next: boolean): id is WorkPageId => isWorkPage(id) && (next || !UNSEEN_PAGES.includes(id));

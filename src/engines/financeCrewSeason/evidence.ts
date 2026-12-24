@@ -350,14 +350,14 @@ export function memberEvidence(e: MemberEvaluation, todayIso: string): CalcEvide
         labelTr: pickLocaleText({ tr: 'En yakın bitiş', en: 'Nearest expiry' }),
         value: n ? `${n.nameTr}: ${fmtIsoTr(n.effectiveExpiryIso)}` : '—',
       },
-      { labelTr: pickLocaleText({ tr: 'Toplam deniz günü', en: 'Total sea days' }), value: e.member.totalSeaDays, unit: daysUnit },
-      { labelTr: pickLocaleText({ tr: 'Görevde deniz günü', en: 'Sea days in rank' }), value: e.member.rankSeaDays, unit: daysUnit },
+      { labelTr: pickLocaleText({ tr: 'Toplam deniz günü', en: 'Total sea days' }), value: e.member.totalSeaDays ?? '—', unit: daysUnit },
+      { labelTr: pickLocaleText({ tr: 'Görevde deniz günü', en: 'Sea days in rank' }), value: e.member.rankSeaDays ?? '—', unit: daysUnit },
     ],
     steps: [
       {
         labelTr: pickLocaleText({ tr: 'En yakın belge kalan gün', en: 'Nearest certificate days left' }),
         expression: pickLocaleText({ tr: 'Bitiş − Bugün', en: 'Expiry − Today' }),
-        value: n ? `${nInt(n.daysLeft)} ${daysUnit}` : '—',
+        value: n?.daysLeft != null ? `${nInt(n.daysLeft)} ${daysUnit}` : '—',
       },
       {
         labelTr: pickLocaleText({ tr: 'Bir üst yeterlik', en: 'Next CoC tier' }),

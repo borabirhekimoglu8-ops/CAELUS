@@ -84,12 +84,13 @@ const DOC_SHORT_BY_LOCALE: Record<ActiveLocaleCode, Record<CrewDocId, string>> =
   },
 };
 
-const BAND_SYMBOL: Record<DocBand, string> = { expired: '✕', d30: '30', d60: '60', d90: '90', valid: '✓' };
+const BAND_SYMBOL: Record<DocBand, string> = { expired: '✕', d30: '30', d60: '60', d90: '90', missing: '?', valid: '✓' };
 const BAND_COLOR: Record<DocBand, string> = {
   expired: 'var(--cx-risk)',
   d30: 'var(--cx-risk)',
   d60: 'var(--cx-warn)',
   d90: 'var(--cx-info)',
+  missing: 'var(--cx-warn)',
   valid: 'var(--cx-ok)',
 };
 
@@ -150,7 +151,7 @@ export const CrewStcwSeaTime: React.FC = () => {
     const missing = CREW_ROLES.find((r) => !existing.has(r.id));
     if (!missing) return;
     setRoster((rs) => {
-      const next = [...rs, createBlankCrewRoleRecord(missing.id, now)];
+      const next = [...rs, createBlankCrewRoleRecord(missing.id)];
       setVaultCrewRoster(next);
       return next;
     });
@@ -184,7 +185,9 @@ export const CrewStcwSeaTime: React.FC = () => {
             <span className="cx-num">
               {d.invalidDate
                 ? pickLocaleText({ tr: 'Tarih geçersiz', en: 'Invalid date', el: 'Μη έγκυρη ημερομηνία', fr: 'Date invalide' }, locale)
-                : pickLocaleText(
+                : d.daysLeft === null
+                  ? d.status.labelTr
+                  : pickLocaleText(
                     {
                       tr: `${fmtInt(d.daysLeft)} gün kaldı`,
                       en: `${fmtInt(d.daysLeft)} days left`,
@@ -203,7 +206,7 @@ export const CrewStcwSeaTime: React.FC = () => {
       <div className="cx-stack-sm" style={{ gap: 4 }}>
         <strong>{t('ui.seaTimeHeading')}</strong>
         <div className="cx-num">
-          {t('ui.totalLabel')} {fmtInt(e.seaTime.totalSeaDays)} {t('ui.daysOnDutyMid')} {fmtInt(e.seaTime.rankSeaDays)} {t('ui.daysLowerUnit')}
+          {t('ui.totalLabel')} {fmtInt(e.seaTime.totalSeaDays ?? Number.NaN)} {t('ui.daysOnDutyMid')} {fmtInt(e.seaTime.rankSeaDays ?? Number.NaN)} {t('ui.daysLowerUnit')}
         </div>
         {e.seaTime.meets === null ? (
           <Note>{e.seaTime.ruleTr}</Note>
@@ -393,7 +396,7 @@ export const CrewStcwSeaTime: React.FC = () => {
           {evals.map((e) => {
             const open = openRole === e.member.roleId;
             const n = e.nearest;
-            const st = n ? n.status : docStatus(9999);
+            const st = (e.docs.find((d) => d.status.band === e.worstBand) ?? n)?.status ?? docStatus(9999);
             return (
               <div key={e.member.roleId} style={{ borderBottom: '1px solid var(--cx-line)' }}>
                 <button
@@ -415,7 +418,7 @@ export const CrewStcwSeaTime: React.FC = () => {
                       ? `${pickLocaleText(
                           { tr: 'En yakın bitiş', en: 'Nearest expiry', el: 'Πλησιέστερη λήξη', fr: 'Prochaine échéance' },
                           locale
-                        )}: ${n.nameTr} · ${fmtInt(n.daysLeft)} ${daysLower}`
+                        )}: ${n.nameTr} · ${fmtInt(n.daysLeft ?? Number.NaN)} ${daysLower}`
                       : pickLocaleText(
                           { tr: 'Belge kaydı yok', en: 'No certificate recorded', el: 'Χωρίς καταχωρημένο πιστοποιητικό', fr: 'Aucun certificat enregistré' },
                           locale

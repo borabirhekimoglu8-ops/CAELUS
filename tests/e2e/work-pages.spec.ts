@@ -297,6 +297,36 @@ for (const size of SIZES) {
   });
 }
 
+for (const size of SIZES) {
+  test(`crew: watches, rest rules and documents at ${size.width}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.goto('/?flags=horizon_next,-ocean_intro#/work/crew_stcw', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('crew-week')).toBeVisible();
+    const title = page.getByTestId('work-page-title');
+    const before = await title.textContent();
+    expect(await misfits(page)).toEqual([]);
+    await shot(page, `crew-${size.width}`);
+
+    // One hour touched turns; fifteen hours a day break the rules.
+    const cell = page.locator('[data-hour="9"]');
+    await cell.click();
+    await expect(cell).toHaveAttribute('data-watch', 'true');
+    await page.getByTestId('crew-pattern-long15').click();
+    await expect(title).not.toHaveText(before!);
+    await page.locator('[data-testid="crew-range"] summary').click();
+    await page.getByTestId('crew-add-master').click();
+    await page.getByTestId('crew-master-coc').fill('2020-01-01');
+    await expect(page.getByTestId('crew-post-master')).toHaveAttribute('data-urgent', 'true');
+    expect(await misfits(page)).toEqual([]);
+    const axe = await new AxeBuilder({ page }).include('.hp-body').withTags(['wcag2a', 'wcag2aa']).analyze();
+    expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+    await shot(page, `crew-${size.width}-body`, true);
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('crew-post-master')).toHaveAttribute('data-urgent', 'true');
+  });
+}
+
 const MODULES = { class_fleet: ['iacs', 'certs', 'pi', 'drydock', 'fit'] } as const;
 
 for (const size of SIZES) {
