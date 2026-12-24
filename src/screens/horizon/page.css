@@ -152,7 +152,7 @@ html[data-lighting='bridge'] .hp-root {
 .hp-gauges > li > div > p { margin: 0; max-width: 64ch; color: var(--hp-quiet); }
 /* What a module of the old panels brings along keeps its function and takes the page's look. */
 .hp-old, .hp-old * { font-size: 16px !important; border-radius: 0 !important; color: inherit !important; background: none !important; }
-.hp-old :is(button, input:not([type='file'])) { min-height: 44px; }
+.hp-old :is(button, input:not([type='file']), label:has(input)) { min-height: 44px !important; }
 .hp-old div { flex-wrap: wrap; }
 /* A switch: what it does on the left, whether it is on at the end. */
 .hp-switch { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 64px; padding: 8px 0; border-top: 1px solid var(--hp-line); cursor: pointer; }
