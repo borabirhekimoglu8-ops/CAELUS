@@ -93,7 +93,8 @@ let memoryState: CorporateMemoryState = {
   meetingActions: [],
 };
 
-let hydratedFromIdb = false;
+/** One read for every caller: whoever asks while it runs waits for the same records. */
+let hydration: Promise<void> | null = null;
 let cachedIdbStore: ReturnType<typeof createStore> | null = null;
 
 const enc = new TextEncoder();
@@ -121,9 +122,12 @@ function getCorpIdbStore(): ReturnType<typeof createStore> | null {
   return cachedIdbStore;
 }
 
-async function ensureHydrated(): Promise<void> {
-  if (hydratedFromIdb) return;
-  hydratedFromIdb = true;
+function ensureHydrated(): Promise<void> {
+  hydration ??= hydrate();
+  return hydration;
+}
+
+async function hydrate(): Promise<void> {
   const isTestEnv = typeof process !== 'undefined' && Boolean((process as any).env?.VITEST);
   if (isTestEnv) return;
   const store = getCorpIdbStore();
@@ -154,7 +158,7 @@ export function resetCorporateMemoryForTests(seed?: {
   decisions?: Array<Omit<CorporateDecisionRecord, 'id'>>;
   documents?: Array<Omit<CorporateDocumentRecord, 'id'>>;
 }): void {
-  hydratedFromIdb = true;
+  hydration = Promise.resolve();
   pqcIdentityPromise = null;
   pqcLedger = null;
   pqcSealedCount = 0;
