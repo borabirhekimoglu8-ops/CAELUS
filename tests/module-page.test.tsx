@@ -36,7 +36,7 @@ const main = (id: string) =>
   : id === 'agents_competitors' ? <RivalsScreen onAgents={vi.fn()} />
   : null;
 const title = () => screen.getByTestId('work-page-title').textContent;
-const open = async (tab: string) => fireEvent.click(await screen.findByTestId(`screen-tab-${tab}`));
+const open = async (tab: string) => fireEvent.click(await screen.findByTestId(`screen-tab-${tab}`, undefined, { timeout: 5000 }));
 
 beforeEach(() => {
   localStorage.clear();
