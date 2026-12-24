@@ -14,6 +14,8 @@ export interface GlbMaterialSpec {
   doubleSided?: boolean;
   /** Index into `images`: base colour texture (multiplied with the vertex colour). */
   texture?: number;
+  /** Texture pixels with less alpha than this are holes. */
+  alphaCutoff?: number;
 }
 
 export interface GlbPartSpec {
@@ -36,7 +38,7 @@ export function writeMultiPartGlb(input: {
   name: string;
   parts: GlbPartSpec[];
   materials: GlbMaterialSpec[];
-  images?: { bytes: Uint8Array; mimeType: 'image/jpeg' | 'image/png' }[];
+  images?: { bytes: Uint8Array; mimeType: 'image/jpeg' | 'image/png'; repeat?: boolean }[];
   extras?: Record<string, unknown>;
 }): Uint8Array<ArrayBuffer> {
   const parts = input.parts.filter((p) => p.indices.length > 0 && p.positions.length > 0);
@@ -111,12 +113,16 @@ export function writeMultiPartGlb(input: {
       },
       ...(m.emissive ? { emissiveFactor: m.emissive } : {}),
       doubleSided: m.doubleSided ?? false,
+      ...(m.alphaCutoff !== undefined ? { alphaMode: 'MASK', alphaCutoff: m.alphaCutoff } : {}),
     })),
     ...(images.length
       ? {
           images,
-          textures: images.map((_, i) => ({ source: i, sampler: 0 })),
-          samplers: [{ magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 }],
+          textures: images.map((_, i) => ({ source: i, sampler: input.images?.[i].repeat ? 1 : 0 })),
+          samplers: [
+            { magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 },
+            ...(input.images?.some((i) => i.repeat) ? [{ magFilter: 9729, minFilter: 9987, wrapS: 10497, wrapT: 10497 }] : []),
+          ],
         }
       : {}),
     buffers: [{ byteLength: offset }],
