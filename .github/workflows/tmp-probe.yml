@@ -21,4 +21,4 @@ jobs:
       - run: npm ci --legacy-peer-deps
       - run: npx playwright install --with-deps chromium
       - run: npx vite build --minify false
-      - run: npx playwright test tests/e2e/world-stage.spec.ts:135 --repeat-each=2 --timeout=90000 --reporter=list
+      - run: npx playwright test tests/e2e/world-stage.spec.ts:135 --repeat-each=5 --timeout=90000 --reporter=list
