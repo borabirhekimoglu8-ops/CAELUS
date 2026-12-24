@@ -3,6 +3,9 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { useOldFrame } from './oldFrame';
+
+test.beforeEach(useOldFrame);
 
 const SACRED_LOGO_SHA256 = 'fa306955bd197c650ff1a8714579b8866f62b961c21b9998db68f629b378c416';
 const FORBIDDEN_PHRASES = [

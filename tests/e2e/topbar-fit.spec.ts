@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { useOldFrame } from "./oldFrame";
+
+test.beforeEach(useOldFrame);
 
 /**
  * The top bar's buttons must stay clear of the logo at every width, not only at the common ones:

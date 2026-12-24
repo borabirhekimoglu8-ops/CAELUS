@@ -1,5 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { buildStraitFixture } from "./straitFixture";
+import { useOldFrame } from "./oldFrame";
+
+test.beforeEach(useOldFrame);
 
 const TURKISH_ONLY_CHAR_RE = /[ğĞşŞıİ]/;
 

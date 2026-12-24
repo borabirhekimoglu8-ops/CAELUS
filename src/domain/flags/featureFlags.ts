@@ -92,8 +92,9 @@ export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   // choice of 23 Dec 2026; KV `flags:v1` with `"kahin":false` turns it off again without a deploy.
   kahin: true,
   // Horizon design, K1b (2): emblem, Emergency, Search and Menu above the sea, four places, no side rail.
-  // Off until the owner has seen it: `?flags=horizon_frame` shows it on one device.
-  horizon_frame: false,
+  // On by the owner's choice of 24 Dec 2026; KV `flags:v1` with `"horizon_frame":false` brings the old
+  // frame back without a deploy, and `?flags=-horizon_frame` on one device.
+  horizon_frame: true,
 };
 
 export function isCaelusFeatureFlag(name: string): name is CaelusFeatureFlag {

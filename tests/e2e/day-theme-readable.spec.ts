@@ -1,5 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { useOldFrame } from "./oldFrame";
+
+test.beforeEach(useOldFrame);
 
 /** The drawers of the top bar must be readable in the light day theme, not only in the dark ones. */
 async function openDay(page: Page) {

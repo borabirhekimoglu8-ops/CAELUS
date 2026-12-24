@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
-/** The horizon frame (K1b step 2), behind `horizon_frame` until the owner has approved its look. */
+/** The horizon frame (K1b step 2), the default since 24 Dec 2026. */
 const SIZES = [
   { width: 360, height: 640 },
   { width: 390, height: 844 },
@@ -9,7 +9,7 @@ const SIZES = [
 ] as const;
 
 const open = async (page: Page) => {
-  await page.goto('/?flags=horizon_frame,-ocean_intro', { waitUntil: 'domcontentloaded' });
+  await page.goto('/?flags=-ocean_intro', { waitUntil: 'domcontentloaded' });
   await expect(page.getByTestId('horizon-frame')).toBeVisible();
 };
 

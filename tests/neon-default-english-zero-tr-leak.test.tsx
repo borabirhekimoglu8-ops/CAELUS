@@ -46,6 +46,7 @@ describe('Default English Locale & Zero-Turkish-Leak Regression Gate', () => {
     assertPureEnglish(container.textContent || '', 'HomeHub (default EN)');
 
     // Open WorldMonitor tab
+    fireEvent.click(await screen.findByTestId('frame-menu-btn', undefined, { timeout: 6000 }));
     fireEvent.click(screen.getByTestId('primary-rail-worldmonitor'));
     await waitFor(
       () => {
@@ -56,6 +57,7 @@ describe('Default English Locale & Zero-Turkish-Leak Regression Gate', () => {
     assertPureEnglish(screen.getByTestId('worldmonitor-tab').textContent || '', 'WorldMonitorTab (default EN)');
 
     // Open CAELUS Core tab
+    fireEvent.click(screen.getByTestId('frame-menu-btn'));
     fireEvent.click(screen.getByTestId('primary-rail-assistant'));
     await waitFor(
       () => {
@@ -68,7 +70,8 @@ describe('Default English Locale & Zero-Turkish-Leak Regression Gate', () => {
     assertPureEnglish(coreText, 'CAELUS Core panel (default EN)');
 
     // Open Local Vault & Security Audit tab
-    fireEvent.click(screen.getByTestId('primary-rail-local_vault'));
+    fireEvent.click(screen.getByTestId('frame-menu-btn'));
+    fireEvent.click(screen.getByTestId('primary-rail-verification'));
     await waitFor(
       () => {
         expect(screen.getByTestId('system-security-audit-panel')).toBeInTheDocument();

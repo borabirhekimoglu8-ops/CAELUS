@@ -303,10 +303,12 @@ export async function runIrisXePerfAudit(): Promise<void> {
 
         // 4. 4 Dil geçişi testi (TR -> EN -> EL -> FR -> TR)
         if (cycle === 1) {
-          for (let l = 0; l < 4; l++) {
-            await page.click('[data-testid="topbar-locale-switcher-btn"]');
+          await page.click('[data-testid="frame-menu-btn"]');
+          for (const locale of ['en', 'el', 'fr', 'tr']) {
+            await page.selectOption('[data-testid="frame-language-select"]', locale);
             await page.waitForTimeout(80);
           }
+          await page.click('[data-testid="frame-menu-close"]');
         }
 
         const snap = await readTelemetry(1000);

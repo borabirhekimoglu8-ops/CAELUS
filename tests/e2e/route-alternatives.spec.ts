@@ -9,10 +9,10 @@ test.describe('Prompt 27 Part A.7 — Route alternatives (route_alternatives)', 
     });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByTestId('neon-top-telemetry-bar')).toBeVisible({ timeout: 20_000 });
-    await page.getByTestId('topbar-tools-menu-btn').click();
-    await expect(page.getByTestId('topbar-tools-menu')).toBeVisible();
-    await expect(page.getByTestId('topbar-route-alternatives-btn')).toHaveCount(0);
+    await expect(page.getByTestId('horizon-frame')).toBeVisible({ timeout: 20_000 });
+    await page.getByTestId('frame-menu-btn').click();
+    await expect(page.getByTestId('frame-menu')).toBeVisible();
+    await expect(page.getByTestId('primary-rail-route_alternatives')).toHaveCount(0);
   });
 
   test('opens with the flag on and shows no rule verdict before a wave height is entered', async ({ page }) => {
@@ -24,9 +24,9 @@ test.describe('Prompt 27 Part A.7 — Route alternatives (route_alternatives)', 
     });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await page.getByTestId('topbar-tools-menu-btn').click();
-    await expect(page.getByTestId('topbar-route-alternatives-btn')).toBeVisible({ timeout: 20_000 });
-    await page.getByTestId('topbar-route-alternatives-btn').click();
+    await page.getByTestId('frame-menu-btn').click();
+    await expect(page.getByTestId('primary-rail-route_alternatives')).toBeVisible({ timeout: 20_000 });
+    await page.getByTestId('primary-rail-route_alternatives').click();
     const drawer = page.getByTestId('route-alternatives-drawer');
     await expect(drawer).toBeVisible();
     await expect(drawer.getByTestId('route-alternatives-panel').or(drawer.getByTestId('route-alternatives-need-ports'))).toBeVisible();

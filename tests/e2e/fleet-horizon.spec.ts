@@ -2,7 +2,7 @@ import path from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
-/** The Fleet Studio on the sea (K1b step 3), behind `horizon_frame` until the owner has approved its look. */
+/** The Fleet Studio on the sea (K1b step 3), the default since 24 Dec 2026. */
 const SIZES = [
   { width: 360, height: 640 },
   { width: 390, height: 844 },
@@ -15,7 +15,7 @@ const SIZE = { w: 960, h: 720 };
 const POINTS = { bow: [213, 483], stern: [884, 481], corner: [365, 372] } as const;
 
 const open = async (page: Page) => {
-  await page.goto('/?flags=horizon_frame,-ocean_intro', { waitUntil: 'domcontentloaded' });
+  await page.goto('/?flags=-ocean_intro', { waitUntil: 'domcontentloaded' });
   await page.getByTestId('nav-heading-filo').click();
   await expect(page.getByTestId('fleet-horizon')).toBeVisible();
 };
