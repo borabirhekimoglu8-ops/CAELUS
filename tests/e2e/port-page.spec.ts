@@ -34,8 +34,13 @@ test("finds any port of the world by name and reads well in every light", async 
   await expect(waiting).toBeVisible();
 
   for (const light of ["day", "dusk", "night"]) {
-    await page.evaluate((value) => document.documentElement.setAttribute("data-lighting", value), light);
-    await page.waitForTimeout(300);
+    // The reader's own switch: it changes every colour at once, with the fades held off.
+    await page.getByTestId("topbar-tools-drawer-btn").click();
+    await page.getByTestId(`lighting-mode-${light}`).click();
+    await page.getByTestId("topbar-tools-drawer-btn").click();
+    await expect(page.getByTestId("topbar-lighting-selector")).toBeHidden();
+    await expect(page.locator("html")).toHaveAttribute("data-lighting", light);
+    await expect(page.locator("html")).not.toHaveAttribute("data-lighting-switching", /.*/);
     const axe = await new AxeBuilder({ page }).include('[data-testid="operational-view-ports-authorities"]').withTags(["wcag2a", "wcag2aa"]).analyze();
     expect(axe.violations.map((v) => `${light} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
   }
