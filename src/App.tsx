@@ -2023,13 +2023,10 @@ const AppInner: React.FC = () => {
           onSelectVaultedVessel={(v) => setSelectedVessel(v)}
           onOpenOnGlobe={(v) => {
             setSelectedVessel(v);
+            // No voyage chosen: ask for its ports, never make up a route.
             if (!activeRoute) {
-              const fallbackOrigin = getPortByUnlocode('TRCES') ?? getPortByUnlocode('TRIST');
-              const fallbackDest = getPortByUnlocode('GRJKL') ?? getPortByUnlocode('GRPIR');
-              if (fallbackOrigin && fallbackDest) {
-                setOriginPort(fallbackOrigin);
-                setDestinationPort(fallbackDest);
-              }
+              ensureRouteAndEnterPassage();
+              return;
             }
             setScreen('passage');
             setViewMode('globe3d');
