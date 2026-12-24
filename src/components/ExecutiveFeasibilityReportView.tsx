@@ -15,6 +15,7 @@ import type {
   SixChannelCommercialSummary,
 } from '../commercial/salesAndClassMaintenance';
 import type { CompanyProfile } from '../contracts/fleetStudioIpc';
+import { escapeHtml } from '../exports/boardPackFormat';
 import { useFleetVaultStore } from '../data/fleetVaultStore';
 
 export interface FeasibilityExecutiveMetrics {
@@ -33,6 +34,8 @@ export function computeExecutiveFeasibilityMetrics(params: {
   evalBundle: QuadCoreEvaluationBundle;
   commercial: SixChannelCommercialSummary;
   maintenance: AnnualMaintenanceBreakdown;
+  /** What the ship costs, when someone knows it; otherwise a rough price by tonnage. */
+  vesselCapexEur?: number;
 }): FeasibilityExecutiveMetrics {
   const opDays = params.commercial.operatingDaysPerYear;
   const opt = params.evalBundle.optimization;
@@ -54,7 +57,8 @@ export function computeExecutiveFeasibilityMetrics(params: {
 
   // Gerçekçi piyasa gemi yatırım / tahsis değeri (38.8m HSC ~3.2M €, büyük Ro-Pax ~18M €)
   const estimatedVesselCapexEur =
-    params.vessel && params.vessel.grossTonnage > 3000 ? 16500000 : 3200000;
+    params.vesselCapexEur ??
+    (params.vessel && params.vessel.grossTonnage > 3000 ? 16500000 : 3200000);
 
   const paybackYears =
     annualEbitdaEur > 10000
@@ -95,7 +99,7 @@ export function buildStandaloneHtmlReport(params: {
   const loc = params.locale ?? 'en';
   const lbl = getLocalizedReportStrings(loc, commercial.operatingDaysPerYear);
   const vesselTitle = vessel
-    ? `${vessel.name} (IMO ${vessel.imo})`
+    ? `${escapeHtml(vessel.name)} (IMO ${vessel.imo})`
     : loc === 'tr'
       ? 'Planlanan Hat Gemisi'
       : 'Planned Line Vessel';
@@ -103,10 +107,10 @@ export function buildStandaloneHtmlReport(params: {
   const companyBannerHtml = companyProfile
     ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border:1px solid #e2e8f0;border-left:4px solid ${brandAccent};border-radius:6px;margin-bottom:14px;background:#fdfdfe;">
         <div style="display:flex;align-items:center;gap:10px;">
-          ${companyProfile.logoDataUrl ? `<img src="${companyProfile.logoDataUrl}" alt="${companyProfile.legalName}" style="height:28px;max-width:96px;object-fit:contain;" />` : ''}
+          ${companyProfile.logoDataUrl ? `<img src="${escapeHtml(companyProfile.logoDataUrl)}" alt="${escapeHtml(companyProfile.legalName)}" style="height:28px;max-width:96px;object-fit:contain;" />` : ''}
           <div>
-            <div style="font-size:13px;font-weight:700;color:#0f172a;">${companyProfile.legalName}</div>
-            <div style="font-size:12px;color:#475569;">UN/LOCODE ${companyProfile.homePortUnLocode} · ${brandAccent}</div>
+            <div style="font-size:13px;font-weight:700;color:#0f172a;">${escapeHtml(companyProfile.legalName)}</div>
+            <div style="font-size:12px;color:#475569;">UN/LOCODE ${escapeHtml(companyProfile.homePortUnLocode)} · ${brandAccent}</div>
           </div>
         </div>
       </div>`
@@ -145,7 +149,7 @@ export function buildStandaloneHtmlReport(params: {
     ${companyBannerHtml}
     <div style="margin-bottom:18px;">
       <h1 style="margin:0;">${lbl.title}</h1>
-      <div class="sub" style="margin:4px 0 0;">${route.origin.name} (${route.origin.unlocode}) → ${route.destination.name} (${route.destination.unlocode}) • ${route.totalDistanceNm} NM • ${vesselTitle}</div>
+      <div class="sub" style="margin:4px 0 0;">${escapeHtml(route.origin.name)} (${route.origin.unlocode}) → ${escapeHtml(route.destination.name)} (${route.destination.unlocode}) • ${route.totalDistanceNm} NM • ${vesselTitle}</div>
     </div>
     <div class="kpi-grid">
       <div class="kpi">
@@ -160,7 +164,7 @@ export function buildStandaloneHtmlReport(params: {
       </div>
       <div class="kpi">
         <div class="kpi-title">${lbl.kpiPaybackNpv}</div>
-        <div class="kpi-val">${metrics.paybackYears} yr</div>
+        <div class="kpi-val">${metrics.paybackYears < 99 ? `${metrics.paybackYears} yr` : '—'}</div>
         <div class="kpi-sub">NPV: ${metrics.fiveYearNpvEur.toLocaleString(lbl.intlLocale)} €</div>
       </div>
       <div class="kpi">
@@ -259,7 +263,7 @@ export const ExecutiveFeasibilityReportView: React.FC<ExecutiveFeasibilityReport
     },
     {
       title: t('report.kpiPaybackNpv'),
-      value: `${metrics.paybackYears} yr`,
+      value: metrics.paybackYears < 99 ? `${metrics.paybackYears} yr` : '—',
       sub: `NPV: ${metrics.fiveYearNpvEur.toLocaleString(intlLocale)} €`,
     },
     {

@@ -79,7 +79,7 @@ export function ModulePage({ id, place, onChooseRoute, onChooseShip, onShipFigur
             </LegacyRenderContext.Provider>
           )}
           {vessel && voyage && !working && (
-            <section className="hp-figures">
+            <section className="hp-ship-figures">
               {!bare && (
                 <p>
                   {copy.figures.yours(n(vessel.serviceSpeedKnots), n(vessel.paxCapacity), n(vessel.fuelBurnKgPerHourAtService))}{' '}

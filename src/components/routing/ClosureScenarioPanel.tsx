@@ -1,53 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import type { Passage } from 'searoute-ts';
 import { useI18n } from '../../i18n';
-import type { GlobalPort } from '../../contracts';
-import type { ComputedSeaRoute } from '../../routing/maritimeSeaRouter';
-import type { SeaRouteComputeOptions } from '../../routing/seaRouteWorkerBridge';
-import { AVOIDABLE_PASSAGES, isUsableMarnetRoute } from '../../domain/routing/routeAlternatives';
-import { ROUTE_ALTERNATIVES_COPY } from '../../domain/routing/routeAlternativesCopy';
-import {
-  evaluateClosureScenario,
-  parseScenarioNumber,
-  SUEZ_TWO_WEEKS_PRESET,
-  type ClosureAssumptions,
-  type ScenarioInputKey,
-  type ScenarioOption,
-} from '../../domain/scenario/closureScenario';
-import { CLOSURE_SCENARIO_COPY } from '../../domain/scenario/closureScenarioCopy';
-import { FUEL_CF, type MarineFuel } from '../../domain/regulations/cii-trajectory-2035';
+import { SUEZ_TWO_WEEKS_PRESET, type ScenarioOption } from '../../domain/scenario/closureScenario';
+import type { MarineFuel } from '../../domain/regulations/cii-trajectory-2035';
+import { FUELS, NUMBER_INPUTS, useClosureScenario, type ClosureScenarioPanelProps, type ScenarioRouteComputer } from './useClosureScenario';
 
-export type ScenarioRouteComputer = (
-  origin: GlobalPort,
-  destination: GlobalPort,
-  speedKnots: number,
-  options: SeaRouteComputeOptions
-) => Promise<ComputedSeaRoute>;
-
-const defaultCompute: ScenarioRouteComputer = async (origin, destination, speed, options) => {
-  const { computeMaritimeSeaRouteAsync } = await import('../../routing/seaRouteWorkerBridge');
-  return computeMaritimeSeaRouteAsync(origin, destination, speed, options);
-};
-
-export interface ClosureScenarioPanelProps {
-  readonly origin: GlobalPort | null;
-  readonly destination: GlobalPort | null;
-  /** The speed the user set for the route; only a starting value for the editable speed input. */
-  readonly speedKnots: number | null;
-  readonly routeOptions?: SeaRouteComputeOptions;
-  readonly compute?: ScenarioRouteComputer;
-}
-
-type NumberInputKey = Exclude<ScenarioInputKey, 'fuel'>;
-const NUMBER_INPUTS: readonly NumberInputKey[] = [
-  'closureDays',
-  'speedKnots',
-  'dailyRunningCostUsd',
-  'fuelTonsPerSeaDay',
-  'fuelPriceUsdPerTon',
-  'passageTollUsd',
-];
-const FUELS = Object.keys(FUEL_CF) as MarineFuel[];
+export type { ClosureScenarioPanelProps, ScenarioRouteComputer };
 
 const fieldStyle: React.CSSProperties = {
   height: '32px',
@@ -68,96 +26,14 @@ export const ClosureScenarioPanel: React.FC<ClosureScenarioPanelProps> = ({
   destination,
   speedKnots,
   routeOptions,
-  compute = defaultCompute,
+  compute,
 }) => {
   const { locale } = useI18n();
-  const copy = CLOSURE_SCENARIO_COPY[locale] ?? CLOSURE_SCENARIO_COPY.en;
-  const passageNames = (ROUTE_ALTERNATIVES_COPY[locale] ?? ROUTE_ALTERNATIVES_COPY.en).passageNames;
-  const startSpeed = typeof speedKnots === 'number' && Number.isFinite(speedKnots) && speedKnots > 0 ? String(speedKnots) : '';
-  const [values, setValues] = useState<Record<NumberInputKey, string>>({
-    closureDays: '',
-    speedKnots: startSpeed,
-    dailyRunningCostUsd: '',
-    fuelTonsPerSeaDay: '',
-    fuelPriceUsdPerTon: '',
-    passageTollUsd: '',
-  });
-  const [fuel, setFuel] = useState<MarineFuel | ''>('');
-  const [primary, setPrimary] = useState<ComputedSeaRoute | null>(null);
-  const [primaryFailed, setPrimaryFailed] = useState(false);
-  const [passage, setPassage] = useState<Passage | null>(null);
-  const [reroute, setReroute] = useState<{ passage: Passage; route: ComputedSeaRoute | null } | null>(null);
-  const optionsKey = JSON.stringify(routeOptions ?? {});
-  const speedForRouter = parseScenarioNumber(values.speedKnots) ?? 12;
-
-  useEffect(() => {
-    let active = true;
-    setPrimary(null);
-    setPrimaryFailed(false);
-    setReroute(null);
-    if (!origin || !destination) return;
-    compute(origin, destination, speedForRouter, { ...routeOptions })
-      .then((route) => {
-        if (!active) return;
-        setPrimary(route);
-        const used = AVOIDABLE_PASSAGES.filter((p) => (route.searoutePassages ?? []).includes(p));
-        setPassage((prev) => (prev && used.includes(prev) ? prev : used[0] ?? null));
-      })
-      .catch(() => {
-        if (active) setPrimaryFailed(true);
-      });
-    return () => {
-      active = false;
-    };
-    // The router's own speed only times path points; distances do not depend on it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [origin?.unlocode, destination?.unlocode, optionsKey, compute]);
-
-  useEffect(() => {
-    let active = true;
-    if (!origin || !destination || !primary || !passage) return;
-    setReroute(null);
-    compute(origin, destination, speedForRouter, { ...routeOptions, blockedPassages: [passage] })
-      .then((route) => {
-        if (!active) return;
-        const usable = isUsableMarnetRoute(route) && !(route.searoutePassages ?? []).includes(passage);
-        setReroute({ passage, route: usable ? route : null });
-      })
-      .catch(() => {
-        if (active) setReroute({ passage, route: null });
-      });
-    return () => {
-      active = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [primary, passage]);
-
-  const usedPassages = useMemo(
-    () => (primary ? AVOIDABLE_PASSAGES.filter((p) => (primary.searoutePassages ?? []).includes(p)) : []),
-    [primary]
-  );
+  const { copy, passageNames, values, setValue, fuel, setFuel, primary, primaryFailed, passage, setPassage, usedPassages, rerouteReady, result, closeSuez } = useClosureScenario({ origin, destination, speedKnots, routeOptions, compute });
   const fmt = useMemo(() => new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }), [locale]);
   const money = useMemo(() => new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }), [locale]);
 
   if (!origin || !destination) return null;
-
-  const assumptions: ClosureAssumptions | null = passage
-    ? {
-        closedPassage: passage,
-        closureDays: parseScenarioNumber(values.closureDays),
-        speedKnots: parseScenarioNumber(values.speedKnots),
-        dailyRunningCostUsd: parseScenarioNumber(values.dailyRunningCostUsd),
-        fuelTonsPerSeaDay: parseScenarioNumber(values.fuelTonsPerSeaDay),
-        fuelPriceUsdPerTon: parseScenarioNumber(values.fuelPriceUsdPerTon),
-        passageTollUsd: parseScenarioNumber(values.passageTollUsd),
-        fuel: fuel || null,
-      }
-    : null;
-  const rerouteReady = reroute && reroute.passage === passage;
-  const result =
-    primary && assumptions && rerouteReady
-      ? evaluateClosureScenario(primary.totalDistanceNm, reroute.route ? reroute.route.totalDistanceNm : null, assumptions)
-      : null;
 
   const days = (n: number | null) => (n === null ? '—' : `${fmt.format(n)} ${copy.days}`);
   const usd = (n: number | null) => (n === null ? '—' : `${money.format(n)} USD`);
@@ -227,10 +103,7 @@ export const ClosureScenarioPanel: React.FC<ClosureScenarioPanelProps> = ({
                 type="button"
                 className="caelus-btn-ghost"
                 data-testid="closure-scenario-preset-suez"
-                onClick={() => {
-                  setPassage(SUEZ_TWO_WEEKS_PRESET.closedPassage);
-                  setValues((v) => ({ ...v, closureDays: String(SUEZ_TWO_WEEKS_PRESET.closureDays) }));
-                }}
+                onClick={closeSuez}
                 style={{ height: '32px', padding: '0 12px', fontSize: '12.5px', borderRadius: '0px' }}
               >
                 {copy.presetSuez}
@@ -263,10 +136,7 @@ export const ClosureScenarioPanel: React.FC<ClosureScenarioPanelProps> = ({
                     data-testid={`closure-scenario-input-${key}`}
                     inputMode="decimal"
                     value={values[key]}
-                    onChange={(e) => {
-                      const next = e.target.value;
-                      setValues((v) => ({ ...v, [key]: next }));
-                    }}
+                    onChange={(e) => setValue(key, e.target.value)}
                     style={fieldStyle}
                   />
                 </label>

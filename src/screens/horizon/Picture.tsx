@@ -2,6 +2,7 @@
  * The drawings of the work pages: drawn at the width they really have, so their words keep the size
  * of the page's own text on a phone. The colours are the page's, day and night.
  */
+import './picture.css';
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 
 const TEXT = 15;

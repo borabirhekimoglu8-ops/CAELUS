@@ -1,38 +1,16 @@
-import React, { useId, useMemo, useState } from 'react';
+import React, { useId } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import {
   FUEL_EMISSIONS_FUELS,
   FUEL_EMISSIONS_SHIP_TYPES,
   FUEL_EMISSIONS_SOURCES,
-  computeFuelEmissions,
 } from '../../domain/emissions/fuelEmissions';
 import { FUEL_EMISSIONS_COPY } from '../../domain/emissions/fuelEmissionsCopy';
-import { FUEL_CF, referenceLineParams, type CiiShipType, type MarineFuel } from '../../domain/regulations/cii-trajectory-2035';
+import { FUEL_CF, type CiiShipType, type MarineFuel } from '../../domain/regulations/cii-trajectory-2035';
+import { useFuelEmissions, type FuelEmissionsPanelProps } from './useFuelEmissions';
 
-export interface FuelEmissionsRowDraft {
-  readonly fuel: MarineFuel;
-  readonly tonnes: string;
-}
-
-export interface FuelEmissionsPanelProps {
-  readonly initialYear?: number;
-  readonly initialDistanceNm?: string;
-  readonly initialShipType?: CiiShipType | '';
-  readonly initialCapacity?: string;
-  readonly initialRows?: readonly FuelEmissionsRowDraft[];
-}
-
-interface RowState extends FuelEmissionsRowDraft {
-  readonly key: number;
-}
-
-function parseNumber(raw: string): number | null {
-  const normalized = raw.replace(/\s/g, '').replace(',', '.');
-  if (!normalized) return null;
-  const n = Number(normalized);
-  return Number.isFinite(n) ? n : null;
-}
+export type { FuelEmissionsPanelProps };
 
 const fieldStyle: React.CSSProperties = {
   height: '32px',
@@ -71,45 +49,11 @@ export const FuelEmissionsPanel: React.FC<FuelEmissionsPanelProps> = ({
   initialRows,
 }) => {
   const { locale } = useI18n();
-  const copy = FUEL_EMISSIONS_COPY[locale] ?? FUEL_EMISSIONS_COPY.en;
   const idBase = useId();
-  const [year, setYear] = useState<string>(String(initialYear ?? new Date().getUTCFullYear()));
-  const [distance, setDistance] = useState<string>(initialDistanceNm);
-  const [shipType, setShipType] = useState<CiiShipType | ''>(initialShipType);
-  const [capacity, setCapacity] = useState<string>(initialCapacity);
-  const [rows, setRows] = useState<RowState[]>(() =>
-    (initialRows && initialRows.length > 0 ? initialRows : [{ fuel: 'HFO' as MarineFuel, tonnes: '' }]).map((r, i) => ({
-      fuel: r.fuel,
-      tonnes: r.tonnes,
-      key: i,
-    }))
-  );
-  const [nextKey, setNextKey] = useState<number>(() => (initialRows?.length ?? 1) + 1);
-
-  const parsedYear = parseNumber(year);
-  const result = useMemo(
-    () =>
-      computeFuelEmissions({
-        entries: rows.map((r) => ({ fuel: r.fuel, tonnes: parseNumber(r.tonnes) ?? 0 })),
-        distanceNm: parseNumber(distance),
-        shipType: shipType || null,
-        capacity: parseNumber(capacity),
-        year: parsedYear !== null && Number.isInteger(parsedYear) ? parsedYear : new Date().getUTCFullYear(),
-      }),
-    [rows, distance, shipType, capacity, parsedYear]
-  );
-
+  const { copy, year, setYear, distance, setDistance, shipType, setShipType, capacity, setCapacity, rows, writeRow, dropRow, addRow, result, capacityHint, missingNames } =
+    useFuelEmissions({ initialYear, initialDistanceNm, initialShipType, initialCapacity, initialRows });
   const fmt3 = numberFormatter(locale, 3);
   const fmt1 = numberFormatter(locale, 1);
-  const capacityHint = shipType
-    ? referenceLineParams(shipType, parseNumber(capacity) ?? 0).capacityMetric === 'GT'
-      ? copy.capacityHintGt
-      : copy.capacityHintDwt
-    : `${copy.capacityHintDwt} / ${copy.capacityHintGt}`;
-
-  const missingNames = result?.missingForCii.map((m) =>
-    m === 'distance' ? copy.missingDistance : m === 'shipType' ? copy.missingShipType : copy.missingCapacity
-  );
 
   return (
     <div data-testid="fuel-emissions-panel" style={{ display: 'flex', flexDirection: 'column', gap: '16px', color: 'var(--caelus-ink-primary, #E6EEF7)' }}>
@@ -160,9 +104,7 @@ export const FuelEmissionsPanel: React.FC<FuelEmissionsPanelProps> = ({
                 aria-label={copy.fuelColumn}
                 data-testid={`fuel-emissions-fuel-${idx}`}
                 value={row.fuel}
-                onChange={(e) =>
-                  setRows((prev) => prev.map((r) => (r.key === row.key ? { ...r, fuel: e.target.value as MarineFuel } : r)))
-                }
+                onChange={(e) => writeRow(row.key, { fuel: e.target.value as MarineFuel })}
                 style={{ ...fieldStyle, flex: '1 1 auto' }}
               >
                 {FUEL_EMISSIONS_FUELS.map((f) => (
@@ -176,7 +118,7 @@ export const FuelEmissionsPanel: React.FC<FuelEmissionsPanelProps> = ({
                 data-testid={`fuel-emissions-tonnes-${idx}`}
                 inputMode="decimal"
                 value={row.tonnes}
-                onChange={(e) => setRows((prev) => prev.map((r) => (r.key === row.key ? { ...r, tonnes: e.target.value } : r)))}
+                onChange={(e) => writeRow(row.key, { tonnes: e.target.value })}
                 style={{ ...fieldStyle, width: '120px' }}
               />
               <button
@@ -184,7 +126,7 @@ export const FuelEmissionsPanel: React.FC<FuelEmissionsPanelProps> = ({
                 className="caelus-btn-ghost"
                 aria-label={copy.removeFuelAria}
                 disabled={rows.length <= 1}
-                onClick={() => setRows((prev) => prev.filter((r) => r.key !== row.key))}
+                onClick={() => dropRow(row.key)}
                 style={{ width: '32px', height: '32px', padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: '0px' }}
               >
                 <Trash2 size={14} />
@@ -195,10 +137,7 @@ export const FuelEmissionsPanel: React.FC<FuelEmissionsPanelProps> = ({
             type="button"
             className="caelus-btn-ghost"
             data-testid="fuel-emissions-add"
-            onClick={() => {
-              setRows((prev) => [...prev, { key: nextKey, fuel: 'MDO_MGO', tonnes: '' }]);
-              setNextKey((k) => k + 1);
-            }}
+            onClick={addRow}
             style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: '5px', height: '30px', padding: '0 10px', fontSize: '12px', borderRadius: '0px' }}
           >
             <Plus size={13} />

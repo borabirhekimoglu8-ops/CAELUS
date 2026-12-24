@@ -120,33 +120,8 @@
   .hp-module .cx td[data-label]:first-child::before { display: none; }
 }
 
-/* The drawings (Picture.tsx): at their real width, in the page's type and colours. */
-.hp-module .cx svg.hp-picture { display: block; width: 100%; max-width: none; margin: 8px 0; overflow: visible; touch-action: pan-y; }
-.hp-module .cx svg.hp-picture:focus-visible { outline: 2px solid currentColor; outline-offset: 6px; }
-.hp-module .cx svg.hp-picture text { fill: var(--hp-quiet); stroke: var(--hp-deep); stroke-width: 5px; stroke-linejoin: round; paint-order: stroke; font-size: 15px; font-variant-numeric: tabular-nums; }
-.hp-module .cx svg.hp-picture .hp-said { fill: var(--hp-ink); font-size: 17px; font-weight: 500; }
-.hp-picture .hp-surface { stroke: var(--hp-ink); stroke-opacity: 0.6; }
-.hp-picture .hp-limit { stroke: var(--hp-ink); stroke-dasharray: 6 5; }
-.hp-picture .hp-under { fill: var(--hp-live); fill-opacity: 0.1; }
-.hp-picture .hp-fill { fill: var(--hp-live); fill-opacity: 0.32; }
-.hp-picture .hp-fill.low { fill: var(--hp-warn); }
-.hp-picture .hp-over { fill: none; stroke: var(--hp-warn); }
-.hp-picture .hp-ticks { stroke: var(--hp-ink); }
-.hp-picture .hp-bar { fill: var(--hp-live); }
-.hp-picture .hp-bar.low { fill: var(--hp-warn); }
-.hp-picture .hp-bar.whole { fill: var(--hp-ink); }
-.hp-picture .hp-mark { fill: var(--hp-live); }
-.hp-picture .hp-mark.low { fill: var(--hp-warn); }
-.hp-picture .hp-stroke path { fill: none; stroke: var(--hp-live); stroke-width: 2.5; }
-.hp-picture .hp-stroke.s1 path { stroke: var(--hp-ink); }
-.hp-picture .hp-stroke.s2 path { stroke: var(--hp-warn); }
-.hp-picture .hp-spoke { stroke: var(--hp-live); stroke-width: 2.5; }
-.hp-picture .hp-direct { stroke: var(--hp-ink); stroke-opacity: 0.24; }
-.hp-picture .hp-harbour { fill: var(--hp-ink); }
-.hp-picture .hp-harbour.hub { fill: var(--hp-live); }
-
-.hp-figures { max-width: 1240px; padding: 24px 0 8px; border-top: 1px solid var(--hp-line); }
-.hp-figures p { font-size: 17px; }
+.hp-ship-figures { max-width: 1240px; padding: 24px 0 8px; border-top: 1px solid var(--hp-line); }
+.hp-ship-figures p { font-size: 17px; }
 
 /* The sales, scenario and rival screens (src/screens/commercial/commercial.css). */
 .hp-module .cx .cm-alert { padding: 0 0 0 16px; border: 0; border-inline-start: 2px solid var(--hp-line); border-radius: 0; font-size: 17px; }
@@ -160,5 +135,9 @@
 .hp-module .cx :is(.cm-cell-present, .cm-cell-free) { font-weight: 500; }
 .hp-module .cx .cm-golden-row td:first-child { border: 0; font-weight: 500; }
 .hp-module .cx .cm-seasons span { border-radius: 0; }
-.hp-module .cx svg.hp-picture .hp-hull { fill: var(--hp-ink); font-size: 16px; font-weight: 500; }
-.hp-picture .hp-ship { fill: var(--hp-ink); fill-opacity: 0.2; stroke: var(--hp-ink); stroke-width: 1.5; }
+
+/* The notebook and the report. */
+.hp-module .hp-check { display: flex; gap: 16px; align-items: flex-start; min-height: 44px; }
+.hp-module .hp-check input { flex: none; }
+.hp-module .cx .hp-list p { margin: 4px 0 0; }
+.hp-module .cx input[type='search'] { width: 100%; font-size: 24px; font-weight: 300; }
