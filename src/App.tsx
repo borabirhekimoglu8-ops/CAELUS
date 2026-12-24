@@ -304,6 +304,9 @@ const LettersPageLazy = lazy(() =>
 const DeckLogPageLazy = lazy(() =>
   import('./screens/horizon/DeckLogPage').then((m) => ({ default: m.DeckLogPage }))
 );
+const DayEndPageLazy = lazy(() =>
+  import('./screens/horizon/DayEndPage').then((m) => ({ default: m.DayEndPage }))
+);
 const CorrespondenceTranslatorDrawer = lazy(() =>
   import('./components/CorrespondenceTranslatorDrawer').then((m) => ({
     default: m.CorrespondenceTranslatorDrawer,
@@ -2043,6 +2046,14 @@ const AppInner: React.FC = () => {
     </CaelusErrorBoundary>
   );
 
+  const counterPlan = useMemo(
+    () =>
+      activeRoute && resolvedBundle
+        ? { route: activeRoute, vessel: selectedVessel, evalBundle: resolvedBundle, commercial: commercialSummary, maintenance: maintenanceSummary, avgTicketFareEur, expectedLoadFactorPct, fuelPriceEurPerTon }
+        : null,
+    [activeRoute, selectedVessel, resolvedBundle, commercialSummary, maintenanceSummary, avgTicketFareEur, expectedLoadFactorPct, fuelPriceEurPerTon]
+  );
+
   /** A redrawn screen names itself from the frame's list, so its words stay out of the entry bundle. */
   const renderWorkPage = (id: WorkPageId) => {
     const port = destinationPort ?? originPort;
@@ -2055,7 +2066,27 @@ const AppInner: React.FC = () => {
         onResetToHome={back}
       >
         <Suspense fallback={<SuspenseFallback oceanEnabled={featureFlags.ocean_intro} label={tf('status-loading-module')} />}>
-          {id === 'deck_logbook' ? (
+          {id === 'autonomous_wave2' ? (
+            <DayEndPageLazy
+              place={place}
+              corridor={activeRoute ? `${activeRoute.origin.unlocode}-${activeRoute.destination.unlocode}` : null}
+              plan={counterPlan}
+              latestTariff={latestCompetitorParse}
+              startAtTariff={wave2Tab === 'competitor_parser'}
+              onFindRoutes={() => {
+                setWave2Tab('whitespace');
+                if (!activeRoute) {
+                  ensureRouteAndEnterPassage();
+                  return;
+                }
+                // The route finder is still in the old drawer, over the passage map.
+                setWorkPage(null);
+                setScreen('passage');
+                setActiveDrawer('autonomous_wave2');
+              }}
+              onBack={back}
+            />
+          ) : id === 'deck_logbook' ? (
             <DeckLogPageLazy entries={deckLogEntries} place={place} onAddEntry={async (note) => void (await handleAddDeckLog(note))} onBack={back} />
           ) : (
             <LettersPageLazy

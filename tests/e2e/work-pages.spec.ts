@@ -80,6 +80,32 @@ for (const size of SIZES) {
   });
 }
 
+for (const size of SIZES) {
+  test(`end of day: figures, jobs and a rival's tariff at ${size.width}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.goto('/?flags=horizon_frame,-ocean_intro#/work/autonomous_wave2', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('day-end-page')).toBeVisible();
+    expect(await misfits(page)).toEqual([]);
+    await shot(page, `day-end-${size.width}`);
+
+    const typed = { 'planned-passengers': '1.180', 'planned-fareEur': '38', 'planned-fuelKg': '2.240', 'planned-fuelEurPerTon': '815', 'actual-passengers': '1.035', 'actual-fareEur': '39,5', 'actual-fuelKg': '2.690', 'actual-fuelEurPerTon': '815' };
+    for (const [field, value] of Object.entries(typed)) await page.getByTestId(`day-${field}`).fill(value);
+    await expect(page.getByTestId('day-parts')).toBeVisible();
+    await page.getByTestId('meeting-input').fill('Ayşe: Cumaya kadar klas teklifi hazırlanmalı.');
+    await page.getByTestId('meeting-extract-btn').click();
+    await expect(page.getByTestId('meeting-extraction-result')).toBeVisible();
+    await page.getByTestId('tariff-input').fill('08:30 Tek yön 35 EUR');
+    await page.getByTestId('competitor-parse-btn').click();
+    await expect(page.getByTestId('competitor-parse-result')).toBeVisible();
+    expect(await misfits(page)).toEqual([]);
+    const axe = await new AxeBuilder({ page }).include('.hp-body').withTags(['wcag2a', 'wcag2aa']).analyze();
+    expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+    await page.locator('.hp-root').evaluate((el) => el.scrollTo(0, 0));
+    await shot(page, `day-end-${size.width}-filled`);
+    await shot(page, `day-end-${size.width}-body`, true);
+  });
+}
+
 test('the page keeps its place: Back leaves it, reload returns to it', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?flags=horizon_frame,-ocean_intro', { waitUntil: 'domcontentloaded' });
