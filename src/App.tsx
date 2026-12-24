@@ -305,6 +305,7 @@ const LettersPageLazy = lazy(() =>
 const DeckLogPageLazy = lazy(() =>
   import('./screens/horizon/DeckLogPage').then((m) => ({ default: m.DeckLogPage }))
 );
+const MarketPageLazy = lazy(() => import('./screens/horizon/MarketPage').then((m) => ({ default: m.MarketPage })));
 const SettingsPageLazy = lazy(() => import('./screens/horizon/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const GazettePageLazy = lazy(() => import('./screens/horizon/GazettePage').then((m) => ({ default: m.GazettePage })));
 const GaugesPageLazy = lazy(() =>
@@ -2104,6 +2105,8 @@ const AppInner: React.FC = () => {
               onOpen={handleOpenWork}
               onBack={back}
             />
+          ) : id === 'marketplace' ? (
+            <MarketPageLazy unlocode={port?.unlocode ?? ''} place={place} onOpenCompany={() => handleOpenWork('company_team')} onBack={back} />
           ) : id === 'market_watch' ? (
             <GazettePageLazy place={place} onOpenStraits={() => handleSelectPrimaryDomain('worldmonitor')} onBack={back} />
           ) : id === 'gauges' ? (
@@ -2556,6 +2559,10 @@ const AppInner: React.FC = () => {
         setCompareOpen(true);
         return;
       case 'marketplace':
+        if (opensAsPage(id, featureFlags.horizon_next)) {
+          setWorkPage(id);
+          return;
+        }
         handleSelectPrimaryDomain('ports_authorities');
         revealWhenMounted('[data-testid="port-call-marketplace-hub"]');
         return;

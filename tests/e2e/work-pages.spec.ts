@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { buildGazetteFixture } from './gazetteFixture';
+import { marketAnswer } from './marketFixture';
 import { buildStraitFixture } from './straitFixture';
 
 /** Work screens redrawn as pages of the horizon design (K1b step 4, K5). */
@@ -194,6 +195,36 @@ for (const size of SIZES) {
     await expect(page.locator('html')).toHaveAttribute('data-lighting', 'night');
     await page.getByTestId('settings-large-text-toggle').check();
     expect(await misfits(page)).toEqual([]);
+  });
+}
+
+for (const size of SIZES) {
+  test(`market: every part of the port-call market fits at ${size.width}`, async ({ page }) => {
+    await page.route(/\/api\/v1\/(auth\/me|marketplace|inbox|companies)/, async (route) => {
+      const { pathname, search } = new URL(route.request().url());
+      const answer = marketAnswer(pathname + search);
+      await route.fulfill(answer ? { json: answer } : { status: 404, json: { ok: false } });
+    });
+    await page.setViewportSize(size);
+    await page.goto('/?flags=horizon_next,-ocean_intro#/work/marketplace', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('market-ship')).toBeVisible();
+    await page.getByTestId('market-port').fill('NLRTM');
+    for (const tab of ['ask', 'requests', 'costs', 'coverage', 'mail']) {
+      await page.getByTestId(`market-tab-${tab}`).click();
+      if (tab === 'requests') {
+        await page.getByTestId('market-offers-rfq_1').click();
+        await page.getByTestId('market-choose-off_1').click();
+      }
+      if (tab === 'costs') await expect(page.getByTestId('work-page-title')).toContainText('12');
+      if (tab === 'coverage') await expect(page.getByTestId('work-page-title')).toContainText('3');
+      expect(await misfits(page)).toEqual([]);
+      const axe = await new AxeBuilder({ page }).include('.hp-body').withTags(['wcag2a', 'wcag2aa']).analyze();
+      expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+      await shot(page, `market-${size.width}-${tab}-body`, true);
+    }
+    await page.getByTestId('market-tab-ask').click();
+    await page.locator('.hp-root').evaluate((el) => el.scrollTo(0, 0));
+    await shot(page, `market-${size.width}`);
   });
 }
 
