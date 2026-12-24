@@ -26,6 +26,7 @@ Since 24 Dec 2026 (owner: "gemini limit i tükendi kalan işleri devral devam et
 | `K1b` step 3 c and f, the ship on the sea (`src/sea/ship/`) and its GLB file | `claude/ship-on-sea` | PR #342, checks green, waits for the owner's word to merge |
 | `K1b` step 3 d, Fleet Studio screen and the line on the photo (`src/screens/fleet/`) | `claude/fleet-horizon` | merged (PR #346, #352), on by default |
 | `K5`, made-up route on the globe removed | `claude/no-invented-route` | merged (PR #340) |
+| `K5`, a wave or wind nobody measured no longer shows as zero in a watch alert | `claude/unknown-watch-weather` | in review |
 | Port page contrast test waits for the colours to settle | `claude/port-light-settled` | PR #344 |
 
 The owner chose on 24 Dec 2026 to open the new look to everyone (`claude/horizon-on`). The old bar, rail and tab bar stay one flag away (`horizon_frame`), with their own e2e tests in the old frame (`tests/e2e/oldFrame.ts`); a later PR removes them and moves those tests over. No branch with Carbon's unpushed work was found among the open PRs on 24 Dec 2026.

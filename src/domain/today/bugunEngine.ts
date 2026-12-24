@@ -326,8 +326,8 @@ export function buildBugunSituationCards(input: BugunSituationBuildInput): Bugun
       const dedupeKey = `weather:${ev.subjectId.toUpperCase()}`;
       if (seenKeys.has(dedupeKey)) continue;
       seenKeys.add(dedupeKey);
-      const windKn = typeof payload.wind_kn === 'number' ? payload.wind_kn : 0;
-      const waveM = typeof payload.wave_height_m === 'number' ? payload.wave_height_m : 0;
+      const windKn = typeof payload.wind_kn === 'number' ? payload.wind_kn : null;
+      const waveM = typeof payload.wave_height_m === 'number' ? payload.wave_height_m : null;
       const portLabel = sanitizeNonTrText(input.portNameLookup(ev.subjectId), input.locale);
       cards.push({
         id: `watch-${ev.id}`,

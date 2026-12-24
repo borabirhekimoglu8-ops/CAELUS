@@ -342,7 +342,7 @@ test.describe('world stage (world_stage)', () => {
     await expect(page).toHaveURL(/#\/agencies/, { timeout: 30_000 });
     await expect(page.getByTestId('world-stage')).toHaveCount(0, { timeout: 30_000 });
     // Back is pressed on a page that has arrived, which is when a person presses it.
-    await expect(page.getByTestId('neon-top-telemetry-bar')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('horizon-frame')).toBeVisible({ timeout: 30_000 });
     await page.goBack();
     await expect(page.getByTestId('world-stage')).toBeVisible({ timeout: 20_000 });
     expect(errors).toEqual([]);
