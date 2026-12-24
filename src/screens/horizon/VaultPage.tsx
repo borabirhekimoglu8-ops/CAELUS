@@ -8,10 +8,10 @@ import {
 } from '../../corporate/gbrainPgliteStore';
 import { readFigure } from '../../domain/dayEnd/variance';
 import { byExpiry } from '../../domain/vault/expiry';
-import { useI18n } from '../../i18n';
 import type { SeaPlace } from '../../sea/useSeaHere';
 import { HorizonPage, PageField, PageRows, PageSection } from './HorizonPage';
 import { VAULT_COPY, VAULT_DOC_TYPES, type VaultCopy, type VaultDocType } from './vaultCopy';
+import { useHorizonWords } from './words';
 
 /** Below this many days a document is one to act on. */
 const SOON_DAYS = 90;
@@ -24,8 +24,7 @@ export function VaultPage({ place, onVerify, onBack }: {
   readonly onVerify: () => void;
   readonly onBack: () => void;
 }) {
-  const { locale } = useI18n();
-  const copy = VAULT_COPY[locale] ?? VAULT_COPY.en;
+  const copy = useHorizonWords('vault', VAULT_COPY);
   const [documents, setDocuments] = useState<CorporateDocumentRecord[] | null>(null);
   const [decisions, setDecisions] = useState<CorporateDecisionRecord[]>([]);
   useEffect(() => {

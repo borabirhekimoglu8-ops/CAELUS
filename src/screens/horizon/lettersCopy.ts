@@ -1,8 +1,8 @@
-/** Words of the letters page in the app's first four languages; the others show English until translated. */
+/** Words of the letters page in the first four languages; the other ten are in `words/`. */
 import type { CaelusLocale } from '../../i18n';
 import type { CorrespondenceActionItem, CorrespondenceEngineUsed, CorrespondenceLang } from '../../operations/correspondenceTranslator';
 
-interface LettersCopy {
+export interface LettersCopy {
   readonly question: string;
   readonly lead: string;
   readonly reading: string;

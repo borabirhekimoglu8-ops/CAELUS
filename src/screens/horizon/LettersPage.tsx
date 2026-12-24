@@ -11,9 +11,9 @@ import {
 import type { VerifiedImoVessel } from '../../data/imoVesselsRegistry';
 import type { ComputedSeaRoute } from '../../routing/maritimeSeaRouter';
 import type { SeaPlace } from '../../sea/useSeaHere';
-import { useI18n } from '../../i18n';
 import { HorizonPage, PageRows, PageSection } from './HorizonPage';
 import { LETTERS_COPY } from './lettersCopy';
+import { useHorizonWords } from './words';
 
 export function LettersPage({ vessel, route, place, latestResult, onResultReady, onBack }: {
   readonly vessel: VerifiedImoVessel | null;
@@ -24,8 +24,7 @@ export function LettersPage({ vessel, route, place, latestResult, onResultReady,
   readonly onResultReady: (result: TranslatedCorrespondenceResult) => void;
   readonly onBack: () => void;
 }) {
-  const { locale } = useI18n();
-  const copy = LETTERS_COPY[locale] ?? LETTERS_COPY.en;
+  const copy = useHorizonWords('letters', LETTERS_COPY);
   const [letter, setLetter] = useState('');
   const [reading, setReading] = useState(false);
   const [showSamples, setShowSamples] = useState(false);
