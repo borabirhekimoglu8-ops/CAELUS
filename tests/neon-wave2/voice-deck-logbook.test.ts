@@ -123,6 +123,13 @@ describe('CAELUS Dalga 2 — Ed25519 Çevrimdışı Sesli Seyir Defteri, VHF/Top
     ).toBe(true);
     const storedTasks = await listMeetingActionItems();
     expect(storedTasks.length).toBeGreaterThanOrEqual(2);
+
+    // Gün söylenmediyse gün uydurulmaz; iş yoksa iş çıkarılmaz.
+    const undated = await extractAndPersistMeetingActions({ transcript: 'Kaptan: Can salı kontrol edilecek.', corridorCode: 'TRSEF-GRSMI' });
+    expect(undated.tasks).toHaveLength(1);
+    expect(undated.tasks[0]!.deadlineTr).not.toMatch(/\d/);
+    const chat = await extractAndPersistMeetingActions({ transcript: 'Hava bugün güzeldi.', corridorCode: 'TRSEF-GRSMI' });
+    expect([...chat.tasks, ...chat.decisions]).toEqual([]);
   });
 
   it('Çok Dilli Yazışma Triyajı EN / EL / FR e-postalarını özetler, hukuki risk belirler ve aynı dilde yanıtlar', async () => {

@@ -7,7 +7,6 @@
  * otomatik ayrıştırır, Savaş Odası canlı rakip deposuna ve analitik SQL kasasına işler.
  */
 
-import type { AegeanCompetitorEntry } from '../commercial/portAgentsAndCompetitors';
 import { localEntityRegistry, type VaultTariffDocumentRecord } from '../data/localEntityRegistry';
 import { pickLocaleText } from '../i18n/activeLocale';
 
@@ -18,13 +17,23 @@ export interface ParsedCompetitorSailingRow {
   routeLabelTr: string;
   departureTime: string;
   arrivalTime: string | null;
-  durationMinutes: number;
-  oneWayAdultEur: number;
-  sameDayReturnEur: number;
-  openReturnEur: number;
-  vesselTypeTr: string;
+  /** Null, like every value below, when the document does not give it. */
+  durationMinutes: number | null;
+  oneWayAdultEur: number | null;
+  sameDayReturnEur: number | null;
+  openReturnEur: number | null;
+  vesselTypeTr: string | null;
   sourceFilename: string;
   capturedAtIso: string;
+}
+
+/** A rival's lowest one-way price as one document gave it; the price alerts read this. */
+interface CapturedTariffEntry {
+  corridorKey: string;
+  routeLabelTr: string;
+  operatorName: string;
+  oneWayAdultEur: number;
+  notesTr: string;
 }
 
 export interface CompetitorTariffParseResult {
@@ -35,10 +44,11 @@ export interface CompetitorTariffParseResult {
   corridorCode: string;
   routeLabelTr: string;
   sailings: ParsedCompetitorSailingRow[];
-  lowestOneWayEur: number;
-  averageOneWayEur: number;
+  lowestOneWayEur: number | null;
+  averageOneWayEur: number | null;
   duckDbInsertStatements: string[];
-  warRoomEntry: AegeanCompetitorEntry;
+  /** Null when the document gives no one-way price. */
+  warRoomEntry: CapturedTariffEntry | null;
   summaryTr: string;
   markdownTable: string;
 }
@@ -57,7 +67,7 @@ export const SAMPLE_COMPETITOR_BROCHURES: readonly SampleCompetitorBrochure[] = 
 
 // Savaş Odası & Analitik Kasa Bellek Deposu (Çevrimdışı kalıcı, zero-crash)
 const warRoomVaultRows: ParsedCompetitorSailingRow[] = [];
-const warRoomVaultEntries: AegeanCompetitorEntry[] = [];
+const warRoomVaultEntries: CapturedTariffEntry[] = [];
 const vaultListeners = new Set<() => void>();
 
 function notifyVaultListeners(): void {
@@ -79,7 +89,7 @@ export function getWarRoomIngestedSailings(): ParsedCompetitorSailingRow[] {
   return [...warRoomVaultRows];
 }
 
-export function getWarRoomIngestedCompetitors(): AegeanCompetitorEntry[] {
+export function getWarRoomIngestedCompetitors(): CapturedTariffEntry[] {
   return [...warRoomVaultEntries];
 }
 
@@ -178,6 +188,9 @@ function escapeSql(s: string): string {
   return s.replace(/'/g, "''");
 }
 
+const euros = (v: number | null) => (v === null ? '—' : `${v} €`);
+const sql = (v: number | null) => (v === null ? 'NULL' : String(v));
+
 /**
  * Analitik SQL kasası (DuckDB uyumlu) için CREATE/INSERT deyimleri üretir.
  */
@@ -191,8 +204,8 @@ export function buildDuckDbInsertSqlForTariffs(rows: ParsedCompetitorSailingRow[
   const inserts = rows.map(
     (r) =>
       `INSERT INTO competitor_tariffs VALUES ('${escapeSql(r.id)}', '${escapeSql(r.operatorName)}', ` +
-      `'${escapeSql(r.corridorCode)}', '${escapeSql(r.departureTime)}', ${r.durationMinutes}, ` +
-      `${r.oneWayAdultEur}, ${r.sameDayReturnEur}, ${r.openReturnEur}, ` +
+      `'${escapeSql(r.corridorCode)}', '${escapeSql(r.departureTime)}', ${sql(r.durationMinutes)}, ` +
+      `${sql(r.oneWayAdultEur)}, ${sql(r.sameDayReturnEur)}, ${sql(r.openReturnEur)}, ` +
       `'${escapeSql(r.sourceFilename)}', '${escapeSql(r.capturedAtIso)}');`
   );
 
@@ -225,7 +238,7 @@ export function parseCompetitorTariffSource(params: {
   const corridor = detectCorridor(text, params.filename);
 
   const durationMatch = text.match(/(\d{2,3})\s*(?:dk|dakika|min|minutes)/i);
-  const defaultDuration = durationMatch ? Number(durationMatch[1]) : 60;
+  const duration = durationMatch ? Number(durationMatch[1]) : null;
 
   const vesselMatch = text.match(/(hızlı katamaran|fast catamaran|katamaran|ro-?pax|feribot|high-speed)/i);
   const rawVessel = vesselMatch ? vesselMatch[1].toLowerCase() : '';
@@ -236,12 +249,7 @@ export function parseCompetitorTariffSource(params: {
         ? pickLocaleText({ tr: 'Katamaran', en: 'Catamaran' })
         : rawVessel === 'feribot'
           ? pickLocaleText({ tr: 'Feribot', en: 'Ferry' })
-          : vesselMatch
-            ? vesselMatch[1]
-            : pickLocaleText({
-                tr: 'Yüksek Hızlı Yolcu Gemisi',
-                en: 'High-Speed Passenger Vessel',
-              });
+          : (vesselMatch?.[1] ?? null);
 
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const sailings: ParsedCompetitorSailingRow[] = [];
@@ -255,21 +263,11 @@ export function parseCompetitorTariffSource(params: {
       line.matchAll(/(?:eur|€)?\s*(\d{2,3}(?:[.,]\d{1,2})?)\s*(?:eur|€|avro)/gi)
     ).map((m) => Math.round(Number(m[1].replace(',', '.'))));
 
-    // Eğer satırda fiyat yoksa genel metindeki ilk fiyatları yedek al
-    const fallbackPrices =
+    // Satırda fiyat yoksa belgenin başka yerindeki fiyat listesi geçerlidir; belgede de yoksa fiyat bilinmiyordur.
+    const [oneWay = null, sameDay = null, openRet = null] =
       prices.length > 0
         ? prices
         : Array.from(text.matchAll(/(\d{2,3})\s*(?:eur|€)/gi)).map((m) => Number(m[1]));
-
-    const oneWay = fallbackPrices[0] && fallbackPrices[0] >= 12 ? fallbackPrices[0] : 31;
-    const sameDay =
-      fallbackPrices[1] && fallbackPrices[1] >= oneWay
-        ? fallbackPrices[1]
-        : Math.round(oneWay * 1.28);
-    const openRet =
-      fallbackPrices[2] && fallbackPrices[2] >= sameDay
-        ? fallbackPrices[2]
-        : Math.round(oneWay * 1.72);
 
     sailings.push({
       id: `${jobId}-S${sailings.length + 1}`,
@@ -278,7 +276,7 @@ export function parseCompetitorTariffSource(params: {
       routeLabelTr: corridor.routeLabelTr,
       departureTime: times[0],
       arrivalTime: times[1] ?? null,
-      durationMinutes: defaultDuration,
+      durationMinutes: duration,
       oneWayAdultEur: oneWay,
       sameDayReturnEur: sameDay,
       openReturnEur: openRet,
@@ -288,77 +286,37 @@ export function parseCompetitorTariffSource(params: {
     });
   }
 
-  // Ekran görüntüsü ham ikili dosyasıysa (metin gömülü değilse) dosya adı ve koridordan temel sefer kaydı çıkar
-  if (sailings.length === 0) {
-    const anyPrice = text.match(/(\d{2,3})\s*(?:eur|€)/i);
-    const oneWay = anyPrice ? Math.max(15, Number(anyPrice[1])) : 30;
-    sailings.push(
-      {
-        id: `${jobId}-S1`,
-        operatorName,
-        corridorCode: corridor.corridorCode,
-        routeLabelTr: corridor.routeLabelTr,
-        departureTime: '08:30',
-        arrivalTime: '09:30',
-        durationMinutes: defaultDuration,
-        oneWayAdultEur: oneWay,
-        sameDayReturnEur: Math.round(oneWay * 1.28),
-        openReturnEur: Math.round(oneWay * 1.7),
-        vesselTypeTr,
-        sourceFilename: params.filename,
-        capturedAtIso: nowIso,
-      },
-      {
-        id: `${jobId}-S2`,
-        operatorName,
-        corridorCode: corridor.corridorCode,
-        routeLabelTr: corridor.routeLabelTr,
-        departureTime: '17:30',
-        arrivalTime: '18:30',
-        durationMinutes: defaultDuration,
-        oneWayAdultEur: oneWay,
-        sameDayReturnEur: Math.round(oneWay * 1.28),
-        openReturnEur: Math.round(oneWay * 1.7),
-        vesselTypeTr,
-        sourceFilename: params.filename,
-        capturedAtIso: nowIso,
-      }
-    );
-  }
+  const oneWays = sailings.map((s) => s.oneWayAdultEur).filter((v) => v !== null);
+  const lowestOneWayEur = oneWays.length > 0 ? Math.min(...oneWays) : null;
+  const averageOneWayEur =
+    oneWays.length > 0 ? Number((oneWays.reduce((sum, v) => sum + v, 0) / oneWays.length).toFixed(1)) : null;
+  const departures = sailings.map((s) => s.departureTime).join(', ');
 
-  const lowestOneWayEur = Math.min(...sailings.map((s) => s.oneWayAdultEur));
-  const averageOneWayEur = Number(
-    (sailings.reduce((sum, s) => sum + s.oneWayAdultEur, 0) / sailings.length).toFixed(1)
-  );
-  const first = sailings[0];
-
-  const warRoomEntry: AegeanCompetitorEntry = {
-    corridorKey: corridor.corridorCode,
-    originUnlocode: corridor.originCode,
-    destUnlocode: corridor.destCode,
-    routeLabelTr: corridor.routeLabelTr,
-    operatorName: `${operatorName} (${pickLocaleText({ tr: 'Tarife Yakalandı', en: 'Tariff Captured' })})`,
-    vesselTypeTr: first.vesselTypeTr,
-    durationMinutes: first.durationMinutes,
-    oneWayAdultEur: lowestOneWayEur,
-    sameDayReturnEur: first.sameDayReturnEur,
-    openReturnEur: first.openReturnEur,
-    weeklyFrequency: sailings.length * 7,
-    notesTr: pickLocaleText({
-      tr: `${params.filename} belgesinden otomatik ayrıştırıldı (${sailings.map((s) => s.departureTime).join(', ')}).`,
-      en: `Automatically parsed from ${params.filename} (${sailings.map((s) => s.departureTime).join(', ')}).`,
-    }),
-  };
+  const warRoomEntry: CapturedTariffEntry | null =
+    lowestOneWayEur === null
+      ? null
+      : {
+          corridorKey: corridor.corridorCode,
+          routeLabelTr: corridor.routeLabelTr,
+          operatorName: `${operatorName} (${pickLocaleText({ tr: 'Tarife Yakalandı', en: 'Tariff Captured' })})`,
+          oneWayAdultEur: lowestOneWayEur,
+          notesTr: pickLocaleText({
+            tr: `${params.filename} belgesinden otomatik ayrıştırıldı (${departures}).`,
+            en: `Automatically parsed from ${params.filename} (${departures}).`,
+          }),
+        };
 
   const duckDbInsertStatements = buildDuckDbInsertSqlForTariffs(sailings);
 
-  if (params.persistToWarRoom !== false) {
+  if (params.persistToWarRoom !== false && sailings.length > 0) {
     warRoomVaultRows.unshift(...sailings);
-    const existingIdx = warRoomVaultEntries.findIndex(
-      (e) => e.corridorKey === warRoomEntry.corridorKey && e.operatorName === warRoomEntry.operatorName
-    );
-    if (existingIdx >= 0) warRoomVaultEntries[existingIdx] = warRoomEntry;
-    else warRoomVaultEntries.unshift(warRoomEntry);
+    if (warRoomEntry) {
+      const existingIdx = warRoomVaultEntries.findIndex(
+        (e) => e.corridorKey === warRoomEntry.corridorKey && e.operatorName === warRoomEntry.operatorName
+      );
+      if (existingIdx >= 0) warRoomVaultEntries[existingIdx] = warRoomEntry;
+      else warRoomVaultEntries.unshift(warRoomEntry);
+    }
     notifyVaultListeners();
   }
 
@@ -368,21 +326,29 @@ export function parseCompetitorTariffSource(params: {
   });
   const mdRows = sailings.map(
     (s) =>
-      `| ${s.operatorName} | ${s.corridorCode} | ${s.departureTime} | ${s.arrivalTime ?? '—'} | ${s.oneWayAdultEur} € | ${s.sameDayReturnEur} € | ${s.openReturnEur} € |`
+      `| ${s.operatorName} | ${s.corridorCode} | ${s.departureTime} | ${s.arrivalTime ?? '—'} | ${euros(s.oneWayAdultEur)} | ${euros(s.sameDayReturnEur)} | ${euros(s.openReturnEur)} |`
   );
   const markdownTable = pickLocaleText({
     tr: `# Rakip Tarife Ayrıştırma: ${operatorName} (${corridor.corridorCode})\n\n${mdHeader}\n${mdRows.join('\n')}`,
     en: `# Competitor Tariff Extraction: ${operatorName} (${corridor.corridorCode})\n\n${mdHeader}\n${mdRows.join('\n')}`,
   });
 
-  const summaryTr = pickLocaleText({
-    tr:
-      `${operatorName} (${corridor.routeLabelTr}) için ${sailings.length} sefer saati ayrıştırıldı ` +
-      `(en düşük tek yön ${lowestOneWayEur} €, günübirlik ${first.sameDayReturnEur} €) ve Savaş Odası kasasına işlendi.`,
-    en:
-      `Parsed ${sailings.length} sailings for ${operatorName} (${corridor.routeLabelTr}) ` +
-      `(lowest one-way €${lowestOneWayEur}, same-day return €${first.sameDayReturnEur}) and saved to the War Room vault.`,
-  });
+  const summaryTr =
+    sailings.length === 0
+      ? pickLocaleText({
+          tr: `${params.filename} içinde okunabilir bir sefer saati bulunamadı. Hiçbir şey kaydedilmedi. Görüntülerin yazısı burada okunamaz; tarifenin metnini yapıştırın.`,
+          en: `No readable sailing time was found in ${params.filename}. Nothing was saved. Text inside pictures cannot be read here; paste the tariff's text instead.`,
+        })
+      : pickLocaleText({
+          tr:
+            `${operatorName} (${corridor.routeLabelTr}) için ${sailings.length} sefer saati ayrıştırıldı ` +
+            (lowestOneWayEur === null ? '(belgede fiyat yok)' : `(en düşük tek yön ${lowestOneWayEur} €)`) +
+            ' ve Savaş Odası kasasına işlendi.',
+          en:
+            `Parsed ${sailings.length} sailings for ${operatorName} (${corridor.routeLabelTr}) ` +
+            (lowestOneWayEur === null ? '(no price in the document)' : `(lowest one-way €${lowestOneWayEur})`) +
+            ' and saved to the War Room vault.',
+        });
 
   return {
     jobId,

@@ -115,13 +115,16 @@ function extractOwnerRole(sentence: string, speaker: string): string {
     : pickLocaleText({ tr: 'Operasyon Müdürü', en: 'Operations Manager' });
 }
 
+/** The note gives no day, and none is made up for it. */
+const NO_DATE = () => pickLocaleText({ tr: 'Tarih yazmıyor', en: 'No date given' });
+
 function extractDeadline(sentence: string): string {
   const m = sentence.match(
     /(\b20\d{2}-\d{2}-\d{2}\b|\b\d{1,2}\s+(?:Ocak|Şubat|Mart|Nisan|Mayıs|Haziran|Temmuz|Ağustos|Eylül|Ekim|Kasım|Aralık|January|February|March|April|May|June|July|August|September|October|November|December)\s+20\d{2}\b|\byarın\s+\d{1,2}:\d{2}\b|\btomorrow\s+\d{1,2}:\d{2}\b|\bbu hafta\s+\w+\s+\d{1,2}:\d{2}\b|\b48\s*(?:saat\s*önce|hours?\s*before)\b|\b\d{1,2}\s*(?:dakika\s*içinde|min(?:utes?)?)\b|\b\d{1,2}:\d{2}\b)/i
   );
   return m
     ? m[1].trim()
-    : pickLocaleText({ tr: '24 saat içinde', en: 'Within 24 hours' });
+    : NO_DATE();
 }
 
 function extractEurAmount(sentence: string): number {
@@ -179,7 +182,7 @@ export function parseMeetingOrVhfTranscript(params: {
   const decisions: ExtractedMeetingDecision[] = [];
   const tasks: ExtractedMeetingTask[] = [];
 
-  const defaultDeadline = pickLocaleText({ tr: '24 saat içinde', en: 'Within 24 hours' });
+  const defaultDeadline = NO_DATE();
 
   lines.forEach((line, idx) => {
     const speakerMatch = line.match(/^([A-Za-zÇĞİÖŞÜçğıöşü0-9\s/.-]{2,28}):\s*(.+)$/);
@@ -236,19 +239,6 @@ export function parseMeetingOrVhfTranscript(params: {
       });
     }
   });
-
-  // Hiç belirgin kalıp yoksa yine de en az 1 özet aksiyon çıkar
-  if (decisions.length === 0 && tasks.length === 0 && raw.length > 0) {
-    tasks.push({
-      id: `${sessionId}-TSK-1`,
-      titleTr: raw.slice(0, 140),
-      portOrVesselRef: corridorCode,
-      ownerRoleTr: pickLocaleText({ tr: 'Operasyon Müdürü', en: 'Operations Manager' }),
-      deadlineTr: defaultDeadline,
-      priority: 'Normal',
-      category: pickLocaleText({ tr: 'Emniyet & Seyir', en: 'Safety & Navigation' }),
-    });
-  }
 
   const participants = Array.from(participantsSet);
   const executiveDigestTr = pickLocaleText({

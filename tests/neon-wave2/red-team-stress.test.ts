@@ -163,4 +163,24 @@ describe('CAELUS Dalga 2 — Kırmızı Takım (Devil’s Advocate), Gün Sonu S
     expect(getWarRoomIngestedCompetitors().length).toBe(1);
     expect(findForbiddenJargon(parsed.summaryTr)).toEqual([]);
   });
+
+  it('belgede olmayan sefer, fiyat ve süreyi uydurmaz', () => {
+    resetWarRoomIngestedVault();
+    // Yazısı okunamayan bir görüntü: sefer yok, kayıt yok, fiyat uyarısı doğuracak giriş yok.
+    const image = parseCompetitorTariffSource({ rawText: 'PNG IHDR', filename: 'turyol_tarife.png', persistToWarRoom: true });
+    expect(image.sailings).toEqual([]);
+    expect(image.lowestOneWayEur).toBeNull();
+    expect(image.warRoomEntry).toBeNull();
+    expect(getWarRoomIngestedSailings()).toEqual([]);
+    expect(getWarRoomIngestedCompetitors()).toEqual([]);
+
+    const noPrice = parseCompetitorTariffSource({ rawText: 'Kuşadası Samos 08:30 kalkış', filename: 'saatler.txt', persistToWarRoom: true });
+    expect(noPrice.sailings).toHaveLength(1);
+    expect(noPrice.sailings[0]).toMatchObject({ departureTime: '08:30', arrivalTime: null, durationMinutes: null, oneWayAdultEur: null, sameDayReturnEur: null, openReturnEur: null, vesselTypeTr: null });
+    expect(noPrice.duckDbInsertStatements[1]).toContain('NULL, NULL, NULL, NULL');
+    expect(getWarRoomIngestedCompetitors()).toEqual([]);
+
+    const oneWayOnly = parseCompetitorTariffSource({ rawText: '08:30 Tek yön 10 EUR', filename: 'a.txt', persistToWarRoom: false });
+    expect(oneWayOnly.sailings[0]).toMatchObject({ oneWayAdultEur: 10, sameDayReturnEur: null, openReturnEur: null });
+  });
 });
