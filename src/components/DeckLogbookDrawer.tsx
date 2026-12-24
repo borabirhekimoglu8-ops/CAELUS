@@ -45,7 +45,7 @@ const DECK_LOG_UI: Record<
     micTitle: 'Çevrimdışı sesli seyir notu kaydet',
     inputPlaceholder: 'Örn. 08:42 rıhtım 3 palamar verildi, rüzgar 22 kt KD',
     signBtn: 'İmzala',
-    addedStatus: 'Seyir defterine koordinat, hava ve Ed25519 imzalı kayıt eklendi.',
+    addedStatus: 'Kayıt imzalanıp seyir defterine eklendi.',
     voiceAddedStatus: 'Sesli not işlenerek Ed25519 imzalı seyir defterine yazıldı.',
     voiceUnavailableStatus:
       'Mikrofon veya konuşma tanıma bu tarayıcıda kapalı; notu metin alanına yazıp İmzala düğmesine basın.',
@@ -65,7 +65,7 @@ const DECK_LOG_UI: Record<
     micTitle: 'Record offline voice deck log note',
     inputPlaceholder: 'e.g. 08:42 berth 3 all fast, wind 22 kt NE',
     signBtn: 'Sign',
-    addedStatus: 'Entry added with coordinates, weather, and Ed25519 signature.',
+    addedStatus: 'Entry signed and added to the deck log.',
     voiceAddedStatus: 'Voice dictation processed and signed into the deck logbook.',
     voiceUnavailableStatus:
       'Microphone or speech recognition is unavailable here; enter the log note manually and click Sign.',
@@ -85,7 +85,7 @@ const DECK_LOG_UI: Record<
     micTitle: 'Εγγραφή φωνητικής σημείωσης ημερολογίου',
     inputPlaceholder: 'π.χ. 08:42 προβλήτα 3 πρόσδεση, άνεμος 22 kt ΒΑ',
     signBtn: 'Υπογραφή',
-    addedStatus: 'Η καταχώρηση προστέθηκε με συντεταγμένες, καιρό και υπογραφή Ed25519.',
+    addedStatus: 'Η καταχώρηση υπογράφηκε και προστέθηκε στο ημερολόγιο.',
     voiceAddedStatus: 'Η φωνητική σημείωση καταχωρήθηκε με υπογραφή Ed25519.',
     voiceUnavailableStatus:
       'Η αναγνώριση ομιλίας δεν είναι διαθέσιμη· πληκτρολογήστε τη σημείωση και πατήστε Υπογραφή.',
@@ -104,7 +104,7 @@ const DECK_LOG_UI: Record<
     micTitle: 'Dicter une note au journal de passerelle',
     inputPlaceholder: 'ex. 08:42 quai 3 amarré, vent 22 nd NE',
     signBtn: 'Signer',
-    addedStatus: 'Entrée ajoutée avec coordonnées, météo et signature Ed25519.',
+    addedStatus: 'Entrée signée et ajoutée au journal de bord.',
     voiceAddedStatus: 'Dictée vocale traitée et signée au journal de passerelle.',
     voiceUnavailableStatus:
       'Microphone ou reconnaissance vocale indisponible ; saisissez la note et cliquez sur Signer.',
@@ -446,15 +446,17 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
                 color: '#94A3B8',
               }}
             >
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', color: '#CBD5E1' }}>
-                <MapPin size={10} color="#38BDF8" /> {entry.coordinates.formattedDms}
-              </span>
+              {entry.coordinates && (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', color: '#CBD5E1' }}>
+                  <MapPin size={10} color="#38BDF8" /> {entry.coordinates.formattedDms}
+                </span>
+              )}
               {entry.windSummary && (
                 <span style={{ color: '#CBD5E1', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
                   <Wind size={11} color="#38BDF8" /> {entry.windSummary}
                 </span>
               )}
-              <span>{`IMO ${entry.vesselImo} • ${entry.corridorCode}`}</span>
+              <span>{[entry.vesselImo && `IMO ${entry.vesselImo}`, entry.corridorCode].filter(Boolean).join(' • ') || entry.vesselName}</span>
             </div>
           </div>
         ))}

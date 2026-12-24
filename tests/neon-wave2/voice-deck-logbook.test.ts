@@ -25,6 +25,8 @@ import {
   listMeetingActionItems,
 } from '../../src/corporate/gbrainPgliteStore';
 import { findForbiddenJargon } from '../../src/utils/jargonGuard';
+import { sha256HexSync } from '../../src/operations/voiceDeckLogbook';
+import { readDeckLog, writeDeckLog } from '../../src/voice/deckLogStore';
 
 describe('CAELUS Dalga 2 — Ed25519 Çevrimdışı Sesli Seyir Defteri, VHF/Toplantı & Çok Dilli Yazışma', () => {
   it('RFC 8032 Ed25519 resmi Test Vektörü 1 ile %100 birebir kriptografik uyum sağlar', () => {
@@ -68,11 +70,11 @@ describe('CAELUS Dalga 2 — Ed25519 Çevrimdışı Sesli Seyir Defteri, VHF/Top
     expect(whisperTelemetry.voiceDetected).toBe(true);
     expect(entry.sequenceNumber).toBe(1);
     expect(entry.previousHash).toBe('GENESIS-CAELUS-ED25519-0000');
-    expect(entry.signatureAlgorithm).toBe('ED25519-SHA256-CHAIN-V2');
+    expect(entry.signatureAlgorithm).toBe('ED25519-SHA256-CHAIN-V3');
     expect(entry.publicKeyHex).toHaveLength(64);
     expect(entry.ed25519SignatureHex).toHaveLength(128);
-    expect(entry.coordinates.formattedDms).toContain('N');
-    expect(entry.coordinates.formattedDms).toContain('E');
+    expect(entry.coordinates?.formattedDms).toContain('N');
+    expect(entry.coordinates?.formattedDms).toContain('E');
     expect(entry.weather.windSpeedKnots).toBe(22);
     expect(entry.weather.waveHeightMeters).toBe(1.1);
     expect(entry.eventTimeLocal).toBe('08:42');
@@ -83,7 +85,7 @@ describe('CAELUS Dalga 2 — Ed25519 Çevrimdışı Sesli Seyir Defteri, VHF/Top
 
     // İmzalı JSON dışa aktarım şeması
     const json = JSON.parse(exportEd25519DeckLogJson(chain));
-    expect(json.schema).toBe('caelus.deck_logbook.ed25519.v2');
+    expect(json.schema).toBe('caelus.deck_logbook.ed25519.v3');
     expect(json.chainIntegrity.allValid).toBe(true);
     expect(json.entries.length).toBe(1);
 
@@ -91,6 +93,9 @@ describe('CAELUS Dalga 2 — Ed25519 Çevrimdışı Sesli Seyir Defteri, VHF/Top
     const forged = { ...entry, rawTranscript: entry.rawTranscript.replace('22 kt', '12 kt') };
     expect(verifyEd25519DeckLogEntry(forged)).toBe(false);
     expect(verifyEd25519DeckLogChain([forged]).allValid).toBe(false);
+
+    // İnsanların okuduğu satır da imzanın içindedir
+    expect(verifyEd25519DeckLogEntry({ ...entry, officialLogRowTr: `${entry.officialLogRowTr} ek` })).toBe(false);
 
     // İkinci satırla zincirleme doğrulama
     const second = createEd25519DeckLogEntry({
@@ -101,6 +106,40 @@ describe('CAELUS Dalga 2 — Ed25519 Çevrimdışı Sesli Seyir Defteri, VHF/Top
       lon: 26.765,
     });
     expect(verifyEd25519DeckLogChain([second, entry]).allValid).toBe(true);
+  });
+
+  it('bilinmeyen konumu ve havayı boş bırakır, yerine değer uydurmaz', () => {
+    const entry = createEd25519DeckLogEntry({
+      rawTranscript: 'Vardiya değişti',
+      sequenceNumber: 1,
+      previousHash: 'GENESIS-CAELUS-ED25519-0000',
+    });
+    expect(entry.coordinates).toBeNull();
+    expect(entry.weather).toEqual({ windSpeedKnots: null, waveHeightMeters: null });
+    expect(entry.windSummary).toBeNull();
+    expect(entry.seaStateSummary).toBeNull();
+    expect(entry.officialLogRowTr).not.toMatch(/\d°|\bkt\b|Dalga|Hava|Açık Deniz/);
+    expect(verifyEd25519DeckLogEntry(entry)).toBe(true);
+  });
+
+  it('her cihaz kendi rastgele anahtarıyla imzalar, defter yeniden açılınca zincir sürer', () => {
+    // Eskiden koda yazılı olan ve herkesin bildiği anahtar artık kullanılmaz.
+    const publicOnce = generateEd25519KeypairFromSeed(sha256HexSync('CAELUS-BRIDGE-ED25519-MASTER-KEY-2026'));
+    const row = (sequenceNumber: number, previousHash: string) =>
+      createEd25519DeckLogEntry({ rawTranscript: `Not ${sequenceNumber}`, sequenceNumber, previousHash });
+    const first = row(1, 'GENESIS-CAELUS-ED25519-0000');
+    expect(first.publicKeyHex).not.toBe(publicOnce.publicKeyHex);
+    expect(generateEd25519KeypairFromSeed().publicKeyHex).not.toBe(generateEd25519KeypairFromSeed().publicKeyHex);
+    expect(localStorage.getItem('caelus_deck_log_key_v1')).toMatch(/^[0-9a-f]{64}$/);
+
+    expect(writeDeckLog([first])).toBe(true);
+    const back = readDeckLog();
+    const second = row(2, back[0]!.contentHashHex);
+    expect(second.publicKeyHex).toBe(first.publicKeyHex);
+    expect(verifyEd25519DeckLogChain([second, ...back])).toMatchObject({ allValid: true, checkedCount: 2 });
+
+    localStorage.setItem('caelus_deck_log_v3', 'bozuk');
+    expect(readDeckLog()).toEqual([]);
   });
 
   it('Canlı Toplantı / VHF Dinleyici karar ve görevleri çıkarıp GBrain veritabanına yazar', async () => {
