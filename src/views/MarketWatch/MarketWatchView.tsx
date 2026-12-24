@@ -2,9 +2,9 @@ import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { ExternalLink, Pause, Play, RefreshCw, Search, SkipBack, SkipForward, Square, Volume2 } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import { readBrowserFeatureFlags } from '../../domain/flags/featureFlags';
-import { formatAge, dateLocaleFor, straitDisplayName, type GazetteItem } from '../../services/marketIntel';
+import { formatAge, dateLocaleFor, type GazetteItem } from '../../services/marketIntel';
 import { bulletinHub } from '../../services/bulletinHub';
-import { ARCHIVE_PHOTOS, type MarketWatchCopy } from './marketWatchCopy';
+import { ARCHIVE_PHOTOS, localizeGazettePublisher, localizeGazetteSource, localizeGazetteStrait, type MarketWatchCopy } from './marketWatchCopy';
 import { isSectionChoice, searchStories, SECTION_ORDER, useGazette, type SectionChoice } from './useGazette';
 import './marketWatch.css';
 
@@ -16,14 +16,16 @@ interface MarketWatchViewProps {
   onOpenStraits?: () => void;
 }
 
+const webAddress = (url: string) => (/^https?:\/\//i.test(url) ? url : undefined);
+
 function formatClock(iso: string | null, locale: string): string {
   if (!iso) return '—';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleTimeString(dateLocaleFor(locale), { hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleTimeString(dateLocaleFor(locale), { hour: '2-digit', minute: '2-digit', hour12: false });
 }
 
-const Thumb: React.FC<{ item: GazetteItem; c: MarketWatchCopy; className?: string; typographic?: boolean }> = ({ item, c, className, typographic }) => {
+const Thumb: React.FC<{ item: GazetteItem; c: MarketWatchCopy; locale: string; className?: string; typographic?: boolean }> = ({ item, c, locale, className, typographic }) => {
   const [failed, setFailed] = useState(false);
   const own = item.image && !failed ? item.image : null;
   // A story without its own picture gets a typographic card instead of an unrelated stock photo.
@@ -31,7 +33,7 @@ const Thumb: React.FC<{ item: GazetteItem; c: MarketWatchCopy; className?: strin
     return (
       <div className={`mw-thumb mw-thumb-type ${className ?? ''}`} data-section={item.section}>
         <span className="mw-type-section">{c.sections[item.section]}</span>
-        <span className="mw-type-source">{item.source}</span>
+        <span className="mw-type-source">{localizeGazettePublisher(item.source, locale)}</span>
       </div>
     );
   }
@@ -49,9 +51,9 @@ const Thumb: React.FC<{ item: GazetteItem; c: MarketWatchCopy; className?: strin
   );
 };
 
-const Meta: React.FC<{ item: GazetteItem; c: MarketWatchCopy }> = ({ item, c }) => (
+const Meta: React.FC<{ item: GazetteItem; c: MarketWatchCopy; locale: string }> = ({ item, c, locale }) => (
   <div className="mw-meta">
-    <span className="mw-src">{item.source}</span>
+    <span className="mw-src">{localizeGazettePublisher(item.source, locale)}</span>
     <span className="mw-dot" />
     <time dateTime={item.published_at}>{formatAge(item.age_minutes, c.age)}</time>
     {item.flags.includes('resmî') ? <span className="mw-badge mw-badge-official">{c.official}</span> : null}
@@ -61,7 +63,7 @@ const Meta: React.FC<{ item: GazetteItem; c: MarketWatchCopy }> = ({ item, c }) 
 
 export const MarketWatchView: React.FC<MarketWatchViewProps> = ({ onOpenStraits }) => {
   const { locale } = useI18n();
-  const { c, gz, payload, items, lead, editionDate, straits: strait, busy, refresh, bulletin, segments, currentSeg, currentItemId, rate, chooseRate, listenTo } =
+  const { c, gz, payload, items, lead, editionDate, straits: strait, busy, refresh, bulletin, segments, currentSeg, currentItemId, rate, chooseRate, playBulletin, listenTo } =
     useGazette(locale);
   const [section, setSection] = useState<SectionChoice>('all');
   const [query, setQuery] = useState('');
@@ -150,7 +152,7 @@ export const MarketWatchView: React.FC<MarketWatchViewProps> = ({ onOpenStraits 
               <span className="mw-strip-label">{c.straitsHeading}</span>
               {strait.map((s) => (
                 <span key={s.id} className="mw-quote">
-                  <b>{locale === 'tr' ? s.name.replace(' Boğazı', '') : straitDisplayName(s, locale)}</b>
+                  <b>{locale === 'tr' ? s.name.replace(' Boğazı', '') : localizeGazetteStrait(s, locale)}</b>
                   {s.coverage === 'none' || s.coverage === 'region_only' ? (
                     <span className="mw-muted">{c.straitsNoCoverage}</span>
                   ) : (
@@ -173,7 +175,7 @@ export const MarketWatchView: React.FC<MarketWatchViewProps> = ({ onOpenStraits 
             <div className="mw-ticker-run">
               {[...flash, ...flash].map((f, i) => (
                 <span key={`${f.id}-${i}`} className="mw-ticker-item">
-                  <b>{f.source}</b>
+                  <b>{localizeGazettePublisher(f.source, locale)}</b>
                   {f.title}
                 </span>
               ))}
@@ -184,15 +186,15 @@ export const MarketWatchView: React.FC<MarketWatchViewProps> = ({ onOpenStraits 
         <div className="mw-front">
           {lead ? (
             <article className="mw-lead" data-testid="market-watch-lead">
-              <Thumb item={lead} c={c} className="mw-lead-thumb" />
+              <Thumb item={lead} c={c} locale={locale} className="mw-lead-thumb" />
               <div className="mw-lead-body">
                 <div className="mw-kicker">{`${c.leadLabel} · ${c.sections[lead.section]}`}</div>
                 <h3 className="mw-lead-title">
-                  <a href={lead.url} target="_blank" rel="noopener noreferrer">{lead.title}</a>
+                  <a href={webAddress(lead.url)} target="_blank" rel="noopener noreferrer">{lead.title}</a>
                 </h3>
                 {lead.summary ? <p className="mw-lead-sum">{lead.summary}</p> : null}
-                <Meta item={lead} c={c} />
-                {lead.also_in.length > 0 ? <div className="mw-also">{`${c.alsoIn}: ${lead.also_in.slice(0, 4).join(', ')}`}</div> : null}
+                <Meta item={lead} c={c} locale={locale} />
+                {lead.also_in.length > 0 ? <div className="mw-also">{`${c.alsoIn}: ${lead.also_in.slice(0, 4).map((src) => localizeGazettePublisher(src, locale)).join(', ')}`}</div> : null}
               </div>
             </article>
           ) : null}
@@ -228,7 +230,7 @@ export const MarketWatchView: React.FC<MarketWatchViewProps> = ({ onOpenStraits 
                   <Play size={18} />
                 </button>
               ) : (
-                <button type="button" className="mw-ctl mw-ctl-main" aria-label={c.bulletinPlay} onClick={() => bulletinHub.play(0)} disabled={!bulletin.supported || segments.length === 0} data-testid="market-watch-play">
+                <button type="button" className="mw-ctl mw-ctl-main" aria-label={c.bulletinPlay} onClick={playBulletin} disabled={!bulletin.supported || segments.length === 0} data-testid="market-watch-play">
                   <Play size={18} />
                 </button>
               )}
@@ -312,14 +314,14 @@ export const MarketWatchView: React.FC<MarketWatchViewProps> = ({ onOpenStraits 
           <div className="mw-grid" data-testid="market-watch-grid">
             {gridItems.slice(0, 36).map((it) => (
               <article key={it.id} className={`mw-card ${currentItemId === it.id ? 'mw-card-reading' : ''}`} data-section={it.section}>
-                <Thumb item={it} c={c} typographic />
+                <Thumb item={it} c={c} locale={locale} typographic />
                 <div className="mw-card-body">
                   <div className="mw-kicker">{c.sections[it.section]}</div>
                   <h4 className="mw-card-title">
-                    <a href={it.url} target="_blank" rel="noopener noreferrer">{it.title}</a>
+                    <a href={webAddress(it.url)} target="_blank" rel="noopener noreferrer">{it.title}</a>
                   </h4>
                   {it.summary ? <p className="mw-card-sum">{it.summary}</p> : null}
-                  <Meta item={it} c={c} />
+                  <Meta item={it} c={c} locale={locale} />
                   <button type="button" className="mw-listen" onClick={() => listenTo(it)} data-testid={`market-watch-listen-${it.id}`}>
                     <Volume2 size={13} />
                     <span>{c.listenItem}</span>
@@ -337,11 +339,11 @@ export const MarketWatchView: React.FC<MarketWatchViewProps> = ({ onOpenStraits 
               {regulation.map((r) => (
                 <li key={r.id}>
                   <time dateTime={r.published_at}>{new Date(r.published_at).toLocaleDateString(dateLocaleFor(locale), { day: '2-digit', month: 'short' })}</time>
-                  <a href={r.url} target="_blank" rel="noopener noreferrer">
+                  <a href={webAddress(r.url)} target="_blank" rel="noopener noreferrer">
                     {r.title}
                     <ExternalLink size={12} />
                   </a>
-                  <span className="mw-src">{r.source}</span>
+                  <span className="mw-src">{localizeGazettePublisher(r.source, locale)}</span>
                 </li>
               ))}
             </ul>
@@ -353,8 +355,8 @@ export const MarketWatchView: React.FC<MarketWatchViewProps> = ({ onOpenStraits 
             <h3 className="mw-block-title">{c.socialHeading}</h3>
             <div className="mw-social">
               {social.map((s) => (
-                <a key={s.id} className="mw-post" href={s.url} target="_blank" rel="noopener noreferrer">
-                  <span className="mw-post-src">{s.source}</span>
+                <a key={s.id} className="mw-post" href={webAddress(s.url)} target="_blank" rel="noopener noreferrer">
+                  <span className="mw-post-src">{localizeGazettePublisher(s.source, locale)}</span>
                   <span className="mw-post-text">{s.title}</span>
                   <time dateTime={s.published_at}>{formatAge(s.age_minutes, c.age)}</time>
                 </a>
@@ -369,7 +371,7 @@ export const MarketWatchView: React.FC<MarketWatchViewProps> = ({ onOpenStraits 
             {payload.sources.map((s) => (
               <li key={s.id} className={s.ok ? 'is-ok' : 'is-fail'} title={s.error ?? ''}>
                 <i />
-                <span>{straitDisplayName(s, locale)}</span>
+                <span>{localizeGazetteSource(s, locale)}</span>
                 <em>{s.ok ? `${s.count} · ${s.ms} ms` : c.sourceFail}</em>
               </li>
             ))}

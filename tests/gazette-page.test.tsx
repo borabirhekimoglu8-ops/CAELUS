@@ -19,8 +19,8 @@ const paper = {
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 let online = true;
 
-const show = (onOpenStraits = vi.fn()) => {
-  render(<I18nProvider><GazettePage place={null} onOpenStraits={onOpenStraits} onBack={vi.fn()} /></I18nProvider>);
+const show = (onOpenStraits = vi.fn(), locale: 'tr' | 'en' | 'el' | 'fr' = 'en') => {
+  render(<I18nProvider initialLocale={locale}><GazettePage place={null} onOpenStraits={onOpenStraits} onBack={vi.fn()} /></I18nProvider>);
   return onOpenStraits;
 };
 
@@ -94,5 +94,88 @@ describe('gazette page', () => {
     online = false;
     show();
     await waitFor(() => expect(screen.getByTestId('gazette-as-of')).toHaveTextContent('The sources cannot be reached now'));
+  });
+
+  it('renders same-origin proxied story photos, drops broken photos cleanly in React state, and blocks unsafe lead links', async () => {
+    const withPhotos = {
+      ...paper,
+      items: [
+        story(1, { image: '/api/v1/market/img?u=https%3A%2F%2Fsplash247.com%2Fship.jpg', url: 'javascript:alert(1)' }),
+        story(2, { image: 'javascript:alert(1)' }),
+      ],
+      counts: { mevzuat: 0, piyasa: 0, bogaz: 0, sosyal: 0, sektor: 2 },
+    };
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
+      if (String(input).includes('/market/gazette')) return Promise.resolve(json(withPhotos));
+      return Promise.resolve(json({}, 503));
+    }));
+    show();
+    const list = await screen.findByTestId('gazette-stories');
+    expect(screen.queryByTestId('gazette-lead')).toBeNull();
+    const imgs = list.querySelectorAll('img');
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0]).toHaveAttribute('src', '/api/v1/market/img?u=https%3A%2F%2Fsplash247.com%2Fship.jpg');
+    fireEvent.error(imgs[0]!);
+    expect(list.querySelectorAll('img')).toHaveLength(0);
+    // Switching tabs after image error must not throw DOM removeChild errors
+    fireEvent.click(screen.getByTestId('gazette-tab-mevzuat'));
+    expect(screen.getByTestId('gazette-empty')).toBeInTheDocument();
+  });
+
+  it('localizes Turkish feed and strait names across EN/EL/FR and formats 24h time in Greek without double periods', async () => {
+    const multiSource = {
+      ...paper,
+      sources: [
+        { id: 'gn-kegm', name: 'Kıyı Emniyeti duyuruları', kind: 'official', ok: true, count: 1, ms: 5 },
+        { id: 'gn-bogaz', name: 'Boğaz haberleri', kind: 'strait', ok: true, count: 3, ms: 5 },
+        { id: 'fedreg', name: 'Federal Register (ABD Sahil Güvenlik)', kind: 'official', ok: true, count: 2, ms: 5 },
+      ],
+    };
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/market/gazette')) return Promise.resolve(json(multiSource));
+      if (url.includes('/strait-watch')) {
+        return Promise.resolve(json({ ok: true, fetched_at: '2026-12-24T09:30:00Z', vessels: [], straits: [
+          { id: 'istanbul', name: 'İstanbul Boğazı', coverage: 'strait', queue_total: 12, in_transit: 3 },
+          { id: 'hormuz', name: 'Hürmüz Boğazı', coverage: 'none', queue_total: 0, in_transit: 0 },
+        ] }));
+      }
+      return Promise.resolve(json({}, 503));
+    }));
+
+    for (const loc of ['en', 'el', 'fr'] as const) {
+      cleanup();
+      show(vi.fn(), loc);
+      const sources = await screen.findByTestId('gazette-sources');
+      const straits = await screen.findByTestId('gazette-straits');
+      const combined = `${sources.textContent ?? ''}\n${straits.textContent ?? ''}`;
+      expect(combined).not.toMatch(/[ğĞşŞıİ]/);
+      expect(combined).not.toContain('ABD Sahil');
+      if (loc === 'en') {
+        expect(sources).toHaveTextContent('1 story');
+        expect(straits).toHaveTextContent('Strait of Hormuz');
+      }
+      if (loc === 'el') {
+        expect(screen.getByTestId('gazette-as-of').textContent ?? '').not.toContain('..');
+      }
+    }
+  });
+
+  it('replays the full bulletin queue even after listening to a single story', async () => {
+    const playQueueSpy = vi.spyOn(bulletinHub, 'playQueue').mockImplementation(() => {});
+    const supportedState = { ...bulletinHub.getState(), supported: true };
+    vi.spyOn(bulletinHub, 'getState').mockReturnValue(supportedState);
+    try {
+      show();
+      fireEvent.click(await screen.findByTestId('gazette-listen-gz-2'));
+      expect(playQueueSpy).toHaveBeenLastCalledWith(expect.arrayContaining([expect.objectContaining({ itemId: 'gz-2' })]), 0);
+      expect(playQueueSpy.mock.calls.at(-1)?.[0]).toHaveLength(1);
+      fireEvent.click(screen.getByTestId('gazette-play'));
+      const fullCall = playQueueSpy.mock.calls.at(-1);
+      expect(fullCall?.[1]).toBe(0);
+      expect((fullCall?.[0] ?? []).length).toBeGreaterThan(2);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });

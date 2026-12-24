@@ -56,10 +56,10 @@ const en: GazetteCopy = {
   strait: (waiting, passing) => `${waiting} at anchor, ${passing} in transit`,
   news: 'News',
   newsNote: 'Headlines are in the language of their source. They refresh while the app is open.',
-  rest: (n) => `The other ${n} stories`,
+  rest: (n) => (n === '1' ? '1 more story' : `The other ${n} stories`),
   queue: 'In the bulletin',
   change: (p) => `${p} on the day before`,
-  stories: (n) => `${n} stories`,
+  stories: (n) => (n === '1' ? '1 story' : `${n} stories`),
 };
 
 const el: GazetteCopy = {
@@ -76,10 +76,10 @@ const el: GazetteCopy = {
   strait: (waiting, passing) => `${waiting} στο αγκυροβόλιο, ${passing} σε διέλευση`,
   news: 'Νέα',
   newsNote: 'Οι τίτλοι είναι στη γλώσσα της πηγής τους. Ανανεώνονται όσο η εφαρμογή είναι ανοιχτή.',
-  rest: (n) => `Τα υπόλοιπα ${n} νέα`,
+  rest: (n) => (n === '1' ? '1 ακόμη θέμα' : `Τα υπόλοιπα ${n} νέα`),
   queue: 'Στο δελτίο',
   change: (p) => `${p} σε σχέση με την προηγούμενη ημέρα`,
-  stories: (n) => `${n} νέα`,
+  stories: (n) => (n === '1' ? '1 θέμα' : `${n} νέα`),
 };
 
 const fr: GazetteCopy = {
@@ -96,10 +96,10 @@ const fr: GazetteCopy = {
   strait: (waiting, passing) => `${waiting} au mouillage, ${passing} en transit`,
   news: 'Nouvelles',
   newsNote: 'Les titres sont dans la langue de leur source. Ils se mettent à jour tant que l’application est ouverte.',
-  rest: (n) => `Les ${n} autres sujets`,
+  rest: (n) => (n === '1' ? '1 autre sujet' : `Les ${n} autres sujets`),
   queue: 'Dans le bulletin',
   change: (p) => `${p} par rapport à la veille`,
-  stories: (n) => `${n} sujets`,
+  stories: (n) => (n === '1' ? '1 sujet' : `${n} sujets`),
 };
 
 export const GAZETTE_COPY: Record<CaelusLocale, GazetteCopy> = { tr, en, el, fr };

@@ -1,4 +1,4 @@
-import type { GazetteSection } from '../../services/marketIntel';
+import { straitDisplayName, type GazetteSection } from '../../services/marketIntel';
 
 export interface MarketWatchCopy {
   listenItem: string;
@@ -340,6 +340,71 @@ const fr: MarketWatchCopy = {
 /** Arayüz diline göre gazete metinleri. */
 export function marketWatchCopyFor(locale: string): MarketWatchCopy {
   return locale === 'tr' ? tr : locale === 'el' ? el : locale === 'fr' ? fr : en;
+}
+
+const FEED_SOURCE_NAMES: Readonly<Record<string, Readonly<Record<'en' | 'el' | 'fr', string>>>> = {
+  'gn-mevzuat': { en: 'Official Gazette & regulations', el: 'Επίσημη Εφημερίδα & κανονισμοί', fr: 'Journal officiel & règlements' },
+  'gn-kegm': { en: 'Coastal Safety (KEGM) notices', el: 'Ανακοινώσεις Ακτοφυλακής (KEGM)', fr: 'Avis de sécurité côtière (KEGM)' },
+  'gn-bogaz': { en: 'Turkish Straits news', el: 'Νέα των Στενών', fr: 'Nouvelles des détroits' },
+  'gn-piyasa-tr': { en: 'Maritime market (TR)', el: 'Ναυτιλιακή αγορά (TR)', fr: 'Marché maritime (TR)' },
+  'gn-imo': { en: 'IMO & EU regulations', el: 'Κανονισμοί IMO & ΕΕ', fr: 'Règlements OMI & UE' },
+  'gn-security': { en: 'Maritime security', el: 'Ναυτική ασφάλεια', fr: 'Sûreté maritime' },
+  'gn-freight': { en: 'Freight & dry bulk', el: 'Ναύλοι & ξηρό φορτίο', fr: 'Fret & vrac sec' },
+  fedreg: { en: 'Federal Register (US Coast Guard)', el: 'Federal Register (Ακτοφυλακή ΗΠΑ)', fr: 'Federal Register (Garde-côtes É.-U.)' },
+};
+
+const FEED_ID_BY_TR_NAME: Readonly<Record<string, string>> = {
+  'Resmî Gazete ve mevzuat': 'gn-mevzuat',
+  'Kıyı Emniyeti duyuruları': 'gn-kegm',
+  'Boğaz haberleri': 'gn-bogaz',
+  'Denizcilik piyasası': 'gn-piyasa-tr',
+  'IMO ve AB düzenlemeleri': 'gn-imo',
+  'Deniz güvenliği': 'gn-security',
+  'Navlun ve kuru yük': 'gn-freight',
+  'Federal Register (ABD Sahil Güvenlik)': 'fedreg',
+};
+
+const FEDREG_PREFIX: Readonly<Record<'en' | 'el' | 'fr', string>> = {
+  en: 'US Federal Register',
+  el: 'Federal Register ΗΠΑ',
+  fr: 'Federal Register (É.-U.)',
+};
+
+const EXTRA_STRAIT_NAMES: Readonly<Record<string, Readonly<Record<'en' | 'el' | 'fr', string>>>> = {
+  hormuz: { en: 'Strait of Hormuz', el: 'Στενά του Ορμούζ', fr: 'Détroit d’Ormuz' },
+  suez: { en: 'Suez Canal', el: 'Διώρυγα του Σουέζ', fr: 'Canal de Suez' },
+  bab_el_mandeb: { en: 'Bab el-Mandeb', el: 'Μπαμπ ελ-Μαντέμπ', fr: 'Bab el-Mandeb' },
+  malacca: { en: 'Strait of Malacca', el: 'Στενά της Μαλάκκας', fr: 'Détroit de Malacca' },
+  panama: { en: 'Panama Canal', el: 'Διώρυγα του Παναμά', fr: 'Canal de Panama' },
+  gibraltar: { en: 'Strait of Gibraltar', el: 'Στενά του Γιβραλτάρ', fr: 'Détroit de Gibraltar' },
+};
+
+const nonTrLang = (locale: string): 'en' | 'el' | 'fr' => (locale === 'el' || locale === 'fr' ? locale : 'en');
+
+/** Localizes Turkish-named gazette feed definitions in EN/EL/FR while preserving international brand names. */
+export function localizeGazetteSource(source: { id: string; name: string }, locale: string): string {
+  if (locale === 'tr') return source.name;
+  const lang = nonTrLang(locale);
+  return FEED_SOURCE_NAMES[source.id]?.[lang] ?? localizeGazettePublisher(source.name, locale);
+}
+
+/** Localizes a story's publisher label only when it falls back to a Turkish feed name or Turkish Federal Register prefix. */
+export function localizeGazettePublisher(name: string, locale: string): string {
+  if (locale === 'tr') return name;
+  const lang = nonTrLang(locale);
+  const feedId = FEED_ID_BY_TR_NAME[name];
+  if (feedId) return FEED_SOURCE_NAMES[feedId]?.[lang] ?? name;
+  if (name.startsWith('ABD Federal Register')) {
+    return name.replace('ABD Federal Register', FEDREG_PREFIX[lang]);
+  }
+  return name;
+}
+
+/** Localizes strait names shown in the gazette, including world chokepoints beyond Bosphorus/Dardanelles. */
+export function localizeGazetteStrait(strait: { id: string; name: string }, locale: string): string {
+  if (locale === 'tr') return strait.name;
+  const lang = nonTrLang(locale);
+  return EXTRA_STRAIT_NAMES[strait.id]?.[lang] ?? straitDisplayName(strait, locale);
 }
 
 /** Haber öğesi görseli yoksa kullanılan gerçek arşiv fotoğrafları (yerel, `public/assets/v6`). */
