@@ -462,3 +462,34 @@ for (const size of SIZES) {
     await fits('compare');
   });
 }
+
+for (const size of SIZES) {
+  test(`agencies: the port's records, a scorecard and a statement of facts at ${size.width}`, async ({ page }) => {
+    test.slow();
+    await page.setViewportSize(size);
+    const fits = async (name: string) => {
+      expect(await misfits(page)).toEqual([]);
+      const axe = await new AxeBuilder({ page }).include('.hp-body').withTags(['wcag2a', 'wcag2aa']).analyze();
+      expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+      await shot(page, `agents-${name}-${size.width}`);
+      await shot(page, `agents-${name}-${size.width}-body`, true);
+    };
+    await page.goto('/?flags=horizon_next,-ocean_intro#/work/port_agents', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('agents-page')).toBeVisible();
+    await page.getByTestId('agents-narrow').click();
+    await fits('who');
+    await page.getByTestId('agents-tab-score').click();
+    await fits('score');
+    await page.getByTestId('agents-tab-facts').click();
+    const typed = { imo: '9074729', unlocode: 'NLRTM', voyage: 'TEST 1', berth: 'Test berth', allfast: '2026-05-01T08:00', atd: '2026-05-01T17:30' };
+    for (const [field, value] of Object.entries(typed)) await page.getByTestId(`sof-create-${field}`).fill(value);
+    await page.getByTestId('sof-add-event-btn').click();
+    await page.getByTestId('sof-event-0').selectOption('OPS_SUSPENDED_WEATHER');
+    await page.getByTestId('sof-event-minutes-0').fill('90');
+    await page.getByTestId('sof-event-off-0').click();
+    await fits('facts-form');
+    await page.getByTestId('sof-submit-create-btn').click();
+    await expect(page.getByTestId('sof-events').locator('li')).toHaveCount(1);
+    await fits('facts');
+  });
+}

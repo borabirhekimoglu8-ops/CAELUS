@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { buildStandaloneHtmlReport, computeExecutiveFeasibilityMetrics } from '../../components/ExecutiveFeasibilityReportView';
 import { useFleetVaultStore } from '../../data/fleetVaultStore';
 import { MIME, downloadBytes } from '../../exports/download';
+import { printSheet } from '../../exports/printSheet';
 import { useI18n } from '../../i18n';
 import { useCaelus } from '../../platform/CaelusContext';
 import { Kpis, Note, NumberField, ScreenRoot, Section } from '../../ui/primitives';
@@ -10,20 +11,6 @@ import { useFinding } from '../finding';
 import { REPORT_FINDINGS } from '../reportFindings';
 import { fmtLocaleEur, fmtLocaleNum, fmtLocalePct, fmtLocaleSignedEur } from '../screenLocale';
 import { StepsPicture } from './Picture';
-
-/** Prints the sheet itself, not the dark page around it. */
-function printSheet(html: string) {
-  const frame = document.createElement('iframe');
-  frame.style.cssText = 'position:fixed;width:0;height:0;border:0;visibility:hidden';
-  // The sheet carries names people typed: nothing in it may run.
-  frame.setAttribute('sandbox', 'allow-same-origin allow-modals');
-  frame.srcdoc = html;
-  frame.onload = () => {
-    frame.contentWindow?.addEventListener('afterprint', () => frame.remove());
-    frame.contentWindow?.print();
-  };
-  document.body.append(frame);
-}
 
 export function ReportScreen() {
   const { t, locale } = useI18n();

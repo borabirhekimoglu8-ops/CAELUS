@@ -313,6 +313,7 @@ const SafetyScreenLazy = lazy(() => import('./screens/horizon/SafetyScreen').the
 const RivalsScreenLazy = lazy(() => import('./screens/horizon/RivalsScreen').then((m) => ({ default: m.RivalsScreen })));
 const ReportScreenLazy = lazy(() => import('./screens/horizon/ReportScreen').then((m) => ({ default: m.ReportScreen })));
 const NotebookScreenLazy = lazy(() => import('./screens/horizon/NotebookScreen').then((m) => ({ default: m.NotebookScreen })));
+const AgentsPageLazy = lazy(() => import('./screens/horizon/AgentsPage').then((m) => ({ default: m.AgentsPage })));
 const FuelPageLazy = lazy(() => import('./screens/horizon/FuelPage').then((m) => ({ default: m.FuelPage })));
 const ComparePageLazy = lazy(() => import('./screens/horizon/ComparePage').then((m) => ({ default: m.ComparePage })));
 const RouteOptionsPageLazy = lazy(() => import('./screens/horizon/RouteOptionsPage').then((m) => ({ default: m.RouteOptionsPage })));
@@ -2191,6 +2192,8 @@ const AppInner: React.FC = () => {
             />
           ) : isModulePage(id) ? (
             <ModulePageLazy id={id} place={place} onChooseRoute={() => handleSelectPrimaryDomain('globe')} onChooseShip={() => handleSelectPrimaryDomain('fleet')} onShipFigures={handleShipFigures} renderMain={renderPageMain} onBack={back} />
+          ) : id === 'port_agents' ? (
+            <AgentsPageLazy place={place} port={port} imo={selectedVessel?.imo ?? ''} onPort={() => handleSelectPrimaryDomain('ports_authorities')} onBack={back} />
           ) : id === 'fuel_emissions' ? (
             <FuelPageLazy place={place} onBack={back} />
           ) : id === 'compare' ? (
@@ -2620,6 +2623,7 @@ const AppInner: React.FC = () => {
     if (!featureFlags.route_alternatives && !featureFlags.scenario_simulator) off.push('route_alternatives');
     if (!featureFlags.fuel_emissions) off.push('fuel_emissions');
     if (!featureFlags.compare_mode) off.push('compare');
+    if (!featureFlags.horizon_next) off.push('port_agents');
     return new Set(off);
   }, [featureFlags]);
 
@@ -2675,6 +2679,9 @@ const AppInner: React.FC = () => {
       case 'compare':
         if (opensAsPage(id, featureFlags.horizon_next)) setWorkPage(id);
         else setCompareOpen(true);
+        return;
+      case 'port_agents':
+        setWorkPage(id);
         return;
       case 'marketplace':
         if (opensAsPage(id, featureFlags.horizon_next)) {

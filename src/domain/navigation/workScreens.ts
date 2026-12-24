@@ -17,6 +17,7 @@ export type WorkScreenId =
   | ExtraDrawerId
   | 'world'
   | 'voyage_start'
+  | 'port_agents'
   | 'route_alternatives'
   | 'fuel_emissions'
   | 'compare'
@@ -64,6 +65,7 @@ export const WORK_GROUPS: readonly WorkGroup[] = [
       { id: 'route_safety', code: 'M01' },
       { id: 'emergency_cards', code: 'M13' },
       { id: 'ports_authorities' },
+      { id: 'port_agents' },
       { id: 'agents_competitors', code: 'M03' },
       { id: 'operations_ports', code: 'M04' },
       { id: 'manifests_commercial' },

@@ -218,3 +218,10 @@ html[data-lighting='bridge'] .hp-paper { background: none; border: 1px solid var
   .hp-pair thead td { display: none; }
   .hp-pair tbody th { grid-column: 1 / -1; padding-bottom: 0; }
 }
+/* Points out of a hundred, each over its bar. */
+.hp-scores { margin: 20px 0; }
+.hp-scores > div { display: grid; grid-template-columns: 1fr auto; gap: 6px 20px; align-items: baseline; padding: 12px 0; border-top: 1px solid var(--hp-line); }
+.hp-scores dd { margin: 0; font-size: 24px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.hp-scores span { grid-column: 1 / -1; height: 6px; background: var(--hp-line); }
+.hp-scores i { display: block; height: 100%; background: var(--hp-ink); }
+.hp-scores [data-whole] i { background: var(--hp-live); }
