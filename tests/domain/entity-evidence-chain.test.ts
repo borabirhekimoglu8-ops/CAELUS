@@ -21,6 +21,7 @@ import {
   APPROVED_LINEUP_CONFIGS,
   getApprovedLineupConfig,
 } from '../../src/domain/entities/lineupConfigs';
+import { fetchPortLineupEvidence } from '../../functions/api/v1/entities/_sources/lineups';
 import {
   ENTITIES_EVIDENCE_SCHEMA_SQL,
   entitiesSchemaStatements,
@@ -191,9 +192,9 @@ describe('Task 09 — AIS service vessel dwell detection (types 50/51/52/53/55)'
   });
 });
 
-describe('Task 09 — Port line-up extractors (10 approved configs + saved fixtures + human-approval gate)', () => {
-  it('ships 10 approved port line-up configs under data/lineups/ with documented terms & licences', () => {
-    expect(APPROVED_LINEUP_CONFIGS).toHaveLength(10);
+describe('Task 09 — Port line-up extractors (11 approved configs + saved fixtures + human-approval gate)', () => {
+  it('ships 11 approved port line-up configs under data/lineups/ with documented terms & licences', () => {
+    expect(APPROVED_LINEUP_CONFIGS).toHaveLength(11);
     for (const cfg of APPROVED_LINEUP_CONFIGS) {
       expect(cfg.approved).toBe(true);
       expect(cfg.sourceUrl).toMatch(/^https:\/\//);
@@ -265,6 +266,28 @@ describe('Task 09 — Port line-up extractors (10 approved configs + saved fixtu
     expect(rows[0].agentName).toBe('Finnsteve Oy Ab');
     expect(rows[0].operatorName).toBe('Finnlines Oyj');
     expect(rows[0].terminal).toBe('Vuosaari B1');
+  });
+
+  it('reads agent, ship and berth from the Barcelona open data CSV (saved shape, 24 December 2026)', async () => {
+    const config = getApprovedLineupConfig('ESBCN');
+    const header = 'ANYESCALA,TERMINALCODI,VAIXELLBANDERACODI,ETD,VAIXELLNOM,CALAT_METRES,TERMINALNOM,ETAHORA,ETAUTC,MOLLCODI,MMSI,IMO,PORTORIGENNOM,PORTDESTINOM,ETA,CONSIGNATARI,NAVIERA';
+    const quoted = (cells: string[]) => cells.map((c) => `"${c.replace(/"/g, '""')}"`).join(',');
+    const row = (cells: Record<string, string>) => quoted(header.split(',').map((h) => cells[h] ?? ''));
+    const csv = `\uFEFF${[
+      quoted(header.split(',')),
+      row({ VAIXELLNOM: 'SHIP ONE', CALAT_METRES: '5,95', TERMINALNOM: 'ADOSSAT/TERMINAL A', ETA: '2026-12-28 08:00:00', ETAUTC: '2026-12-28 07:00:00', IMO: '9187887', MMSI: '538012042', CONSIGNATARI: 'ALFASHIP MARITIME SERVICES SL ', NAVIERA: 'LINE, "THE" ONE' }),
+      row({ VAIXELLNOM: 'SHIP TWO', ETAUTC: '2026-12-26 07:00:00', IMO: '9852468' }),
+      row({ CONSIGNATARI: 'NO SHIP SL' }),
+    ].join('\r\n')}\r\n`;
+    const { calls, ok } = await fetchPortLineupEvidence('esbcn', { nowIso: FIXED_NOW_ISO, fetchFn: (async () => new Response(csv)) as typeof fetch });
+    expect(ok).toBe(true);
+    expect(calls).toHaveLength(2);
+    // The port writes local time in ETA and UTC in ETAUTC; the UTC column is the one read.
+    expect(calls[0]).toMatchObject({ vesselName: 'SHIP ONE', imo: '9187887', mmsi: '538012042', agentName: 'ALFASHIP MARITIME SERVICES SL', operatorName: 'LINE, "THE" ONE', terminal: 'ADOSSAT/TERMINAL A', etaUtc: '2026-12-28T07:00:00.000Z' });
+    expect(calls[1]).toMatchObject({ agentName: null, operatorName: null, terminal: null });
+    expect(config).toMatchObject({ licence: 'CC BY-SA 4.0', licenceUrl: 'https://creativecommons.org/licenses/by-sa/4.0/' });
+    // An error page instead of the list is no list.
+    expect(extractLineupRows(config!, '<html><body>503</body></html>', FIXED_NOW_ISO)).toEqual([]);
   });
 
   it('enforces human-approval gate on proposed line-up extractors', () => {
