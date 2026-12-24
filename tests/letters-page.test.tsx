@@ -133,6 +133,8 @@ describe('the app with the horizon frame on', () => {
     fireEvent.click(screen.getByTestId('primary-rail-correspondence'));
     expect(await screen.findByTestId('letters-page', undefined, { timeout: 8000 })).toBeInTheDocument();
     expect(window.location.hash).toBe('#/work/correspondence');
+    // A reload must not lose the flag that shows this page.
+    expect(window.location.search).toBe('?flags=horizon_frame,-ocean_intro');
     expect(screen.getByTestId('nav-heading-sefer')).toHaveAttribute('aria-current', 'page');
 
     fireEvent.click(screen.getByTestId('work-page-back'));
