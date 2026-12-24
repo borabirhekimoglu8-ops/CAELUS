@@ -42,7 +42,6 @@ export interface FrameCopy {
   readonly redaction: Entry;
   readonly board: Entry;
   readonly bridgeNight: Entry;
-  readonly settings: Entry;
   readonly language: string;
   readonly on: string;
   readonly modesOn: (names: string) => string;
@@ -80,7 +79,6 @@ const tr: FrameCopy = {
   redaction: ['Karartma', 'Para ve kimlik bilgilerini gizler'],
   board: ['Kurul kipi', 'Büyük rakamlar, yalnız sonuç'],
   bridgeNight: ['Köprüüstü gecesi', 'Kırmızı ve siyah, büyük düğmeler'],
-  settings: ['Ayarlar', 'Tema, ışık, birim, saat, para birimi, tanılama'],
   language: 'Dil',
   on: 'açık',
   modesOn: (n) => `${n} açık. Kapat`,
@@ -126,6 +124,7 @@ const tr: FrameCopy = {
     field_mode: ['Saha modu', 'Eldivenle kullanılan büyük düğmeler'],
     verification: ['Doğrulama ve yazılım envanteri', 'Son denetim sonuçları, imzalı SBOM'],
     design_system: ['Tasarım sistemi', 'Renkler, yazı ve bileşenler'],
+    settings: ['Ayarlar', 'Tema, ışık, birim, saat, para birimi, tanılama'],
   },
 };
 
@@ -160,7 +159,6 @@ const en: FrameCopy = {
   redaction: ['Redaction', 'Hides money and identity details'],
   board: ['Board mode', 'Large figures, results only'],
   bridgeNight: ['Bridge night', 'Red on black, large buttons'],
-  settings: ['Settings', 'Theme, light, units, time, currency, diagnostics'],
   language: 'Language',
   on: 'on',
   modesOn: (n) => `${n} on. Turn off`,
@@ -206,6 +204,7 @@ const en: FrameCopy = {
     field_mode: ['Field mode', 'Large buttons for gloved hands'],
     verification: ['Checks and software inventory', 'Latest check results, signed SBOM'],
     design_system: ['Design system', 'Colours, type and components'],
+    settings: ['Settings', 'Theme, light, units, time, currency, diagnostics'],
   },
 };
 
@@ -240,7 +239,6 @@ const el: FrameCopy = {
   redaction: ['Απόκρυψη', 'Κρύβει ποσά και στοιχεία ταυτότητας'],
   board: ['Λειτουργία συμβουλίου', 'Μεγάλοι αριθμοί, μόνο το αποτέλεσμα'],
   bridgeNight: ['Νύχτα γέφυρας', 'Κόκκινο σε μαύρο, μεγάλα κουμπιά'],
-  settings: ['Ρυθμίσεις', 'Θέμα, φως, μονάδες, ώρα, νόμισμα, διαγνωστικά'],
   language: 'Γλώσσα',
   on: 'ενεργό',
   modesOn: (n) => `${n}: ενεργό. Κλείσιμο`,
@@ -286,6 +284,7 @@ const el: FrameCopy = {
     field_mode: ['Λειτουργία πεδίου', 'Μεγάλα κουμπιά για χέρια με γάντια'],
     verification: ['Έλεγχοι και απογραφή λογισμικού', 'Τελευταίοι έλεγχοι, υπογεγραμμένο SBOM'],
     design_system: ['Σύστημα σχεδίασης', 'Χρώματα, γράμματα και στοιχεία'],
+    settings: ['Ρυθμίσεις', 'Θέμα, φως, μονάδες, ώρα, νόμισμα, διαγνωστικά'],
   },
 };
 
@@ -320,7 +319,6 @@ const fr: FrameCopy = {
   redaction: ['Masquage', 'Cache les montants et les identités'],
   board: ['Mode conseil', 'Grands chiffres, résultats seuls'],
   bridgeNight: ['Nuit passerelle', 'Rouge sur noir, grandes touches'],
-  settings: ['Paramètres', 'Thème, lumière, unités, heure, devise, diagnostic'],
   language: 'Langue',
   on: 'activé',
   modesOn: (n) => `${n} : activé. Désactiver`,
@@ -366,6 +364,7 @@ const fr: FrameCopy = {
     field_mode: ['Mode terrain', 'Grandes touches pour mains gantées'],
     verification: ['Contrôles et inventaire logiciel', 'Derniers contrôles, SBOM signé'],
     design_system: ['Système de design', 'Couleurs, typographie et composants'],
+    settings: ['Paramètres', 'Thème, lumière, unités, heure, devise, diagnostic'],
   },
 };
 

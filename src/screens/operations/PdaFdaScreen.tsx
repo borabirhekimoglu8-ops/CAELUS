@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useFinding } from '../finding';
+import { OPERATION_FINDINGS } from './findings';
 import { pickLocaleText, useI18n, type CaelusLocale } from '../../i18n';
-import { useCaelus } from '../../platform/CaelusContext';
+import { useBaseCaelus } from '../../platform/CaelusContext';
 import {
   DataTable,
   FreshnessBadge,
@@ -115,7 +117,7 @@ export function lineEvidence(
 
 export const PdaFdaScreen: React.FC = () => {
   const { t: tr, locale, intlLocale } = useI18n();
-  const ctx = useCaelus();
+  const ctx = useBaseCaelus();
   const [p, setP] = useState<PdaParams>(() => defaultPdaParams(ctx));
   const [actualText, setActualText] = useState<Partial<Record<ChargeId, string>>>({});
   const [rate, setRate] = useState<number | null>(null);
@@ -141,6 +143,14 @@ export const PdaFdaScreen: React.FC = () => {
   const refProv = referenceTariffProvenance(locale);
   const refLabel = localizeReferenceTariffLabel(locale);
   const vesselLabel = localizeOpsVesselLabel(run.vessel, locale);
+  const say = OPERATION_FINDINGS[locale].pda;
+  const entered = `${fa.enteredCount} / ${fa.totalLines}`;
+  const gap = fmtLocaleEur(Math.abs(fa.varianceTotalEur), locale);
+  useFinding(
+    run.vessel.isDefault
+      ? { title: say.noShip, lead: say.noShipLead }
+      : { title: say.cost(fmtLocaleEur(fa.pdaTotalEur, locale)), lead: fa.enteredCount === 0 ? say.estimate : fa.varianceTotalEur > 0 ? say.over(gap, entered) : say.under(gap, entered) }
+  );
   const totalEvidence: CalcEvidence = {
     titleTr: pickLocaleText({ tr: 'PDA toplamı ve varyans', en: 'PDA total & variance' }, locale),
     formulaTr: pickLocaleText(

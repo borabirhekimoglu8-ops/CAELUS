@@ -6,6 +6,16 @@ export const words: HorizonWords = {
   page: {
     locale: 'nb-NO',
     back: 'Tilbake',
+    loading: 'Åpner',
+    route: { title: 'Velg en rute først', lead: 'Dette regnes ut fra havnen du går fra og havnen du skal til.', choose: 'Velg havner' },
+    ship: { title: 'Velg skipet ditt først', lead: 'Dette regnes ut fra sitteplassene og målene på skipet.', choose: 'Velg skip' },
+    figures: {
+      title: 'Tre tall for skipet ditt mangler',
+      lead: 'Fart, sitteplasser eller drivstoff står ikke oppført, og registrene har dem heller ikke. Skriv dem inn, så åpner beregningen.',
+      speed: 'Servicefart (knop)', seats: 'Sitteplasser', fuel: 'Drivstoff i timen (kg)', save: 'Regn ut',
+      kept: 'Tallene blir på denne enheten.',
+      yours: (s, p, f) => `Skipet i denne beregningen: ${s} knop, ${p} sitteplasser, ${f} kg drivstoff i timen.`, change: 'Endre',
+    },
     sea: (where, m, roughest, source) => `${roughest ? `Verdens røffeste hav akkurat nå, ${where}` : `Havet utenfor ${where}`}: bølger på ${m} m${source ? `. Kilde: ${source}` : ''}`,
   },
   vault: {

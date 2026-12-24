@@ -6,6 +6,16 @@ export const words: HorizonWords = {
   page: {
     locale: 'it-IT',
     back: 'Indietro',
+    loading: 'Apertura',
+    route: { title: 'Scegli prima una rotta', lead: 'Il calcolo parte dai porti di partenza e di arrivo.', choose: 'Scegli i porti' },
+    ship: { title: 'Scegli prima la tua nave', lead: 'Il calcolo parte dai posti e dalle dimensioni della nave.', choose: 'Scegli la nave' },
+    figures: {
+      title: 'Mancano tre dati della tua nave',
+      lead: 'Velocità, posti o carburante non sono registrati e non compaiono nemmeno nei registri. Scrivili e il calcolo si apre.',
+      speed: 'Velocità di servizio (nodi)', seats: 'Posti', fuel: 'Carburante all’ora (kg)', save: 'Calcola',
+      kept: 'I dati restano su questo dispositivo.',
+      yours: (s, p, f) => `La nave in questo calcolo: ${s} nodi, ${p} posti, ${f} kg di carburante all’ora.`, change: 'Cambia',
+    },
     sea: (where, m, roughest, source) => `${roughest ? `Il mare più agitato del mondo in questo momento, ${where}` : `Il mare al largo di ${where}`}: onde di ${m} m${source ? `. Fonte: ${source}` : ''}`,
   },
   vault: {

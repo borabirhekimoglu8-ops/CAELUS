@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { sha256HexSync } from "../../core/provenance";
 import {
   Shield,
   Search,
@@ -25,11 +24,11 @@ import {
   Split,
   Fuel,
 } from "lucide-react";
-import type { DaemonHealthContract, ProvenanceEnvelope } from "../../../contracts/neon_carbon_bridge";
+import type { DaemonHealthContract } from "../../../contracts/neon_carbon_bridge";
 import { ROUTE_ALTERNATIVES_COPY } from "../../domain/routing/routeAlternativesCopy";
 import { FUEL_EMISSIONS_COPY } from "../../domain/emissions/fuelEmissionsCopy";
 import { CRISIS_ROOM_COPY } from "../../domain/crisis/crisisRoomCopy";
-import { useI18n, LOCALE_METADATA, ALL_LOCALES, type CaelusLocale, type UiLocale } from "../../i18n";
+import { useI18n, LOCALE_METADATA, ALL_LOCALES, type UiLocale } from "../../i18n";
 import type { TimeZoneMode, UnitSystemPreset } from "../../domain/mobile/mobileBridgeCopy";
 import { useUserRegionalPrefs } from "../../domain/preferences/useUserRegionalPrefs";
 import type { CurrencyCode } from "../../domain/ports/portLocaleUnits";
@@ -45,6 +44,8 @@ import {
   type MenuPersonaId,
 } from "../../domain/navigation/menuModel";
 import type { CaelusFeatureFlagMap } from "../../domain/flags/featureFlags";
+import { TOPBAR_V6_COPY } from "./topbarCopy";
+import { useStation } from "./useStation";
 import { TopBarToolsMenu, type TopBarTool } from "./TopBarToolsMenu";
 import { ScreenExportMenu, type ScreenExportHandlers } from "../ui/ScreenExportMenu";
 import { CaelusCoreSearchBar } from "../command/CaelusCoreSearchBar";
@@ -61,7 +62,7 @@ import {
 } from "../../webgl/vramTelemetryBus";
 import { TelemetryNumber } from "../motion/TelemetryNumber";
 import { ProvenancePopover } from "../ui/ProvenancePopover";
-import { getModulesForSlot, useCarbonDaemonStore } from "../../modules/registry";
+import { getModulesForSlot } from "../../modules/registry";
 import type { VisionModulesContextData } from "../../modules/types";
 import type { CompanyWhiteLabelBrand } from "../../domain/company/whiteLabelTheme";
 import { CompanyCoBrandBadge } from "../brand/CompanyCoBrandBadge";
@@ -134,157 +135,6 @@ interface TopTelemetryBarProps {
 }
 
 export const WDDM_VRAM_OPTIMIZED_TARGET_MIB = 150;
-
-const TOPBAR_V6_COPY: Record<
-  CaelusLocale,
-  {
-    toolsLabel: string;
-    toolsAria: string;
-    workspaceGroup: string;
-    viewGroup: string;
-    daemonOnlineShort: string;
-    daemonOfflineShort: string;
-    lightingAria: string;
-    shipBellLabel: string;
-    shipBellAria: string;
-    bridgeBtnLabel: string;
-    bridgeBtnAria: string;
-    languageLabel: string;
-    languageAria: string;
-    unitsLabel: string;
-    unitsAria: string;
-    unitPresets: Record<UnitSystemPreset, string>;
-    timeZoneLabel: string;
-    timeZoneAria: string;
-    timeZoneModes: Record<TimeZoneMode, string>;
-    currencyLabel: string;
-    currencyAria: string;
-    currencyOptions: Record<CurrencyCode, string>;
-    compareLabel: string;
-    compareAria: string;
-  }
-> = {
-  tr: {
-    toolsLabel: "Ayarlar",
-    toolsAria: "Ayarlar, görünüm ve tanılama panelini aç veya kapat",
-    workspaceGroup: "ÇALIŞMA ALANI",
-    viewGroup: "AYARLAR › TANILAMA",
-    daemonOnlineShort: "127.0.0.1:8787",
-    daemonOfflineShort: "Çevrimdışı",
-    lightingAria: "Gündüz, alacakaranlık ve gece aydınlatma teması",
-    shipBellLabel: "Kritik Çan",
-    shipBellAria: "Yalnızca kritik uyarılar için kısa gemi çanı sesini aç veya kapat",
-    bridgeBtnLabel: "Köprü Gece",
-    bridgeBtnAria: "Köprü Gece Modunu aç veya kapat (kırmızı gece görüşü)",
-    languageLabel: "Dil",
-    languageAria: "Uygulama dilini seç",
-    unitsLabel: "Birimler",
-    unitsAria: "Mesafe, hız, derinlik ve sıcaklık birimi seç",
-    unitPresets: {
-      nautical: "Denizcilik (NM · kn · m · °C)",
-      metric: "Metrik (km · km/h · m · °C)",
-      imperial_depth: "Ayak / °F (NM · kn · ft · °F)",
-    },
-    timeZoneLabel: "Saat Dilimi",
-    timeZoneAria: "Saat dilimi görünümünü seç",
-    timeZoneModes: { utc: "UTC", local: "Cihaz Yerel", ship_port: "Gemi / Liman Yerel" },
-    currencyLabel: "Para Birimi",
-    currencyAria: "Tercih edilen para birimini seç",
-    currencyOptions: { EUR: "EUR (€)", USD: "USD ($)", GBP: "GBP (£)", TRY: "TRY (₺)" },
-    compareLabel: "Karşılaştır",
-    compareAria: "İki gemi veya iki limanı yan yana karşılaştır",
-  },
-  en: {
-    toolsLabel: "Settings",
-    toolsAria: "Toggle settings, appearance, and diagnostics panel",
-    workspaceGroup: "WORKSPACE",
-    viewGroup: "SETTINGS › DIAGNOSTICS",
-    daemonOnlineShort: "127.0.0.1:8787",
-    daemonOfflineShort: "Offline",
-    lightingAria: "Day, dusk, and night lighting theme",
-    shipBellLabel: "Alert Bell",
-    shipBellAria: "Toggle short ship-bell sound for critical alerts only",
-    bridgeBtnLabel: "Bridge Night",
-    bridgeBtnAria: "Toggle Bridge Night Mode (red-light night vision)",
-    languageLabel: "Language",
-    languageAria: "Select application language",
-    unitsLabel: "Units",
-    unitsAria: "Select distance, speed, depth and temperature units",
-    unitPresets: {
-      nautical: "Nautical (NM · kn · m · °C)",
-      metric: "Metric (km · km/h · m · °C)",
-      imperial_depth: "Feet / °F (NM · kn · ft · °F)",
-    },
-    timeZoneLabel: "Time Zone",
-    timeZoneAria: "Select timestamp time zone",
-    timeZoneModes: { utc: "UTC", local: "Device Local", ship_port: "Ship / Port Local" },
-    currencyLabel: "Currency",
-    currencyAria: "Select preferred display currency",
-    currencyOptions: { EUR: "EUR (€)", USD: "USD ($)", GBP: "GBP (£)", TRY: "TRY (₺)" },
-    compareLabel: "Compare",
-    compareAria: "Compare two ships or two ports side by side",
-  },
-  el: {
-    toolsLabel: "Ρυθμίσεις",
-    toolsAria: "Άνοιγμα ή κλείσιμο ρυθμίσεων, εμφάνισης και διαγνωστικών",
-    workspaceGroup: "ΧΩΡΟΣ ΕΡΓΑΣΙΑΣ",
-    viewGroup: "ΡΥΘΜΙΣΕΙΣ › ΔΙΑΓΝΩΣΤΙΚΑ",
-    daemonOnlineShort: "127.0.0.1:8787",
-    daemonOfflineShort: "Εκτός σύνδεσης",
-    lightingAria: "Θέμα φωτισμού ημέρας, λυκόφωτος και νύχτας",
-    shipBellLabel: "Καμπάνα",
-    shipBellAria: "Ενεργοποίηση ή απενεργοποίηση σύντομης καμπάνας πλοίου για κρίσιμες ειδοποιήσεις",
-    bridgeBtnLabel: "Νύχτα Γέφυρας",
-    bridgeBtnAria: "Εναλλαγή Νυχτερινής Λειτουργίας Γέφυρας",
-    languageLabel: "Γλώσσα",
-    languageAria: "Επιλογή γλώσσας εφαρμογής",
-    unitsLabel: "Μονάδες",
-    unitsAria: "Επιλογή μονάδων απόστασης, ταχύτητας, βάθους και θερμοκρασίας",
-    unitPresets: {
-      nautical: "Ναυτικές (NM · kn · m · °C)",
-      metric: "Μετρικές (km · km/h · m · °C)",
-      imperial_depth: "Πόδια / °F (NM · kn · ft · °F)",
-    },
-    timeZoneLabel: "Ζώνη Ώρας",
-    timeZoneAria: "Επιλογή ζώνης ώρας",
-    timeZoneModes: { utc: "UTC", local: "Τοπική Συσκευής", ship_port: "Τοπική Πλοίου / Λιμένα" },
-    currencyLabel: "Νόμισμα",
-    currencyAria: "Επιλογή προτιμώμενου νομίσματος",
-    currencyOptions: { EUR: "EUR (€)", USD: "USD ($)", GBP: "GBP (£)", TRY: "TRY (₺)" },
-    compareLabel: "Σύγκριση",
-    compareAria: "Σύγκριση δύο πλοίων ή δύο λιμανιών δίπλα-δίπλα",
-  },
-  fr: {
-    toolsLabel: "Paramètres",
-    toolsAria: "Ouvrir ou fermer les paramètres, l’apparence et le diagnostic",
-    workspaceGroup: "ESPACE DE TRAVAIL",
-    viewGroup: "PARAMÈTRES › DIAGNOSTIC",
-    daemonOnlineShort: "127.0.0.1:8787",
-    daemonOfflineShort: "Hors ligne",
-    lightingAria: "Thème d’éclairage jour, crépuscule et nuit",
-    shipBellLabel: "Cloche",
-    shipBellAria: "Activer ou désactiver la courte cloche de bord pour les alertes critiques uniquement",
-    bridgeBtnLabel: "Nuit Passerelle",
-    bridgeBtnAria: "Activer ou quitter le Mode Nuit Passerelle (lumière rouge)",
-    languageLabel: "Langue",
-    languageAria: "Choisir la langue de l’application",
-    unitsLabel: "Unités",
-    unitsAria: "Choisir les unités de distance, vitesse, profondeur et température",
-    unitPresets: {
-      nautical: "Nautique (NM · kn · m · °C)",
-      metric: "Métrique (km · km/h · m · °C)",
-      imperial_depth: "Pieds / °F (NM · kn · ft · °F)",
-    },
-    timeZoneLabel: "Fuseau Horaire",
-    timeZoneAria: "Choisir le fuseau horaire d’affichage",
-    timeZoneModes: { utc: "UTC", local: "Local Appareil", ship_port: "Local Navire / Port" },
-    currencyLabel: "Devise",
-    currencyAria: "Choisir la devise préférée",
-    currencyOptions: { EUR: "EUR (€)", USD: "USD ($)", GBP: "GBP (£)", TRY: "TRY (₺)" },
-    compareLabel: "Comparer",
-    compareAria: "Comparer deux navires ou deux ports côte à côte",
-  },
-};
 
 /**
  * Araç tepsisi (ikinci sıra) tarayıcıda varsayılan olarak kapalı açılır: ilk ekranda yalnızca
@@ -360,7 +210,6 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
       : []),
   ];
   const { prefs: regionalPrefs, updatePrefs: updateRegionalPrefs } = useUserRegionalPrefs();
-  const daemonStore = useCarbonDaemonStore();
   const [showProvenance, setShowProvenance] = useState(false);
   const [toolsOpen, setToolsOpen] = useState<boolean>(computeDefaultToolsOpen);
   const [vramSnap, setVramSnap] = useState<VramTelemetrySnapshot>(() => getLatestVramTelemetry());
@@ -389,50 +238,8 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  const daemonHealth = daemonHealthProp !== undefined ? daemonHealthProp : daemonStore.health;
-  const wsConnected = wsConnectedProp !== undefined ? wsConnectedProp : daemonStore.wsConnected;
-  const sseConnected = daemonStore.sseConnected;
-  const daemonOnline = daemonHealth?.status === "OK";
-  const airgapStrict = daemonHealth?.airgap_strict ?? daemonStore.airgapStrict;
-  const activeTransportLabel =
-    wsConnected && sseConnected
-      ? "SSE+WS"
-      : sseConnected
-        ? "SSE"
-        : wsConnected
-          ? "WS"
-          : "HTTP";
-
-  const observedMs = daemonHealth?.timestamp_utc ? Date.parse(daemonHealth.timestamp_utc) : NaN;
-  const ageSec = Number.isFinite(observedMs) ? Math.max(0, Math.round((Date.now() - observedMs) / 1000)) : null;
-  const freshnessKind: "live" | "stale" | "4d" = !daemonOnline
-    ? "4d"
-    : ageSec !== null && ageSec > 300
-      ? "stale"
-      : "live";
-
-  const minUnit = tf("unit-min");
-  const freshnessAgeBadge =
-    freshnessKind === "stale" && ageSec !== null
-      ? ageSec >= 3600
-        ? `${Math.floor(ageSec / 3600)}h`
-        : `${Math.max(1, Math.floor(ageSec / 60))}${minUnit}`
-      : freshnessKind === "live" && ageSec !== null
-        ? `${ageSec}s`
-        : "4D";
-
-  const provenance: ProvenanceEnvelope = {
-    sourceUri: daemonOnline
-      ? "http://127.0.0.1:8787/api/health"
-      : "local://caelus-offline-vault",
-    sourceTier: daemonOnline ? "LIVE_TELEMETRY" : "USER_VAULT",
-    observedAtIso: daemonHealth?.timestamp_utc ?? new Date().toISOString(),
-    ttlSeconds: 300,
-    sha256Hex: sha256HexSync(
-      `caelus-health:${daemonOnline ? "online" : "offline"}:${daemonHealth?.version ?? "4.0.0"}:${daemonHealth?.verified_records ?? 0}:${daemonHealth?.timestamp_utc ?? ""}`
-    ),
-    schemaVersion: daemonHealth?.version ?? "fail-closed",
-  };
+  const { health: daemonHealth, online: daemonOnline, airgapStrict, transport: activeTransportLabel, freshness: freshnessKind, age: freshnessAgeBadge, provenance, lineage } =
+    useStation(daemonHealthProp, wsConnectedProp);
 
   // Slot A — Global Command Header & Persistent Workspace Chrome (M41, M48, M47, M46, M44, M42, M43, M49, M50)
   const chromeModules = visionCtx
@@ -1366,13 +1173,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
               <div style={{ position: "fixed", top: "68px", right: "16px", zIndex: 9700 }}>
                 <ProvenancePopover
                   provenance={provenance}
-                  lineageSteps={[
-                    `1. CARBON caelus_daemon (127.0.0.1:8787 /api/health + /api/v1/snapshot + /api/sse + /api/stream [${activeTransportLabel}])`,
-                    "2. Contract: contracts/neon_carbon_bridge.ts (Zero External Fetch)",
-                    daemonOnline
-                      ? `3. Verified Records: ${daemonHealth?.verified_records ?? 0} • Inbox: ${daemonHealth?.inbox_dir ?? "./inbox"}${daemonStore.workingSetMib != null ? ` • RAM: ${daemonStore.workingSetMib} MiB` : ""}${daemonStore.vaultHeadBlake3 ? ` • Head: ${daemonStore.vaultHeadBlake3.slice(0, 12)}` : ""}`
-                      : `3. ${tf("diag-fail-closed-data-missing")}`,
-                  ]}
+                  lineageSteps={lineage}
                   onClose={() => setShowProvenance(false)}
                 />
               </div>,

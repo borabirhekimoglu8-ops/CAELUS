@@ -32,6 +32,12 @@ async function freezePage(page: Page) {
       body: JSON.stringify({ ok: false, error: "VISUAL_TEST_NO_DATA" }),
     })
   );
+  // The app's fonts are `optional`: one that arrives a moment late is not used at all, so the same build
+  // was drawn sometimes with its own type and sometimes with the system's. Here the page waits for it.
+  await page.route("**/*.css", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()).replace(/font-display:\s*optional/g, "font-display:block") });
+  });
   // First run: no intro scene, Turkish interface, default theme.
   await page.addInitScript(() => {
     try {
@@ -74,8 +80,8 @@ async function sayWhatDiffers(page: Page, name: string, info: TestInfo, compare:
   } catch (err) {
     const before = existsSync(file) ? readFileSync(file, "utf8").split("\n") : [];
     const [was, is] = [new Set(before), new Set(now)];
-    const lines = [...before.filter((l) => !is.has(l)).map((l) => `- ${l}`), ...now.filter((l) => !was.has(l)).map((l) => `+ ${l}`)];
-    process.stdout.write(`${name} at ${info.project.name}: ${lines.length} lines differ from main\n${lines.slice(0, 60).join("\n")}\n`);
+    const [gone, come] = [before.filter((l) => !is.has(l)), now.filter((l) => !was.has(l))];
+    process.stdout.write(`${name} at ${info.project.name}: ${gone.length} lines of main are gone, ${come.length} are new\n${[...gone.slice(0, 30).map((l) => `- ${l}`), ...come.slice(0, 30).map((l) => `+ ${l}`)].join("\n")}\n`);
     throw err;
   }
 }

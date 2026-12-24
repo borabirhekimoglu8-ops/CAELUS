@@ -124,6 +124,12 @@ html[data-lighting='bridge'] .hp-root {
 .hp-figures input { box-sizing: border-box; width: 100%; height: 48px; padding: 0; border: 0; border-bottom: 1px solid var(--hp-quiet); border-radius: 0; background: none; color: inherit; font: inherit; font-size: 19px; font-variant-numeric: tabular-nums; text-align: end; }
 .hp-figures input::placeholder { color: var(--hp-quiet); opacity: 1; }
 .hp-figures input[aria-invalid] { border-bottom: 2px solid var(--hp-warn); }
+.hp-root .hp-chips button[aria-pressed='true'] { background: var(--hp-ink); color: var(--hp-deep); }
+.hp-list .hp-rows > div { border-top: 0; padding: 6px 0; }
+.hp-logo { width: 64px; height: 64px; padding: 6px; object-fit: contain; background: #fff; }
+.hp-field input[type='color'] { padding: 6px 0; }
+.hp-tabs + form { padding-top: 20px; }
+.hp-code { overflow-wrap: anywhere; user-select: text; }
 .hp-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* Each bar starts in the middle: money gained to the right, money lost to the left. */
 .hp-bars { margin: 24px 0 0; padding: 0; list-style: none; }
@@ -133,7 +139,7 @@ html[data-lighting='bridge'] .hp-root {
 /* Whose questions are shown. */
 .hp-tabs { display: flex; flex-wrap: wrap; gap: 0 28px; max-width: 1240px; padding-top: 20px; border-bottom: 1px solid var(--hp-line); }
 .hp-tabs button { min-height: 48px; padding: 0; background: none; border-bottom: 3px solid transparent; font-weight: 500; }
-.hp-tabs button[aria-pressed='true'] { border-bottom-color: currentColor; }
+.hp-tabs button:is([aria-pressed='true'], [aria-selected='true']) { border-bottom-color: currentColor; }
 /* One question to a line, its answer at the end; pressing it says how it is worked out. */
 .hp-gauges { max-width: 1240px; margin: 0; padding: 0; list-style: none; }
 .hp-gauges > li { border-bottom: 1px solid var(--hp-line); }
@@ -146,8 +152,22 @@ html[data-lighting='bridge'] .hp-root {
 .hp-gauges > li > div > p { margin: 0; max-width: 64ch; color: var(--hp-quiet); }
 /* What a module of the old panels brings along keeps its function and takes the page's look. */
 .hp-old, .hp-old * { font-size: 16px !important; border-radius: 0 !important; color: inherit !important; background: none !important; }
-.hp-old :is(button, input:not([type='file'])) { min-height: 44px; }
+.hp-old :is(button, input:not([type='file']), label:has(input)) { min-height: 44px !important; }
 .hp-old div { flex-wrap: wrap; }
+/* A switch: what it does on the left, whether it is on at the end. */
+.hp-switch { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 64px; padding: 8px 0; border-top: 1px solid var(--hp-line); cursor: pointer; }
+.hp-switch input { appearance: none; flex: none; width: 46px; height: 24px; margin: 0; border: 1.5px solid var(--hp-quiet); border-radius: 0; background: linear-gradient(var(--hp-quiet), var(--hp-quiet)) 3px 50% / 17px 15px no-repeat; cursor: pointer; }
+.hp-switch input:checked { border-color: var(--hp-live); background: linear-gradient(var(--hp-live), var(--hp-live)) 22px 50% / 17px 15px no-repeat; }
+.hp-section .hp-tabs { padding-top: 0; }
+.hp-section details p { overflow-wrap: anywhere; color: var(--hp-quiet); }
+/* A week of watches: a row a day, a cell an hour. A finger drawn sideways paints; up and down still scrolls the page. */
+.hp-week { margin: 18px 0; touch-action: pan-y; user-select: none; cursor: crosshair; }
+.hp-week > div { display: grid; grid-template-columns: 52px repeat(24, minmax(0, 1fr)); gap: 1px; margin-bottom: 4px; }
+.hp-week > div > span { align-self: center; color: var(--hp-quiet); font-size: 16px; }
+.hp-week i { height: 32px; background: rgba(43, 125, 144, 0.28); }
+.hp-week i[data-watch] { background: var(--hp-ink); }
+.hp-week > p { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; padding-inline-start: 52px; color: var(--hp-quiet); font-size: 15px; font-variant-numeric: tabular-nums; }
+.hp-section h3 { margin: 18px 0 4px; font-weight: 500; font-size: 18px; }
 /* A story: its headline, where it is from, and its own picture where the source gave one. */
 .hp-news > li { display: flex; justify-content: space-between; gap: 24px; }
 .hp-news > li > div { min-width: 0; }

@@ -4,6 +4,16 @@ export const words: HorizonWords = {
   page: {
     locale: 'zh-CN',
     back: '返回',
+    loading: '正在打开',
+    route: { title: '请先选择航线', lead: '这项计算依据出发港和目的港得出。', choose: '选择港口' },
+    ship: { title: '请先选择你的船舶', lead: '这项计算依据船舶的座位数和尺度得出。', choose: '选择船舶' },
+    figures: {
+      title: '你的船舶缺少三项数据',
+      lead: '航速、座位数或油耗尚未记录，船籍名录中也没有。填写后即可打开计算。',
+      speed: '营运航速（节）', seats: '座位数', fuel: '每小时燃油（kg）', save: '开始计算',
+      kept: '这些数据只保存在这台设备上。',
+      yours: (s, p, f) => `本次计算的船舶：${s} 节，${p} 个座位，每小时燃油 ${f} kg。`, change: '修改',
+    },
     sea: (where, m, roughest, source) => `${roughest ? `此刻全球风浪最大的海域，${where}` : `${where} 附近海域`}：浪高 ${m} 米${source ? `。来源：${source}` : ''}`,
   },
   vault: {

@@ -23,6 +23,13 @@ import {
   type FxShockPoint,
 } from '../../engines/finance/currencyHedge';
 import { pickLocaleText, useI18n } from '../../i18n';
+import { useFinding } from '../../screens/finding';
+import { COMPANY_FINDINGS } from '../../screens/companyFindings';
+import { fmtLocaleEur, fmtLocaleNum, fmtLocalePct } from '../../screens/screenLocale';
+
+/** Rates the desk opens with until today’s are written; an assumption, not a quote. */
+const BASE_EUR_TRY = 38;
+const BASE_EUR_USD = 1.08;
 
 export const MultiCurrencyHedge: React.FC = () => {
   const { t, locale } = useI18n();
@@ -37,8 +44,8 @@ export const MultiCurrencyHedge: React.FC = () => {
       420000
   );
 
-  const [eurTry, setEurTry] = useState<number>(38);
-  const [eurUsd, setEurUsd] = useState<number>(1.08);
+  const [eurTry, setEurTry] = useState<number>(BASE_EUR_TRY);
+  const [eurUsd, setEurUsd] = useState<number>(BASE_EUR_USD);
   const [eurTryShockPct, setEurTryShockPct] = useState<number>(10);
   const [usdEurShockPct, setUsdEurShockPct] = useState<number>(5);
   const [financialHedgePct, setFinancialHedgePct] = useState<number>(50);
@@ -62,6 +69,14 @@ export const MultiCurrencyHedge: React.FC = () => {
       }),
     [annualRevenue, annualCost, revTryPct, costUsdPct, costTryPct, eurTry, eurUsd, eurTryShockPct, usdEurShockPct, financialHedgePct]
   );
+
+  const say = COMPANY_FINDINGS[locale].hedge;
+  const change = result.shockedHedgedMarginEur - result.baseMarginEur;
+  const ratesUntouched = eurTry === BASE_EUR_TRY && eurUsd === BASE_EUR_USD;
+  useFinding({
+    title: (change < 0 ? say.loses : say.gains)(fmtLocaleEur(Math.abs(change), locale)),
+    lead: ratesUntouched ? say.assumed(fmtLocaleNum(eurTry, 0, locale), fmtLocaleNum(eurUsd, 2, locale)) : say.match(fmtLocalePct(result.totalNaturalHedgePct, 0, locale)),
+  });
 
   const assumptionNote = pickLocaleText(
     {

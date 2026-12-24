@@ -23,6 +23,9 @@ import {
   type VoyageFinancialSnapshot,
 } from '../../engines/finance/variance';
 import { pickLocaleText, useI18n } from '../../i18n';
+import { useFinding, useOnPage } from '../../screens/finding';
+import { COMPANY_FINDINGS } from '../../screens/companyFindings';
+import { StepsPicture } from '../../screens/horizon/Picture';
 import type { ActiveLocaleCode } from '../../i18n/activeLocale';
 
 function localizeVarianceDriver(id: VarianceDriverId, fallbackTr: string, locale: ActiveLocaleCode): string {
@@ -73,31 +76,24 @@ export const PostVoyageAutopsy: React.FC = () => {
     [planPax, ctx.commercial.weightedNetTicketYieldEur, planFuelTons, ctx.params.fuelPriceEurPerTon, planOther]
   );
 
-  const [actualPax, setActualPax] = useState<number>(Math.max(10, Math.round(planPax * 0.94)));
-  const [actualFare, setActualFare] = useState<number>(
-    Number((ctx.commercial.weightedNetTicketYieldEur * 1.03).toFixed(2))
-  );
-  const [actualFuelTons, setActualFuelTons] = useState<number>(Number((planFuelTons * 1.08).toFixed(2)));
-  const [actualFuelPrice, setActualFuelPrice] = useState<number>(ctx.params.fuelPriceEurPerTon + 45);
-  const [delayCost, setDelayCost] = useState<number>(420);
-  const [weatherCost, setWeatherCost] = useState<number>(280);
-  const [fxCost, setFxCost] = useState<number>(165);
-
-  const actual: VoyageFinancialSnapshot = useMemo(
-    () => ({
-      passengers: actualPax,
-      netFareEur: actualFare,
-      fuelTons: actualFuelTons,
-      fuelPriceEurPerTon: actualFuelPrice,
-      delayCostEur: delayCost,
-      weatherCostEur: weatherCost,
-      fxCostEur: fxCost,
-      otherCostEur: planOther,
-    }),
-    [actualPax, actualFare, actualFuelTons, actualFuelPrice, delayCost, weatherCost, fxCost, planOther]
-  );
+  // What really happened is only what someone writes; every line left alone follows the plan.
+  const [written, setWritten] = useState<Partial<VoyageFinancialSnapshot>>({});
+  const actual: VoyageFinancialSnapshot = useMemo(() => ({ ...plan, ...written }), [plan, written]);
+  const write = (line: keyof VoyageFinancialSnapshot) => (value: number) => setWritten((w) => ({ ...w, [line]: value }));
 
   const result = useMemo(() => computePostVoyageAutopsy(plan, actual), [plan, actual]);
+  const say = COMPANY_FINDINGS[locale].autopsy;
+  const onPage = useOnPage();
+  const biggest = [...result.steps].sort((a, b) => Math.abs(b.deltaEur) - Math.abs(a.deltaEur))[0];
+  const gap = fmtEur(Math.abs(result.totalVarianceEur));
+  useFinding(
+    Object.keys(written).length === 0
+      ? { title: say.ask, lead: say.plan(fmtSignedEur(result.planProfitEur)) }
+      : {
+          title: result.totalVarianceCents === 0 ? say.even : result.totalVarianceEur < 0 ? say.less(gap) : say.more(gap),
+          lead: biggest && biggest.deltaEur !== 0 ? say.biggest(localizeVarianceDriver(biggest.id, biggest.labelTr, locale), fmtSignedEur(biggest.deltaEur)) : say.plan(fmtSignedEur(result.planProfitEur)),
+        }
+  );
   const noteText = pickLocaleText(
     {
       tr: AUTOPSY_SAMPLE_NOTE_TR,
@@ -225,50 +221,50 @@ export const PostVoyageAutopsy: React.FC = () => {
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
           <NumberField
             label={pickLocaleText({ tr: 'Gerçekleşen yolcu (gidiş-dönüş)', en: 'Actual passengers (round-trip)', el: 'Πραγματικοί επιβάτες (μετ’ επιστρ.)', fr: 'Passagers réels (aller-retour)' }, locale)}
-            value={actualPax}
+            value={actual.passengers}
             min={0}
-            onChange={setActualPax}
+            onChange={write('passengers')}
           />
           <NumberField
             label={pickLocaleText({ tr: 'Gerçekleşen net bilet (€)', en: 'Actual net fare (€)', el: 'Πραγματικός καθαρός ναύλος (€)', fr: 'Tarif net réel (€)' }, locale)}
-            value={actualFare}
+            value={actual.netFareEur}
             min={0}
             step={0.5}
-            onChange={setActualFare}
+            onChange={write('netFareEur')}
           />
           <NumberField
             label={pickLocaleText({ tr: 'Gerçekleşen yakıt (ton)', en: 'Actual fuel burn (t)', el: 'Πραγματική κατανάλωση (τόνοι)', fr: 'Carburant réel (t)' }, locale)}
-            value={actualFuelTons}
+            value={actual.fuelTons}
             min={0}
             step={0.05}
-            onChange={setActualFuelTons}
+            onChange={write('fuelTons')}
           />
           <NumberField
             label={pickLocaleText({ tr: 'Gerçekleşen yakıt fiyatı (€/t)', en: 'Actual fuel price (€/t)', el: 'Πραγματική τιμή καυσίμου (€/t)', fr: 'Prix carburant réel (€/t)' }, locale)}
-            value={actualFuelPrice}
+            value={actual.fuelPriceEurPerTon}
             min={0}
             step={10}
-            onChange={setActualFuelPrice}
+            onChange={write('fuelPriceEurPerTon')}
           />
           <NumberField
             label={pickLocaleText({ tr: 'Gecikme / bekleme (€)', en: 'Delay / standby (€)', el: 'Καθυστέρηση / αναμονή (€)', fr: 'Retard / attente (€)' }, locale)}
-            value={delayCost}
+            value={actual.delayCostEur}
             min={0}
             step={20}
-            onChange={setDelayCost}
+            onChange={write('delayCostEur')}
           />
           <NumberField
             label={pickLocaleText({ tr: 'Hava / iptal maliyeti (€)', en: 'Weather / cancellation (€)', el: 'Κόστος καιρού / ακύρωσης (€)', fr: 'Coût météo / annulation (€)' }, locale)}
-            value={weatherCost}
+            value={actual.weatherCostEur}
             min={0}
             step={20}
-            onChange={setWeatherCost}
+            onChange={write('weatherCostEur')}
           />
           <NumberField
             label={pickLocaleText({ tr: 'Kur farkı maliyeti (€)', en: 'FX variance cost (€)', el: 'Κόστος συναλλαγματικής διαφοράς (€)', fr: 'Coût d’écart de change (€)' }, locale)}
-            value={fxCost}
+            value={actual.fxCostEur}
             step={10}
-            onChange={setFxCost}
+            onChange={write('fxCostEur')}
           />
         </div>
       </Section>
@@ -296,29 +292,40 @@ export const PostVoyageAutopsy: React.FC = () => {
               },
             ]}
           />
-          <svg
-            viewBox={`0 0 ${W} ${H}`}
-            className="cx-chart"
-            role="img"
-            aria-label={t('ui.varianceChartAria')}
-            style={{ background: 'var(--cx-panel)', border: '1px solid var(--cx-line)', borderRadius: 8 }}
-          >
-            <line x1="10" y1={toY(0)} x2={W - 10} y2={toY(0)} stroke="rgba(180,153,111,0.35)" />
-            {bars.map((b, i) => {
-              const x = 10 + i * bw + 3;
-              const yTop = toY(b.hi);
-              const h = Math.max(2, toY(b.lo) - yTop);
-              const fill = b.kind === 'total' ? '#0c539b' : b.kind === 'pos' ? '#4f9d7a' : '#c4533d';
-              return (
-                <g key={i}>
-                  <rect x={x} y={yTop} width={Math.max(6, bw - 6)} height={h} fill={fill} rx="2" />
-                  <text x={x + (bw - 6) / 2} y={H - 6} textAnchor="middle" fontSize="7.2" fill="#a9b0b5">
-                    {b.label.slice(0, 6)}
-                  </text>
-                </g>
-              );
-            })}
-          </svg>
+          {onPage ? (
+            <StepsPicture
+              label={t('ui.varianceChartAria')}
+              steps={[
+                { id: 'plan', name: pickLocaleText({ tr: 'Planlanan sefer kârı', en: 'Planned voyage profit', el: 'Σχεδιασμένο κέρδος', fr: 'Profit planifié' }, locale), from: 0, to: result.planProfitEur, whole: true, said: fmtSignedEur(result.planProfitEur) },
+                ...result.steps.map((s) => ({ id: s.id, name: localizeVarianceDriver(s.id, s.labelTr, locale), from: s.startEur, to: s.endEur, whole: false, said: fmtSignedEur(s.deltaEur) })),
+                { id: 'actual', name: pickLocaleText({ tr: 'Gerçekleşen sefer kârı', en: 'Actual voyage profit', el: 'Πραγματικό κέρδος', fr: 'Profit réalisé' }, locale), from: 0, to: result.actualProfitEur, whole: true, said: fmtSignedEur(result.actualProfitEur) },
+              ]}
+            />
+          ) : (
+            <svg
+              viewBox={`0 0 ${W} ${H}`}
+              className="cx-chart"
+              role="img"
+              aria-label={t('ui.varianceChartAria')}
+              style={{ background: 'var(--cx-panel)', border: '1px solid var(--cx-line)', borderRadius: 8 }}
+            >
+              <line x1="10" y1={toY(0)} x2={W - 10} y2={toY(0)} stroke="rgba(180,153,111,0.35)" />
+              {bars.map((b, i) => {
+                const x = 10 + i * bw + 3;
+                const yTop = toY(b.hi);
+                const h = Math.max(2, toY(b.lo) - yTop);
+                const fill = b.kind === 'total' ? '#0c539b' : b.kind === 'pos' ? '#4f9d7a' : '#c4533d';
+                return (
+                  <g key={i}>
+                    <rect x={x} y={yTop} width={Math.max(6, bw - 6)} height={h} fill={fill} rx="2" />
+                    <text x={x + (bw - 6) / 2} y={H - 6} textAnchor="middle" fontSize="7.2" fill="#a9b0b5">
+                      {b.label.slice(0, 6)}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
+          )}
           <FreshnessBadge provenance={prov} evidence={summaryEvidence} />
         </div>
       </Section>

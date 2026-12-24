@@ -7,6 +7,16 @@ export const words: HorizonWords = {
   page: {
     locale: 'de-DE',
     back: 'Zurück',
+    loading: 'Wird geöffnet',
+    route: { title: 'Wähle zuerst eine Route', lead: 'Das wird aus Abfahrts- und Zielhafen berechnet.', choose: 'Häfen wählen' },
+    ship: { title: 'Wähle zuerst dein Schiff', lead: 'Das wird aus den Sitzplätzen und Maßen des Schiffs berechnet.', choose: 'Schiff wählen' },
+    figures: {
+      title: 'Drei Angaben zu deinem Schiff fehlen',
+      lead: 'Geschwindigkeit, Sitzplätze oder Verbrauch sind nicht hinterlegt und stehen auch nicht in den Registern. Trag sie ein, dann öffnet sich die Berechnung.',
+      speed: 'Dienstgeschwindigkeit (Knoten)', seats: 'Sitzplätze', fuel: 'Kraftstoff pro Stunde (kg)', save: 'Berechnen',
+      kept: 'Die Angaben bleiben auf diesem Gerät.',
+      yours: (s, p, f) => `Das Schiff in dieser Berechnung: ${s} Knoten, ${p} Sitzplätze, ${f} kg Kraftstoff pro Stunde.`, change: 'Ändern',
+    },
     sea: (where, m, roughest, source) => `${roughest ? `Gerade die raueste See der Welt, ${where}` : `Die See vor ${where}`}: Wellen von ${m} m${source ? `. Quelle: ${source}` : ''}`,
   },
   vault: {

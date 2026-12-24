@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useCaelus } from '../../platform/CaelusContext';
+import { useBaseCaelus } from '../../platform/CaelusContext';
 import { modelProvenance } from '../../platform/freshness';
 import type { CalcEvidence } from '../../platform/types';
 import {
@@ -32,6 +32,9 @@ import { holidayCalendarState, type HolidayCalendarCheck } from '../../domain/ho
 import { loadHolidayCalendarCheck, loadHolidayIndex, loadHolidayPack, peekHolidayPack } from '../../services/holidayPacks';
 import { RELIGIOUS_TABLE_YEARS, type HolidayEntry } from '../../engines/financeCrewSeason/holidays';
 import { pickLocaleText, useI18n } from '../../i18n';
+import { useFinding, useOnPage } from '../../screens/finding';
+import { COMPANY_FINDINGS } from '../../screens/companyFindings';
+import { YearPicture } from '../../screens/horizon/Picture';
 import type { ActiveLocaleCode } from '../../i18n/activeLocale';
 
 type StartMode = 'rolling' | 'thisYear' | 'nextYear';
@@ -140,7 +143,7 @@ function cellFill(c: DayCell): { fill: string; opacity: number } {
 
 export const SeasonalityHeatmap365: React.FC = () => {
   const { t, locale, intlLocale } = useI18n();
-  const ctx = useCaelus();
+  const ctx = useBaseCaelus();
   const now = ctx.now();
   const [mode, setMode] = useState<StartMode>('rolling');
   const [base, setBase] = useState<number>(Math.round(ctx.params.expectedLoadFactorPct));
@@ -218,6 +221,13 @@ export const SeasonalityHeatmap365: React.FC = () => {
   );
   const prov = modelProvenance(sourceLabel, now, 65);
   const sel = res.cells[Math.min(selIdx ?? res.peak.index, res.cells.length - 1)];
+  const say = COMPANY_FINDINGS[locale].season;
+  const onPage = useOnPage();
+  const long = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString(intlLocale, { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  useFinding({
+    title: res.totalExtraTrips > 0 ? say.extra(res.totalExtraTrips.toLocaleString(intlLocale)) : say.none,
+    lead: say.peak(long(res.peak.iso), fmtPct(res.peak.demandPct, 0), res.daysAboveThreshold.toLocaleString(intlLocale)),
+  });
   const top = useMemo(
     () => [...res.cells].filter((c) => c.extraTrips > 0).sort((a, b) => b.demandPct - a.demandPct).slice(0, 5),
     [res]
@@ -625,7 +635,7 @@ export const SeasonalityHeatmap365: React.FC = () => {
 
       <Section
         title={t('ui.heatmapTitle')}
-        subtitle={pickLocaleText(
+        subtitle={onPage ? say.how : pickLocaleText(
           {
             tr: 'Sütun = hafta, satır = gün. Koyu mavi: yüksek doluluk · Sarı: +1 sefer · Kırmızı: +2 sefer · Altın çerçeve: tatil içeren gün',
             en: 'Column = week, row = weekday. Deep blue: high load · Amber: +1 trip · Red: +2 trips · Gold border: public holiday',
@@ -635,61 +645,75 @@ export const SeasonalityHeatmap365: React.FC = () => {
           locale
         )}
       >
-        <svg
-          viewBox={`0 0 ${W} ${H}`}
-          width="100%"
-          role="img"
-          data-testid="heat-grid"
-          aria-label={pickLocaleText(
-            {
-              tr: `365 günlük doluluk ızgarası, ${res.gridColumns} hafta × 7 gün. Toplam ${res.totalExtraTrips} ek sefer önerisi; zirve ${res.peak.iso}.`,
-              en: `365-day occupancy grid, ${res.gridColumns} weeks × 7 days. Total ${res.totalExtraTrips} extra sailings recommended; peak ${res.peak.iso}.`,
-              el: `Πλέγμα πληρότητας 365 ημερών, ${res.gridColumns} εβδομάδες × 7 ημέρες. Σύνολο ${res.totalExtraTrips} επιπλέον δρομολόγια· αιχμή ${res.peak.iso}.`,
-              fr: `Grille d’occupation 365 jours, ${res.gridColumns} semaines × 7 jours. ${res.totalExtraTrips} rotations supp. recommandées ; pic ${res.peak.iso}.`,
-            },
-            locale
-          )}
-          style={{ display: 'block', maxWidth: '100%', height: 'auto' }}
-        >
-          {[0, 2, 4, 6].map((r) => (
-            <text key={r} x={0} y={TOP + r * PITCH + 6} fontSize="6.5" fill="var(--cx-text-3)">
-              {weekdayShort[r]}
-            </text>
-          ))}
-          {monthStarts.map((c) => {
-            const m = Number(c.iso.slice(5, 7)) - 1;
-            return (
-              <text key={c.iso} x={LEFT + c.col * PITCH} y={9} fontSize="7" fill="var(--cx-text-2)">
-                {monthShort[m]}
+        {onPage ? (
+          <>
+            <YearPicture
+              label={t('ui.heatmapTitle')}
+              days={res.cells.map((c) => ({ demand: c.demandPct, holiday: c.holidays.length > 0, month: c.iso.endsWith('-01') ? monthShort[Number(c.iso.slice(5, 7)) - 1] : null }))}
+              limit={threshold}
+              limitName={say.limit}
+              chosen={sel.index}
+              onChoose={(day) => setSelIdx(Math.max(0, Math.min(res.cells.length - 1, day)))}
+            />
+            <Note>{say.day(long(sel.iso), fmtPct(sel.demandPct, 0))}{sel.holidays.length > 0 ? `, ${localizeHolidayName(sel.holidays[0], locale, countryName)}` : ''}</Note>
+          </>
+        ) : (
+          <svg
+            viewBox={`0 0 ${W} ${H}`}
+            width="100%"
+            role="img"
+            data-testid="heat-grid"
+            aria-label={pickLocaleText(
+              {
+                tr: `365 günlük doluluk ızgarası, ${res.gridColumns} hafta × 7 gün. Toplam ${res.totalExtraTrips} ek sefer önerisi; zirve ${res.peak.iso}.`,
+                en: `365-day occupancy grid, ${res.gridColumns} weeks × 7 days. Total ${res.totalExtraTrips} extra sailings recommended; peak ${res.peak.iso}.`,
+                el: `Πλέγμα πληρότητας 365 ημερών, ${res.gridColumns} εβδομάδες × 7 ημέρες. Σύνολο ${res.totalExtraTrips} επιπλέον δρομολόγια· αιχμή ${res.peak.iso}.`,
+                fr: `Grille d’occupation 365 jours, ${res.gridColumns} semaines × 7 jours. ${res.totalExtraTrips} rotations supp. recommandées ; pic ${res.peak.iso}.`,
+              },
+              locale
+            )}
+            style={{ display: 'block', maxWidth: '100%', height: 'auto' }}
+          >
+            {[0, 2, 4, 6].map((r) => (
+              <text key={r} x={0} y={TOP + r * PITCH + 6} fontSize="6.5" fill="var(--cx-text-3)">
+                {weekdayShort[r]}
               </text>
-            );
-          })}
-          {res.cells.map((c) => {
-            const f = cellFill(c);
-            const isSel = c.index === sel.index;
-            return (
-              <rect
-                key={c.index}
-                data-day={c.iso}
-                x={LEFT + c.col * PITCH}
-                y={TOP + c.row * PITCH}
-                width={CELL}
-                height={CELL}
-                rx={1}
-                fill={f.fill}
-                opacity={f.opacity}
-                stroke={isSel ? 'var(--cx-text)' : c.holidays.length > 0 ? 'var(--cx-brass)' : 'none'}
-                strokeWidth={isSel ? 1.2 : 0.8}
-                style={{ cursor: 'pointer' }}
-                onClick={() => setSelIdx(c.index)}
-              >
-                <title>
-                  {`${c.iso} · ${pickLocaleText({ tr: 'talep', en: 'demand', el: 'ζήτηση', fr: 'demande' }, locale)} ${fmtPct(c.demandPct, 0)}`}
-                </title>
-              </rect>
-            );
-          })}
-        </svg>
+            ))}
+            {monthStarts.map((c) => {
+              const m = Number(c.iso.slice(5, 7)) - 1;
+              return (
+                <text key={c.iso} x={LEFT + c.col * PITCH} y={9} fontSize="7" fill="var(--cx-text-2)">
+                  {monthShort[m]}
+                </text>
+              );
+            })}
+            {res.cells.map((c) => {
+              const f = cellFill(c);
+              const isSel = c.index === sel.index;
+              return (
+                <rect
+                  key={c.index}
+                  data-day={c.iso}
+                  x={LEFT + c.col * PITCH}
+                  y={TOP + c.row * PITCH}
+                  width={CELL}
+                  height={CELL}
+                  rx={1}
+                  fill={f.fill}
+                  opacity={f.opacity}
+                  stroke={isSel ? 'var(--cx-text)' : c.holidays.length > 0 ? 'var(--cx-brass)' : 'none'}
+                  strokeWidth={isSel ? 1.2 : 0.8}
+                  style={{ cursor: 'pointer' }}
+                  onClick={() => setSelIdx(c.index)}
+                >
+                  <title>
+                    {`${c.iso} · ${pickLocaleText({ tr: 'talep', en: 'demand', el: 'ζήτηση', fr: 'demande' }, locale)} ${fmtPct(c.demandPct, 0)}`}
+                  </title>
+                </rect>
+              );
+            })}
+          </svg>
+        )}
         <Note>{t('ui.tapHeatmapDayHint')}</Note>
       </Section>
 

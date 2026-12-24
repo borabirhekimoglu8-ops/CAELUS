@@ -1,6 +1,6 @@
 import React, { useId, useMemo, useState } from 'react';
 import { pickLocaleText, useI18n } from '../../i18n';
-import { useCaelus } from '../../platform/CaelusContext';
+import { useBaseCaelus } from '../../platform/CaelusContext';
 import { modelProvenance } from '../../platform/freshness';
 import {
   DataTable,
@@ -22,6 +22,8 @@ import {
   type IacsMember,
   type IacsScope,
 } from '../../engines/classFleet/iacs';
+import { useFinding } from '../finding';
+import { CLASS_FINDINGS } from './findings';
 import { IACS_PROVENANCE, iacsMemberEvidence } from './shared';
 import {
   fmtLocaleInt,
@@ -32,7 +34,7 @@ import {
 
 function MemberDetail({ member }: { member: IacsMember }) {
   const { t, locale } = useI18n();
-  const ctx = useCaelus();
+  const ctx = useBaseCaelus();
   const profile = iacsFeeProfile(member);
   const loc = localizeIacsMember(member, locale);
   const societyLoc = profile ? localizeClassSociety(profile.id, locale) : null;
@@ -43,7 +45,8 @@ function MemberDetail({ member }: { member: IacsMember }) {
         scenario: 'baseline',
       })
     : null;
-  const formattedSurveyFee = costs ? `${fmtLocaleInt(costs.annualClassSurveyEur, locale)} €` : '—';
+  // Without a ship whose measurements are known there is no fee to show: zero would read as free.
+  const formattedSurveyFee = costs && costs.annualClassSurveyEur > 0 ? `${fmtLocaleInt(costs.annualClassSurveyEur, locale)} €` : '—';
   const baselineSuffix = ctx.vessel
     ? pickLocaleText(
         {
@@ -53,10 +56,7 @@ function MemberDetail({ member }: { member: IacsMember }) {
         locale
       )
     : pickLocaleText(
-        {
-          tr: ' (varsayılan İDO EGE sınıfı, Baz plan)',
-          en: ' (default IDO EGE class, Baseline plan)',
-        },
+        { tr: ' (bir gemi seçince hesaplanır)', en: ' (worked out once a ship is chosen)', el: ' (υπολογίζεται όταν επιλεγεί πλοίο)', fr: ' (calculé dès qu’un navire est choisi)' },
         locale
       );
 
@@ -217,6 +217,12 @@ export const IacsScreen: React.FC = () => {
   }, [query, scope, locale]);
 
   const selected = IACS_MEMBERS.find((m) => m.id === selectedId) ?? IACS_MEMBERS[0];
+  const say = CLASS_FINDINGS[locale].iacs;
+  const chosen = localizeIacsMember(selected, locale);
+  useFinding({
+    title: selected.status === 'member' ? say.member(chosen.name) : say.former(chosen.name),
+    lead: say.seat(`${chosen.city}, ${chosen.country}`, selected.foundedYear),
+  });
 
   return (
     <ScreenRoot testId="screen-iacs">

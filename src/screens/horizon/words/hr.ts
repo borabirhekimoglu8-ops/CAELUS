@@ -10,6 +10,16 @@ export const words: HorizonWords = {
   page: {
     locale: 'hr-HR',
     back: 'Natrag',
+    loading: 'Otvaram',
+    route: { title: 'Prvo odaberite rutu', lead: 'Ovaj izračun polazi od luke polaska i luke dolaska.', choose: 'Odaberite luke' },
+    ship: { title: 'Prvo odaberite svoj brod', lead: 'Ovaj izračun polazi od broja sjedala i dimenzija broda.', choose: 'Odaberite brod' },
+    figures: {
+      title: 'Nedostaju tri podatka o vašem brodu',
+      lead: 'Brzina, broj sjedala ili gorivo nisu zapisani, a nema ih ni u registrima. Upišite ih i izračun će se otvoriti.',
+      speed: 'Putna brzina (čvorovi)', seats: 'Sjedala', fuel: 'Gorivo na sat (kg)', save: 'Izračunaj',
+      kept: 'Podaci ostaju na ovom uređaju.',
+      yours: (s, p, f) => `Brod u ovom izračunu: ${s} čvorova, ${p} sjedala, ${f} kg goriva na sat.`, change: 'Promijeni',
+    },
     sea: (where, m, roughest, source) => `${roughest ? `Najuzburkanije more na svijetu upravo sada, ${where}` : `More u blizini: ${where}`}, valovi ${m} m${source ? `. Izvor: ${source}` : ''}`,
   },
   vault: {

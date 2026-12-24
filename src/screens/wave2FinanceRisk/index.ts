@@ -47,8 +47,8 @@ function riskBoardSections(ctx: BaseContext): BoardSection[] {
         fr: 'Autopsie P&L post-voyage',
       }),
       summaryTr: pickLocaleText({
-        tr: `Planlanan ${nf(res.planProfitEur)} € vs gerçekleşen ${nf(res.actualProfitEur)} € (net sapma ${nf(res.totalVarianceEur)} €, 0 sent uzlaşım farkı).`,
-        en: `Planned ${nf(res.planProfitEur)} € vs. actual ${nf(res.actualProfitEur)} € (net variance ${nf(res.totalVarianceEur)} €, 0-cent reconciliation diff).`,
+        tr: `Planlanan kâr ${nf(res.planProfitEur)} €. Gerçekleşen sefer henüz yazılmadı, tablo plana eşit.`,
+        en: `Planned profit ${nf(res.planProfitEur)} €. No actual voyage has been written down yet, so the table equals the plan.`,
       }),
       kpis: [
         {
@@ -57,11 +57,11 @@ function riskBoardSections(ctx: BaseContext): BoardSection[] {
         },
         {
           labelTr: pickLocaleText({ tr: 'Gerçekleşen kâr', en: 'Actual profit' }),
-          valueText: `${nf(res.actualProfitEur)} €`,
+          valueText: '—',
         },
         {
           labelTr: pickLocaleText({ tr: 'Toplam sapma', en: 'Total variance' }),
-          valueText: `${nf(res.totalVarianceEur)} €`,
+          valueText: '—',
         },
       ],
       table: {
@@ -111,6 +111,8 @@ export const FINANCE_RISK_GROUP: ScreenGroup = {
             fr: 'Change & Hedge',
           },
           focusRoles: ['executive'],
+          needsRoute: true,
+          needsShip: true,
           component: MultiCurrencyHedge,
         }),
         makeLocalizedScreen({
@@ -128,6 +130,8 @@ export const FINANCE_RISK_GROUP: ScreenGroup = {
             fr: 'Autopsie Voyage',
           },
           focusRoles: ['executive', 'operations_captain'],
+          needsRoute: true,
+          needsShip: true,
           component: PostVoyageAutopsy,
         }),
       ],

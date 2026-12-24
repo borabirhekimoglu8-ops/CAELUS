@@ -14,6 +14,8 @@ import {
   type EmergencyCard,
 } from '../../engines/emergency/cards';
 import { pickLocaleText, useI18n } from '../../i18n';
+import { useFinding } from '../../screens/finding';
+import { EMERGENCY_LEAD } from '../../screens/wave2Emergency/findings';
 
 export const EmergencySopepSarCards: React.FC = () => {
   const { t, locale } = useI18n();
@@ -73,6 +75,11 @@ export const EmergencySopepSarCards: React.FC = () => {
   );
 
   const visible = useMemo(() => filterCards(EMERGENCY_CARDS, query), [query]);
+
+  const say = EMERGENCY_LEAD[locale];
+  const inHand = visible.find((c) => c.id === openIds.at(-1)) ?? null;
+  const steps = cardProgress(inHand ?? EMERGENCY_CARDS[0], inHand ? (checked[inHand.id] ?? []) : []);
+  useFinding({ title: inHand?.titleTr ?? say.choose, lead: say.lead(steps.done, steps.total) });
 
   useEffect(() => {
     if (!focusRequest) return;

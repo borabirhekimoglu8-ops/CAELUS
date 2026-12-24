@@ -26,6 +26,13 @@ import {
 import { REL_REFERENCE, calcProv } from '../../screens/commercial/shared';
 import { haversineNm } from '../../routing/maritimeSeaRouter';
 import { pickLocaleText, useI18n } from '../../i18n';
+import { useFinding, useOnPage } from '../../screens/finding';
+import { COMPANY_FINDINGS } from '../../screens/companyFindings';
+import { NetworkPicture } from '../../screens/horizon/Picture';
+import { fmtLocaleInt, fmtLocalePct } from '../../screens/screenLocale';
+
+/** The town alone: "Istanbul (Ambarli / Sarayburnu)" is Istanbul in a heading and on the drawing. */
+const shortName = (p: MaritimePort) => p.name.split(/ \/ | \(/)[0];
 
 function pickDefaultPorts(originCode: string, destCode: string, feederCount: number): MaritimePort[] {
   const pool = [...VERIFIED_MARITIME_PORTS];
@@ -91,6 +98,14 @@ export const HubSpokeNetworkDesigner: React.FC = () => {
       demandPerPair,
     ]
   );
+
+  const say = COMPANY_FINDINGS[locale].hub;
+  const onPage = useOnPage();
+  useFinding({
+    title: result.fuelSavingPct > 0 ? say.better(shortName(result.hub), fmtLocalePct(result.fuelSavingPct, 0, locale)) : say.direct,
+    lead: say.lines(String(result.direct.linkCount), String(result.hubSpoke.linkCount), fmtLocaleInt(result.delta.avgTravelMinutes, locale)),
+  });
+  const harbour = (p: MaritimePort) => ({ id: p.unlocode, name: shortName(p), lat: p.lat, lon: p.lon });
 
   const assumptionNote = pickLocaleText(
     {
@@ -409,49 +424,53 @@ export const HubSpokeNetworkDesigner: React.FC = () => {
             ]}
           />
 
-          <svg
-            viewBox="0 0 360 160"
-            className="cx-chart"
-            role="img"
-            aria-label={pickLocaleText(
-              {
-                tr: `${result.hub.name} aktarma merkezi ve ${result.spokes.length} besleyici liman ağı`,
-                en: `${result.hub.name} transfer hub and ${result.spokes.length} feeder port network`,
-                el: `Κόμβος ${result.hub.name} και δίκτυο ${result.spokes.length} λιμένων τροφοδοτών`,
-                fr: `Hub ${result.hub.name} et réseau de ${result.spokes.length} ports feeder`,
-              },
-              locale
-            )}
-            style={{ background: 'var(--cx-panel)', border: '1px solid var(--cx-line)', borderRadius: 8 }}
-          >
-            {result.spokes.map((s, idx) => {
-              const angle = (idx / Math.max(1, result.spokes.length)) * Math.PI * 2 - Math.PI / 2;
-              const x = cx + Math.cos(angle) * rx;
-              const y = cy + Math.sin(angle) * ry;
-              return (
-                <g key={s.unlocode}>
-                  <line x1={cx} y1={cy} x2={x} y2={y} stroke="#38BDF8" strokeOpacity="0.45" strokeWidth="1.4" />
-                  <circle cx={x} cy={y} r="5" fill="#38BDF8" stroke="#070D19" strokeWidth="1" />
-                  <text
-                    x={x}
-                    y={y + (y < cy ? -9 : 14)}
-                    textAnchor="middle"
-                    fontSize="8.5"
-                    fill="#CBD5E1"
-                  >
-                    {s.unlocode}
-                  </text>
-                </g>
-              );
-            })}
-            <circle cx={cx} cy={cy} r="10" fill="#6366F1" stroke="#38BDF8" strokeWidth="2" />
-            <text x={cx} y={cy + 3} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#F8FAFC">
-              {t('ui.labelHub')}
-            </text>
-            <text x={cx} y={cy + 21} textAnchor="middle" fontSize="8.5" fontWeight="600" fill="#F1F5F9">
-              {result.hub.unlocode}
-            </text>
-          </svg>
+          {onPage ? (
+            <NetworkPicture label={t('ui.hubSpokeTitle')} hub={harbour(result.hub)} spokes={result.spokes.map(harbour)} />
+          ) : (
+            <svg
+              viewBox="0 0 360 160"
+              className="cx-chart"
+              role="img"
+              aria-label={pickLocaleText(
+                {
+                  tr: `${result.hub.name} aktarma merkezi ve ${result.spokes.length} besleyici liman ağı`,
+                  en: `${result.hub.name} transfer hub and ${result.spokes.length} feeder port network`,
+                  el: `Κόμβος ${result.hub.name} και δίκτυο ${result.spokes.length} λιμένων τροφοδοτών`,
+                  fr: `Hub ${result.hub.name} et réseau de ${result.spokes.length} ports feeder`,
+                },
+                locale
+              )}
+              style={{ background: 'var(--cx-panel)', border: '1px solid var(--cx-line)', borderRadius: 8 }}
+            >
+              {result.spokes.map((s, idx) => {
+                const angle = (idx / Math.max(1, result.spokes.length)) * Math.PI * 2 - Math.PI / 2;
+                const x = cx + Math.cos(angle) * rx;
+                const y = cy + Math.sin(angle) * ry;
+                return (
+                  <g key={s.unlocode}>
+                    <line x1={cx} y1={cy} x2={x} y2={y} stroke="#38BDF8" strokeOpacity="0.45" strokeWidth="1.4" />
+                    <circle cx={x} cy={y} r="5" fill="#38BDF8" stroke="#070D19" strokeWidth="1" />
+                    <text
+                      x={x}
+                      y={y + (y < cy ? -9 : 14)}
+                      textAnchor="middle"
+                      fontSize="8.5"
+                      fill="#CBD5E1"
+                    >
+                      {s.unlocode}
+                    </text>
+                  </g>
+                );
+              })}
+              <circle cx={cx} cy={cy} r="10" fill="#6366F1" stroke="#38BDF8" strokeWidth="2" />
+              <text x={cx} y={cy + 3} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#F8FAFC">
+                {t('ui.labelHub')}
+              </text>
+              <text x={cx} y={cy + 21} textAnchor="middle" fontSize="8.5" fontWeight="600" fill="#F1F5F9">
+                {result.hub.unlocode}
+              </text>
+            </svg>
+          )}
           <FreshnessBadge provenance={prov} evidence={summaryEvidence} />
         </div>
       </Section>

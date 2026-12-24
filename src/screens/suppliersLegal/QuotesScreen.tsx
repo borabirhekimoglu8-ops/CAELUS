@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
+import { useFinding } from '../finding';
+import { SUPPLIER_FINDINGS } from './findings';
 import { pickLocaleText, useI18n } from '../../i18n';
-import { useCaelus } from '../../platform/CaelusContext';
+import { useBaseCaelus } from '../../platform/CaelusContext';
 import type { CalcEvidence } from '../../platform/types';
 import { modelProvenance } from '../../platform/freshness';
 import {
@@ -37,7 +39,7 @@ import {
 
 export const QuotesScreen: React.FC = () => {
   const { t, locale } = useI18n();
-  const ctx = useCaelus();
+  const ctx = useBaseCaelus();
   const now = ctx.now();
   const [category, setCategory] = useState<SupplierCategoryId>('bunkering');
   const [quotesByCat, setQuotesByCat] = useState<Record<string, QuoteInput[]>>(() => ({
@@ -118,6 +120,13 @@ export const QuotesScreen: React.FC = () => {
     hasVaultData ? 90 : 40
   );
   const dayShort = pickLocaleText({ tr: 'g', en: 'd', el: 'η', fr: 'j' }, locale);
+
+  const say = SUPPLIER_FINDINGS[locale].quotes;
+  useFinding(
+    result.bestQuote
+      ? { title: say.best(result.bestQuote.labelTr), lead: say.saves(fmtLocaleNum(result.bestQuote.weightedScore, 0, locale), fmtLocaleEur(result.savingsVsHighestEur, locale)) }
+      : { title: say.none, lead: say.noneLead }
+  );
 
   const quoteEvidence = (q: ScoredQuote): CalcEvidence => ({
     titleTr: pickLocaleText(

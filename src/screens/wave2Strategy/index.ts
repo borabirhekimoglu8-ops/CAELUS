@@ -23,6 +23,8 @@ export const COMMERCIAL_STRATEGY_GROUP: ScreenGroup = {
             fr: 'Réseau Hub',
           },
           focusRoles: ['executive', 'operations_captain'],
+          needsRoute: true,
+          needsShip: true,
           component: HubSpokeNetworkDesigner,
         }),
         makeLocalizedScreen({
@@ -40,6 +42,8 @@ export const COMMERCIAL_STRATEGY_GROUP: ScreenGroup = {
             fr: 'Matrice Nash',
           },
           focusRoles: ['executive'],
+          needsRoute: true,
+          needsShip: true,
           component: NashGameMatrix,
         }),
       ],

@@ -48,6 +48,8 @@ function setup(over: Partial<Parameters<typeof HorizonFrame>[0]> = {}) {
     bridgeNight: mode(),
     exportHandlers: { onPrintA4: vi.fn(), onPrintAuthority: vi.fn(), onCopySummary: vi.fn(), onOpenStudio3d: vi.fn() },
     onOpen: vi.fn(),
+    settingsOpen: false,
+    onCloseSettings: vi.fn(),
     onRecent: vi.fn(),
     onShipPapers: vi.fn(),
     onShipRoute: vi.fn(),
@@ -134,7 +136,7 @@ describe('the horizon frame', () => {
     const p = setup();
     for (const { id } of WORK_SCREENS) {
       fireEvent.click(screen.getByTestId('frame-menu-btn'));
-      fireEvent.click(screen.getByTestId(`primary-rail-${id}`));
+      fireEvent.click(screen.getByTestId(id === 'settings' ? 'topbar-tools-drawer-btn' : `primary-rail-${id}`));
       expect(p.onOpen).toHaveBeenLastCalledWith(id);
       expect(screen.queryByTestId('frame-menu')).toBeNull();
     }
@@ -183,7 +185,12 @@ describe('the horizon frame', () => {
     expect(p.onShipPapers).toHaveBeenCalledOnce();
     expect(p.onShipRoute).toHaveBeenCalledOnce();
     press('topbar-tools-drawer-btn');
+    expect(p.onOpen).toHaveBeenLastCalledWith('settings');
+    cleanup();
+    const open = setup({ settingsOpen: true });
     expect(within(screen.getByTestId('frame-settings')).getByText('settings strip')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('frame-settings-close'));
+    expect(open.onCloseSettings).toHaveBeenCalledOnce();
   });
 
   it('opens the search with / except while typing', () => {

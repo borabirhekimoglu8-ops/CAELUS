@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useFinding } from '../finding';
+import { OPERATION_FINDINGS } from './findings';
 import { pickLocaleText, useI18n } from '../../i18n';
-import { useCaelus } from '../../platform/CaelusContext';
+import { useBaseCaelus } from '../../platform/CaelusContext';
 import {
   DataTable,
   FreshnessBadge,
@@ -34,7 +36,7 @@ import {
 /** Port turnaround duration + passport / visa-on-arrival queue model. */
 export const TurnaroundScreen: React.FC = () => {
   const { t, locale } = useI18n();
-  const ctx = useCaelus();
+  const ctx = useBaseCaelus();
   const now = ctx.now();
   const [p, setP] = useState<TurnaroundParams>(() => defaultTurnaroundParams(ctx));
   const set = (patch: Partial<TurnaroundParams>) => setP((prev) => ({ ...prev, ...patch }));
@@ -65,6 +67,12 @@ export const TurnaroundScreen: React.FC = () => {
   };
   const needsChange = p.passportDesks < rec.passport || (q.visa.active && p.visaDesks < rec.visa);
   const minUnit = pickLocaleText({ tr: 'dk', en: 'min', el: 'λεπτά', fr: 'min' }, locale);
+  const say = OPERATION_FINDINGS[locale].turnaround;
+  useFinding(
+    run.vessel.isDefault
+      ? { title: say.noShip, lead: say.noShipLead }
+      : { title: say.back(n0(r.turnaroundMin, locale)), lead: q.anyUnstable ? say.backlog : r.missedSlot ? say.late(n0(r.slotOverrunMin, locale)) : say.intime(n0(r.plannedSlotMin, locale)) }
+  );
   const vesselLabel = localizeOpsVesselLabel(run.vessel, locale);
 
   return (

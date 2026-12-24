@@ -230,6 +230,7 @@ export const OPERATIONS_GROUP: ScreenGroup = {
             fr: 'Déroutement',
           },
           focusRoles: ['operations_captain'],
+          needsRoute: true,
           component: DiversionScreen,
         }),
         makeLocalizedScreen({
