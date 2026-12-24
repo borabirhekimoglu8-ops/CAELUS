@@ -140,6 +140,8 @@ export interface ScreenDef {
   tabLabelTr: string;
   /** Bu ekranı öncelikli gören roller; boş = tümü. Ekran gizlenmez, yalnızca öne alınır. */
   focusRoles?: readonly RoleId[];
+  /** Works out a voyage, so it can open only once a route is chosen. */
+  needsRoute?: boolean;
   component: React.ComponentType;
 }
 

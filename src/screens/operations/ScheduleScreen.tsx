@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useFinding } from '../finding';
+import { OPERATION_FINDINGS } from './findings';
 import { pickLocaleText, useI18n, type CaelusLocale } from '../../i18n';
-import { useCaelus } from '../../platform/CaelusContext';
+import { useBaseCaelus } from '../../platform/CaelusContext';
 import {
   DataTable,
   FreshnessBadge,
@@ -109,7 +111,7 @@ function GanttSvg({
 
 export const ScheduleScreen: React.FC = () => {
   const { t: tr, locale } = useI18n();
-  const ctx = useCaelus();
+  const ctx = useBaseCaelus();
   const now = ctx.now();
   const turnDefault = useMemo(
     () =>
@@ -182,6 +184,12 @@ export const ScheduleScreen: React.FC = () => {
     (m, p) => (p.minGapMin === null ? m : m === null ? p.minGapMin : Math.min(m, p.minGapMin)),
     null
   );
+
+  const say = OPERATION_FINDINGS[locale].schedule;
+  useFinding({
+    title: res.conflictFree ? say.clear(res.input.ships, res.trips.length) : say.clash(res.conflicts.length + res.infeasibleShips.length),
+    lead: say.gap(Math.round(res.headwayMin), minGap),
+  });
 
   const proofEvidence: CalcEvidence = {
     titleTr: pickLocaleText({ tr: 'Çakışma yok kanıtı', en: 'Conflict-free proof' }, locale),

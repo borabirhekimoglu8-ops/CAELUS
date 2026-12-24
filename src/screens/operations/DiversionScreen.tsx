@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
+import { useFinding } from '../finding';
+import { OPERATION_FINDINGS } from './findings';
 import { pickLocaleText, useI18n, type CaelusLocale } from '../../i18n';
-import { useCaelus } from '../../platform/CaelusContext';
+import { useBaseCaelus } from '../../platform/CaelusContext';
 import {
   DataTable,
   FreshnessBadge,
@@ -143,7 +145,7 @@ export function candidateEvidence(
 
 export const DiversionScreen: React.FC = () => {
   const { t, locale } = useI18n();
-  const ctx = useCaelus();
+  const ctx = useBaseCaelus();
   const now = ctx.now();
   const vessel = opsVesselOf(ctx, locale);
   const origin = ctx.originPort ?? ctx.route?.origin ?? VERIFIED_MARITIME_PORTS[0];
@@ -217,6 +219,12 @@ export const DiversionScreen: React.FC = () => {
   );
   const best = res.ranked[0];
   const top = res.ranked.slice(0, 5);
+  const say = OPERATION_FINDINGS[locale].diversion;
+  useFinding(
+    best
+      ? { title: say.best(best.port.name), lead: say.extra(destination.name, n1(best.extraNm, locale), n0(best.extraMin, locale)) }
+      : { title: say.none, lead: say.noneLead }
+  );
   const eliminated = showAll ? res.eliminated : res.eliminated.slice(0, 8);
 
   return (

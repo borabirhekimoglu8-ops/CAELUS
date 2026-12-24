@@ -25,7 +25,7 @@ import {
 import { useUserRegionalPrefs } from './domain/preferences/useUserRegionalPrefs';
 import type { BridgeNightTelemetrySnapshot } from './components/bridge/BridgeNightModeView';
 import { readBrowserFeatureFlags } from './domain/flags/featureFlags';
-import { opensAsPage, readWorkPage, workPageHash, type WorkPageId } from './domain/navigation/workPage';
+import { isModulePage, opensAsPage, readWorkPage, workPageHash, type WorkPageId } from './domain/navigation/workPage';
 import type { FramePlace, WorkScreenId } from './domain/navigation/workScreens';
 import {
   activeCompanyBrandStore,
@@ -2153,8 +2153,8 @@ const AppInner: React.FC = () => {
               }
               onBack={back}
             />
-          ) : id === 'class_fleet' ? (
-            <ModulePageLazy id={id} place={place} onBack={back} />
+          ) : isModulePage(id) ? (
+            <ModulePageLazy id={id} place={place} onChooseRoute={() => handleSelectPrimaryDomain('globe')} onBack={back} />
           ) : id === 'crew_stcw' ? (
             <CrewPageLazy place={place} onBack={back} />
           ) : id === 'company_team' ? (

@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
+import { useFinding } from '../finding';
+import { OPERATION_FINDINGS } from './findings';
 import { pickLocaleText, useI18n } from '../../i18n';
-import { useCaelus } from '../../platform/CaelusContext';
+import { useBaseCaelus } from '../../platform/CaelusContext';
 import {
   DataTable,
   FreshnessBadge,
@@ -57,7 +59,7 @@ function docUnknownCount(d: DossierDoc): { known: number; unknown: number } {
 
 export const DossierScreen: React.FC<{ fontLoader?: FontLoader }> = ({ fontLoader }) => {
   const { t, locale } = useI18n();
-  const ctx = useCaelus();
+  const ctx = useBaseCaelus();
   const [now] = useState<Date>(() => ctx.now());
   const vessel = opsVesselOf(ctx, locale);
   const unselectedPortName = pickLocaleText(
@@ -212,6 +214,8 @@ export const DossierScreen: React.FC<{ fontLoader?: FontLoader }> = ({ fontLoade
     now,
     70
   );
+  const say = OPERATION_FINDINGS[locale].dossier;
+  useFinding({ title: totals.unknown === 0 ? say.ready : say.open(totals.unknown), lead: say.docs(docs.length, portOfCall.name) });
   const docEvidence = (d: DossierDoc): CalcEvidence => {
     const c = docUnknownCount(d);
     const title = localizeDossierDocTitle(d.id, d.titleTr, locale);

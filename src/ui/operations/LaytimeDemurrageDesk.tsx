@@ -1,6 +1,8 @@
 import React, { useEffect, useId, useMemo, useState } from 'react';
+import { useFinding } from '../../screens/finding';
+import { OPERATION_FINDINGS } from '../../screens/operations/findings';
 import { liveDemurrage } from '../../engines/laytime/liveDemurrage';
-import { useCaelus } from '../../platform/CaelusContext';
+import { useBaseCaelus } from '../../platform/CaelusContext';
 import { modelProvenance } from '../../platform/freshness';
 import type { Provenance } from '../../platform/types';
 import type { FontLoader } from '../../exports/pdfKit';
@@ -201,8 +203,8 @@ export interface LaytimeDeskProps {
 }
 
 export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
-  const { t, locale } = useI18n();
-  const ctx = useCaelus();
+  const { t, locale, intlLocale } = useI18n();
+  const ctx = useBaseCaelus();
   const now = ctx.now();
   const nowIso = now.toISOString().slice(0, 16);
 
@@ -486,6 +488,13 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
 
   const timeBar = result.timeBar;
   const timeBarEvidence = laytimeTimeBarEvidence(result);
+  const say = OPERATION_FINDINGS[locale].laytime;
+  const untouched = input.norIso === LAYTIME_DEFAULT_SCENARIO.norIso && input.completionIso === LAYTIME_DEFAULT_SCENARIO.completionIso && input.allowance === LAYTIME_DEFAULT_SCENARIO.allowance;
+  const dollars = `${Math.round(Math.abs(result.netUsd)).toLocaleString(intlLocale)} USD`;
+  useFinding({
+    title: !result.valid ? say.fix : result.netUsd > 0 ? say.owes(dollars) : result.netUsd < 0 ? say.earns(dollars) : say.even,
+    lead: untouched && !ongoing ? say.example : (result.errors[0] ?? say.days(formatDurationLocalized(result.allowedMin, locale), formatDurationLocalized(result.countedMin, locale))),
+  });
   const hrShort = pickLocaleText({ tr: 's', en: 'h', el: 'ω', fr: 'h' }, locale);
 
   return (

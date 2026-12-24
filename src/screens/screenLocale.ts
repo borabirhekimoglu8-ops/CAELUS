@@ -114,6 +114,7 @@ export function makeLocalizedScreen(spec: {
   title: LocaleTextMap;
   tabLabel: LocaleTextMap;
   focusRoles?: readonly RoleId[];
+  needsRoute?: boolean;
   component: React.ComponentType;
 }): ScreenDef {
   return {
@@ -125,6 +126,7 @@ export function makeLocalizedScreen(spec: {
       return pickLocaleText(spec.tabLabel);
     },
     focusRoles: spec.focusRoles,
+    needsRoute: spec.needsRoute,
     component: spec.component,
   };
 }

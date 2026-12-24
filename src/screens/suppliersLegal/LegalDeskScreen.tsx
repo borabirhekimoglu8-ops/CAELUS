@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useFinding } from '../finding';
+import { SUPPLIER_FINDINGS } from './findings';
 import { pickLocaleText, useI18n } from '../../i18n';
-import { useCaelus } from '../../platform/CaelusContext';
+import { useBaseCaelus } from '../../platform/CaelusContext';
 import { modelProvenance } from '../../platform/freshness';
 import {
   FreshnessBadge,
@@ -50,7 +52,7 @@ const EMPTY_SANCTIONS_INDEX: SanctionsIndex = buildSanctionsIndex(EMPTY_SANCTION
 
 export const LegalDeskScreen: React.FC = () => {
   const { t: tr, locale } = useI18n();
-  const ctx = useCaelus();
+  const ctx = useBaseCaelus();
   const now = ctx.now();
   const [templateId, setTemplateId] = useState<LegalTemplateId>('passenger_refund_1177');
   const [lang, setLang] = useState<CorrespondenceLang>(() => locale);
@@ -201,6 +203,11 @@ export const LegalDeskScreen: React.FC = () => {
     if (!baseContractText.trim() || !revisedContractText.trim()) return null;
     return diffContracts(baseContractText, revisedContractText);
   }, [baseContractText, revisedContractText]);
+
+  const say = SUPPLIER_FINDINGS[locale];
+  useFinding({ title: templateLoc.label, lead: say.desk.lead(templateLoc.basis) });
+  // Against an empty list every ship looks clear, so without one there is no verdict to give.
+  const unscreened = sanctionsScreening.verdict !== 'CLEAR' || sanctionsIndex.rowCount > 0 ? null : sanctionsCsvText.trim() ? say.unreadable : say.notScreened;
 
   const handleCopy = async () => {
     try {
@@ -487,7 +494,7 @@ export const LegalDeskScreen: React.FC = () => {
             tone={
               sanctionsScreening.verdict === 'LOCKED'
                 ? 'risk'
-                : sanctionsScreening.verdict === 'REVIEW'
+                : unscreened || sanctionsScreening.verdict === 'REVIEW'
                   ? 'warn'
                   : 'ok'
             }
@@ -496,7 +503,7 @@ export const LegalDeskScreen: React.FC = () => {
               ? pickLocaleText({ tr: 'Uyum Kilidi (LOCKED)', en: 'Compliance Lock (LOCKED)' }, locale)
               : sanctionsScreening.verdict === 'REVIEW'
                 ? pickLocaleText({ tr: 'İnceleme (REVIEW)', en: 'Review Required (REVIEW)' }, locale)
-                : pickLocaleText({ tr: 'Temiz (CLEAR)', en: 'Clear (CLEAR)' }, locale)}
+                : unscreened ?? pickLocaleText({ tr: 'Temiz (CLEAR)', en: 'Clear (CLEAR)' }, locale)}
           </Pill>
         }
       >
@@ -638,8 +645,8 @@ export const LegalDeskScreen: React.FC = () => {
             resultLabelTr: pickLocaleText({ tr: 'Tarama sonucu', en: 'Screening result' }, locale),
             resultValue: pickLocaleText(
               {
-                tr: `${sanctionsScreening.verdict} · Gölge skor ${sanctionsScreening.darkFleetScore}/100`,
-                en: `${sanctionsScreening.verdict} · Shadow score ${sanctionsScreening.darkFleetScore}/100`,
+                tr: `${unscreened ?? sanctionsScreening.verdict} · Gölge skor ${sanctionsScreening.darkFleetScore}/100`,
+                en: `${unscreened ?? sanctionsScreening.verdict} · Shadow score ${sanctionsScreening.darkFleetScore}/100`,
               },
               locale
             ),

@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
+import { useFinding } from '../finding';
+import { SUPPLIER_FINDINGS } from './findings';
 import { pickLocaleText, useI18n } from '../../i18n';
-import { useCaelus } from '../../platform/CaelusContext';
+import { useBaseCaelus } from '../../platform/CaelusContext';
 import type { Provenance } from '../../platform/types';
 import {
   DataTable,
@@ -22,7 +24,7 @@ const OFFICIAL_SOURCE_RELIABILITY = 90;
 
 export const AuthoritiesScreen: React.FC = () => {
   const { t, locale } = useI18n();
-  const ctx = useCaelus();
+  const ctx = useBaseCaelus();
   const [country, setCountry] = useState('ALL');
   const [query, setQuery] = useState('');
 
@@ -64,6 +66,9 @@ export const AuthoritiesScreen: React.FC = () => {
     asOfIso: a.asOfIso,
     reliability: OFFICIAL_SOURCE_RELIABILITY,
   });
+
+  const say = SUPPLIER_FINDINGS[locale].authorities;
+  useFinding({ title: rows.length > 0 ? say.found(rows.length) : say.none, lead: say.lead });
 
   const originLabel = ctx.route?.origin
     ? `${ctx.route.origin.name} (${ctx.route.origin.country})`

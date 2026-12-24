@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
+import { useFinding } from '../finding';
+import { OPERATION_FINDINGS } from './findings';
 import { pickLocaleText, useI18n } from '../../i18n';
-import { useCaelus } from '../../platform/CaelusContext';
+import { useBaseCaelus } from '../../platform/CaelusContext';
 import { modelProvenance } from '../../platform/freshness';
 import {
   DataTable,
@@ -24,7 +26,7 @@ import { fmtLocaleNum, localizeSpoofVerdict } from '../screenLocale';
 
 export const NmeaBridgeScreen: React.FC = () => {
   const { t, locale } = useI18n();
-  const ctx = useCaelus();
+  const ctx = useBaseCaelus();
   const now = ctx.now();
   const [nmeaText, setNmeaText] = useState<string>('');
 
@@ -48,6 +50,13 @@ export const NmeaBridgeScreen: React.FC = () => {
     ),
     now,
     90
+  );
+
+  const say = OPERATION_FINDINGS[locale].nmea;
+  useFinding(
+    replay.totalLines === 0 || !nmeaText.trim()
+      ? { title: say.empty, lead: say.emptyLead }
+      : { title: spoof.alerts.length > 0 ? say.odd(spoof.alerts.length) : replay.parsedCount > 0 && replay.checksumErrors === 0 ? say.fine : say.empty, lead: say.lines(replay.parsedCount, replay.totalLines, replay.checksumErrors) }
   );
 
   const handleAppendValidRmc = () => {
