@@ -305,6 +305,7 @@ const LettersPageLazy = lazy(() =>
 const DeckLogPageLazy = lazy(() =>
   import('./screens/horizon/DeckLogPage').then((m) => ({ default: m.DeckLogPage }))
 );
+const CompanyPageLazy = lazy(() => import('./screens/horizon/CompanyPage').then((m) => ({ default: m.CompanyPage })));
 const MarketPageLazy = lazy(() => import('./screens/horizon/MarketPage').then((m) => ({ default: m.MarketPage })));
 const SettingsPageLazy = lazy(() => import('./screens/horizon/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const GazettePageLazy = lazy(() => import('./screens/horizon/GazettePage').then((m) => ({ default: m.GazettePage })));
@@ -2105,6 +2106,8 @@ const AppInner: React.FC = () => {
               onOpen={handleOpenWork}
               onBack={back}
             />
+          ) : id === 'company_team' ? (
+            <CompanyPageLazy place={place} flags={featureFlags} onBack={back} />
           ) : id === 'marketplace' ? (
             <MarketPageLazy unlocode={port?.unlocode ?? ''} place={place} onOpenCompany={() => handleOpenWork('company_team')} onBack={back} />
           ) : id === 'market_watch' ? (
@@ -2567,6 +2570,10 @@ const AppInner: React.FC = () => {
         revealWhenMounted('[data-testid="port-call-marketplace-hub"]');
         return;
       case 'company_team':
+        if (opensAsPage(id, featureFlags.horizon_next)) {
+          setWorkPage(id);
+          return;
+        }
         handleSelectPrimaryDomain('fleet');
         revealWhenMounted('[data-testid="company-workspace"], [data-testid="company-onboarding"], [data-testid="company-auth"]');
         return;

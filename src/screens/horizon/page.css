@@ -126,6 +126,9 @@ html[data-lighting='bridge'] .hp-root {
 .hp-figures input[aria-invalid] { border-bottom: 2px solid var(--hp-warn); }
 .hp-root .hp-chips button[aria-pressed='true'] { background: var(--hp-ink); color: var(--hp-deep); }
 .hp-list .hp-rows > div { border-top: 0; padding: 6px 0; }
+.hp-logo { width: 64px; height: 64px; padding: 6px; object-fit: contain; background: #fff; }
+.hp-field input[type='color'] { padding: 6px 0; }
+.hp-tabs + form { padding-top: 20px; }
 .hp-code { overflow-wrap: anywhere; user-select: text; }
 .hp-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* Each bar starts in the middle: money gained to the right, money lost to the left. */

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { companyAnswer } from './companyFixture';
 import { buildGazetteFixture } from './gazetteFixture';
 import { marketAnswer } from './marketFixture';
 import { buildStraitFixture } from './straitFixture';
@@ -225,6 +226,34 @@ for (const size of SIZES) {
     await page.getByTestId('market-tab-ask').click();
     await page.locator('.hp-root').evaluate((el) => el.scrollTo(0, 0));
     await shot(page, `market-${size.width}`);
+  });
+}
+
+for (const size of SIZES) {
+  test(`company: the account, the profile and the team fit at ${size.width}`, async ({ page }) => {
+    let signedIn = false;
+    await page.route(/\/api\/v1\/(auth|companies)/, async (route) => {
+      const answer = companyAnswer(new URL(route.request().url()).pathname, { signedIn });
+      await route.fulfill(answer ? { json: answer } : { status: 404, json: { ok: false, error: 'NOT_FOUND' } });
+    });
+    await page.setViewportSize(size);
+    const fits = async (name: string) => {
+      expect(await misfits(page)).toEqual([]);
+      const axe = await new AxeBuilder({ page }).include('.hp-body').withTags(['wcag2a', 'wcag2aa']).analyze();
+      expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+      await shot(page, `company-${size.width}-${name}-body`, true);
+    };
+    await page.goto('/?flags=horizon_next,-ocean_intro#/work/company_team', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('company-auth')).toBeVisible();
+    await page.getByTestId('company-auth-tab-register').click();
+    await fits('account');
+    signedIn = true;
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('company-fleet-showcase')).toBeVisible();
+    await page.getByTestId('company-member-assign-fleet@shipping.test').locator('summary').click();
+    await fits('team');
+    await page.locator('.hp-root').evaluate((el) => el.scrollTo(0, 0));
+    await shot(page, `company-${size.width}`);
   });
 }
 
