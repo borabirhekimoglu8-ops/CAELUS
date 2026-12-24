@@ -1,5 +1,6 @@
 /** The screen is the sea: the ship at its true size on it, or, without a twin, only its true length. */
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { drawsOnProcessor } from '../../components/caelus/SeaCanvas';
 import type { ShipModel } from '../../naval/shipyard';
 import { HorizonSea } from '../../sea/HorizonSea';
 import { seaInputs, UNKNOWN_SEA, type SeaForecast } from '../../sea/forecast';
@@ -78,7 +79,8 @@ export function ShipStage({ ship, model, view, onView, sea, heading, speedKn, ri
   // The hull grows from the keel up in about two and a half seconds, once.
   const [built, setBuilt] = useState<number | null>(null);
   useEffect(() => {
-    if (!model || !rising || calm()) return setBuilt(null);
+    // Without a graphics chip each step would be a whole new still picture.
+    if (!model || !rising || calm() || drawsOnProcessor()) return setBuilt(null);
     let frame = 0;
     const from = performance.now();
     const step = (t: number) => {
