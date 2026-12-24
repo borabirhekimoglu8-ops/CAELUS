@@ -17,7 +17,7 @@ import {
 } from '../../services/marketIntel';
 import { bulletinHub } from '../../services/bulletinHub';
 import { keepIfSame, usePolling } from '../../services/usePolling';
-import { marketWatchCopyFor } from './marketWatchCopy';
+import { localizeGazettePublisher, marketWatchCopyFor } from './marketWatchCopy';
 
 const REFRESH_MS = 5 * 60 * 1000;
 const EMPTY_ITEMS: GazetteItem[] = [];
@@ -30,7 +30,7 @@ export const isSectionChoice = (value: unknown): value is SectionChoice =>
 
 /** The stories of one section that hold the words looked for. */
 export function searchStories(items: readonly GazetteItem[], section: SectionChoice, query: string, locale: string): GazetteItem[] {
-  const tongue = locale === 'tr' ? 'tr' : 'en';
+  const tongue = dateLocaleFor(locale);
   const q = query.trim().toLocaleLowerCase(tongue);
   return items.filter((i) => {
     if (section !== 'all' && i.section !== section) return false;
@@ -81,18 +81,28 @@ export function useGazette(locale: string) {
   );
   const segments = useMemo(() => {
     if (!payload) return EMPTY_SEGMENTS;
-    const picks = items.filter((i) => i.section !== 'sosyal').slice(0, 8);
+    const picks: GazetteItem[] = [];
+    for (const item of items) {
+      if (item.section === 'sosyal') continue;
+      picks.push({ ...item, source: localizeGazettePublisher(item.source, locale) });
+      if (picks.length === 8) break;
+    }
     return buildBulletin(payload.edition, picks, labels, 8, editionDate);
-  }, [payload, items, labels, editionDate]);
+  }, [payload, items, labels, editionDate, locale]);
 
   // The bulletin lives in a shared hub, so it keeps playing when this page is closed.
   useEffect(() => {
     bulletinHub.load(segments);
   }, [segments]);
 
+  const playBulletin = useCallback(() => {
+    if (segments.length > 0) bulletinHub.playQueue(segments, 0);
+  }, [segments]);
+
   const listenTo = (item: GazetteItem) => {
     if (!payload) return;
-    const one = buildBulletin(payload.edition, [item], labels, 1, editionDate).filter((s) => s.itemId === item.id);
+    const localized = { ...item, source: localizeGazettePublisher(item.source, locale) };
+    const one = buildBulletin(payload.edition, [localized], labels, 1, editionDate).filter((s) => s.itemId === item.id);
     bulletinHub.playQueue(one, 0);
   };
   const chooseRate = (r: number) => {
@@ -104,6 +114,6 @@ export function useGazette(locale: string) {
   return {
     c, gz, payload, items, lead, editionDate, straits: straits?.data?.straits ?? [], busy, refresh,
     bulletin, segments, currentSeg, currentItemId: bulletin.status === 'idle' ? null : (currentSeg?.itemId ?? null),
-    rate, chooseRate, listenTo,
+    rate, chooseRate, playBulletin, listenTo,
   };
 }

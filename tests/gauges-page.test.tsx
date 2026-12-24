@@ -61,6 +61,23 @@ describe('the gauges page', () => {
     fireEvent.click(within(screen.getByTestId('vision-module-M41')).getByRole('button', { name: /Hangi senaryo/ }));
     fireEvent.change(screen.getByDisplayValue('Yaz'), { target: { value: 'Kış' } });
     expect(c.onChangeScenarioName).toHaveBeenCalledWith('Kış');
+    fireEvent.click(within(screen.getByTestId('vision-module-M47')).getByRole('button', { name: /Hangi rolle/ }));
+    expect(screen.getByTestId('gauges-role-executive')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByTestId('gauges-role-bridge'));
+    expect(c.onChangeRole).toHaveBeenCalledWith('bridge');
+  });
+
+  it('preserves print redaction markers and singular/plural grammar across all four locales', () => {
+    show();
+    const m21 = screen.getByTestId('vision-module-M21');
+    expect(m21).toHaveAttribute('data-module-code', 'EXEC-LOAN');
+    expect(m21).toHaveAttribute('data-commercial-secret', 'true');
+    expect(m21).toHaveClass('caelus-redacted-print');
+    expect(GAUGES_COPY.en.waiting(1, 10)).toBe('1 of 10 questions waits for data.');
+    expect(GAUGES_COPY.en.waiting(2, 10)).toBe('2 of 10 questions wait for data.');
+    expect(GAUGES_COPY.el.waiting(1, 10)).toBe('1 από τις 10 ερωτήσεις περιμένει δεδομένα.');
+    expect(GAUGES_COPY.fr.waiting(1, 10)).toBe('1 question sur 10 attend des données.');
+    expect(GAUGES_COPY.fr.waiting(9, 10)).toBe('9 questions sur 10 attendent des données.');
   });
 
   it('opens in the app, and the reason of a gauge shows over it', async () => {

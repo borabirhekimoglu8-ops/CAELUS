@@ -1,5 +1,5 @@
 /** The fifty gauges as questions, ten to a reader. Each module still works its answer out itself; this page only draws it. */
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { useCallback, useId, useLayoutEffect, useMemo, useState } from 'react';
 import { TelemetryNumber } from '../../components/motion/TelemetryNumber';
 import { useI18n } from '../../i18n';
 import { MODULE_REGISTRY } from '../../modules/registry';
@@ -9,6 +9,11 @@ import { GAUGE_READERS, GAUGES_COPY, type GaugeReader, type GaugesCopy } from '.
 import { HorizonPage } from './HorizonPage';
 
 const READER_OF_ROLE: Record<OperationalRole, GaugeReader> = { executive: 'finance', bridge: 'captain', compliance: 'port' };
+const OPERATIONAL_ROLES: readonly { id: OperationalRole; key: string }[] = [
+  { id: 'executive', key: 'role-executive' },
+  { id: 'bridge', key: 'role-bridge' },
+  { id: 'compliance', key: 'role-compliance' },
+];
 const numberOf = (id: string) => Number(id.slice(1));
 
 export function GaugesPage({ ctx, place, onChoose, onBack }: {
@@ -29,8 +34,18 @@ export function GaugesPage({ ctx, place, onChoose, onBack }: {
   }, [reader]);
   const waiting = modules.filter((m) => ready[m.id] === false).length;
   const look = useCallback(
-    (card: VisionCardSpec, onWhy: () => void) => <Gauge card={card} copy={copy} question={copy.questions[reader][(numberOf(card.id) - 1) % 10] ?? card.title} onWhy={onWhy} onReady={report} />,
-    [copy, reader, report]
+    (card: VisionCardSpec, onWhy: () => void) => (
+      <Gauge
+        card={card}
+        copy={copy}
+        question={copy.questions[reader][(numberOf(card.id) - 1) % 10] ?? card.title}
+        activeRole={ctx.activeRole}
+        onChangeRole={ctx.onChangeRole}
+        onWhy={onWhy}
+        onReady={report}
+      />
+    ),
+    [copy, ctx.activeRole, ctx.onChangeRole, reader, report]
   );
 
   return (
@@ -61,22 +76,32 @@ export function GaugesPage({ ctx, place, onChoose, onBack }: {
   );
 }
 
-function Gauge({ card, copy, question, onWhy, onReady }: {
+function Gauge({ card, copy, question, activeRole, onChangeRole, onWhy, onReady }: {
   readonly card: VisionCardSpec;
   readonly copy: GaugesCopy;
   readonly question: string;
+  readonly activeRole: OperationalRole;
+  readonly onChangeRole: (role: OperationalRole) => void;
   readonly onWhy: () => void;
   readonly onReady: (id: string, ready: boolean) => void;
 }) {
+  const { tf } = useI18n();
   const [open, setOpen] = useState(false);
   const body = useId();
   // The team's tools count themselves (one state, five lines); their answer is their sentence, not that number.
   const tool = card.id >= 'M41' && card.id !== 'M45';
   const known = card.metricValue !== null && Number.isFinite(card.metricValue);
   const answered = tool || known;
-  useEffect(() => onReady(card.id, answered), [card.id, answered, onReady]);
+  useLayoutEffect(() => onReady(card.id, answered), [card.id, answered, onReady]);
   return (
-    <li data-testid={`vision-module-${card.id}`} data-module-id={card.id} data-commercial-secret={card.commercialSecret || undefined} data-urgent={(answered && card.status === 'critical') || undefined}>
+    <li
+      data-testid={`vision-module-${card.id}`}
+      data-module-id={card.id}
+      data-module-code={card.code}
+      data-commercial-secret={card.commercialSecret || undefined}
+      data-urgent={(answered && card.status === 'critical') || undefined}
+      className={card.commercialSecret ? 'caelus-redacted-print' : undefined}
+    >
       <button type="button" aria-expanded={open} aria-controls={body} onClick={() => setOpen((v) => !v)}>
         <span>{question}<small>{card.detailLine}</small></span>
         <span>
@@ -86,6 +111,21 @@ function Gauge({ card, copy, question, onWhy, onReady }: {
       </button>
       <div id={body} hidden={!open}>
         <p>{card.subtitle}</p>
+        {card.id === 'M47' && (
+          <div className="hp-chips" role="group" aria-label={tf('role-group-aria')}>
+            {OPERATIONAL_ROLES.map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                data-testid={`gauges-role-${r.id}`}
+                aria-pressed={activeRole === r.id}
+                onClick={() => onChangeRole(r.id)}
+              >
+                {tf(r.key)}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="hp-row">
           {card.actionLabel && card.onAction && <button type="button" className="hp-word" data-testid={`module-action-${card.id}`} onClick={card.onAction}>{card.actionLabel}</button>}
           <button type="button" className="hp-word" data-testid={`provenance-btn-${card.id}`} onClick={onWhy}>{copy.why}</button>
