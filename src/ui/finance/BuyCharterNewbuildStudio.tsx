@@ -23,6 +23,10 @@ import {
   type FinancingOptionId,
 } from '../../engines/finance/npvIrr';
 import { pickLocaleText, useI18n } from '../../i18n';
+import { useFinding, useOnPage } from '../../screens/finding';
+import { COMPANY_FINDINGS } from '../../screens/companyFindings';
+import { LinesPicture } from '../../screens/horizon/Picture';
+import { fmtLocaleSignedEur } from '../../screens/screenLocale';
 import type { ActiveLocaleCode } from '../../i18n/activeLocale';
 
 function localizeOptionLabel(id: FinancingOptionId, locale: ActiveLocaleCode): string {
@@ -124,6 +128,10 @@ export const BuyCharterNewbuildStudio: React.FC = () => {
   const order: FinancingOptionId[] = ['buy', 'charter', 'newbuild'];
   const best = result.options[result.bestByNpv];
   const bestLabel = localizeOptionLabel(best.id, locale);
+  const say = COMPANY_FINDINGS[locale].studio;
+  const onPage = useOnPage();
+  const left = fmtLocaleSignedEur(best.npvEur, locale);
+  useFinding(best.npvEur > 0 ? { title: say.best[best.id], lead: say.left(left) } : { title: say.none, lead: say.least(bestLabel, left) });
   const undefinedLabel = pickLocaleText(
     { tr: 'tanımsız', en: 'N/A', el: 'Μ/Δ', fr: 'N/D' },
     locale
@@ -328,24 +336,33 @@ export const BuyCharterNewbuildStudio: React.FC = () => {
             ]}
           />
 
-          <svg
-            viewBox={`0 0 ${W} ${H}`}
-            className="cx-chart"
-            role="img"
-            aria-label={t('ui.cumCashflowChartAria')}
-            style={{ background: 'var(--cx-panel)', border: '1px solid var(--cx-line)', borderRadius: 8 }}
-          >
-            <line x1="16" y1={zeroY} x2={W - 10} y2={zeroY} stroke="rgba(180,153,111,0.35)" strokeDasharray="3 3" />
-            {order.map((id, idx) => {
-              const pts = cumSeries[idx].map((v, yr) => `${toX(yr).toFixed(1)},${toY(v).toFixed(1)}`).join(' ');
-              return <polyline key={id} fill="none" stroke={colors[id]} strokeWidth="2" points={pts} />;
-            })}
-            <text x="20" y="13" fontSize="8.5" fill="#e5ce9f">{t('ui.legendBuy')}</text>
-            <text x="72" y="13" fontSize="8.5" fill="#5b8fc4">{t('ui.legendCharter')}</text>
-            <text x="142" y="13" fontSize="8.5" fill="#4f9d7a">{t('ui.legendNewbuild')}</text>
-            <text x="22" y={H - 4} fontSize="8" fill="#a9b0b5">{t('ui.year0')}</text>
-            <text x={W - 26} y={H - 4} fontSize="8" fill="#a9b0b5">{t('ui.year10')}</text>
-          </svg>
+          {onPage ? (
+            <LinesPicture
+              label={t('ui.cumCashflowChartAria')}
+              lines={order.map((id, i) => ({ id, name: localizeOptionLabel(id, locale), values: cumSeries[i] }))}
+              from={say.now}
+              to={say.later}
+            />
+          ) : (
+            <svg
+              viewBox={`0 0 ${W} ${H}`}
+              className="cx-chart"
+              role="img"
+              aria-label={t('ui.cumCashflowChartAria')}
+              style={{ background: 'var(--cx-panel)', border: '1px solid var(--cx-line)', borderRadius: 8 }}
+            >
+              <line x1="16" y1={zeroY} x2={W - 10} y2={zeroY} stroke="rgba(180,153,111,0.35)" strokeDasharray="3 3" />
+              {order.map((id, idx) => {
+                const pts = cumSeries[idx].map((v, yr) => `${toX(yr).toFixed(1)},${toY(v).toFixed(1)}`).join(' ');
+                return <polyline key={id} fill="none" stroke={colors[id]} strokeWidth="2" points={pts} />;
+              })}
+              <text x="20" y="13" fontSize="8.5" fill="#e5ce9f">{t('ui.legendBuy')}</text>
+              <text x="72" y="13" fontSize="8.5" fill="#5b8fc4">{t('ui.legendCharter')}</text>
+              <text x="142" y="13" fontSize="8.5" fill="#4f9d7a">{t('ui.legendNewbuild')}</text>
+              <text x="22" y={H - 4} fontSize="8" fill="#a9b0b5">{t('ui.year0')}</text>
+              <text x={W - 26} y={H - 4} fontSize="8" fill="#a9b0b5">{t('ui.year10')}</text>
+            </svg>
+          )}
           <FreshnessBadge provenance={prov} evidence={studioEvidence} />
         </div>
       </Section>

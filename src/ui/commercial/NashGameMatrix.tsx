@@ -22,6 +22,9 @@ import {
 import { resolveCompetitors } from '../../screens/commercial/GoldenSlotScreen';
 import { REL_REFERENCE, calcProv, commercialBaseFrom } from '../../screens/commercial/shared';
 import { pickLocaleText, useI18n } from '../../i18n';
+import { useFinding } from '../../screens/finding';
+import { COMPANY_FINDINGS } from '../../screens/companyFindings';
+import { fmtLocaleSignedEur } from '../../screens/screenLocale';
 
 export const NashGameMatrix: React.FC = () => {
   const { t, locale } = useI18n();
@@ -61,6 +64,8 @@ export const NashGameMatrix: React.FC = () => {
   );
 
   const { game, analysis, undercutResponse } = scenario;
+  const say = COMPANY_FINDINGS[locale].nash;
+  useFinding({ title: say.answer[undercutResponse.bestRowIndex], lead: say.pay(fmtLocaleSignedEur(undercutResponse.ourPayoffEur, locale)) });
   const cutClamped = Math.max(5, Math.min(35, undercutPct));
   const upPct = Math.round(cutClamped * 0.7);
 

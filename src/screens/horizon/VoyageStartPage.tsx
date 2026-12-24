@@ -1,5 +1,5 @@
 /** Starting a voyage: which ship, from where to where, with what, which papers the port asks for and which agent. What is written so far is kept on this device. */
-import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useVoyages } from '../../components/home/Voyages';
 import { isValidImoCheckDigit } from '../../contracts/vessel';
 import { loadShipCertificates } from '../../data/browserCertificateStore';
@@ -98,8 +98,11 @@ export function VoyageStartPage({ place, fleet, ship: atHand, from, to, onRoute,
   const destination = usePort(draft.to);
   const live = usePortLive(step === 'papers' || step === 'agent' ? destination : null, draft.imo || null);
 
+  /** The newest draft: a port field answers late, once its list is here, and must not bring an older draft back. */
+  const held = useRef(draft);
   const write = (part: Partial<Draft>) => {
-    const next = { ...draft, ...part, over };
+    const next = { ...held.current, ...part, over };
+    held.current = next;
     setDraft(next);
     keepDraft(next);
   };

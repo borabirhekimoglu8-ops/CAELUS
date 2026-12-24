@@ -1,13 +1,16 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VerifiedImoVessel } from '../src/data/imoVesselsRegistry';
 import { I18nProvider } from '../src/i18n';
+import { fetchPorts } from '../src/world/data/ports';
 import { VoyageStartPage } from '../src/screens/horizon/VoyageStartPage';
 import { LOADING, type PortLive } from '../src/screens/port/usePortLive';
 import { loadVoyages } from '../src/voyage/voyageStore';
 
 let live: Partial<PortLive> = {};
 vi.mock('../src/screens/port/usePortLive', async (original) => ({ ...(await original<object>()), usePortLive: () => ({ ...LOADING, ...live }) }));
+
+vi.mock('../src/world/data/ports', async (original) => ({ ...(await original<object>()), fetchPorts: vi.fn(async () => []) }));
 
 const vessel = (imo: string, name: string, known: boolean) => ({ imo, name, loaMeters: 121.1, draftMeters: 5.3, hasVerifiedParticulars: known }) as unknown as VerifiedImoVessel;
 const FLEET = [vessel('9074729', 'TEST VESSEL', true), vessel('9000003', 'SECOND TEST', false)];
@@ -41,6 +44,22 @@ afterEach(() => {
 });
 
 describe('voyage start page', () => {
+  it('keeps both ports when the port list arrives after they were typed', async () => {
+    // Each field fetches the list for itself, and the first one asked can answer last.
+    const arrive: ((ports: []) => void)[] = [];
+    vi.mocked(fetchPorts).mockImplementation(() => new Promise((done) => { arrive.push(done); }));
+    show();
+    press('voyage-ship-9074729');
+    fireEvent.focus(screen.getByTestId('voyage-from'));
+    write('voyage-from', 'NLRTM');
+    fireEvent.focus(screen.getByTestId('voyage-to'));
+    write('voyage-to', 'SGSIN');
+    await act(async () => arrive[1]!([]));
+    await act(async () => arrive[0]!([]));
+    vi.mocked(fetchPorts).mockResolvedValue([]);
+    expect(screen.getByTestId('voyage-route-next')).toBeEnabled();
+  });
+
   it('walks the five steps and keeps everything that was written with the voyage', async () => {
     live = {
       entry: { authority: { name: 'Test Authority', url: null }, psc: null, required: 1, conditional: 0, documents: [{ id: 'd1', title: { tr: 'Test belgesi', en: 'Test paper' }, basis: 'FAL 1', url: null, status: 'required' }], at: null },

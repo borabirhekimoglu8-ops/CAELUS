@@ -335,6 +335,14 @@ const MODULES = {
   operations_ports: ['turnaround', 'schedule', 'pda_fda', 'laytime', 'nmea_bridge'],
   port_dossier: ['dossier'],
   suppliers_legal: ['quotes', 'authorities', 'desk'],
+  season_calendar: ['heatmap'],
+} as const;
+
+/** Pages that work out a voyage: they open with the route and ship in the address, and ask for the ship's figures. */
+const VOYAGE_MODULES = {
+  finance_cash: ['cashflow', 'hedge', 'autopsy'],
+  fleet_investment: ['studio', 'valuation', 'shock'],
+  network_strategy: ['hub', 'nash'],
 } as const;
 
 for (const size of SIZES) {
@@ -345,6 +353,38 @@ for (const size of SIZES) {
       await page.goto(`/?flags=horizon_next,-ocean_intro#/work/${id}`, { waitUntil: 'domcontentloaded' });
       for (const screen of screens) {
         if (screens.length > 1) await page.getByTestId(`screen-tab-${screen}`).click();
+        await expect(page.locator(`[data-testid="module-body"][data-screen="${screen}"] .cx`).first()).toBeVisible();
+        await expect(page.getByTestId('module-lead')).not.toHaveText('');
+        expect(await misfits(page)).toEqual([]);
+        const axe = await new AxeBuilder({ page }).include('.hp-body').withTags(['wcag2a', 'wcag2aa']).analyze();
+        expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+        await page.locator('.hp-root').evaluate((el) => el.scrollTo(0, 0));
+        await shot(page, `${id}-${screen}-${size.width}`);
+        await shot(page, `${id}-${screen}-${size.width}-body`, true);
+      }
+    });
+  }
+}
+
+for (const size of SIZES) {
+  for (const [id, screens] of Object.entries(VOYAGE_MODULES)) {
+    test(`${id}: asks for the ship's figures, then every screen fits at ${size.width}`, async ({ page }) => {
+      test.slow();
+      // A ship as the registers know it: measured and dated, without speed, seats or fuel.
+      const ship = { imo: '9074729', name: 'TEST SHIP', loaMeters: 145, beamMeters: 22, draftMeters: 5.6, grossTonnage: 11500, yearBuilt: 2008 };
+      await page.route(/\/api\/vessels\?|\/data\/vessels_index\.json/, (route) => route.fulfill({ json: { vessels: [ship] } }));
+      await page.setViewportSize(size);
+      await page.goto(`/?flags=horizon_next,-ocean_intro#/work/${id}?origin=GRPIR&dest=GRSMI&imo=${ship.imo}`, { waitUntil: 'domcontentloaded' });
+      await page.getByTestId(`screen-tab-${screens[0]}`).click();
+      await expect(page.getByTestId('ship-figures')).toBeVisible();
+      expect(await misfits(page)).toEqual([]);
+      await shot(page, `${id}-asks-${size.width}`);
+      await page.getByTestId('ship-figures-speed').fill('20');
+      await page.getByTestId('ship-figures-seats').fill('900');
+      await page.getByTestId('ship-figures-fuel').fill('1800');
+      await page.getByTestId('ship-figures-save').click();
+      for (const screen of screens) {
+        await page.getByTestId(`screen-tab-${screen}`).click();
         await expect(page.locator(`[data-testid="module-body"][data-screen="${screen}"] .cx`).first()).toBeVisible();
         await expect(page.getByTestId('module-lead')).not.toHaveText('');
         expect(await misfits(page)).toEqual([]);

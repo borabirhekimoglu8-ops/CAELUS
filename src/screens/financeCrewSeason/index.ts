@@ -25,6 +25,8 @@ export const FINANCE_CREW_SEASON_GROUP: ScreenGroup = {
             fr: 'Trésorerie 52S',
           },
           focusRoles: ['executive'],
+          needsRoute: true,
+          needsShip: true,
           component: CashflowWaterfall52W,
         }),
       ],

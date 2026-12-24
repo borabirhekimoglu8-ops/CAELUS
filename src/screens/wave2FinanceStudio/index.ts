@@ -150,6 +150,8 @@ export const FINANCE_STUDIO_GROUP: ScreenGroup = {
           },
           tabLabel: { tr: 'NPV / IRR', en: 'NPV / IRR', el: 'NPV / IRR', fr: 'VAN / TRI' },
           focusRoles: ['executive'],
+          needsRoute: true,
+          needsShip: true,
           component: BuyCharterNewbuildStudio,
         }),
         makeLocalizedScreen({
@@ -167,6 +169,7 @@ export const FINANCE_STUDIO_GROUP: ScreenGroup = {
             fr: 'Valorisation S&P',
           },
           focusRoles: ['executive'],
+          needsShip: true,
           component: SpVesselValuation,
         }),
         makeLocalizedScreen({
@@ -184,6 +187,8 @@ export const FINANCE_STUDIO_GROUP: ScreenGroup = {
             fr: 'Chocs & CII',
           },
           focusRoles: ['executive', 'compliance_class'],
+          needsRoute: true,
+          needsShip: true,
           component: CompoundShockPanel,
         }),
       ],

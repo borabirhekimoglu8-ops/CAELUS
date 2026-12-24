@@ -8,36 +8,49 @@ import { useI18n } from '../../i18n';
 import type { SeaPlace } from '../../sea/useSeaHere';
 import { useBaseCaelus } from '../../platform/CaelusContext';
 import type { ModulePageId } from '../../domain/navigation/workPage';
+import { isOptimizationUnconfigured } from '../../core/deterministicQuadEngine';
+import type { ShipFigures } from '../../domain/fleet/ownShipFigures';
 import { FindingContext, type Finding } from '../finding';
 import { useModuleScreen } from '../useModuleScreen';
 import { HorizonPage } from './HorizonPage';
 import { PAGE_COPY } from './pageCopy';
+import { ShipFiguresForm } from './ShipFiguresForm';
 
-export function ModulePage({ id, place, onChooseRoute, onBack }: {
+export function ModulePage({ id, place, onChooseRoute, onChooseShip, onShipFigures, onBack }: {
   readonly id: ModulePageId;
   readonly place: SeaPlace | null;
   readonly onChooseRoute: () => void;
+  readonly onChooseShip: () => void;
+  readonly onShipFigures: (imo: string, figures: ShipFigures) => void;
   readonly onBack: () => void;
 }) {
-  const { locale } = useI18n();
+  const { locale, intlLocale } = useI18n();
   const copy = PAGE_COPY[locale] ?? PAGE_COPY.en;
   const { module, screen, select } = useModuleScreen(id);
   const [finding, setFinding] = useState<Finding | null>(null);
-  const { route, evalBundle } = useBaseCaelus();
-  const waits = Boolean(screen?.needsRoute && !(route && evalBundle));
-  const Body = waits ? null : screen?.component;
+  const { route, vessel, evalBundle } = useBaseCaelus();
+  const missing = screen?.needsShip && !vessel ? 'ship' : screen?.needsRoute && !(route && evalBundle) ? 'route' : null;
+  // The figures of a voyage are zeros until the calculation answers; nothing is said from those.
+  const voyage = screen?.needsShip && screen.needsRoute && !missing ? evalBundle?.optimization : undefined;
+  const working = voyage?.solverStatus === 'PENDING';
+  const bare = Boolean(voyage && !working && isOptimizationUnconfigured(voyage));
+  const [rewriting, setRewriting] = useState(false);
+  const Body = missing || working || bare ? null : screen?.component;
+  const n = (value: number) => value.toLocaleString(intlLocale, { maximumFractionDigits: 1 });
 
   return (
     <HorizonPage
       testId="module-page"
       screen={id}
-      title={waits ? copy.route.title : (finding?.title ?? screen?.titleTr ?? copy.loading)}
+      title={missing ? copy[missing].title : bare ? copy.figures.title : working ? copy.loading : (finding?.title ?? screen?.titleTr ?? copy.loading)}
       lead={
-        waits ? (
+        missing ? (
           <>
-            <p data-testid="module-lead">{copy.route.lead}</p>
-            <button type="button" className="hp-act" data-testid="module-choose-route" onClick={onChooseRoute}>{copy.route.choose}</button>
+            <p data-testid="module-lead">{copy[missing].lead}</p>
+            <button type="button" className="hp-act" data-testid={`module-choose-${missing}`} onClick={missing === 'ship' ? onChooseShip : onChooseRoute}>{copy[missing].choose}</button>
           </>
+        ) : bare ? (
+          <p data-testid="module-lead">{copy.figures.lead}</p>
         ) : (
           finding && <p data-testid="module-lead">{finding.lead}</p>
         )
@@ -57,6 +70,26 @@ export function ModulePage({ id, place, onChooseRoute, onBack }: {
       <FindingContext.Provider value={setFinding}>
         <div className="hp-module" data-testid="module-body" data-module={id} data-screen={screen?.id} role={module && module.screens.length > 1 ? 'tabpanel' : undefined} aria-label={screen?.titleTr}>
           {Body && <Body />}
+          {vessel && voyage && !working && (
+            <section className="hp-figures">
+              {!bare && (
+                <p>
+                  {copy.figures.yours(n(vessel.serviceSpeedKnots), n(vessel.paxCapacity), n(vessel.fuelBurnKgPerHourAtService))}{' '}
+                  <button type="button" className="hp-word" data-testid="ship-figures-change" aria-expanded={rewriting} onClick={() => setRewriting(!rewriting)}>{copy.figures.change}</button>
+                </p>
+              )}
+              {(bare || rewriting) && (
+                <ShipFiguresForm
+                  key={vessel.imo}
+                  ship={vessel}
+                  onSave={(figures) => {
+                    onShipFigures(vessel.imo, figures);
+                    setRewriting(false);
+                  }}
+                />
+              )}
+            </section>
+          )}
         </div>
       </FindingContext.Provider>
     </HorizonPage>
