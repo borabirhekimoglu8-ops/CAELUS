@@ -25,6 +25,10 @@ const misfits = (page: Page, root: string) =>
       if (r.left < -0.5 || r.right > window.innerWidth + 0.5) out.push(`${name}: outside the window`);
       if (parseFloat(getComputedStyle(el).fontSize) < 14) out.push(`${name}: text under 14 px`);
     }
+    // Words that are no button must stay inside the sheet too.
+    for (const el of document.querySelectorAll<HTMLElement>(sel)) {
+      if (el.scrollWidth > el.clientWidth + 1) out.push(`${sel}: ${el.scrollWidth} px of content in ${el.clientWidth}`);
+    }
     return out;
   }, root);
 
