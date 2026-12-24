@@ -260,4 +260,16 @@ describe('CARBON P0 — Unified Feasibility Engine: EMSR-b Z3 Invariant, Integer
       expect(neg.errors.some((e) => e.field === 'euEtsPriceEurPerTonCo2')).toBe(true);
     }
   });
+
+  it('6. works for a ship from the register, whose top speed and engine power are unknown, and names what is missing', () => {
+    const register = { ...hscVessel, maxSpeedKnots: 0, mainEngineKw: 0 };
+    const known = computeFeasibilitySnapshot(makeFreshInputs({ sfocGramsPerKwh: undefined }));
+    const bare = computeFeasibilitySnapshot(makeFreshInputs({ selectedVessel: register, sfocGramsPerKwh: undefined }));
+    expect(known.ok && bare.ok).toBe(true);
+    // The same fuel at the same speed, with or without the engine's power on record.
+    if (known.ok && bare.ok) expect(bare.value.base.fuelKgPerSeaHour).toBeCloseTo(known.value.base.fuelKgPerSeaHour, 0);
+    const noFuel = computeFeasibilitySnapshot(makeFreshInputs({ selectedVessel: { ...register, fuelBurnKgPerHourAtService: 0 }, sfocGramsPerKwh: undefined }));
+    expect(noFuel.ok).toBe(false);
+    if (!noFuel.ok) expect(noFuel.errors.map((e) => e.field)).toEqual(['fuelBurnKgPerHourAtService']);
+  });
 });
