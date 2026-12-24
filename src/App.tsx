@@ -1093,6 +1093,11 @@ const AppInner: React.FC = () => {
     windOverrideKnots ??
     (shockScenario === 'meltem_surge' ? 24 : liveWeather.windSpeedKnots);
 
+  // `liveWeather` is a formula over the position, not an observation. What is shown or warned about as weather
+  // is only what the user set; without it the wind, the waves and the visibility are unknown.
+  const chosenWindKnots = windOverrideKnots ?? (shockScenario === 'meltem_surge' ? 24 : null);
+  const chosenWaveM = shockScenario === 'meltem_surge' ? 2.2 : null;
+
   const effectiveSpeedKnots =
     speedOverrideKnots ??
     (selectedVessel?.serviceSpeedKnots && selectedVessel.serviceSpeedKnots > 0
@@ -1155,13 +1160,13 @@ const AppInner: React.FC = () => {
     setWatchlistAlerts(
       scanProactiveWatchlistAlerts({
         activeCorridorCode: code,
-        windSpeedKnots: effectiveWindKnots,
-        waveHeightMeters: shockScenario === 'meltem_surge' ? 2.2 : liveWeather.waveHeightMeters,
+        windSpeedKnots: chosenWindKnots ?? undefined,
+        waveHeightMeters: chosenWaveM ?? undefined,
         activeVesselImo: selectedVessel?.imo ?? null,
       })
     );
     setWatchlistIdx(0);
-  }, [activeRoute?.origin.unlocode, activeRoute?.destination.unlocode, shockScenario, effectiveWindKnots, liveWeather.waveHeightMeters, selectedVessel?.imo]);
+  }, [activeRoute?.origin.unlocode, activeRoute?.destination.unlocode, chosenWindKnots, chosenWaveM, selectedVessel?.imo]);
 
   const activeDemoChapter = useMemo(
     () => getDemoChapterAtSecond(guidedDemoElapsedSec),
@@ -1604,9 +1609,9 @@ const AppInner: React.FC = () => {
       avgTicketFareEur,
       expectedLoadFactorPct,
       fuelPriceEurPerTon,
-      windSpeedKnots: effectiveWindKnots,
-      waveHeightMeters: shockScenario === 'meltem_surge' ? 1.95 : liveWeather.waveHeightMeters,
-      visibilityNm: liveWeather.visibilityNm,
+      windSpeedKnots: chosenWindKnots,
+      waveHeightMeters: chosenWaveM,
+      visibilityNm: null,
       planLocked,
       onTogglePlanLock: () => setPlanLocked((v) => !v),
       scenarioName,
@@ -1638,10 +1643,8 @@ const AppInner: React.FC = () => {
       avgTicketFareEur,
       expectedLoadFactorPct,
       fuelPriceEurPerTon,
-      shockScenario,
-      effectiveWindKnots,
-      liveWeather.waveHeightMeters,
-      liveWeather.visibilityNm,
+      chosenWindKnots,
+      chosenWaveM,
       planLocked,
       scenarioName,
       decisionNotes,
@@ -2369,11 +2372,6 @@ const AppInner: React.FC = () => {
     const activeAlerts = activeWatchlistAlerts.filter((a) => !a.dismissed);
     const ukcVal =
       resolvedBundle?.safety?.status === 'OK' ? resolvedBundle.safety.effectiveUkcMeters : null;
-    const waveVal =
-      activeRoute && Number.isFinite(liveWeather.waveHeightMeters)
-        ? liveWeather.waveHeightMeters
-        : null;
-    const visVal = activeRoute ? 10 : null;
     return {
       vesselName: selectedVessel?.name ?? null,
       vesselImo: selectedVessel?.imo ?? null,
@@ -2385,17 +2383,9 @@ const AppInner: React.FC = () => {
           : null,
       courseDeg: null,
       windLabel:
-        activeRoute && Number.isFinite(effectiveWindKnots)
-          ? formatUserSpeed(effectiveWindKnots, regionalPrefs)
-          : null,
-      waveLabel:
-        typeof waveVal === 'number' && Number.isFinite(waveVal)
-          ? formatUserDepth(waveVal, regionalPrefs)
-          : null,
-      visibilityLabel:
-        typeof visVal === 'number' && activeRoute
-          ? formatUserDistance(visVal, regionalPrefs)
-          : null,
+        activeRoute && chosenWindKnots !== null ? formatUserSpeed(chosenWindKnots, regionalPrefs) : null,
+      waveLabel: activeRoute && chosenWaveM !== null ? formatUserDepth(chosenWaveM, regionalPrefs) : null,
+      visibilityLabel: null,
       ukcMarginLabel:
         typeof ukcVal === 'number' && Number.isFinite(ukcVal)
           ? formatUserDepth(ukcVal, regionalPrefs)
@@ -2421,8 +2411,8 @@ const AppInner: React.FC = () => {
     selectedVessel,
     corridorCode,
     effectiveSpeedKnots,
-    effectiveWindKnots,
-    liveWeather.waveHeightMeters,
+    chosenWindKnots,
+    chosenWaveM,
   ]);
 
   const inPassage = screen === 'passage' && Boolean(activeRoute);
@@ -2855,8 +2845,8 @@ const AppInner: React.FC = () => {
                       setWatchlistAlerts(
                         scanProactiveWatchlistAlerts({
                           activeCorridorCode: code,
-                          windSpeedKnots: effectiveWindKnots,
-                          waveHeightMeters: shockScenario === 'meltem_surge' ? 2.2 : liveWeather.waveHeightMeters,
+                          windSpeedKnots: chosenWindKnots ?? undefined,
+                          waveHeightMeters: chosenWaveM ?? undefined,
                           activeVesselImo: selectedVessel?.imo ?? null,
                         })
                       );

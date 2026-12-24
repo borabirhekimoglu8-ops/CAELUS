@@ -278,6 +278,7 @@ mod-m12-sub = Combined crosswind and swell berthing difficulty score
 mod-m12-detail = Wind { $wind } kn • Wave { $wave } m
 mod-m12-wait = No port selected
 
+mod-weather-unknown = No weather data
 mod-m13-title = Visibility & COLREG Rule 19 Fog Strip
 mod-m13-sub = Restricted visibility monitoring (<2.0 NM threshold)
 mod-m13-detail-clear = Clear visibility — standard radar watch

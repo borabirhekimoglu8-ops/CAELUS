@@ -45,7 +45,7 @@ export const ModuleM11BrgStcw: React.FC<VisionModuleComponentProps> = ({ ctx }) 
 export const ModuleM12BrgWind: React.FC<VisionModuleComponentProps> = ({ ctx }) => {
   const { tf } = useI18n();
   const { route, windSpeedKnots, waveHeightMeters } = ctx;
-  const berthingDifficulty = route
+  const berthingDifficulty = route && windSpeedKnots !== null && waveHeightMeters !== null
     ? Math.min(100, Math.round(windSpeedKnots * 2.8 + waveHeightMeters * 14))
     : null;
 
@@ -68,7 +68,9 @@ export const ModuleM12BrgWind: React.FC<VisionModuleComponentProps> = ({ ctx }) 
                 : "fresh"
             : "stale",
         detailLine: route
-          ? tf("mod-m12-detail", { wind: windSpeedKnots.toFixed(1), wave: waveHeightMeters.toFixed(2) })
+          ? windSpeedKnots === null || waveHeightMeters === null
+            ? tf("mod-weather-unknown")
+            : tf("mod-m12-detail", { wind: windSpeedKnots.toFixed(1), wave: waveHeightMeters.toFixed(2) })
           : tf("mod-m12-wait"),
         lineage: ["Formula: min(100, windKnots * 2.8 + Hs * 14)"],
       }}
@@ -80,7 +82,9 @@ export const ModuleM13BrgFog: React.FC<VisionModuleComponentProps> = ({ ctx }) =
   const { tf, tDiag } = useI18n();
   const { route, visibilityNm, evalBundle } = ctx;
   const safeSpeed = evalBundle ? (evalBundle.optimization.recommendedSpeedKnots * 0.85).toFixed(1) : "12.0";
-  const detailLine = route
+  const detailLine = route && visibilityNm === null
+    ? tf("mod-weather-unknown")
+    : route && visibilityNm !== null
     ? visibilityNm < 2
       ? tDiag("diag-colreg-rule19-visibility", {
           visibility_nm: visibilityNm.toFixed(1),
@@ -103,9 +107,9 @@ export const ModuleM13BrgFog: React.FC<VisionModuleComponentProps> = ({ ctx }) =
         metricValue: route ? visibilityNm : null,
         metricUnit: tf("unit-nm"),
         metricDecimals: 1,
-        status: route ? (visibilityNm < 2 ? "critical" : visibilityNm < 5 ? "stale" : "fresh") : "stale",
+        status: route && visibilityNm !== null ? (visibilityNm < 2 ? "critical" : visibilityNm < 5 ? "stale" : "fresh") : "stale",
         detailLine,
-        lineage: ["Source: liveWeather.visibilityNm vs COLREG Rule 19 (2.0 NM)"],
+        lineage: ["Input: visibilityNm vs COLREG Rule 19 (2.0 NM)"],
       }}
     />
   );
