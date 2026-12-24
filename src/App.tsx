@@ -308,6 +308,7 @@ const DeckLogPageLazy = lazy(() =>
 );
 const CrewPageLazy = lazy(() => import('./screens/horizon/CrewPage').then((m) => ({ default: m.CrewPage })));
 const ModulePageLazy = lazy(() => import('./screens/horizon/ModulePage').then((m) => ({ default: m.ModulePage })));
+const ChannelsScreenLazy = lazy(() => import('./screens/horizon/ChannelsScreen').then((m) => ({ default: m.ChannelsScreen })));
 const VoyageStartPageLazy = lazy(() => import('./screens/horizon/VoyageStartPage').then((m) => ({ default: m.VoyageStartPage })));
 const CompanyPageLazy = lazy(() => import('./screens/horizon/CompanyPage').then((m) => ({ default: m.CompanyPage })));
 const MarketPageLazy = lazy(() => import('./screens/horizon/MarketPage').then((m) => ({ default: m.MarketPage })));
@@ -1944,6 +1945,18 @@ const AppInner: React.FC = () => {
     ]
   );
 
+  /** The first screen of a module on its page; the old drawer keeps its own below. */
+  const renderPageMain = (id: string): React.ReactNode =>
+    id === 'commercial_class' ? (
+      <ChannelsScreenLazy
+        society={selectedClassId}
+        scenario={maintenanceScenario}
+        onSociety={setSelectedClassId}
+        onScenario={setMaintenanceScenario}
+        onPassengers={() => handleSelectPrimaryDomain('manifests_commercial')}
+      />
+    ) : null;
+
   const renderLegacyDrawer = (drawerId: NonNullable<PassageDrawerId>) => {
     if (!activeRoute || !resolvedBundle) return null;
     switch (drawerId) {
@@ -2162,7 +2175,7 @@ const AppInner: React.FC = () => {
               onBack={back}
             />
           ) : isModulePage(id) ? (
-            <ModulePageLazy id={id} place={place} onChooseRoute={() => handleSelectPrimaryDomain('globe')} onChooseShip={() => handleSelectPrimaryDomain('fleet')} onShipFigures={handleShipFigures} onBack={back} />
+            <ModulePageLazy id={id} place={place} onChooseRoute={() => handleSelectPrimaryDomain('globe')} onChooseShip={() => handleSelectPrimaryDomain('fleet')} onShipFigures={handleShipFigures} renderMain={renderPageMain} onBack={back} />
           ) : id === 'crew_stcw' ? (
             <CrewPageLazy place={place} onBack={back} />
           ) : id === 'company_team' ? (

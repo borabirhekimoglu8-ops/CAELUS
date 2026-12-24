@@ -8,6 +8,7 @@ import { localEntityRegistry } from '../src/data/localEntityRegistry';
 import type { ModulePageId } from '../src/domain/navigation/workPage';
 import { CaelusProvider } from '../src/platform/CaelusContext';
 import type { BaseContext } from '../src/platform/types';
+import { ChannelsScreen } from '../src/screens/horizon/ChannelsScreen';
 import { ModulePage } from '../src/screens/horizon/ModulePage';
 import { resetNavigationState } from '../src/screens/navigation';
 import { buildTestContext, TEST_NOW } from './helpers/caelusTestContext';
@@ -19,13 +20,16 @@ const show = (value: BaseContext, locale: CaelusLocale = 'tr', id: ModulePageId 
   render(
     <I18nProvider initialLocale={locale}>
       <CaelusProvider value={value}>
-        <ModulePage id={id} place={null} onChooseRoute={chooseRoute} onChooseShip={chooseShip} onShipFigures={shipFigures} onBack={vi.fn()} />
+        <ModulePage id={id} place={null} onChooseRoute={chooseRoute} onChooseShip={chooseShip} onShipFigures={shipFigures} renderMain={main} onBack={vi.fn()} />
       </CaelusProvider>
     </I18nProvider>,
   );
 const chooseRoute = vi.fn();
 const chooseShip = vi.fn();
 const shipFigures = vi.fn();
+const passengers = vi.fn();
+const main = (id: string) =>
+  id === 'commercial_class' ? <ChannelsScreen society="RINA" scenario="baseline" onSociety={vi.fn()} onScenario={vi.fn()} onPassengers={passengers} /> : null;
 const title = () => screen.getByTestId('work-page-title').textContent;
 const open = async (tab: string) => fireEvent.click(await screen.findByTestId(`screen-tab-${tab}`));
 
@@ -95,6 +99,7 @@ describe('a work module as a page', () => {
     ['season_calendar', { heatmap: /ek sefer/i }],
     ['finance_cash', { cashflow: /^Kasanız/, hedge: /^Kur sarsıntısı/, autopsy: /kaç para bıraktı/ }],
     ['fleet_investment', { studio: /en iyisi|kendini ödemiyor/, valuation: /eder$/, shock: /zararla/ }],
+    ['commercial_class', { channels: /^Yılda .* net bilet geliri$/, pricing: /kademe|Tek fiyat/, campaign: /^Kampanya/, allotment: /^Koltuk başına en çok|^Kontenjan/, segments: /yolcu/, onboard: /yan gelir$/ }],
     ['network_strategy', { hub: /aktarmalı|Doğrudan hatlar/, nash: /^Rakip indirirse/ }],
   ] as const)('every screen of %s says its answer', async (id, screens) => {
     show(buildTestContext(), 'tr', id);

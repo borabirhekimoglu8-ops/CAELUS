@@ -62,6 +62,8 @@ export function buildModules(groups: readonly ScreenGroup[] = SCREEN_GROUPS): Mo
           return legacyRef.tabLabelTr;
         },
         focusRoles: meta.focusRoles,
+        needsRoute: legacyRef.needsRoute,
+        needsShip: legacyRef.needsShip,
         component: makeLegacyScreen(id),
       });
     }

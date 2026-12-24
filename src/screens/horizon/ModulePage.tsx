@@ -2,7 +2,7 @@
  * A work module as a page of the horizon design (K5). Its screens keep every function they have in
  * the old drawer; what the open one finds out stands in the sky, and page and module styles do the rest.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import './module.css';
 import { useI18n } from '../../i18n';
 import type { SeaPlace } from '../../sea/useSeaHere';
@@ -11,17 +11,21 @@ import type { ModulePageId } from '../../domain/navigation/workPage';
 import { isOptimizationUnconfigured } from '../../core/deterministicQuadEngine';
 import type { ShipFigures } from '../../domain/fleet/ownShipFigures';
 import { FindingContext, type Finding } from '../finding';
+import type { ModuleId } from '../../platform/types';
+import { LegacyRenderContext } from '../legacyContext';
 import { useModuleScreen } from '../useModuleScreen';
 import { HorizonPage } from './HorizonPage';
 import { PAGE_COPY } from './pageCopy';
 import { ShipFiguresForm } from './ShipFiguresForm';
 
-export function ModulePage({ id, place, onChooseRoute, onChooseShip, onShipFigures, onBack }: {
+export function ModulePage({ id, place, onChooseRoute, onChooseShip, onShipFigures, renderMain, onBack }: {
   readonly id: ModulePageId;
   readonly place: SeaPlace | null;
   readonly onChooseRoute: () => void;
   readonly onChooseShip: () => void;
   readonly onShipFigures: (imo: string, figures: ShipFigures) => void;
+  /** The module's first screen, where the app itself holds what it needs. */
+  readonly renderMain?: (id: ModuleId) => ReactNode;
   readonly onBack: () => void;
 }) {
   const { locale, intlLocale } = useI18n();
@@ -69,7 +73,11 @@ export function ModulePage({ id, place, onChooseRoute, onChooseShip, onShipFigur
       )}
       <FindingContext.Provider value={setFinding}>
         <div className="hp-module" data-testid="module-body" data-module={id} data-screen={screen?.id} role={module && module.screens.length > 1 ? 'tabpanel' : undefined} aria-label={screen?.titleTr}>
-          {Body && <Body />}
+          {Body && (
+            <LegacyRenderContext.Provider value={renderMain ?? (() => null)}>
+              <Body />
+            </LegacyRenderContext.Provider>
+          )}
           {vessel && voyage && !working && (
             <section className="hp-figures">
               {!bare && (

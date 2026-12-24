@@ -343,6 +343,7 @@ const VOYAGE_MODULES = {
   finance_cash: ['cashflow', 'hedge', 'autopsy'],
   fleet_investment: ['studio', 'valuation', 'shock'],
   network_strategy: ['hub', 'nash'],
+  commercial_class: ['channels', 'pricing', 'campaign', 'allotment', 'segments', 'onboard'],
 } as const;
 
 for (const size of SIZES) {

@@ -30,6 +30,8 @@ export const COMMERCIAL_GROUP: ScreenGroup = {
             fr: 'Tarification',
           },
           focusRoles: ['executive'],
+          needsRoute: true,
+          needsShip: true,
           component: PricingScreen,
         }),
         makeLocalizedScreen({
@@ -47,6 +49,8 @@ export const COMMERCIAL_GROUP: ScreenGroup = {
             fr: 'Campagne',
           },
           focusRoles: ['executive'],
+          needsRoute: true,
+          needsShip: true,
           component: CampaignScreen,
         }),
         makeLocalizedScreen({
@@ -64,6 +68,8 @@ export const COMMERCIAL_GROUP: ScreenGroup = {
             fr: 'Contingent',
           },
           focusRoles: ['executive'],
+          needsRoute: true,
+          needsShip: true,
           component: AllotmentScreen,
         }),
         makeLocalizedScreen({
@@ -81,6 +87,8 @@ export const COMMERCIAL_GROUP: ScreenGroup = {
             fr: 'Segments',
           },
           focusRoles: ['executive'],
+          needsRoute: true,
+          needsShip: true,
           component: SegmentsScreen,
         }),
         makeLocalizedScreen({
@@ -93,6 +101,8 @@ export const COMMERCIAL_GROUP: ScreenGroup = {
           },
           tabLabel: { tr: 'RevPAX', en: 'RevPAX', el: 'RevPAX', fr: 'RevPAX' },
           focusRoles: ['executive'],
+          needsRoute: true,
+          needsShip: true,
           component: OnboardRevPax,
         }),
       ],

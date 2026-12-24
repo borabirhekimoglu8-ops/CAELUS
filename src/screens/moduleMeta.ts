@@ -24,7 +24,7 @@ export interface ModuleMeta {
   railLabelTr: string;
   icon: ModuleDef['icon'];
   focusRoles: readonly RoleId[];
-  legacy?: { id: string; titleTr: string; tabLabelTr: string };
+  legacy?: { id: string; titleTr: string; tabLabelTr: string; needsRoute?: boolean; needsShip?: boolean };
 }
 
 interface ModuleMetaTextSpec {
@@ -32,7 +32,7 @@ interface ModuleMetaTextSpec {
   railLabel: LocaleTextMap;
   icon: ModuleDef['icon'];
   focusRoles: readonly RoleId[];
-  legacy?: { id: string; title: LocaleTextMap; tabLabel: LocaleTextMap };
+  legacy?: { id: string; title: LocaleTextMap; tabLabel: LocaleTextMap; needsRoute?: boolean; needsShip?: boolean };
 }
 
 const MODULE_META_SPEC: Record<ModuleId, ModuleMetaTextSpec> = {
@@ -84,6 +84,8 @@ const MODULE_META_SPEC: Record<ModuleId, ModuleMetaTextSpec> = {
     focusRoles: ['executive'],
     legacy: {
       id: 'channels',
+      needsRoute: true,
+      needsShip: true,
       title: {
         tr: '6 Kanallı Satış ve Klas Bakım Maliyeti',
         en: '6-Channel Sales & Class Maintenance Cost',
@@ -367,6 +369,8 @@ function createModuleMeta(spec: ModuleMetaTextSpec): ModuleMeta {
     legacy: legacySpec
       ? {
           id: legacySpec.id,
+          needsRoute: legacySpec.needsRoute,
+          needsShip: legacySpec.needsShip,
           get titleTr() {
             return pickLocaleText(legacySpec.title);
           },

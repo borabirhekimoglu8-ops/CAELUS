@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { pickLocaleText, useI18n, type CaelusLocale } from '../../i18n';
+import { useFinding } from '../finding';
+import { SALES_FINDINGS } from '../salesFindings';
 import { useCaelus } from '../../platform/CaelusContext';
 import type { CalcEvidence } from '../../platform/types';
 import {
@@ -133,6 +135,12 @@ export const SegmentsScreen: React.FC = () => {
     const c = ctx.commercial.channels.find((x) => x.id === id);
     return localizeSalesChannel(id, c ? stripChannelNo(c.channelNameTr) : id, locale);
   };
+  const say = SALES_FINDINGS[locale].segments;
+  const most = [...res.rows].sort((a, b) => b.revenueEur - a.revenueEur)[0];
+  useFinding({
+    title: say.most(localizeSegmentName(most.id, locale)),
+    lead: say.share(fmtLocalePct((most.revenueEur / Math.max(1, res.revenueSumEur)) * 100, 0, locale)),
+  });
   const paxUnit = pickLocaleText({ tr: 'kişi', en: 'pax', el: 'επιβ.', fr: 'pax' }, locale);
   const refNote = localizeSegmentReferenceNote(locale);
   const totalEvidence: CalcEvidence = {

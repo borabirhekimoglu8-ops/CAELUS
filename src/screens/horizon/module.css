@@ -146,3 +146,16 @@
 
 .hp-figures { max-width: 1240px; padding: 24px 0 8px; border-top: 1px solid var(--hp-line); }
 .hp-figures p { font-size: 17px; }
+
+/* The sales, scenario and rival screens (src/screens/commercial/commercial.css). */
+.hp-module .cx .cm-alert { padding: 0 0 0 16px; border: 0; border-inline-start: 2px solid var(--hp-line); border-radius: 0; font-size: 17px; }
+.hp-module .cx .cm-alert.risk { border-color: var(--hp-warn); }
+.hp-module .cx .cm-alert strong { font-weight: 500; }
+.hp-module .cx .cm-sub-line { color: var(--hp-quiet); font-size: 15px; }
+.hp-module .cx .cm-grid2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 24px 48px; }
+.hp-module .cx .cm-split-col { padding: 0; border: 0; border-radius: 0; }
+.hp-module .cx .cm-split-col h4 { color: inherit; font-size: 20px; font-weight: 400; }
+.hp-module .cx .cm-matrix table { font-size: 16px; }
+.hp-module .cx :is(.cm-cell-present, .cm-cell-free) { font-weight: 500; }
+.hp-module .cx .cm-golden-row td:first-child { border: 0; font-weight: 500; }
+.hp-module .cx .cm-seasons span { border-radius: 0; }

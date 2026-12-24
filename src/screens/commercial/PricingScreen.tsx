@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { pickLocaleText, useI18n, type CaelusLocale } from '../../i18n';
+import { useFinding } from '../finding';
+import { SALES_FINDINGS } from '../salesFindings';
 import { useCaelus } from '../../platform/CaelusContext';
 import type { CalcEvidence } from '../../platform/types';
 import {
@@ -300,6 +302,11 @@ export const PricingScreen: React.FC = () => {
     protection,
   ]);
   const annual = pax.totalRevenueEur * base.sailingsPerYear;
+  const say = SALES_FINDINGS[locale].pricing;
+  useFinding({
+    title: pax.gainEur > 0 ? say.more(String(tierCount), fmtLocaleEur(pax.gainEur, locale)) : say.less,
+    lead: say.average(fmtLocaleEur(pax.avgTicketEur, locale), fmtLocalePct(pax.loadFactorPct, 0, locale)),
+  });
   const totalEvidence: CalcEvidence = {
     titleTr: pickLocaleText(
       { tr: 'Sefer başına beklenen toplam gelir', en: 'Expected total revenue per sailing' },

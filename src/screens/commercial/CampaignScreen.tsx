@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { pickLocaleText, useI18n, type CaelusLocale } from '../../i18n';
+import { useFinding } from '../finding';
+import { SALES_FINDINGS } from '../salesFindings';
 import { useCaelus } from '../../platform/CaelusContext';
 import type { CalcEvidence } from '../../platform/types';
 import {
@@ -298,6 +300,11 @@ export const CampaignScreen: React.FC = () => {
   );
   const lines = campaignLines(r, base.fareEur, cost, locale);
   const specLoc = localizeCampaignType(typeId, locale);
+  const say = SALES_FINDINGS[locale].campaign;
+  useFinding({
+    title: (r.marginEffectEur >= 0 ? say.gains : say.loses)(fmtLocaleEur(Math.abs(r.marginEffectEur), locale)),
+    lead: say.who(fmtLocaleInt(r.additionalPax, locale), fmtLocaleInt(r.cannibalPax, locale)),
+  });
 
   return (
     <ScreenRoot testId="screen-campaign">
