@@ -3,6 +3,9 @@ import path from "node:path";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { serveNightLightTiles } from "./nightLightsTiles";
+import { useOldFrame } from "./oldFrame";
+
+test.beforeEach(useOldFrame);
 
 const FORBIDDEN_V6_PHRASES = [
   "komuta alanı",

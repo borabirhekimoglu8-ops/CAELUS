@@ -13,10 +13,10 @@ test.describe('Prompt 27 Part A.6 — Fuel and emissions (fuel_emissions)', () =
     });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByTestId('neon-top-telemetry-bar')).toBeVisible({ timeout: 20_000 });
-    await page.getByTestId('topbar-tools-menu-btn').click();
-    await expect(page.getByTestId('topbar-tools-menu')).toBeVisible();
-    await expect(page.getByTestId('topbar-fuel-emissions-btn')).toHaveCount(0);
+    await expect(page.getByTestId('horizon-frame')).toBeVisible({ timeout: 20_000 });
+    await page.getByTestId('frame-menu-btn').click();
+    await expect(page.getByTestId('frame-menu')).toBeVisible();
+    await expect(page.getByTestId('primary-rail-fuel_emissions')).toHaveCount(0);
   });
 
   test('works out CO2 and the CII grade from what the user enters', async ({ page }) => {
@@ -31,10 +31,10 @@ test.describe('Prompt 27 Part A.6 — Fuel and emissions (fuel_emissions)', () =
     });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByTestId('neon-top-telemetry-bar')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('horizon-frame')).toBeVisible({ timeout: 20_000 });
 
-    await page.getByTestId('topbar-tools-menu-btn').click();
-    await page.getByTestId('topbar-fuel-emissions-btn').click();
+    await page.getByTestId('frame-menu-btn').click();
+    await page.getByTestId('primary-rail-fuel_emissions').click();
     const drawer = page.getByTestId('fuel-emissions-drawer');
     await expect(drawer).toBeVisible();
     await expect(drawer.getByTestId('fuel-emissions-empty')).toBeVisible();

@@ -186,8 +186,9 @@ describe('Task 11 PR 1 (`new_menu`) — Sacred Logo, Filo/Sefer/Şirket Menu, Ro
     }
 
     // Export button & Quick jump button exist cleanly
-    expect(screen.getByTestId('screen-export-btn')).toBeInTheDocument();
-    expect(screen.getByTestId('topbar-cmd-os-btn').textContent).toContain('Quick jump');
+    expect(screen.getByTestId('topbar-cmd-os-btn').textContent).toContain('Search');
+    fireEvent.click(screen.getByTestId('frame-menu-btn'));
+    expect(screen.getByTestId('screen-export-menu')).toBeInTheDocument();
     expect(screen.getByTestId('topbar-tools-drawer-btn').textContent).toContain('Settings');
 
     // Every world port card shows explicit open-licence credit and exists locally in public/

@@ -64,12 +64,22 @@ describe('the gauges page', () => {
   });
 
   it('opens in the app, and the reason of a gauge shows over it', async () => {
-    window.history.replaceState({}, '', '/?flags=horizon_frame,-ocean_intro#/work/gauges');
+    window.history.replaceState({}, '', '/?flags=horizon_next,-ocean_intro#/work/gauges');
     render(<I18nProvider initialLocale="tr"><App /></I18nProvider>);
     fireEvent.click(await screen.findByTestId('gauges-team', undefined, { timeout: 8000 }));
     fireEvent.click(within(screen.getByTestId('vision-module-M48')).getAllByRole('button')[0]!);
     fireEvent.click(screen.getByTestId('provenance-btn-M48'));
     expect(await screen.findByRole('dialog', undefined, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.getByTestId('gauges-page')).toBeInTheDocument();
+  }, 20000);
+
+  it('is not shown to anyone until the owner has seen it', async () => {
+    window.history.replaceState({}, '', '/?flags=-ocean_intro#/work/gauges');
+    render(<I18nProvider initialLocale="tr"><App /></I18nProvider>);
+    fireEvent.click(await screen.findByTestId('frame-menu-btn', undefined, { timeout: 8000 }));
+    expect(screen.queryByTestId('gauges-page')).toBeNull();
+    fireEvent.click(screen.getByTestId('primary-rail-market_watch'));
+    expect(await screen.findByTestId('market-watch-view', undefined, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.queryByTestId('gazette-page')).toBeNull();
   }, 20000);
 });

@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { useOldFrame } from './oldFrame';
+
+test.beforeEach(useOldFrame);
 
 const DEVELOPER_WORD_PATTERNS = [
   /\bLocal Mode\b/i,

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
 import { HorizonFrame } from '../src/components/frame/HorizonFrame';
 import { FRAME_COPY } from '../src/components/frame/frameCopy';
-import { DEFAULT_CAELUS_FLAGS } from '../src/domain/flags/featureFlags';
+import { DEFAULT_CAELUS_FLAGS, readBrowserFeatureFlags } from '../src/domain/flags/featureFlags';
 import {
   MAX_PINS,
   WORK_SCREENS,
@@ -112,8 +112,9 @@ describe('the list of work screens', () => {
 });
 
 describe('the horizon frame', () => {
-  it('stays off until the owner has approved its look', () => {
-    expect(DEFAULT_CAELUS_FLAGS.horizon_frame).toBe(false);
+  it('is what everyone sees, and one flag brings the old frame back', () => {
+    expect(DEFAULT_CAELUS_FLAGS.horizon_frame).toBe(true);
+    expect(readBrowserFeatureFlags('?flags=-horizon_frame', null).horizon_frame).toBe(false);
   });
 
   it('has the emblem, the three acts and the four places on every screen', () => {

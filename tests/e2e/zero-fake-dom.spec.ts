@@ -2,6 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { useOldFrame } from "./oldFrame";
+
+test.beforeEach(useOldFrame);
 
 const BANNED_STRINGS = [
   "Örnek kayıt",

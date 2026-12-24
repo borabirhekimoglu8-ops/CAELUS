@@ -71,7 +71,8 @@ test.describe('Prompt 27 Part A.4 — Night city lights (night_city_lights)', ()
     await page.getByTestId('night-city-lights-toggle').click();
     await expect(badge).toHaveAttribute('data-layer-active', 'true');
 
-    // Switch lighting to day via Tools drawer -> night lights badge disappears completely
+    // Switch lighting to day in the settings sheet -> night lights badge disappears completely
+    await page.getByTestId('frame-menu-btn').click();
     await page.getByTestId('topbar-tools-drawer-btn').click();
     await page.getByTestId('lighting-mode-day').click();
     await expect(page.getByTestId('night-city-lights-attribution')).toHaveCount(0);

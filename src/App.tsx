@@ -25,7 +25,7 @@ import {
 import { useUserRegionalPrefs } from './domain/preferences/useUserRegionalPrefs';
 import type { BridgeNightTelemetrySnapshot } from './components/bridge/BridgeNightModeView';
 import { readBrowserFeatureFlags } from './domain/flags/featureFlags';
-import { isWorkPage, readWorkPage, workPageHash, type WorkPageId } from './domain/navigation/workPage';
+import { opensAsPage, readWorkPage, workPageHash, type WorkPageId } from './domain/navigation/workPage';
 import type { FramePlace, WorkScreenId } from './domain/navigation/workScreens';
 import {
   activeCompanyBrandStore,
@@ -575,7 +575,7 @@ const AppInner: React.FC = () => {
   const frameOn = featureFlags.horizon_frame && newMenuEnabled;
   /** The redrawn work screen that is open over whatever was there before it. */
   const [workPage, setWorkPage] = useState<WorkPageId | null>(() =>
-    frameOn && typeof window !== 'undefined' ? readWorkPage(window.location.hash) : null
+    frameOn && typeof window !== 'undefined' ? readWorkPage(window.location.hash, featureFlags.horizon_next) : null
   );
   const [homePanel, setHomePanel] = useState<HomePanelRequest | null>(null);
   const [accessibilityPrefs, setAccessibilityPrefs] = useState<AccessibilityPrefs>(readAccessibilityPrefs);
@@ -809,7 +809,7 @@ const AppInner: React.FC = () => {
     const syncFromLocation = () => {
       // Back to the world is the stage's to load; reading it here would push a route over its address.
       if (/^#\/world($|[/?])/.test(window.location.hash) && readBrowserFeatureFlags().world_stage) return;
-      const page = frameOn ? readWorkPage(window.location.hash) : null;
+      const page = frameOn ? readWorkPage(window.location.hash, featureFlags.horizon_next) : null;
       setWorkPage(page);
       if (page) return;
       const next = readInitialUrlBootState();
@@ -866,7 +866,7 @@ const AppInner: React.FC = () => {
       window.removeEventListener('popstate', syncFromLocation);
       window.removeEventListener('hashchange', syncFromLocation);
     };
-  }, [originPort, destinationPort, frameOn]);
+  }, [originPort, destinationPort, frameOn, featureFlags.horizon_next]);
 
   // Unified CARBON 127.0.0.1:8787 Reactive Store (Zero Duplicate Polling, Fail-Closed)
   const daemonState = useCarbonDaemonStore();
@@ -1343,7 +1343,7 @@ const AppInner: React.FC = () => {
 
   const ensureRouteAndEnterPassage = useCallback(
     (drawerToOpen?: PassageDrawerId) => {
-      if (frameOn && isWorkPage(drawerToOpen)) {
+      if (frameOn && opensAsPage(drawerToOpen, featureFlags.horizon_next)) {
         setWorkPage(drawerToOpen);
         return;
       }
@@ -1367,7 +1367,7 @@ const AppInner: React.FC = () => {
         );
       }
     },
-    [originPort, destinationPort, notifyCalmSuccess, locale, frameOn]
+    [originPort, destinationPort, notifyCalmSuccess, locale, frameOn, featureFlags.horizon_next]
   );
 
   // A module asked for by address (`?module=`, the world screen's search) opens once, on arrival.
@@ -2507,7 +2507,8 @@ const AppInner: React.FC = () => {
         handleSelectPrimaryDomain(id);
         return;
       case 'market_watch':
-        setWorkPage('market_watch');
+        if (opensAsPage(id, featureFlags.horizon_next)) setWorkPage(id);
+        else handleSelectPrimaryDomain(id);
         return;
       case 'local_vault':
         setWorkPage('local_vault');
@@ -2540,7 +2541,12 @@ const AppInner: React.FC = () => {
         revealWhenMounted('[data-testid="company-workspace"], [data-testid="company-onboarding"], [data-testid="company-auth"]');
         return;
       case 'gauges':
-        setWorkPage('gauges');
+        if (opensAsPage(id, featureFlags.horizon_next)) {
+          setWorkPage(id);
+          return;
+        }
+        handleSelectPrimaryDomain('globe');
+        setBridgeInspectorOpen(true);
         return;
       case 'guided_demo':
         startGuidedDemo();

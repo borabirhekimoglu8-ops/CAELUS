@@ -1,5 +1,5 @@
 /**
- * The Fleet Studio on the sea (K1b step 3), behind `horizon_frame` until the owner has approved its look.
+ * The Fleet Studio on the sea (K1b step 3), shown with `horizon_frame`.
  * The ship itself is the screen: its name, one line on what it does, and the tools one press away. Its
  * records are flat sections under the horizon. The old studio stays whole, as the detailed workshop.
  */
