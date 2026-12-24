@@ -47,7 +47,8 @@ const REDRAW_MS = 4 * 60_000;
 function paint(atMs: number): string | null {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = SIZE;
-  const context = canvas.getContext('2d');
+  // Kept in memory, so reading it back does not wait for the map frames in the graphics queue.
+  const context = canvas.getContext('2d', { willReadFrequently: true });
   if (!context) return null;
   const image = context.createImageData(SIZE, SIZE);
   image.data.set(shadeField(atMs, SIZE));
