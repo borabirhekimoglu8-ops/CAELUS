@@ -547,7 +547,8 @@ function computeSingleScenario(params: {
   } = params;
 
   // Fiziksel sınır doğrulamaları
-  if (speedKnots <= 0 || speedKnots > vessel.maxSpeedKnots * 1.05) {
+  // The registers write an unknown top speed or engine power as 0: what is not known sets no limit.
+  if (speedKnots <= 0 || (vessel.maxSpeedKnots > 0 && speedKnots > vessel.maxSpeedKnots * 1.05)) {
     throw new PhysicalInvariantViolationError(
       'VESSEL_SPEED_ENVELOPE',
       pickLocaleText({
@@ -574,7 +575,7 @@ function computeSingleScenario(params: {
       })
     );
   }
-  if (sfocGramsPerKwh <= 80 || sfocGramsPerKwh > 450) {
+  if (vessel.mainEngineKw > 0 && (sfocGramsPerKwh <= 80 || sfocGramsPerKwh > 450)) {
     throw new PhysicalInvariantViolationError(
       'SFOC_BOUNDS',
       pickLocaleText({
@@ -602,7 +603,13 @@ function computeSingleScenario(params: {
   const propulsionPowerKw = Number(
     (vessel.mainEngineKw * Math.pow(speedRatio, 3) * hullFoulingFactor).toFixed(2)
   );
-  const fuelKgPerSeaHour = Number(((propulsionPowerKw * sfocGramsPerKwh) / 1000).toFixed(3));
+  // Without the engine's power the same law runs from the fuel the ship burns at service speed.
+  const fuelKgPerSeaHour = Number(
+    (vessel.mainEngineKw > 0
+      ? (propulsionPowerKw * sfocGramsPerKwh) / 1000
+      : vessel.fuelBurnKgPerHourAtService * Math.pow(speedRatio, 3) * hullFoulingFactor
+    ).toFixed(3)
+  );
   const oneWaySeaHours = distNm / speedKnots;
   const oneWayDurationMinutes = Math.max(1, Math.round(oneWaySeaHours * 60));
 
@@ -883,6 +890,15 @@ export function computeFeasibilitySnapshot(
 
   const vessel = inputs.selectedVessel;
   const route = inputs.route;
+  const shipSpeed = inputs.speedKnots ?? vessel.serviceSpeedKnots;
+  const unknown: MissingInputError[] = [];
+  const need = (known: boolean, field: string, tr: string, en: string) => {
+    if (!known) unknown.push({ field, code: 'BLOCKED_MISSING_DATA', messageTr: pickLocaleText({ tr, en }) });
+  };
+  need(shipSpeed > 0, 'speedKnots', 'Geminin hızı bilinmiyor.', 'The speed of the ship is not known.');
+  need(vessel.paxCapacity > 0, 'paxCapacity', 'Geminin koltuk sayısı bilinmiyor.', 'The seats of the ship are not known.');
+  need(vessel.fuelBurnKgPerHourAtService > 0, 'fuelBurnKgPerHourAtService', 'Geminin yakıt tüketimi bilinmiyor.', 'The fuel use of the ship is not known.');
+  if (unknown.length > 0) return { ok: false, status: 'BLOCKED_MISSING_DATA', errors: unknown, staleWarnings: guard.staleWarnings };
   const fareBasisMode: FareBasisMode = inputs.fareBasisMode ?? 'BASE_FLOOR';
   const tierCount: EmsrbTierCount = inputs.tierCount ?? 3;
   const tiers =
@@ -891,8 +907,8 @@ export function computeFeasibilitySnapshot(
       ? BASE_FLOOR_TIER_PRESETS[tierCount]
       : REFERENCE_ANCHOR_TIER_PRESETS[tierCount]);
 
-  const speedKnots = inputs.speedKnots ?? vessel.serviceSpeedKnots;
-  const derivedSfoc = (vessel.fuelBurnKgPerHourAtService * 1000) / Math.max(1, vessel.mainEngineKw);
+  const speedKnots = shipSpeed;
+  const derivedSfoc = vessel.mainEngineKw > 0 ? (vessel.fuelBurnKgPerHourAtService * 1000) / vessel.mainEngineKw : 0;
   const sfocGramsPerKwh = inputs.sfocGramsPerKwh ?? derivedSfoc;
   const hullFoulingFactor = inputs.hullFoulingFactor ?? 1.0;
   const operatingDays = Math.max(1, Math.round(inputs.operatingDaysPerYear ?? 215));

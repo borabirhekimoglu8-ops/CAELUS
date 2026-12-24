@@ -39,6 +39,7 @@ import { createSimClock } from '../../core/provenance';
 import {
   BASE_FLOOR_TIER_PRESETS,
   REFERENCE_ANCHOR_TIER_PRESETS,
+  PhysicalInvariantViolationError,
   computeFeasibilitySnapshot,
   type FareBasisMode,
 } from '../../commercial/unifiedFeasibilityEngine';
@@ -273,23 +274,29 @@ export const PricingScreen: React.FC = () => {
       fareBasisMode === 'BASE_FLOOR'
         ? BASE_FLOOR_TIER_PRESETS[tierCount]
         : REFERENCE_ANCHOR_TIER_PRESETS[tierCount];
-    return computeFeasibilitySnapshot({
-      selectedVessel: ctx.vessel,
-      route: ctx.route,
-      clock: createSimClock(ctx.now().toISOString()),
-      fareEur: base.fareEur,
-      fareBasisMode,
-      tierCount,
-      customTiers: presetTiers,
-      priceElasticity: elasticity,
-      emsrbProtection: protection,
-      expectedLoadFactorPct: base.loadPct,
-      fuelPriceEurPerTon: ctx.params.fuelPriceEurPerTon,
-      operatingDaysPerYear: base.operatingDays,
-      requestedDailyRoundTrips: base.roundTripsPerDay,
-      speedKnots: ctx.params.speedKnots,
-      waveHeightMeters: waveFromWind(ctx.params.windKnots),
-    });
+    try {
+      return computeFeasibilitySnapshot({
+        selectedVessel: ctx.vessel,
+        route: ctx.route,
+        clock: createSimClock(ctx.now().toISOString()),
+        fareEur: base.fareEur,
+        fareBasisMode,
+        tierCount,
+        customTiers: presetTiers,
+        priceElasticity: elasticity,
+        emsrbProtection: protection,
+        expectedLoadFactorPct: base.loadPct,
+        fuelPriceEurPerTon: ctx.params.fuelPriceEurPerTon,
+        operatingDaysPerYear: base.operatingDays,
+        requestedDailyRoundTrips: base.roundTripsPerDay,
+        speedKnots: ctx.params.speedKnots,
+        waveHeightMeters: waveFromWind(ctx.params.windKnots),
+      });
+    } catch (error) {
+      // A speed the hull cannot reach is the reader's to correct, not a reason for the screen to fall.
+      if (!(error instanceof PhysicalInvariantViolationError)) throw error;
+      return { ok: false as const, status: 'BLOCKED_MISSING_DATA' as const, errors: [{ field: 'speedKnots', code: 'INVALID_DOMAIN_RANGE' as const, messageTr: error.message.replace(/^[^:]*: /, '') }], staleWarnings: [] };
+    }
   }, [
     ctx,
     base.fareEur,
@@ -728,15 +735,7 @@ export const PricingScreen: React.FC = () => {
             />
           </>
         ) : (
-          <Note>
-            {tr('screens.pricingExtra.unifiedMissingInput', {
-              label:
-                locale === 'tr'
-                  ? unifiedFeasibility.errors[0]?.messageTr ?? ''
-                  : unifiedFeasibility.errors[0]?.field ?? 'vessel',
-              field: unifiedFeasibility.errors[0]?.field ?? '',
-            })}
-          </Note>
+          <Note>{unifiedFeasibility.errors.map((e) => e.messageTr).join(' ')}</Note>
         )}
       </Section>
     </ScreenRoot>
