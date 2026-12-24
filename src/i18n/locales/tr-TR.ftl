@@ -278,6 +278,7 @@ mod-m12-sub = Yanal rüzgâr ve dalga birleşik yanaşma zorluk skoru
 mod-m12-detail = Rüzgâr { $wind } kn • Dalga { $wave } m
 mod-m12-wait = Liman seçilmedi
 
+mod-weather-unknown = Hava verisi yok
 mod-m13-title = Görüş Mesafesi ve COLREG Kural 19 Şeridi
 mod-m13-sub = Kısıtlı görüş eşiği (<2.0 NM) ve sis uyarısı takibi
 mod-m13-detail-clear = Açık görüş — normal radar nöbeti

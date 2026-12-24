@@ -40,9 +40,10 @@ export interface VisionModulesContextData {
   avgTicketFareEur: number;
   expectedLoadFactorPct: number;
   fuelPriceEurPerTon: number;
-  windSpeedKnots: number;
-  waveHeightMeters: number;
-  visibilityNm: number;
+  /** The weather the user set; null when nobody has observed or set it. */
+  windSpeedKnots: number | null;
+  waveHeightMeters: number | null;
+  visibilityNm: number | null;
   planLocked: boolean;
   onTogglePlanLock: () => void;
   scenarioName: string;

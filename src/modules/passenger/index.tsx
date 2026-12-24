@@ -14,7 +14,7 @@ export const ModuleM01PaxView: React.FC<VisionModuleComponentProps> = ({ ctx }) 
   const { tf } = useI18n();
   const { route, vessel, waveHeightMeters } = ctx;
   const comfortScore =
-    vessel && route
+    vessel && route && waveHeightMeters !== null
       ? Math.max(0, Math.min(100, Math.round(100 - waveHeightMeters * 22 + Math.min(18, vessel.loaMeters * 0.15))))
       : null;
 
@@ -30,7 +30,9 @@ export const ModuleM01PaxView: React.FC<VisionModuleComponentProps> = ({ ctx }) 
         metricUnit: tf("unit-score-100"),
         detailLine:
           route && vessel
-            ? tf("mod-m01-detail", { wave: waveHeightMeters.toFixed(2), loa: vessel.loaMeters })
+            ? waveHeightMeters === null
+              ? tf("mod-weather-unknown")
+              : tf("mod-m01-detail", { wave: waveHeightMeters.toFixed(2), loa: vessel.loaMeters })
             : tf("mod-m01-wait"),
         lineage: ["Input: waveHeightMeters + vessel.loaMeters", "Formula: 100 - 22*Hs + min(18, 0.15*LOA)"],
       }}
@@ -42,11 +44,11 @@ export const ModuleM02PaxSenior: React.FC<VisionModuleComponentProps> = ({ ctx }
   const { tf } = useI18n();
   const { route, vessel, waveHeightMeters } = ctx;
   const comfortScore =
-    vessel && route
+    vessel && route && waveHeightMeters !== null
       ? Math.max(0, Math.min(100, Math.round(100 - waveHeightMeters * 22 + Math.min(18, vessel.loaMeters * 0.15))))
       : null;
   const seniorScore =
-    comfortScore != null ? Math.max(0, Math.min(100, comfortScore - (waveHeightMeters > 1.5 ? 12 : 0))) : null;
+    comfortScore != null && waveHeightMeters !== null ? Math.max(0, Math.min(100, comfortScore - (waveHeightMeters > 1.5 ? 12 : 0))) : null;
 
   return (
     <VisionModuleCard
@@ -63,7 +65,9 @@ export const ModuleM02PaxSenior: React.FC<VisionModuleComponentProps> = ({ ctx }
             ? seniorScore >= 75
               ? tf("mod-m02-detail-calm")
               : tf("mod-m02-detail-assist")
-            : tf("mod-m02-wait"),
+            : route && vessel
+              ? tf("mod-weather-unknown")
+              : tf("mod-m02-wait"),
         lineage: ["Formula: comfortScore - (Hs > 1.5m ? 12 : 0)"],
       }}
     />
