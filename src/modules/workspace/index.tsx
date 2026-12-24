@@ -233,7 +233,7 @@ export const ModuleM43Wrk60s: React.FC<VisionModuleComponentProps> = ({ ctx, com
     ? tf("mod-m43-detail", {
         origin: ctx.route.origin.unlocode,
         dest: ctx.route.destination.unlocode,
-        wind: ctx.windSpeedKnots.toFixed(1),
+        wind: ctx.windSpeedKnots?.toFixed(1) ?? '—',
       })
     : tf("mod-m43-wait");
 

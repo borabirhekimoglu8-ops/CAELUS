@@ -278,6 +278,7 @@ mod-m12-sub = Indice combiné de difficulté d'accostage (vent traversier + houl
 mod-m12-detail = Vent { $wind } kn • Houle { $wave } m
 mod-m12-wait = Aucun port sélectionné
 
+mod-weather-unknown = Pas de données météo
 mod-m13-title = Visibilité & Bandeau Brouillard COLREG Règle 19
 mod-m13-sub = Suivi du seuil de visibilité réduite (<2,0 NM)
 mod-m13-detail-clear = Bonne visibilité — veille radar nominale
