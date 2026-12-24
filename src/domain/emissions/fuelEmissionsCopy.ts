@@ -2,8 +2,6 @@ import type { CaelusLocale } from '../../i18n';
 import type { CiiShipType, MarineFuel } from '../regulations/cii-trajectory-2035';
 
 export interface FuelEmissionsCopy {
-  readonly triggerLabel: string;
-  readonly triggerAria: string;
   readonly drawerTitle: string;
   readonly drawerSubtitle: string;
   readonly closeAria: string;
@@ -45,8 +43,6 @@ export interface FuelEmissionsCopy {
 
 export const FUEL_EMISSIONS_COPY: Record<CaelusLocale, FuelEmissionsCopy> = {
   tr: {
-    triggerLabel: 'Yakıt ve emisyon',
-    triggerAria: 'Bir dönem için yakıt tüketimini girip CO2 ve CII notunu hesapla',
     drawerTitle: 'Yakıt ve emisyon',
     drawerSubtitle: 'Girdiğiniz yakıt ve mesafeden CO2 ve CII. Tahmini tüketim eklenmez.',
     closeAria: 'Kapat',
@@ -102,8 +98,6 @@ export const FUEL_EMISSIONS_COPY: Record<CaelusLocale, FuelEmissionsCopy> = {
     },
   },
   en: {
-    triggerLabel: 'Fuel and emissions',
-    triggerAria: 'Enter fuel burned for a period and work out CO2 and the CII grade',
     drawerTitle: 'Fuel and emissions',
     drawerSubtitle: 'CO2 and CII from the fuel and distance you enter. No estimated consumption is added.',
     closeAria: 'Close',
@@ -159,8 +153,6 @@ export const FUEL_EMISSIONS_COPY: Record<CaelusLocale, FuelEmissionsCopy> = {
     },
   },
   el: {
-    triggerLabel: 'Καύσιμα και εκπομπές',
-    triggerAria: 'Καταχωρίστε τα καύσιμα μιας περιόδου και υπολογίστε CO2 και βαθμό CII',
     drawerTitle: 'Καύσιμα και εκπομπές',
     drawerSubtitle: 'CO2 και CII από τα καύσιμα και την απόσταση που εισάγετε. Δεν προστίθεται εκτιμώμενη κατανάλωση.',
     closeAria: 'Κλείσιμο',
@@ -216,8 +208,6 @@ export const FUEL_EMISSIONS_COPY: Record<CaelusLocale, FuelEmissionsCopy> = {
     },
   },
   fr: {
-    triggerLabel: 'Carburant et émissions',
-    triggerAria: "Saisir le carburant consommé sur une période et calculer le CO2 et la note CII",
     drawerTitle: 'Carburant et émissions',
     drawerSubtitle: "CO2 et CII à partir du carburant et de la distance saisis. Aucune consommation estimée n'est ajoutée.",
     closeAria: 'Fermer',

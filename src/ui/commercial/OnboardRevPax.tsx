@@ -36,6 +36,9 @@ import {
 import { computeSegments, defaultSegmentWeights } from '../../engines/commercial/segments';
 import { REL_REFERENCE, calcProv } from '../../screens/commercial/shared';
 import { pickLocaleText, useI18n } from '../../i18n';
+import { useFinding } from '../../screens/finding';
+import { SALES_FINDINGS } from '../../screens/salesFindings';
+import { fmtLocaleEur, fmtLocaleNum } from '../../screens/screenLocale';
 import type { ActiveLocaleCode } from '../../i18n/activeLocale';
 
 function localizeBinding(binding: OptimizedItem['binding'], locale: ActiveLocaleCode): string {
@@ -139,6 +142,9 @@ export const OnboardRevPax: React.FC = () => {
     () => computeOnboard({ passengers, assumptions }),
     [passengers, assumptions]
   );
+
+  const say = SALES_FINDINGS[locale].onboard;
+  useFinding({ title: say.each(`${fmtLocaleNum(result.revPaxEur, 2, locale)} €`), lead: say.year(fmtLocaleEur(result.netTotalEur, locale)) });
 
   const optimization = useMemo(
     () => optimizeOnboard({ assumptions, maxPriceRisePct, passengers }),

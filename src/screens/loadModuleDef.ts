@@ -50,6 +50,8 @@ function buildSingleModuleDef(id: ModuleId, groups: readonly ScreenGroup[]): Mod
         return legacyRef.tabLabelTr;
       },
       focusRoles: meta.focusRoles,
+      needsRoute: legacyRef.needsRoute,
+      needsShip: legacyRef.needsShip,
       component: makeLegacyScreen(id),
     });
   }

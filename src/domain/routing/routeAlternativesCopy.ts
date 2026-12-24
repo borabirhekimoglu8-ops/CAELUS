@@ -2,8 +2,6 @@ import type { Passage } from 'searoute-ts';
 import type { CaelusLocale } from '../../i18n';
 
 export interface RouteAlternativesCopy {
-  readonly triggerLabel: string;
-  readonly triggerAria: string;
   readonly drawerTitle: string;
   readonly drawerSubtitle: string;
   readonly closeAria: string;
@@ -35,8 +33,6 @@ export interface RouteAlternativesCopy {
 
 export const ROUTE_ALTERNATIVES_COPY: Record<CaelusLocale, RouteAlternativesCopy> = {
   tr: {
-    triggerLabel: 'Rota seçenekleri',
-    triggerAria: 'Seçili iki liman arasında iki ya da üç rota seçeneğini ve kural kontrolünü göster',
     drawerTitle: 'Rota seçenekleri',
     drawerSubtitle: 'Seçenekler mevcut deniz rota motorundan gelir. Hiçbir rota Z3 kural kontrolü olmadan uygun gösterilmez.',
     closeAria: 'Kapat',
@@ -79,8 +75,6 @@ export const ROUTE_ALTERNATIVES_COPY: Record<CaelusLocale, RouteAlternativesCopy
     },
   },
   en: {
-    triggerLabel: 'Route options',
-    triggerAria: 'Show two or three route options between the chosen ports and their rule check',
     drawerTitle: 'Route options',
     drawerSubtitle: 'Options come from the existing sea router. No route is shown as safe without the Z3 rule check.',
     closeAria: 'Close',
@@ -123,8 +117,6 @@ export const ROUTE_ALTERNATIVES_COPY: Record<CaelusLocale, RouteAlternativesCopy
     },
   },
   el: {
-    triggerLabel: 'Επιλογές διαδρομής',
-    triggerAria: 'Εμφάνιση δύο ή τριών επιλογών διαδρομής μεταξύ των λιμανιών και του ελέγχου κανόνων τους',
     drawerTitle: 'Επιλογές διαδρομής',
     drawerSubtitle: 'Οι επιλογές προέρχονται από τον υπάρχοντα θαλάσσιο δρομολογητή. Καμία διαδρομή δεν εμφανίζεται ασφαλής χωρίς τον έλεγχο κανόνων Z3.',
     closeAria: 'Κλείσιμο',
@@ -167,8 +159,6 @@ export const ROUTE_ALTERNATIVES_COPY: Record<CaelusLocale, RouteAlternativesCopy
     },
   },
   fr: {
-    triggerLabel: "Options d'itinéraire",
-    triggerAria: "Afficher deux ou trois itinéraires entre les ports choisis et leur contrôle des règles",
     drawerTitle: "Options d'itinéraire",
     drawerSubtitle: "Les options viennent du routeur maritime existant. Aucun itinéraire n'est montré comme sûr sans le contrôle des règles Z3.",
     closeAria: 'Fermer',

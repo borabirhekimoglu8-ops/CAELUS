@@ -1,5 +1,7 @@
 import React, { useMemo } from 'react';
 import { pickLocaleText, useI18n, type CaelusLocale } from '../../i18n';
+import { useFinding } from '../finding';
+import { ROUTE_FINDINGS } from '../routeFindings';
 import { useCaelus } from '../../platform/CaelusContext';
 import type { CalcEvidence } from '../../platform/types';
 import {
@@ -168,6 +170,15 @@ export const WhatIfScreen: React.FC = () => {
       },
       locale
     )
+  );
+  const say = ROUTE_FINDINGS[locale].day;
+  useFinding(
+    r.cancelled
+      ? { title: say.stays, lead: say.fixed(fmtLocaleEur(r.dailyFixedCostEur, locale)) }
+      : {
+          title: (r.plannedDailyMarginEur >= 0 ? say.brings : say.loses)(fmtLocaleEur(Math.abs(r.plannedDailyMarginEur), locale)),
+          lead: r.breakevenReachable ? say.even(fmtLocalePct(r.breakevenRawPct, 0, locale)) : say.never,
+        }
   );
   const waveTone = r.waveStatus === 'ok' ? 'ok' : r.waveStatus === 'near' ? 'warn' : 'risk';
   const waveText =

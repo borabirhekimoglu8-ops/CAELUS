@@ -1,5 +1,7 @@
 import React, { useMemo } from 'react';
 import { pickLocaleText, useI18n, type CaelusLocale } from '../../i18n';
+import { useFinding } from '../finding';
+import { ROUTE_FINDINGS } from '../routeFindings';
 import { useCaelus } from '../../platform/CaelusContext';
 import type { CalcEvidence, Provenance } from '../../platform/types';
 import { AEGEAN_COMPETITORS_2026, getCompetitorsForRoute } from '../../commercial/portAgentsAndCompetitors';
@@ -195,6 +197,9 @@ export const GoldenSlotScreen: React.FC = () => {
   };
   const hasData = AEGEAN_COMPETITORS_2026.length > 0 && competitors.length > 0;
   const top = res.recommendations.slice(0, 3);
+  const say = ROUTE_FINDINGS[locale].slot;
+  const best = top[0]?.band;
+  useFinding({ title: best ? say.best(bandRangeTr(best.band)) : t('screens.goldenSlot.title'), lead: !hasData ? say.model : best?.free ? say.free : say.taken });
   const thresholdPct = Math.round(GOLDEN_SHARE_THRESHOLD * 100);
   const compPrefix = pickLocaleText({ tr: 'R', en: 'C', el: 'Α', fr: 'C' }, locale);
 

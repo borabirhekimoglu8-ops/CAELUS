@@ -26,7 +26,7 @@
 .hp-module .cx-section > * { grid-column: 2; margin-block: 0 16px !important; }
 .hp-module .cx-section > .cx-between:first-child { grid-column: 1; grid-row: 1 / span 40; display: block; }
 .hp-module .cx-h { margin: 0 0 6px; font-weight: 300; font-size: clamp(25px, 2.4vw, 34px); line-height: 1.18; letter-spacing: -0.01em; text-transform: none; text-wrap: balance; }
-.hp-module :is(.cx-sub, .cx-note, .cx-fresh, .cx-proof, .cx-label, .cx-slider-head, .cx-kpi-l, .cx-kpi-s, .cx-pill, .cx-linkbtn, .cx-btn) { font-size: 16px; letter-spacing: 0; text-transform: none; }
+.hp-module :is(.cx-sub, .cx-note, .cx-fresh, .cx-proof, .cx-label, .cx-slider-head, .cx-kpi-l, .cx-kpi-s, .cx-pill, .cx-linkbtn, .cx-btn, .cx-seg button) { font-size: 16px; letter-spacing: 0; text-transform: none; }
 .hp-module .cx-note { max-width: 64ch; line-height: 1.45; }
 .hp-module :is(.cx-num, .cx-kpi-v, .cx-proof dd, .cx-proof-f, .cx-slider-head output, .cx table .num) { font-family: inherit; font-variant-numeric: tabular-nums; color: inherit; }
 
@@ -45,6 +45,7 @@
 .hp-module :is(.cx-btn, .cx-linkbtn, .cx-iconbtn, .cx-seg button) {
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
   min-height: 44px;
   padding: 0;
   border: 0;
@@ -62,7 +63,7 @@
 .hp-module .cx-btn:disabled { opacity: 0.62; }
 .hp-module .cx-btn[aria-expanded] { width: 100%; padding: 14px 0 !important; text-decoration: none; font-weight: 400; }
 .hp-module .cx-seg { gap: 0 24px; padding: 0; border: 0; background: none; }
-.hp-module .cx-seg button { flex: 0 0 auto; white-space: normal; text-decoration: none; border-bottom: 3px solid transparent; }
+.hp-module .cx-seg button { flex: 0 1 auto; white-space: normal; text-decoration: none; border-bottom: 3px solid transparent; }
 .hp-module .cx-seg button:is([aria-pressed='true'], [aria-selected='true']) { background: none; color: inherit; border-color: transparent transparent currentColor; }
 
 .hp-module .cx :is(input:not([type='range'], [type='checkbox'], [type='radio'], [type='file']), select) {
@@ -146,3 +147,18 @@
 
 .hp-figures { max-width: 1240px; padding: 24px 0 8px; border-top: 1px solid var(--hp-line); }
 .hp-figures p { font-size: 17px; }
+
+/* The sales, scenario and rival screens (src/screens/commercial/commercial.css). */
+.hp-module .cx .cm-alert { padding: 0 0 0 16px; border: 0; border-inline-start: 2px solid var(--hp-line); border-radius: 0; font-size: 17px; }
+.hp-module .cx .cm-alert.risk { border-color: var(--hp-warn); }
+.hp-module .cx .cm-alert strong { font-weight: 500; }
+.hp-module .cx .cm-sub-line { color: var(--hp-quiet); font-size: 15px; }
+.hp-module .cx .cm-grid2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 24px 48px; }
+.hp-module .cx .cm-split-col { padding: 0; border: 0; border-radius: 0; }
+.hp-module .cx .cm-split-col h4 { color: inherit; font-size: 20px; font-weight: 400; }
+.hp-module .cx .cm-matrix table { font-size: 16px; }
+.hp-module .cx :is(.cm-cell-present, .cm-cell-free) { font-weight: 500; }
+.hp-module .cx .cm-golden-row td:first-child { border: 0; font-weight: 500; }
+.hp-module .cx .cm-seasons span { border-radius: 0; }
+.hp-module .cx svg.hp-picture .hp-hull { fill: var(--hp-ink); font-size: 16px; font-weight: 500; }
+.hp-picture .hp-ship { fill: var(--hp-ink); fill-opacity: 0.2; stroke: var(--hp-ink); stroke-width: 1.5; }

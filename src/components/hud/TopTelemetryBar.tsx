@@ -25,9 +25,7 @@ import {
   Fuel,
 } from "lucide-react";
 import type { DaemonHealthContract } from "../../../contracts/neon_carbon_bridge";
-import { ROUTE_ALTERNATIVES_COPY } from "../../domain/routing/routeAlternativesCopy";
-import { FUEL_EMISSIONS_COPY } from "../../domain/emissions/fuelEmissionsCopy";
-import { CRISIS_ROOM_COPY } from "../../domain/crisis/crisisRoomCopy";
+import { TOOL_TRIGGERS } from "./toolTriggers";
 import { useI18n, LOCALE_METADATA, ALL_LOCALES, type UiLocale } from "../../i18n";
 import type { TimeZoneMode, UnitSystemPreset } from "../../domain/mobile/mobileBridgeCopy";
 import { useUserRegionalPrefs } from "../../domain/preferences/useUserRegionalPrefs";
@@ -194,19 +192,17 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
 }) => {
   const { t, tf, locale, uiLocale, setLocale, cycleLocale } = useI18n();
   const copy = TOPBAR_V6_COPY[locale] ?? TOPBAR_V6_COPY.en;
-  const crisisCopy = CRISIS_ROOM_COPY[locale] ?? CRISIS_ROOM_COPY.en;
-  const routeAltCopy = ROUTE_ALTERNATIVES_COPY[locale] ?? ROUTE_ALTERNATIVES_COPY.en;
-  const fuelCopy = FUEL_EMISSIONS_COPY[locale] ?? FUEL_EMISSIONS_COPY.en;
+  const triggers = TOOL_TRIGGERS[locale] ?? TOOL_TRIGGERS.en;
   const menuCopy = MENU_COPY_BY_LOCALE[locale] ?? MENU_COPY_BY_LOCALE.en;
   const topBarTools: TopBarTool[] = [
     ...(onOpenCompare
       ? [{ testId: "topbar-compare-btn", label: copy.compareLabel, aria: copy.compareAria, icon: <Columns2 size={13} />, active: compareOpen, onOpen: onOpenCompare }]
       : []),
     ...(onOpenRouteAlternatives
-      ? [{ testId: "topbar-route-alternatives-btn", label: routeAltCopy.triggerLabel, aria: routeAltCopy.triggerAria, icon: <Split size={13} />, active: routeAlternativesOpen, onOpen: onOpenRouteAlternatives }]
+      ? [{ testId: "topbar-route-alternatives-btn", label: triggers.route_alternatives.label, aria: triggers.route_alternatives.aria, icon: <Split size={13} />, active: routeAlternativesOpen, onOpen: onOpenRouteAlternatives }]
       : []),
     ...(onOpenFuelEmissions
-      ? [{ testId: "topbar-fuel-emissions-btn", label: fuelCopy.triggerLabel, aria: fuelCopy.triggerAria, icon: <Fuel size={13} />, active: fuelEmissionsOpen, onOpen: onOpenFuelEmissions }]
+      ? [{ testId: "topbar-fuel-emissions-btn", label: triggers.fuel_emissions.label, aria: triggers.fuel_emissions.aria, icon: <Fuel size={13} />, active: fuelEmissionsOpen, onOpen: onOpenFuelEmissions }]
       : []),
   ];
   const { prefs: regionalPrefs, updatePrefs: updateRegionalPrefs } = useUserRegionalPrefs();
@@ -514,8 +510,8 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
               type="button"
               data-testid="topbar-crisis-btn"
               aria-pressed={crisisOpen}
-              aria-label={crisisCopy.triggerAria}
-              title={crisisCopy.triggerAria}
+              aria-label={triggers.crisis_room.aria}
+              title={triggers.crisis_room.aria}
               onClick={onOpenCrisis}
               className={crisisOpen ? "caelus-btn-primary" : "caelus-btn-ghost"}
               style={{
@@ -530,7 +526,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
               }}
             >
               <Siren size={13} color={crisisOpen ? undefined : "#DC2626"} />
-              <span className="caelus-topbar-med-only">{crisisCopy.triggerLabel}</span>
+              <span className="caelus-topbar-med-only">{triggers.crisis_room.label}</span>
             </button>
           )}
 

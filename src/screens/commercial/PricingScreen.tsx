@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { pickLocaleText, useI18n, type CaelusLocale } from '../../i18n';
+import { useFinding } from '../finding';
+import { SALES_FINDINGS } from '../salesFindings';
 import { useCaelus } from '../../platform/CaelusContext';
 import type { CalcEvidence } from '../../platform/types';
 import {
@@ -37,6 +39,7 @@ import { createSimClock } from '../../core/provenance';
 import {
   BASE_FLOOR_TIER_PRESETS,
   REFERENCE_ANCHOR_TIER_PRESETS,
+  PhysicalInvariantViolationError,
   computeFeasibilitySnapshot,
   type FareBasisMode,
 } from '../../commercial/unifiedFeasibilityEngine';
@@ -271,23 +274,29 @@ export const PricingScreen: React.FC = () => {
       fareBasisMode === 'BASE_FLOOR'
         ? BASE_FLOOR_TIER_PRESETS[tierCount]
         : REFERENCE_ANCHOR_TIER_PRESETS[tierCount];
-    return computeFeasibilitySnapshot({
-      selectedVessel: ctx.vessel,
-      route: ctx.route,
-      clock: createSimClock(ctx.now().toISOString()),
-      fareEur: base.fareEur,
-      fareBasisMode,
-      tierCount,
-      customTiers: presetTiers,
-      priceElasticity: elasticity,
-      emsrbProtection: protection,
-      expectedLoadFactorPct: base.loadPct,
-      fuelPriceEurPerTon: ctx.params.fuelPriceEurPerTon,
-      operatingDaysPerYear: base.operatingDays,
-      requestedDailyRoundTrips: base.roundTripsPerDay,
-      speedKnots: ctx.params.speedKnots,
-      waveHeightMeters: waveFromWind(ctx.params.windKnots),
-    });
+    try {
+      return computeFeasibilitySnapshot({
+        selectedVessel: ctx.vessel,
+        route: ctx.route,
+        clock: createSimClock(ctx.now().toISOString()),
+        fareEur: base.fareEur,
+        fareBasisMode,
+        tierCount,
+        customTiers: presetTiers,
+        priceElasticity: elasticity,
+        emsrbProtection: protection,
+        expectedLoadFactorPct: base.loadPct,
+        fuelPriceEurPerTon: ctx.params.fuelPriceEurPerTon,
+        operatingDaysPerYear: base.operatingDays,
+        requestedDailyRoundTrips: base.roundTripsPerDay,
+        speedKnots: ctx.params.speedKnots,
+        waveHeightMeters: waveFromWind(ctx.params.windKnots),
+      });
+    } catch (error) {
+      // A speed the hull cannot reach is the reader's to correct, not a reason for the screen to fall.
+      if (!(error instanceof PhysicalInvariantViolationError)) throw error;
+      return { ok: false as const, status: 'BLOCKED_MISSING_DATA' as const, errors: [{ field: 'speedKnots', code: 'INVALID_DOMAIN_RANGE' as const, messageTr: error.message.replace(/^[^:]*: /, '') }], staleWarnings: [] };
+    }
   }, [
     ctx,
     base.fareEur,
@@ -300,6 +309,11 @@ export const PricingScreen: React.FC = () => {
     protection,
   ]);
   const annual = pax.totalRevenueEur * base.sailingsPerYear;
+  const say = SALES_FINDINGS[locale].pricing;
+  useFinding({
+    title: pax.gainEur > 0 ? say.more(String(tierCount), fmtLocaleEur(pax.gainEur, locale)) : say.less,
+    lead: say.average(fmtLocaleEur(pax.avgTicketEur, locale), fmtLocalePct(pax.loadFactorPct, 0, locale)),
+  });
   const totalEvidence: CalcEvidence = {
     titleTr: pickLocaleText(
       { tr: 'Sefer başına beklenen toplam gelir', en: 'Expected total revenue per sailing' },
@@ -721,15 +735,7 @@ export const PricingScreen: React.FC = () => {
             />
           </>
         ) : (
-          <Note>
-            {tr('screens.pricingExtra.unifiedMissingInput', {
-              label:
-                locale === 'tr'
-                  ? unifiedFeasibility.errors[0]?.messageTr ?? ''
-                  : unifiedFeasibility.errors[0]?.field ?? 'vessel',
-              field: unifiedFeasibility.errors[0]?.field ?? '',
-            })}
-          </Note>
+          <Note>{unifiedFeasibility.errors.map((e) => e.messageTr).join(' ')}</Note>
         )}
       </Section>
     </ScreenRoot>

@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { pickLocaleText, useI18n, type CaelusLocale } from '../../i18n';
+import { useFinding } from '../finding';
+import { SALES_FINDINGS } from '../salesFindings';
 import { useCaelus } from '../../platform/CaelusContext';
 import type { CalcEvidence } from '../../platform/types';
 import {
@@ -167,6 +169,12 @@ export const AllotmentScreen: React.FC = () => {
     [base.paxCapacity, base.loadPct, base.fareEur, channels, release, manualQuota]
   );
 
+  const say = SALES_FINDINGS[locale].allotment;
+  const best = [...r.rows].sort((a, b) => b.netYieldEur - a.netYieldEur)[0];
+  useFinding({
+    title: r.violation ? say.over(fmtLocaleInt(r.overBySeats, locale)) : say.best(best.nameTr),
+    lead: say.left(fmtLocaleEur(best.netYieldEur, locale), fmtLocaleEur(r.weightedNetYieldEur, locale)),
+  });
   const seatUnit = pickLocaleText({ tr: 'koltuk', en: 'seats', el: 'θέσεις', fr: 'sièges' }, locale);
   const prov = calcProv(
     ctx,
