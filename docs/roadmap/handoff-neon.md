@@ -9,9 +9,9 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 Gemini Neon ran out of its limit; the owner asked Claude to take the queue over (and to hand it to GitLab Duet if Claude's own limit runs out). Read this section first.
 
 - Since 24 December 02:30 TR this half runs in the owner's Duet task (branches named `claude/<subject>`), because the CAELUS project's own limit ran out too.
-- Done: ui-pr5 no longer depends on the live strait source (#336).
-- Now: the wave of another sea, branch `claude/wave-same-sea`. One rule for `/api/v1/sea-state` and the screens: `src/domain/seaState/sameSea.ts`, table built by `scripts/build-same-sea.mjs` from `public/geo/ne_50m_land.geojson`.
-- Next: wrong new port coordinates (`scripts/update-ports-unlocode.mjs`). Then N4, only for screens Carbon has marked merged (none yet).
+- Done: ui-pr5 no longer depends on the live strait source (#336). The wave of another sea is gone (#337): one rule for `/api/v1/sea-state` and the screens in `src/domain/seaState/sameSea.ts`, table built by `scripts/build-same-sea.mjs`. New ports stand only at a position of their own (#338); `.github/workflows/ports-index-build.yml` builds the list from UNECE and NGA whenever the importer changes.
+- Next: N4, only for screens Carbon has marked merged (none yet, so nothing of this half can start now).
+- Left out by #338 although they are real ports, because no approved source gives them a position of their own: Chiba, Kisarazu, Sodegaura, Toyama, Toyohashi, Kinuura, Port Blair, Wyndham, Road Town, San Lorenzo (AR).
 - Found on the way, not live today: `_weather_router.ts` takes wind and wave from a fallback tile up to 650 nm away when the tile pack is fresh. Its wave needs the same-sea rule before `CAELUS_WEATHER_FALLBACK_URL` is ever set.
 - Still waiting for the owner: N2g.
 - Merging: the owner said yes on 24 December to merging every PR of this half once all checks are green. Still the owner's: `visual-change-approved`, regulatory rule edits, new sources and licences.
@@ -29,6 +29,8 @@ Gemini Neon ran out of its limit; the owner asked Claude to take the queue over 
 | N2d | Compare official US 33 CFR 160.202 (`us-noa`) and 33 CFR 155.1020 (`us-vrp`) 2026-12-16 text against coded rules, present diff in Turkish to owner and wait before any rule edit; record review in `src/domain/regulations/ruleReviews.json` (+ split `turndown` into `vendor-turndown` in `vite.config.ts` to fix the 41-byte entry gzip overshoot on `main` `538e59aa`) | merged | #328 |
 | N2e | Rebalance `GAZETTE_FEEDS` (`functions/api/v1/_gazette_edge.ts`) to global weighting with deterministic unit tests | merged | #329 |
 | N2f | Diagnose and fix `tests/e2e/ui-pr5-ocean-intro.spec.ts` flakiness (Skip-click race against 2.05 s auto-dissolve, `page.clock.install()` leaking into subsequent map/Axe checks, and 8 scenarios packed into one 90 s test) + fix pre-existing UTC midnight ISO-week flake in `tests/functions/competitor-overlap.test.ts` | merged | #332 |
+| N2h | Wave taken from another sea (Marmara, Suez, Balboa); the API names the cell and its distance | merged | #337 |
+| N2i | New ports placed at another town of the same name (152 removed, 13 found by their own name, 3 corrected) | merged | #338 |
 | N2g | Extra port agent registries (Barcelona CC BY-SA, Melbourne CC BY; NSW excluded — reuse forbidden): **blocked on owner written approval with licence text** (new data sources) | blocked: awaiting owner source & licence approval | — |
 | N3 | CAELUS answers in the 10 new languages (`es`, `de`, `it`, `pl`, `nb`, `hr`, `ru`, `uk`, `zh`, `ar`): 14-locale Worker Core (`_locales.ts`, `chat.ts`, `_stream.ts`, `_entry_docs.ts`, `_planner.ts`, `_corridor_ranking.ts`), browser UI-locale forwarding (`activeLocale.ts`, `src/i18n/index.tsx`, `dualBrainAssistant.ts`, `offlineCore.ts`, `localModel.ts`), deterministic unit tests with injected fakes (zero live model calls); ask owner before merging (merging triggers `core-eval.yml`) | merged | #334 |
 | N4 | Translate remaining screens (566 FTL messages, 1,055 JSON keys, inline `{tr,en,el,fr}` maps, and `el`/`fr` + 10 languages for `PortEntryPanel.tsx`) screen-by-screen with missing-key test | blocked: awaiting Carbon K5 screen merges (`docs/roadmap/handoff-carbon.md`) | — |
