@@ -141,6 +141,8 @@ export const CONTRACTS = [
     id: 'barcelona-calls',
     name: 'Port de Barcelona open data, arrivals of the next 7 days (CC BY-SA 4.0)',
     url: 'https://opendata.portdebarcelona.cat/en/dataset/21315800-f5c7-40b1-9154-716272108775/resource/d7a6cc76-0795-48a3-90ea-b5fa8e6ee599/download/arribadessetdies.csv',
+    // The same request as the app: the port answers HTTP 500 to one that asks for JSON.
+    init: { headers: { Accept: 'text/csv' } },
     kind: 'text',
     check: (b) => {
       const columns = String(b).replace(/^\uFEFF/, '').split(/\r?\n/, 1)[0].split(',').map((c) => c.replace(/"/g, '').trim());
