@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { pickLocaleText, useI18n, type CaelusLocale } from '../../i18n';
-import { useCaelus } from '../../platform/CaelusContext';
+import { useBaseCaelus } from '../../platform/CaelusContext';
 import { modelProvenance } from '../../platform/freshness';
 import type { CalcEvidence } from '../../platform/types';
 import { FIVE_CLASS_SOCIETIES } from '../../commercial/salesAndClassMaintenance';
@@ -17,6 +17,8 @@ import {
   SelectField,
   SliderField,
 } from '../../ui/primitives';
+import { useFinding } from '../finding';
+import { CLASS_FINDINGS } from './findings';
 import {
   DRYDOCK_ASSUMPTIONS,
   DRYDOCK_SCENARIO_ORDER,
@@ -238,7 +240,7 @@ function CumulativeChart({
 
 export const DrydockScreen: React.FC = () => {
   const { t, locale } = useI18n();
-  const ctx = useCaelus();
+  const ctx = useBaseCaelus();
   const now = ctx.now();
   const margin = ctx.evalBundle?.optimization?.dailyNetOperatingMarginEur ?? 0;
 
@@ -282,6 +284,14 @@ export const DrydockScreen: React.FC = () => {
   );
   const selected = results.find((r) => r.scenario === scenario) ?? results[1];
   const baseline = results.find((r) => r.scenario === 'baseline') ?? results[1];
+
+  const say = CLASS_FINDINGS[locale].drydock;
+  const work = fmtLocaleEur(selected.maintenance5yEur, locale);
+  useFinding(
+    selected.maintenance5yEur > 0
+      ? { title: say.total(fmtLocaleEur(selected.cumulative5yEur, locale)), lead: ctx.evalBundle ? say.split(work, fmtLocaleEur(selected.revenueLoss5yEur, locale), selected.dockDays) : say.noRoute(work) }
+      : { title: say.noShip, lead: say.noShipLead }
+  );
 
   const changeScenario = (s: DrydockScenarioId) => {
     setScenario(s);

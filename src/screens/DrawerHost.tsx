@@ -1,11 +1,9 @@
-import React, { useContext, useEffect, useRef, useState } from 'react';
+import React, { useContext, useRef } from 'react';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import { pickLocaleText, useI18n } from '../i18n';
-import { useBaseCaelus } from '../platform/CaelusContext';
-import type { ModuleDef, ModuleId } from '../platform/types';
-import { LegacyRenderContext, defaultScreenFor } from './legacyContext';
-import { getSyncModuleDef, loadModuleDef } from './loadModuleDef';
-import { useSelectedScreen } from './navigation';
+import type { ModuleId } from '../platform/types';
+import { LegacyRenderContext } from './legacyContext';
+import { useModuleScreen } from './useModuleScreen';
 import '../styles/ui.css';
 
 /**
@@ -15,31 +13,10 @@ import '../styles/ui.css';
  */
 export const DrawerHost: React.FC<{ moduleId: ModuleId | string }> = ({ moduleId }) => {
   const { locale } = useI18n();
-  const { role } = useBaseCaelus();
-  const syncMod = getSyncModuleDef(moduleId);
-  const [loadedMod, setLoadedMod] = useState<{ id: string; mod: ModuleDef | null } | null>(null);
-  const [selected, setSelected] = useSelectedScreen(moduleId);
+  const { module: mod, screen, select: setSelected } = useModuleScreen(moduleId);
   const rootRef = useRef<HTMLDivElement>(null);
   const [wide, setWide] = React.useState(false);
   const renderLegacy = useContext(LegacyRenderContext);
-
-  useEffect(() => {
-    if (syncMod !== undefined) return;
-    let active = true;
-    void loadModuleDef(moduleId).then((resolved) => {
-      if (active) setLoadedMod({ id: moduleId, mod: resolved });
-    });
-    return () => {
-      active = false;
-    };
-  }, [moduleId, syncMod]);
-
-  const mod =
-    syncMod !== undefined
-      ? syncMod
-      : loadedMod?.id === moduleId
-        ? loadedMod.mod
-        : undefined;
 
   if (mod === undefined) {
     return (
@@ -54,8 +31,7 @@ export const DrawerHost: React.FC<{ moduleId: ModuleId | string }> = ({ moduleId
       </div>
     );
   }
-  if (!mod) return <>{renderLegacy(moduleId as ModuleId)}</>;
-  const screen = mod.screens.find((s) => s.id === selected) ?? defaultScreenFor(mod, role);
+  if (!mod || !screen) return <>{renderLegacy(moduleId as ModuleId)}</>;
   const Body = screen.component;
 
   const toggleWide = () => {

@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useMemo, useState } from 'react';
 import { pickLocaleText, useI18n, type CaelusLocale } from '../../i18n';
-import { useCaelus } from '../../platform/CaelusContext';
+import { useBaseCaelus } from '../../platform/CaelusContext';
 import type { CalcEvidence, Provenance } from '../../platform/types';
 import {
   formatVesselMetric,
@@ -27,6 +27,8 @@ import {
   type FitRow,
   type FitVerdict,
 } from '../../engines/classFleet/fit';
+import { useFinding } from '../finding';
+import { CLASS_FINDINGS } from './findings';
 import { normalizeSearch } from '../../engines/classFleet/iacs';
 import { fmtLocaleNum, localizeFitReason, localizeFitVerdict } from '../screenLocale';
 
@@ -131,7 +133,7 @@ export function fitEvidence(
 
 export const FitScreen: React.FC = () => {
   const { t, locale } = useI18n();
-  const ctx = useCaelus();
+  const ctx = useBaseCaelus();
   const searchId = useId();
   const [vesselQuery, setVesselQuery] = useState('');
   const [queriedVessels, setQueriedVessels] = useState<VerifiedImoVessel[]>([]);
@@ -197,6 +199,13 @@ export const FitScreen: React.FC = () => {
 
   const routeRows = matrix.filter(isRoute);
   const routeIncompat = routeRows.filter((r) => r.verdict === 'incompatible');
+
+  const say = CLASS_FINDINGS[locale].fit;
+  useFinding(
+    ship.loaMeters > 0 && ship.draftMeters > 0
+      ? { title: routeIncompat[0] ? say.not(routeIncompat[0].port.name) : say.fits(counts.ok), lead: say.rest(vessel.name, counts.marginal, counts.incompatible) }
+      : { title: say.noShip, lead: say.noShipLead }
+  );
 
   const filterOptions: readonly { value: FilterId; labelTr: string }[] = [
     { value: 'all', labelTr: pickLocaleText({ tr: 'Tümü', en: 'All', el: 'Όλα', fr: 'Tous' }, locale) },

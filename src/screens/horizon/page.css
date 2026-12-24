@@ -139,7 +139,7 @@ html[data-lighting='bridge'] .hp-root {
 /* Whose questions are shown. */
 .hp-tabs { display: flex; flex-wrap: wrap; gap: 0 28px; max-width: 1240px; padding-top: 20px; border-bottom: 1px solid var(--hp-line); }
 .hp-tabs button { min-height: 48px; padding: 0; background: none; border-bottom: 3px solid transparent; font-weight: 500; }
-.hp-tabs button[aria-pressed='true'] { border-bottom-color: currentColor; }
+.hp-tabs button:is([aria-pressed='true'], [aria-selected='true']) { border-bottom-color: currentColor; }
 /* One question to a line, its answer at the end; pressing it says how it is worked out. */
 .hp-gauges { max-width: 1240px; margin: 0; padding: 0; list-style: none; }
 .hp-gauges > li { border-bottom: 1px solid var(--hp-line); }

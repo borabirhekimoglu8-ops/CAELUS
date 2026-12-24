@@ -297,6 +297,29 @@ for (const size of SIZES) {
   });
 }
 
+const MODULES = { class_fleet: ['iacs', 'certs', 'pi', 'drydock', 'fit'] } as const;
+
+for (const size of SIZES) {
+  for (const [id, screens] of Object.entries(MODULES)) {
+    test(`${id}: every screen says its answer and fits at ${size.width}`, async ({ page }) => {
+      test.slow();
+      await page.setViewportSize(size);
+      await page.goto(`/?flags=horizon_next,-ocean_intro#/work/${id}`, { waitUntil: 'domcontentloaded' });
+      for (const screen of screens) {
+        if (screens.length > 1) await page.getByTestId(`screen-tab-${screen}`).click();
+        await expect(page.locator(`[data-testid="module-body"][data-screen="${screen}"] .cx`).first()).toBeVisible();
+        await expect(page.getByTestId('module-lead')).not.toHaveText('');
+        expect(await misfits(page)).toEqual([]);
+        const axe = await new AxeBuilder({ page }).include('.hp-body').withTags(['wcag2a', 'wcag2aa']).analyze();
+        expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+        await page.locator('.hp-root').evaluate((el) => el.scrollTo(0, 0));
+        await shot(page, `${id}-${screen}-${size.width}`);
+        await shot(page, `${id}-${screen}-${size.width}-body`, true);
+      }
+    });
+  }
+}
+
 test('the page keeps its place: Back leaves it, reload returns to it', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?flags=-ocean_intro', { waitUntil: 'domcontentloaded' });
