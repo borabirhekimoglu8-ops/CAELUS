@@ -114,7 +114,7 @@ export function HorizonFrame({
 
   return (
     <>
-      <header className="hf-bar caelus-no-print" data-testid="horizon-frame" data-over-sea={(onHomeSea || page) && !scrolled ? 'true' : undefined}>
+      <header className="hf-bar caelus-no-print" data-testid="horizon-frame" data-over-sea={(onHomeSea || page || activeDomain === 'fleet') && !scrolled ? 'true' : undefined}>
         <button type="button" className="hf-emblem" data-testid="header-caelus-logo" aria-label={copy.home} aria-current={onHomeSea ? 'page' : undefined} onClick={onHome}>
           <PortholeEmblem size={44} alt="" imgTestId="rail-sacred-logo" testId="header-porthole-emblem" />
         </button>

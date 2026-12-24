@@ -3,6 +3,8 @@ import { calmMotion, drawsOnProcessor } from '../components/caelus/SeaCanvas';
 import { seaDraws } from '../components/caelus/oneScene';
 import type { HorizonSeaEngine, SeaTier } from './engine';
 import type { SeaForecast } from './forecast';
+import type { ShipModel } from '../naval/shipyard';
+import type { ShipPose } from './ship/pose';
 import './horizon-sea.css';
 
 /** The part of the sea that has to be on the screen for it to be drawn. */
@@ -17,6 +19,13 @@ export interface HorizonSeaProps {
   horizon?: number;
   /** Where the words in the sky end, as a share of the height from the top; the sky is shaded down to there. */
   words?: number;
+  /** A ship built by the shipyard, standing on the water at its true length. */
+  ship?: ShipOnSea | null;
+}
+
+export interface ShipOnSea {
+  readonly model: ShipModel;
+  readonly pose: ShipPose;
 }
 
 /**
@@ -25,9 +34,9 @@ export interface HorizonSeaProps {
  * without a graphics chip, and fewer pixels on a slow device. The last frame times are left on the element
  * (data-frame-ms), for measuring on a real phone without showing anything.
  */
-export function HorizonSea({ forecast, letter, thinking = false, horizon = 0.54, words = 0.3 }: HorizonSeaProps) {
+export function HorizonSea({ forecast, letter, thinking = false, horizon = 0.54, words = 0.3, ship = null }: HorizonSeaProps) {
   const place = useRef<HTMLDivElement>(null);
-  const now = useRef({ forecast, thinking, horizon, words });
+  const now = useRef({ forecast, thinking, horizon, words, ship });
   const redraw = useRef<() => void>(() => {});
   const changed = useRef(true);
 
@@ -36,7 +45,7 @@ export function HorizonSea({ forecast, letter, thinking = false, horizon = 0.54,
     changed.current = true;
   }, [waveM, periodS, waveFromDeg, windMs, windFromDeg, cloud?.join(), at?.lat, at?.lon, timeMs, horizon, words]);
   useEffect(() => {
-    now.current = { forecast, thinking, horizon, words };
+    now.current = { forecast, thinking, horizon, words, ship };
     redraw.current();
   });
 
@@ -48,6 +57,9 @@ export function HorizonSea({ forecast, letter, thinking = false, horizon = 0.54,
     const tier: SeaTier = software ? 'still' : window.innerWidth < 760 ? 'phone' : 'full';
     let el: HTMLCanvasElement | null = null;
     let sea: HorizonSeaEngine | null = null;
+    let afloat: ShipModel | null = null;
+    /** Fewer directions of sky light on a phone, and anywhere the frames turn out slow. */
+    let rays: 6 | 12 = tier === 'phone' ? 6 : 12;
     let free: (() => void) | null = null;
     let wanted = false;
     let gone = false;
@@ -77,7 +89,29 @@ export function HorizonSea({ forecast, letter, thinking = false, horizon = 0.54,
         sea.set(now.current.forecast);
         changed.current = false;
       }
-      sea.draw(dt, { horizon: now.current.horizon, words: now.current.words, voice, voiceTime, ...look });
+      const model = now.current.ship?.model ?? null;
+      if (model !== afloat) void launch(model);
+      const pose = model && model === afloat ? now.current.ship?.pose : undefined;
+      sea.draw(dt, { horizon: now.current.horizon, words: now.current.words, voice, voiceTime, ...look, ship: pose });
+    };
+    /** The ship's drawing is loaded only when there is a ship. */
+    const launch = async (model: ShipModel | null) => {
+      afloat = model;
+      const on = sea;
+      delete box.dataset.ship;
+      delete box.dataset.shipError;
+      if (!model) return on?.setShip(null);
+      const { createShipLayer } = await import('./ship/shipLayer');
+      if (on !== sea || afloat !== model) return;
+      try {
+        on?.setShip((tools) => createShipLayer(tools, model, rays));
+        box.dataset.ship = 'afloat';
+      } catch (error) {
+        // The sea stays; the page says beside it that the ship cannot be drawn here.
+        on?.setShip(null);
+        box.dataset.shipError = String(error).slice(0, 300);
+      }
+      if (still) hold();
     };
     const tick = (t: number) => {
       frame = requestAnimationFrame(tick);
@@ -91,7 +125,11 @@ export function HorizonSea({ forecast, letter, thinking = false, horizon = 0.54,
         const mean = times.reduce((a, b) => a + b, 0) / times.length;
         box.dataset.frameMs = mean.toFixed(1);
         losses = 0;
-        if (mean > 34 && scale > 0.45) scale = Math.max(0.45, scale * 0.85);
+        if (mean > 34 && afloat && rays === 12) {
+          // The ship's shading goes first; the picture gets coarser only after that.
+          rays = 6;
+          void launch(afloat);
+        } else if (mean > 34 && scale > 0.45) scale = Math.max(0.45, scale * 0.85);
         times = [];
       }
       const speaking = letter?.current != null;
@@ -116,7 +154,7 @@ export function HorizonSea({ forecast, letter, thinking = false, horizon = 0.54,
       sea?.dispose();
       el?.remove();
       free?.();
-      el = sea = free = null;
+      el = sea = free = afloat = null;
     };
     // The phone may take the graphics memory back, for one in a tab left in the background.
     const lost = (event: Event) => {

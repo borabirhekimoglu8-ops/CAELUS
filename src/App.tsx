@@ -150,6 +150,7 @@ import {
 } from './data/fleetVaultStore';
 
 // Lazy-loaded heavy modules to strictly enforce <= 250 KB gzip initial JS bundle budget
+const FleetHorizon = lazy(() => import('./screens/fleet/FleetHorizon').then((m) => ({ default: m.FleetHorizon })));
 const FleetStudioView = lazy(() =>
   import('./views/FleetStudio/FleetStudioView').then((m) => ({ default: m.FleetStudioView }))
 );
@@ -2112,6 +2113,42 @@ const AppInner: React.FC = () => {
     );
   };
 
+  const startVoyageFromShip = () => {
+    setSeferSubTab('wizard');
+    setSeferPortFocus(null);
+    setScreen('home');
+    setHomeTab('agencies');
+  };
+  const openShipOnGlobe = (v: VerifiedImoVessel) => {
+    setSelectedVessel(v);
+    // No voyage chosen: ask for its ports, never make up a route.
+    if (!activeRoute) {
+      ensureRouteAndEnterPassage();
+      return;
+    }
+    setScreen('passage');
+    setViewMode('globe3d');
+  };
+  const renderFleetWorkshop = () => (
+    <FleetStudioView
+      newMenuEnabled={newMenuEnabled}
+      oceanIntroEnabled={featureFlags.ocean_intro}
+      selectedVessel={selectedVessel}
+      destinationUnlocode={destinationPort?.unlocode ?? originPort?.unlocode ?? null}
+      destinationName={destinationPort?.name ?? originPort?.name ?? null}
+      deckLogCount={deckLogEntries.length}
+      pendingCoreShipQuery={pendingCoreShipQuery}
+      onStartVoyageFromShip={startVoyageFromShip}
+      onAskCore={handleAskCoreWithContext}
+      onShipOnboarded={handleShipOnboarded}
+      activeBerthDepthMeters={originPort?.maxDepthMeters ?? destinationPort?.maxDepthMeters}
+      onVesselSealed={(v) => setSelectedVessel(v)}
+      onSelectVaultedVessel={(v) => setSelectedVessel(v)}
+      onOpenOnGlobe={openShipOnGlobe}
+      onNotifySuccess={notifyCalmSuccess}
+    />
+  );
+
   const renderHomeTabContent = (tab: Exclude<HomeHubTab, 'passage'>) => (
     <CaelusErrorBoundary
       fallbackTitle={locale === 'tr' ? 'Modül Yüklenemedi' : 'Module Failed to Load'}
@@ -2122,37 +2159,21 @@ const AppInner: React.FC = () => {
     >
       <Suspense fallback={<SuspenseFallback oceanEnabled={featureFlags.ocean_intro} label={tf('status-loading-module')} />}>
       {tab === 'fleet_studio' ? (
-        <FleetStudioView
-          newMenuEnabled={newMenuEnabled}
-          oceanIntroEnabled={featureFlags.ocean_intro}
-          selectedVessel={selectedVessel}
-          destinationUnlocode={destinationPort?.unlocode ?? originPort?.unlocode ?? null}
-          destinationName={destinationPort?.name ?? originPort?.name ?? null}
-          deckLogCount={deckLogEntries.length}
-          pendingCoreShipQuery={pendingCoreShipQuery}
-          onStartVoyageFromShip={() => {
-            setSeferSubTab('wizard');
-            setSeferPortFocus(null);
-            setScreen('home');
-            setHomeTab('agencies');
-          }}
-          onAskCore={handleAskCoreWithContext}
-          onShipOnboarded={handleShipOnboarded}
-          activeBerthDepthMeters={originPort?.maxDepthMeters ?? destinationPort?.maxDepthMeters}
-          onVesselSealed={(v) => setSelectedVessel(v)}
-          onSelectVaultedVessel={(v) => setSelectedVessel(v)}
-          onOpenOnGlobe={(v) => {
-            setSelectedVessel(v);
-            // No voyage chosen: ask for its ports, never make up a route.
-            if (!activeRoute) {
-              ensureRouteAndEnterPassage();
-              return;
-            }
-            setScreen('passage');
-            setViewMode('globe3d');
-          }}
-          onNotifySuccess={notifyCalmSuccess}
-        />
+        frameOn ? (
+          <FleetHorizon
+            selectedVessel={selectedVessel}
+            homePort={destinationPort?.unlocode ?? originPort?.unlocode ?? null}
+            asked={pendingCoreShipQuery}
+            onSelectVessel={setSelectedVessel}
+            onStartVoyage={startVoyageFromShip}
+            onAskCore={handleAskCoreWithContext}
+            onOpenOnGlobe={openShipOnGlobe}
+            onBack={goHomeSea}
+            workshop={renderFleetWorkshop()}
+          />
+        ) : (
+          renderFleetWorkshop()
+        )
       ) : tab === 'agencies' ? (
         <PortsAuthoritiesOperationalView
           initialUnlocode={destinationPort?.unlocode ?? originPort?.unlocode ?? ''}

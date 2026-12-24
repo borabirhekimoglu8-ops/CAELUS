@@ -1,6 +1,6 @@
 // The sea's shaders: sky and atmosphere, cloud, wave spectrum, fast Fourier transform and the water surface.
 // Carried over from the approved "ufuk" design. Coordinates: x east, y up, z north.
-const HEAD=`#version 300 es
+export const HEAD=`#version 300 es
 precision highp float;precision highp int;precision highp sampler3D;
 #define PI 3.14159265
 `;
@@ -64,7 +64,7 @@ export const SVS=HEAD+COM+`in vec2 g;out vec3 W;out vec2 X;out float R;out vec3 
 void main(){float r=rn*exp(g.y*log(rm/rn)),a=yaw.x+g.x*yaw.y;vec2 x=vec2(sin(a),cos(a))*r;X=x+off;float s=r*dr;fade=clamp(vec3(1.4-s/(LL.x*.022),1.3-s/(LL.y*.03),1.2-s/(LL.z*.04)),0.,1.);
  vec3 D=texture(d0,X/LL.x).xyz*fade.x+texture(d1,X/LL.y).xyz*fade.y+texture(d2,X/LL.z).xyz*fade.z;
  W=vec3(x.x+D.x,D.y-r*r/1.4866e7,x.y+D.z);R=r;gl_Position=vp*vec4(W-vec3(0,eye,0),1);}`;
-const SKYF=`uniform sampler2D pano;uniform vec3 sun,moon,sunC,amb;uniform float ml,ex;
+export const SKYF=`uniform sampler2D pano;uniform vec3 sun,moon,sunC,amb;uniform float ml,ex;
 vec2 pu(vec3 d){return vec2(atan(d.x,d.z)/(2.*PI),sqrt(max(asin(clamp(d.y,0.,1.)),0.)/(PI*.5)));}
 vec4 sky(vec3 d,float l){vec2 u=pu(d);return textureLod(pano,vec2(u.x,max(u.y,.012)),l);}
 vec3 tone(vec3 c){c*=ex;c=mat3(.8425,.0423,.0424,.0784,.8785,.0784,.0792,.0792,.8791)*c;c=clamp((log2(max(c,1e-8))+12.47)/16.5,0.,1.);vec3 x2=c*c,x4=x2*x2;c=15.5*x4*x2-40.14*x4*c+31.96*x4-6.868*x2*c+.4298*x2+.1191*c-.00232;
