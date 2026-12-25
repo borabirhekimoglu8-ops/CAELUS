@@ -5,6 +5,7 @@ import type { Measurement } from './measure';
 import { SOURCE, SURFACE, type MeshBuilder } from './mesh';
 import type { KindRules } from './rules';
 import type { ShipyardInput } from './types';
+import type { ResolvedViews } from './views';
 
 /** Rounded rectangle seen from above. */
 interface Outline {
@@ -139,15 +140,22 @@ export function buildHouse(
   boats: readonly BoatPlace[],
   photoUv: (p: readonly number[]) => [number, number],
   farSide: (z: number) => number,
+  views?: ResolvedViews | null,
 ): number {
   const { beamM: B } = input.particulars;
+  const primarySource = views?.primarySource ?? SOURCE.photo;
+  const mirroredSource = primarySource === SOURCE.sister ? SOURCE.sister : SOURCE.rule;
+  const nearSide = input.bowTo === 'left' ? -1 : 1;
   let volume = 0;
   /** How squarely the photo sees a surface. */
   const seen = (n: readonly number[]) => n[0] * o.sin + Math.abs(n[2]) * o.cos;
-  const wallVertex = (p: Vec3, n: readonly number[]) =>
-    seen(n) > 0.16 && p[1] > -0.01
-      ? mesh.vertex(p, n, photoUv(p), [1, 1, 1], SURFACE.photo + farSide(p[2]), SOURCE.photo)
-      : mesh.vertex(p, n, [p[0] * 0.1, p[1] * 0.1], PAINT, SURFACE.paint, SOURCE.rule);
+  const wallVertex = (p: Vec3, n: readonly number[]) => {
+    const isFar = farSide(p[2]) > 0.25;
+    if (seen(n) > 0.16 && p[1] > -0.01) {
+      return mesh.vertex(p, n, photoUv(p), [1, 1, 1], SURFACE.photo + farSide(p[2]), isFar ? mirroredSource : primarySource);
+    }
+    return mesh.vertex(p, n, [p[0] * 0.1, p[1] * 0.1], PAINT, SURFACE.paint, SOURCE.rule);
+  };
 
   const box = (y0: number, y1: number, low: Outline, high: Outline, look: BoxLook) => {
     const a = outlinePoints(low);
@@ -168,8 +176,10 @@ export function buildHouse(
       };
       const n0 = normalAt(0);
       const n1 = normalAt(1);
+      const midNormal = [(n0[0] + n1[0]) / 2, (n0[1] + n1[1]) / 2, (n0[2] + n1[2]) / 2];
+      const endMatched = Boolean((midNormal[0] > 0.55 && views?.bow) || (midNormal[0] < -0.55 && views?.stern));
       const hidden = seen(n0) < 0.16 && !look.asSeen;
-      const m = hidden ? Math.max(1, Math.round(u / WINDOW_PITCH_M)) : Math.max(1, Math.ceil(u / 6));
+      const m = hidden || endMatched ? Math.max(1, Math.round(u / WINDOW_PITCH_M)) : Math.max(1, Math.ceil(u / 6));
       const blend = (t: number) => {
         const v = n0.map((x, c) => mix(x, n1[c], t));
         const l = Math.hypot(...v);
@@ -183,6 +193,21 @@ export function buildHouse(
         const uv = [[0, 1], [1, 1], [1, 0], [0, 0]];
         const v = quad.map((P, c) => {
           const N = blend(c === 1 || c === 2 ? t1 : t0);
+          if (N[0] > 0.55 && views?.bow && P[1] > -0.01) {
+            const s = views.bow.sample(P[1], P[2]);
+            return s.glazed && !look.plain
+              ? mesh.vertex(P, N, uv[c], s.colour, SURFACE.glazed, s.source)
+              : mesh.vertex(P, N, [0, 0], s.colour, SURFACE.paint, s.source);
+          }
+          if (N[0] < -0.55 && views?.stern && P[1] > -0.01) {
+            const s = views.stern.sample(P[1], P[2]);
+            return s.glazed && !look.plain
+              ? mesh.vertex(P, N, uv[c], s.colour, SURFACE.glazed, s.source)
+              : mesh.vertex(P, N, [0, 0], s.colour, SURFACE.paint, s.source);
+          }
+          if (N[2] * nearSide < -0.5 && views?.otherSide && P[1] > -0.01) {
+            return mesh.vertex(P, N, views.otherSide.photoUv(P), [1, 1, 1], SURFACE.photo + 0.5, views.otherSide.source);
+          }
           if (hidden && u / m > 1.2 && !look.plain && input.kind === 'passenger') {
             return mesh.vertex(P, N, uv[c], PAINT, SURFACE.glazed, SOURCE.rule);
           }

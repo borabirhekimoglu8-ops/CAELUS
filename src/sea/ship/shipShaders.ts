@@ -45,7 +45,7 @@ void main(){vec2 X=W.xz+off;float hh=texture(d0,X/LL.x).y+texture(d1,X/LL.y).y+t
  if(fz>.0&&m.x>2.5&&m.x<3.5)e+=al*vec3(1.,.72,.42)*fz*.10/ex*(1.-vis);
  e=mix(sky(normalize(vec3(V.x,.012,V.z)),1.).rgb,e,exp(-length(W-vec3(0,eye,0))/26e3));
  vec3 k=tone(e);
- if(kay>.0){float g=dot(k,vec3(.3,.6,.1)),tah=m.y>1.5||(m.x>.4&&m.x<.9)?1.:0.;vec3 c=tah<.5?vec3(.30,.86,.80):vec3(.96,.70,.30);if(tah>.5){float s=fract((gl_FragCoord.x+gl_FragCoord.y)/9.);c*=s<.5?1.:.72;}k=mix(k,c*(.25+.85*g),kay*.86);}
+ if(kay>.0){float g=dot(k,vec3(.3,.6,.1));bool sis=m.y>2.5,rul=!sis&&(m.y>1.5||(m.x>.4&&m.x<.9&&m.y>1.5));vec3 c=sis?vec3(.55,.64,.97):(rul?vec3(.96,.70,.30):(m.y<.5?vec3(.93,.95,.97):vec3(.30,.86,.80)));if(rul){float s=fract((gl_FragCoord.x+gl_FragCoord.y)/9.);c*=s<.5?1.:.72;}if(sis){float s=fract((gl_FragCoord.x-gl_FragCoord.y)/7.);c*=s<.5?1.:.74;}k=mix(k,c*(.25+.85*g),kay*.86);}
  if(holo>.0){float y=fract(W.y*.55);k=mix(k,vec3(.34,.88,.82)*(.35+.65*dot(k,vec3(.3,.6,.1))),holo);a*=mix(1.,.35+.5*smoothstep(.75,1.,y),holo);}
  float kn=insa-O.y;if(insa<boyu)k=mix(k,vec3(1.,.86,.52),smoothstep(.55,.0,kn));
  o=vec4(k*a,a);}`;

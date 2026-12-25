@@ -10,15 +10,19 @@ import {
 import { useI18n } from '../../i18n';
 import type { ShipModel } from '../../naval/shipyard';
 import type { PhotoPixels, ShipKind } from '../../naval/shipyard/types';
-import type { FleetCopy } from './fleetCopy';
+import type { FleetCopy, LegacyWayId } from './fleetCopy';
 import { draftShip, type FleetShip } from './fleetShip';
 import { LineOnPhoto } from './LineOnPhoto';
 import { saveShip } from './saveShip';
-import { FIRST_LINE, kindOfType, layDown, readPhoto, saveLine, yardInput, type PhotoLine } from './yard';
+import {
+  FIRST_LINE, kindOfType, layDown, readPhoto, saveLine, yardExtraInput, yardInput,
+  type PhotoLine, type StoredExtraView,
+} from './yard';
 
 type Step = 'imo' | 'photo' | 'twin' | 'save';
 const STEPS: readonly Step[] = ['imo', 'photo', 'twin', 'save'];
 const KINDS: readonly ShipKind[] = ['passenger', 'cargo', 'service'];
+const LEGACY_WAYS: readonly LegacyWayId[] = ['generative', 'depth', 'twin', 'photo', 'cad'];
 
 const NOTHING_KNOWN = (imo: string): ImoOnboardResponse => ({
   ok: true, imo, found: false,
@@ -33,18 +37,27 @@ export interface OnTheSlip {
   readonly title: string;
 }
 
+export interface AddShipAgain {
+  readonly ship: FleetShip;
+  readonly photo: Blob | null;
+  readonly line: PhotoLine | null;
+  readonly sisterConfirmed?: boolean;
+  readonly sisterOf?: string | null;
+  readonly extraViews?: readonly StoredExtraView[];
+}
+
 export function AddShip({ copy, firstImo, again, empty, onStage, onSaved, onCancel, onWorkshop }: {
   readonly copy: FleetCopy;
   /** A number the user already gave somewhere else. */
   readonly firstImo: string | null;
   /** A ship of the fleet whose twin is built, or built again. */
-  readonly again: { readonly ship: FleetShip; readonly photo: Blob | null; readonly line: PhotoLine | null } | null;
+  readonly again: AddShipAgain | null;
   /** The fleet is empty, so there is nothing to go back to. */
   readonly empty: boolean;
   readonly onStage: (slip: OnTheSlip) => void;
   readonly onSaved: (vessel: VerifiedImoVessel) => void;
   readonly onCancel: () => void;
-  readonly onWorkshop: () => void;
+  readonly onWorkshop: (legacyWay?: LegacyWayId) => void;
 }) {
   const { locale } = useI18n();
   const first = FIRST_RUN_COPY[locale] ?? FIRST_RUN_COPY.en;
@@ -61,6 +74,12 @@ export function AddShip({ copy, firstImo, again, empty, onStage, onSaved, onCanc
   const [pixels, setPixels] = useState<PhotoPixels | null>(null);
   const [line, setLine] = useState<PhotoLine>(again?.line ?? FIRST_LINE);
   const [model, setModel] = useState<ShipModel | null>(null);
+
+  // Sister-ship explicit confirmation gate.
+  const [useSister, setUseSister] = useState<boolean>(Boolean(again?.sisterOf));
+  const [sisterConfirmed, setSisterConfirmed] = useState<boolean>(Boolean(again?.sisterConfirmed));
+  const [sisterName, setSisterName] = useState<string>(again?.sisterOf ?? '');
+
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -74,6 +93,9 @@ export function AddShip({ copy, firstImo, again, empty, onStage, onSaved, onCanc
   const url = useMemo(() => (photo ? URL.createObjectURL(photo) : null), [photo]);
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
 
+  const sisterClean = sisterName.trim();
+  const sisterReady = !useSister || (sisterConfirmed && sisterClean.length >= 2);
+
   const fails = model?.proof.verdict === 'fails';
   const title =
     step === 'imo' ? (empty ? copy.firstShip : draft && ship ? ship.name : c.which)
@@ -85,6 +107,10 @@ export function AddShip({ copy, firstImo, again, empty, onStage, onSaved, onCanc
   }, [onStage, ship, model, step, title]);
 
   const openPhoto = async (file: Blob, next: Step) => {
+    if (!sisterReady) {
+      setNote(c.sisterRequired);
+      return;
+    }
     setNote(null);
     try {
       const read = await readPhoto(file);
@@ -106,6 +132,15 @@ export function AddShip({ copy, firstImo, again, empty, onStage, onSaved, onCanc
     // Only for a ship that is opened straight at its line.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /** Offline / zero-network manual particulars entry: validates IMO modulo-10 locally without calling fetch. */
+  const startManual = () => {
+    if (!validateImoNumber(imo)) return setNote(first.invalidImoError);
+    setNote(null);
+    const next = buildFirstRunDraftFromOnboardResponse(NOTHING_KNOWN(imo));
+    setDraft(next);
+    setKind(null);
+  };
 
   const lookUp = async (e?: FormEvent) => {
     e?.preventDefault();
@@ -151,11 +186,31 @@ export function AddShip({ copy, firstImo, again, empty, onStage, onSaved, onCanc
   };
 
   const build = async () => {
+    if (!sisterReady) return setNote(c.sisterRequired);
     if (!ship || !pixels || !ship.kind || !ship.lengthM || !ship.beamM || !ship.draftM) return;
     setBusy(true);
     setNote(null);
     const { lengthM, beamM, draftM, grossTonnage } = ship;
-    const result = await layDown(ship.imo, yardInput(pixels, line, { lengthM, beamM, draftM, grossTonnage }, ship.kind)).catch(() => null);
+    const extraInputs = await Promise.all(
+      (again?.extraViews ?? []).map(async (ev) =>
+        yardExtraInput(await readPhoto(ev.blob), ev.view, ev.line, {
+          sisterConfirmed: ev.sisterConfirmed,
+          sisterOf: ev.sisterOf,
+        }),
+      ),
+    ).catch(() => []);
+    const input = yardInput(
+      pixels,
+      line,
+      { lengthM, beamM, draftM, grossTonnage },
+      ship.kind,
+      useSister
+        ? { sisterConfirmed: true, sisterOf: sisterClean, extraViews: extraInputs }
+        : extraInputs.length
+          ? { extraViews: extraInputs }
+          : undefined,
+    );
+    const result = await layDown(ship.imo, input).catch(() => null);
     if (!alive.current) return;
     setBusy(false);
     if (!result?.ok) return setNote(copy.line.states[result?.reason ?? 'no-edge']);
@@ -165,17 +220,26 @@ export function AddShip({ copy, firstImo, again, empty, onStage, onSaved, onCanc
 
   const save = async () => {
     if (!ship) return;
+    if (model && !sisterReady) return setNote(c.sisterRequired);
     setBusy(true);
     setNote(null);
     try {
-      if (model && ship.kind) await saveLine(ship.imo, { line, kind: ship.kind });
-      const vessel = await saveShip(ship, photo, model);
+      const isSister = Boolean(model && useSister && sisterConfirmed && sisterClean);
+      if (model && ship.kind) {
+        await saveLine(ship.imo, {
+          line,
+          kind: ship.kind,
+          ...(isSister ? { sisterConfirmed: true, sisterOf: sisterClean, primaryBlob: photo } : {}),
+          ...(again?.extraViews?.length ? { extraViews: again.extraViews } : {}),
+        });
+      }
+      const vessel = await saveShip(ship, photo, model, isSister ? { photoIsSister: true } : undefined);
       if (draft) {
         persistOnboardedShipMeta({
           imo: draft.imo, grossTonnage: ship.grossTonnage, buildYear: ship.buildYear,
           fieldProvenance: Object.fromEntries(FIRST_RUN_FIELD_ORDER.map((k) => [k, draft.fields[k].provenance])),
           fieldSources: Object.fromEntries(FIRST_RUN_FIELD_ORDER.map((k) => [k, draft.fields[k].sourceId])),
-          photo: fromArchive ? draft.photo : null, lastPosition: draft.lastPosition, onboardingElapsedMs: 0, onboardedAtUtc: new Date().toISOString(),
+          photo: !isSister && fromArchive ? draft.photo : null, lastPosition: draft.lastPosition, onboardingElapsedMs: 0, onboardedAtUtc: new Date().toISOString(),
         });
       }
       onSaved(vessel);
@@ -205,6 +269,80 @@ export function AddShip({ copy, firstImo, again, empty, onStage, onSaved, onCanc
   const reached = (s: Step) =>
     s === 'imo' ? !again : s === 'photo' ? ship !== null && missing.length === 0 : s === 'twin' ? pixels !== null : model !== null || step === 'save';
 
+  const sisterControls = (
+    <div className="fl-sister-box" data-testid="fleet-sister-gate">
+      <label className="fl-check">
+        <input
+          type="checkbox"
+          data-testid="fleet-sister-toggle"
+          checked={useSister}
+          onChange={(e) => {
+            setUseSister(e.target.checked);
+            if (!e.target.checked) {
+              setSisterConfirmed(false);
+              setSisterName('');
+            }
+            setNote(null);
+          }}
+        />
+        <span>{c.sisterToggle}</span>
+      </label>
+      {useSister && (
+        <div className="fl-sister-confirm">
+          <label className="fl-check">
+            <input
+              type="checkbox"
+              data-testid="fleet-sister-confirm"
+              checked={sisterConfirmed}
+              onChange={(e) => {
+                setSisterConfirmed(e.target.checked);
+                setNote(null);
+              }}
+            />
+            <span>{c.sisterConfirm}</span>
+          </label>
+          <label className="fl-sister-field">
+            <span>{c.sisterNameLabel}</span>
+            <input
+              type="text"
+              data-testid="fleet-sister-name"
+              placeholder={c.sisterNameLabel}
+              value={sisterName}
+              onChange={(e) => {
+                setSisterName(e.target.value);
+                setNote(null);
+              }}
+            />
+          </label>
+          {sisterConfirmed && sisterClean.length >= 2 && (
+            <span className="fl-sister-tag" data-testid="fleet-sister-tag-preview">{`kardeş gemi: ${sisterClean}`}</span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
+  const otherWays = (
+    <details className="fl-more" data-testid="fleet-other-ways">
+      <summary>{c.otherWays}</summary>
+      <p>{c.otherWaysNote}</p>
+      <div className="fl-row">
+        {LEGACY_WAYS.map((way) => (
+          <button
+            key={way}
+            type="button"
+            className="fl-word"
+            data-testid={`fleet-legacy-way-${way}`}
+            onClick={() => onWorkshop(way)}
+          >
+            {c.legacyWays[way]}
+          </button>
+        ))}
+        <button type="button" className="fl-word" data-testid="fleet-other-ways-open" onClick={() => onWorkshop()}>{c.otherWaysOpen}</button>
+      </div>
+    </details>
+  );
+
   return (
     <div className="fl-add" data-testid="fleet-add" data-step={step}>
       {step === 'imo' && !draft && (
@@ -223,6 +361,9 @@ export function AddShip({ copy, firstImo, again, empty, onStage, onSaved, onCanc
             />
             <button type="submit" data-testid="fleet-add-lookup" disabled={busy}>{busy ? c.getting : c.get}</button>
           </form>
+          <div className="fl-row">
+            <button type="button" className="fl-word" data-testid="fleet-add-manual" disabled={busy} onClick={startManual}>{c.manualEntry}</button>
+          </div>
         </>
       )}
       {step === 'imo' && draft && (
@@ -249,38 +390,40 @@ export function AddShip({ copy, firstImo, again, empty, onStage, onSaved, onCanc
       {step === 'photo' && (
         <>
           {(fromArchive || !photo) && <p>{photo ? c.photoFound : c.photoNone}</p>}
+          {sisterControls}
           <div className="fl-photo">
             {url && <img src={url} alt={ship?.name ?? ''} />}
             <div>
-              {photo && <button type="button" className="fl-act" data-testid="fleet-add-use-photo" onClick={() => void openPhoto(photo, 'twin')}>{c.usePhoto}</button>}
+              {photo && <button type="button" className="fl-act" data-testid="fleet-add-use-photo" disabled={!sisterReady} onClick={() => void openPhoto(photo, 'twin')}>{c.usePhoto}</button>}
               {picker(photo ? c.otherPhoto : c.choosePhoto, !photo)}
               <button type="button" className="fl-word" data-testid="fleet-add-no-photo" onClick={() => { setModel(null); setStep('save'); }}>{c.withoutPhoto}</button>
-              {fromArchive && ship?.credit && (
+              {fromArchive && !useSister && ship?.credit && (
                 <small>{c.source}: {ship.credit.url ? <a href={ship.credit.url} target="_blank" rel="noreferrer">{ship.credit.text}</a> : ship.credit.text}</small>
               )}
             </div>
           </div>
+          {otherWays}
         </>
       )}
       {step === 'twin' && pixels && url && (
         <>
           <LineOnPhoto url={url} alt={ship?.name ?? ''} pixels={pixels} line={line} onChange={setLine} copy={copy.line} />
           <p>{c.lineHint}</p>
+          {sisterControls}
           {!ship?.kind && <KindChoice copy={c} kind={kind} onKind={setKind} />}
           <div className="fl-row">
-            <button type="button" className="fl-act" data-testid="fleet-add-build" disabled={busy || !ship?.kind} onClick={() => void build()}>{busy ? c.buildingNow : c.build}</button>
+            <button type="button" className="fl-act" data-testid="fleet-add-build" disabled={busy || !ship?.kind || !sisterReady} onClick={() => void build()}>{busy ? c.buildingNow : c.build}</button>
             {picker(c.otherPhoto, false)}
           </div>
-          <details className="fl-more">
-            <summary>{c.otherWays}</summary>
-            <p>{c.otherWaysNote}</p>
-            <button type="button" className="fl-word" onClick={onWorkshop}>{c.otherWaysOpen}</button>
-          </details>
+          {otherWays}
         </>
       )}
       {step === 'save' && (
         <>
           <p>{fails ? c.fails : model ? c.ready : c.readyPlain}</p>
+          {model && useSister && sisterClean && (
+            <p><span className="fl-sister-tag" data-testid="fleet-save-sister-tag">{`kardeş gemi: ${sisterClean}`}</span></p>
+          )}
           <div className="fl-row">
             <button type="button" className="fl-act" data-testid="fleet-add-save" disabled={busy} onClick={() => void save()}>{busy ? c.saving : c.save}</button>
             {pixels && <button type="button" className="fl-word" onClick={() => setStep('twin')}>{c.lineAgain}</button>}

@@ -14,15 +14,31 @@ import type { VerifiedImoVessel } from '../../data/imoVesselsRegistry';
 import { buildVoyageEtaUrl, fetchVoyageEta, type VoyageEtaResponse } from '../../data/voyageClient';
 import { useI18n } from '../../i18n';
 import type { ShipModel } from '../../naval/shipyard';
+import type { ExtraViewKind } from '../../naval/shipyard/types';
 import { UNKNOWN_SEA, type SeaForecast } from '../../sea/forecast';
 import { PortEntryPanel } from '../../views/PortEntry/PortEntryPanel';
-import { AddShip, type OnTheSlip } from './AddShip';
-import { FLEET_COPY, type FleetCopy } from './fleetCopy';
+import { AddShip, type AddShipAgain, type OnTheSlip } from './AddShip';
+import { FLEET_COPY, type FleetCopy, type LegacyWayId } from './fleetCopy';
 import { companyShip, sealedShip, type FleetShip } from './fleetShip';
 import { FilesPanel, ViewPanel } from './panels';
+import { saveShip } from './saveShip';
 import { ShipSections } from './ShipSections';
 import { FIRST_VIEW, ShipStage, type ShipView } from './ShipStage';
-import { builtShip, layDown, loadLine, readPhoto, yardInput, type PhotoLine } from './yard';
+import {
+  builtMetrics,
+  builtShip,
+  forgetShip,
+  layDown,
+  loadLine,
+  readPhoto,
+  saveLine,
+  yardExtraInput,
+  yardInput,
+  type PhotoLine,
+  type StoredExtraView,
+  type StoredLine,
+  type YardBuildMetrics,
+} from './yard';
 
 const LAST = 'caelus.fleet-last-ship';
 const readLast = (): string | null => {
@@ -95,18 +111,33 @@ interface Adding {
   /** A number given somewhere else. */
   readonly imo: string | null;
   /** The ship of the fleet whose twin is built, or built again. */
-  readonly again: (Papers & { readonly ship: FleetShip }) | null;
+  readonly again: AddShipAgain | null;
 }
 const FIRST_SHIP: Adding = { imo: null, again: null };
 interface Papers {
   readonly photo: Blob | null;
   readonly line: PhotoLine | null;
+  readonly stored: StoredLine | null;
+  readonly hasOwnPrimary: boolean;
+  readonly metrics: YardBuildMetrics | null;
+}
+
+async function decodeExtraViews(list: readonly StoredExtraView[] | undefined) {
+  if (!list?.length) return [];
+  return Promise.all(
+    list.map(async (ev) =>
+      yardExtraInput(await readPhoto(ev.blob), ev.view, ev.line, {
+        sisterConfirmed: ev.sisterConfirmed,
+        sisterOf: ev.sisterOf,
+      }),
+    ),
+  );
 }
 
 /** Builds the ship again from its own photo and line; both are on this device. */
 function useTwin(ship: FleetShip | null, version: number): { twin: Twin; papers: Papers } {
   const [twin, setTwin] = useState<Twin>({ state: 'looking' });
-  const [papers, setPapers] = useState<Papers>({ photo: null, line: null });
+  const [papers, setPapers] = useState<Papers>({ photo: null, line: null, stored: null, hasOwnPrimary: false, metrics: null });
   const { imo, lengthM, beamM, draftM, grossTonnage } = ship ?? { imo: null, lengthM: null, beamM: null, draftM: null, grossTonnage: null };
   useEffect(() => {
     if (!ship || !imo) return;
@@ -114,28 +145,56 @@ function useTwin(ship: FleetShip | null, version: number): { twin: Twin; papers:
     const say = (next: Twin) => { if (alive) setTwin(next); };
     void (async () => {
       const stored = await loadLine(imo);
-      // The line was drawn on the photo kept beside it, so that one comes first.
-      const photo = (stored && (await loadVesselPhoto(imo))?.blob) || (await ship.photo());
+      const ownSaved = (await loadVesselPhoto(imo))?.blob ?? null;
+      const fallbackOwn = ownSaved ?? (stored?.sisterOf ? null : await ship.photo());
+      // A sister ship's photo lives only in `stored.primaryBlob`, never in `vesselPhotoStore`.
+      const photo = stored?.sisterOf ? (stored.primaryBlob ?? null) : ((stored && ownSaved) || fallbackOwn);
       if (!alive) return;
-      setPapers({ photo, line: stored?.line ?? null });
-      if (!lengthM || !beamM || !draftM) return say({ state: 'none', why: 'noSize' });
+      const hasOwnPrimary = !stored?.sisterOf && Boolean(ownSaved ?? fallbackOwn);
+      if (!lengthM || !beamM || !draftM) {
+        setPapers({ photo, line: stored?.line ?? null, stored, hasOwnPrimary, metrics: null });
+        return say({ state: 'none', why: 'noSize' });
+      }
       const ready = builtShip(imo);
-      if (ready) return say({ state: 'built', model: ready, fresh: false });
-      if (!photo) return say({ state: 'none', why: 'noPhoto' });
-      if (!stored) return say({ state: 'none', why: 'noLine' });
+      if (ready) {
+        setPapers({ photo, line: stored?.line ?? null, stored, hasOwnPrimary, metrics: builtMetrics(imo) });
+        return say({ state: 'built', model: ready, fresh: false });
+      }
+      if (!photo) {
+        setPapers({ photo: null, line: stored?.line ?? null, stored, hasOwnPrimary: false, metrics: null });
+        return say({ state: 'none', why: 'noPhoto' });
+      }
+      if (!stored) {
+        setPapers({ photo, line: null, stored: null, hasOwnPrimary, metrics: null });
+        return say({ state: 'none', why: 'noLine' });
+      }
       say({ state: 'building' });
       try {
-        const input = yardInput(await readPhoto(photo), stored.line, { lengthM, beamM, draftM, grossTonnage }, stored.kind);
+        const extraViews = await decodeExtraViews(stored.extraViews);
+        const input = yardInput(
+          await readPhoto(photo),
+          stored.line,
+          { lengthM, beamM, draftM, grossTonnage },
+          stored.kind,
+          {
+            ...(stored.sisterOf ? { sisterConfirmed: stored.sisterConfirmed, sisterOf: stored.sisterOf } : {}),
+            ...(extraViews.length ? { extraViews } : {}),
+          },
+        );
         const result = await layDown(imo, input);
+        if (!alive) return;
+        setPapers({ photo, line: stored.line, stored, hasOwnPrimary, metrics: builtMetrics(imo) });
         say(result.ok ? { state: 'built', model: result.ship, fresh: true } : { state: 'none', why: 'noLine' });
       } catch {
+        if (!alive) return;
+        setPapers({ photo, line: stored.line, stored, hasOwnPrimary, metrics: null });
         say({ state: 'none', why: 'noLine' });
       }
     })();
     return () => {
       alive = false;
       setTwin({ state: 'looking' });
-      setPapers({ photo: null, line: null });
+      setPapers({ photo: null, line: null, stored: null, hasOwnPrimary: false, metrics: null });
     };
     // `ship` is rebuilt with every change of the store; these are what the twin depends on.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -205,6 +264,10 @@ export function FleetHorizon({ selectedVessel, homePort, asked, onSelectVessel, 
     () => [chosen, selectedVessel?.imo, readLast()].map((imo) => ships.find((s) => s.imo === imo)).find(Boolean) ?? ships[0] ?? null,
     [ships, chosen, selectedVessel?.imo],
   );
+  const sealedRecord = useMemo(
+    () => (ship ? vault.vessels.find((v) => v.imo === ship.imo) ?? null : null),
+    [vault.vessels, ship],
+  );
   const live = useLive(ship?.imo ?? null);
   const { twin, papers } = useTwin(ship, version);
   const sea = useMemo(() => seaFrom(live), [live]);
@@ -253,10 +316,63 @@ export function FleetHorizon({ selectedVessel, homePort, asked, onSelectVessel, 
     setAdding(null);
     setSlip(null);
   };
-  const toWorkshop = () => {
+  const toWorkshop = (legacyWay?: LegacyWayId) => {
     setPanel(null);
     setInWorkshop(true);
+    if (legacyWay && typeof window !== 'undefined') {
+      setTimeout(() => {
+        window.dispatchEvent(new CustomEvent('caelus:select-legacy-3d-way', { detail: { way: legacyWay } }));
+      }, 0);
+    }
   };
+
+  const rebuildWithExtraViews = useCallback(
+    async (nextExtras: readonly StoredExtraView[]): Promise<string | null> => {
+      if (!ship || !papers.photo || !papers.stored || !ship.lengthM || !ship.beamM || !ship.draftM) {
+        return copy.add.photoBad;
+      }
+      try {
+        const extraInputs = await decodeExtraViews(nextExtras);
+        const input = yardInput(
+          await readPhoto(papers.photo),
+          papers.stored.line,
+          { lengthM: ship.lengthM, beamM: ship.beamM, draftM: ship.draftM, grossTonnage: ship.grossTonnage },
+          papers.stored.kind,
+          {
+            ...(papers.stored.sisterOf ? { sisterConfirmed: papers.stored.sisterConfirmed, sisterOf: papers.stored.sisterOf } : {}),
+            ...(extraInputs.length ? { extraViews: extraInputs } : {}),
+          },
+        );
+        forgetShip(ship.imo);
+        const result = await layDown(ship.imo, input);
+        if (!result.ok) return copy.line.states[result.reason];
+        const nextStored: StoredLine = { ...papers.stored, extraViews: nextExtras };
+        await saveLine(ship.imo, nextStored);
+        await saveShip(ship, papers.photo, result.ship, papers.stored.sisterOf ? { photoIsSister: true } : undefined);
+        setVersion((v) => v + 1);
+        return null;
+      } catch {
+        return copy.add.saveFailed;
+      }
+    },
+    [ship, papers, copy],
+  );
+
+  const handleApplyExtraView = useCallback(
+    async (extra: StoredExtraView): Promise<string | null> => {
+      const rest = (papers.stored?.extraViews ?? []).filter((x) => x.view !== extra.view);
+      return rebuildWithExtraViews([...rest, extra]);
+    },
+    [papers.stored?.extraViews, rebuildWithExtraViews],
+  );
+
+  const handleRemoveExtraView = useCallback(
+    async (viewKind: ExtraViewKind): Promise<void> => {
+      const rest = (papers.stored?.extraViews ?? []).filter((x) => x.view !== viewKind);
+      await rebuildWithExtraViews(rest);
+    },
+    [papers.stored?.extraViews, rebuildWithExtraViews],
+  );
 
   if (inWorkshop) {
     return (
@@ -322,7 +438,25 @@ export function FleetHorizon({ selectedVessel, homePort, asked, onSelectVessel, 
             <div className="fl-row">
               <button type="button" className="fl-act" data-testid="fleet-start-voyage" onClick={() => { if (ship.vessel) onSelectVessel(ship.vessel); onStartVoyage(); }}>{copy.acts.voyage}</button>
               {(twin.state === 'none' || twin.state === 'built') && (
-                <button type="button" className="fl-word" data-testid="fleet-build-twin" onClick={() => { setPanel(null); setAdding({ imo: null, again: { ship, ...papers } }); }}>
+                <button
+                  type="button"
+                  className="fl-word"
+                  data-testid="fleet-build-twin"
+                  onClick={() => {
+                    setPanel(null);
+                    setAdding({
+                      imo: null,
+                      again: {
+                        ship,
+                        photo: papers.photo,
+                        line: papers.line,
+                        sisterConfirmed: papers.stored?.sisterConfirmed,
+                        sisterOf: papers.stored?.sisterOf,
+                        extraViews: papers.stored?.extraViews,
+                      },
+                    });
+                  }}
+                >
                   {twin.state === 'built' ? copy.acts.redo : copy.acts.twin}
                 </button>
               )}
@@ -350,12 +484,23 @@ export function FleetHorizon({ selectedVessel, homePort, asked, onSelectVessel, 
           />
         )}
         {!add && ship && panel === 'files' && (
-          <FilesPanel copy={copy.files} title={copy.acts.files} close={copy.close} ship={ship} model={model} onWorkshop={toWorkshop} onClose={() => setPanel(null)} />
+          <FilesPanel copy={copy.files} title={copy.acts.files} close={copy.close} ship={ship} model={model} onWorkshop={() => toWorkshop()} onClose={() => setPanel(null)} />
         )}
       </ShipStage>
       {!add && ship && (
         <ShipSections
-          copy={copy} ship={ship} model={model} live={live ?? null} onEdit={toWorkshop} onWorkshop={toWorkshop}
+          copy={copy}
+          ship={ship}
+          model={model}
+          live={live ?? null}
+          storedYard={papers.stored}
+          hasOwnPrimaryPhoto={papers.hasOwnPrimary}
+          buildMetrics={papers.metrics}
+          sealedRecord={sealedRecord}
+          onApplyExtraView={papers.stored && papers.photo ? handleApplyExtraView : undefined}
+          onRemoveExtraView={papers.stored && papers.photo ? handleRemoveExtraView : undefined}
+          onEdit={() => toWorkshop()}
+          onWorkshop={() => toWorkshop()}
           portEntry={<PortEntryPanel key={ship.imo} imo={ship.imo} defaultUnlocode={homePort} locale={locale} />}
         />
       )}

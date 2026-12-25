@@ -5,6 +5,7 @@ import { clamp, mix, type Vec3 } from './maths';
 import type { Measurement } from './measure';
 import { MeshBuilder, SOURCE, SURFACE } from './mesh';
 import type { ShipyardInput } from './types';
+import type { ResolvedViews } from './views';
 
 export function buildLifeboats(
   mesh: MeshBuilder,
@@ -12,10 +13,14 @@ export function buildLifeboats(
   boats: readonly BoatPlace[],
   photoUv: (p: readonly number[]) => [number, number],
   farSide: (z: number) => number,
+  views?: ResolvedViews | null,
 ): void {
   const B = beamM;
+  const primarySource = views?.primarySource ?? SOURCE.photo;
+  const mirroredSource = primarySource === SOURCE.sister ? SOURCE.sister : SOURCE.rule;
   for (const b of boats) {
     for (const z of [-1, 1]) {
+      const isFar = farSide(z) > 0.25;
       const cx = (b.x0 + b.x1) / 2;
       const l = (b.x1 - b.x0) / 2;
       const h = (b.y1 - b.y0) / 2;
@@ -36,8 +41,10 @@ export function buildLifeboats(
           const N = [t * Math.abs(t) * 0.8, sn, cs];
           const nl = Math.hypot(...N);
           const n = N.map((v) => v / nl);
+          const uv = isFar && views?.otherSide ? views.otherSide.photoUv([p[0], p[1], B / 2]) : photoUv([p[0], p[1], B / 2]);
+          const outerSource = isFar ? (views?.otherSide ? views.otherSide.source : mirroredSource) : primarySource;
           grid[i].push(
-            mesh.vertex(p, n, photoUv([p[0], p[1], B / 2]), [1, 1, 1], SURFACE.photo + farSide(z), n[2] * z > 0 ? SOURCE.photo : SOURCE.rule),
+            mesh.vertex(p, n, uv, [1, 1, 1], SURFACE.photo + farSide(z), n[2] * z > 0 ? outerSource : SOURCE.rule),
           );
         }
       }
@@ -85,9 +92,19 @@ export interface Mast {
 }
 
 /** Thin parts above the roofs keep their own photo pixels on two crossed cards. */
-export function buildMasts(cards: MeshBuilder, input: ShipyardInput, mask: Uint8Array, o: Measurement, hull: HullShape, blocks: readonly Block[]): Mast[] {
+export function buildMasts(
+  cards: MeshBuilder,
+  input: ShipyardInput,
+  mask: Uint8Array,
+  o: Measurement,
+  hull: HullShape,
+  blocks: readonly Block[],
+  views?: ResolvedViews | null,
+): Mast[] {
   const { width: W, height: H } = input;
   const { lengthM: L } = input.particulars;
+  const primarySource = views?.primarySource ?? SOURCE.photo;
+  const crossSource = primarySource === SOURCE.sister ? SOURCE.sister : SOURCE.rule;
   const roofAt = (u: number) => {
     let y = 0;
     for (const q of blocks) {
@@ -162,7 +179,7 @@ export function buildMasts(cards: MeshBuilder, input: ShipyardInput, mask: Uint8
         const corner = (j: number, s: number) => {
           const [y, um] = spine[j];
           if (!crossed) {
-            return cards.vertex([s < 0 ? x0 : x1, y, 0], [0, 0, 1], [(s < 0 ? p - 2 : q + 3) / W, row(y)], [1, 1, 1], SURFACE.card, SOURCE.photo);
+            return cards.vertex([s < 0 ? x0 : x1, y, 0], [0, 0, 1], [(s < 0 ? p - 2 : q + 3) / W, row(y)], [1, 1, 1], SURFACE.card, primarySource);
           }
           const w = Math.min(halfWidth, 1.6);
           return cards.vertex(
@@ -171,7 +188,7 @@ export function buildMasts(cards: MeshBuilder, input: ShipyardInput, mask: Uint8
             [(um + s * w * o.scale * o.cos) / W, row(y)],
             [1, 1, 1],
             SURFACE.card,
-            SOURCE.rule,
+            crossSource,
           );
         };
         cards.quad(corner(k, -1), corner(k, 1), corner(k + 1, 1), corner(k + 1, -1));
