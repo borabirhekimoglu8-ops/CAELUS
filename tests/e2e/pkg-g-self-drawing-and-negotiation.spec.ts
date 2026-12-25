@@ -227,9 +227,13 @@ test('K7 Phase 9 Bilateral Negotiation Room isolates private limits, redeems sin
   const inviteUrl = await pageA.getByTestId('neg-invite-url').inputValue();
   expect(inviteUrl).toContain('negotiation_invite=neg_inv_');
 
-  // Park pageA on a same-origin static JSON asset (0 WebGL contexts, preserving ctxA sessionStorage)
-  // while ctxB and ctxReplayer run, preventing multi-context SwiftShader WebGL ring-buffer thrashing in CI.
-  await pageA.goto('/manifest.webmanifest');
+  // Capture Party A's persisted room capability token from sessionStorage and close ctxA while ctxB & ctxReplayer run,
+  // ensuring at most 1 WebGL context exists in Chromium's SwiftShader GPU process and avoiding SW reload storms.
+  const partyASessionJson = await pageA.evaluate(() =>
+    window.sessionStorage.getItem('caelus.negotiation.active_session.v1'),
+  );
+  expect(partyASessionJson).toBeTruthy();
+  await ctxA.close();
 
   // 2. Party B opens the exact invite URL in a separate accountless browser context
   const ctxB = await browser.newContext({ viewport: { width: 960, height: 720 } });
@@ -296,26 +300,40 @@ test('K7 Phase 9 Bilateral Negotiation Room isolates private limits, redeems sin
   });
   await ctxReplayer.close();
 
-  // 5. Party A returns to the negotiation room (sessionStorage restore), refreshes, sees identical SHA-256, and confirms -> agreement LOCKS!
-  await pageA.goto('/#/agencies?tab=negotiation');
-  await expect(pageA.getByTestId('negotiation-active-room')).toBeVisible({ timeout: 20_000 });
-  await pageA.getByTestId('neg-refresh-room-btn').click();
-  await expect(pageA.getByTestId('neg-canonical-sha256')).toBeVisible({ timeout: 20_000 });
-  const shaOnA = (await pageA.getByTestId('neg-canonical-sha256').textContent())?.trim();
+  // 5. Party A resumes session (sessionStorage restore), refreshes, sees identical SHA-256, and confirms -> agreement LOCKS!
+  const ctxAResume = await browser.newContext({ viewport: { width: 960, height: 720 } });
+  const pageAResume = await ctxAResume.newPage();
+  pageAResume.on('pageerror', (e) => pageErrors.push(`pageAResume:${e.message}`));
+  await disableOceanIntro(pageAResume);
+  await pageAResume.addInitScript((rawSession) => {
+    if (rawSession) {
+      window.sessionStorage.setItem('caelus.negotiation.active_session.v1', rawSession);
+    }
+  }, partyASessionJson);
+
+  await pageAResume.goto('/#/agencies?tab=negotiation');
+  await expect(pageAResume.getByTestId('negotiation-active-room')).toBeVisible({ timeout: 20_000 });
+  await pageAResume.getByTestId('neg-refresh-room-btn').click();
+  await expect(pageAResume.getByTestId('neg-canonical-sha256')).toBeVisible({ timeout: 20_000 });
+  const shaOnA = (await pageAResume.getByTestId('neg-canonical-sha256').textContent())?.trim();
   expect(shaOnA).toBe(shaOnB);
-  await pageA.getByTestId('negotiation-confirm-hash-btn').click();
-  await expect(pageA.getByTestId('neg-locked-binding-banner')).toBeVisible({ timeout: 20_000 });
+  await pageAResume.getByTestId('negotiation-confirm-hash-btn').click();
+  await expect(pageAResume.getByTestId('neg-locked-binding-banner')).toBeVisible({ timeout: 20_000 });
 
   for (const vp of VIEWPORTS) {
-    await pageA.setViewportSize({ width: vp.width, height: vp.height });
-    await assertVisualInvariants(pageA, '[data-testid="negotiation-room-panel"]', 'negotiation-confirm-hash-btn');
+    await pageAResume.setViewportSize({ width: vp.width, height: vp.height });
+    await assertVisualInvariants(
+      pageAResume,
+      '[data-testid="negotiation-room-panel"]',
+      'negotiation-confirm-hash-btn',
+    );
     await maybeCaptureProofScreenshot(
-      pageA,
+      pageAResume,
       '[data-testid="negotiation-room-panel"]',
       `negotiation-room-${vp.name}.png`,
     );
   }
 
   expect(pageErrors).toEqual([]);
-  await ctxA.close();
+  await ctxAResume.close();
 });
