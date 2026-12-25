@@ -6,12 +6,13 @@ import { useI18n } from '../../i18n';
 import type { SeaPlace } from '../../sea/useSeaHere';
 import { HorizonPage, PageField, PageRows, PageSection } from './HorizonPage';
 import { VOYAGE_TOOL_COPY } from './voyageToolCopy';
+import { useHorizonWords } from './words';
 
 const GRADES = ['A', 'B', 'C', 'D', 'E'] as const;
 
 export function FuelPage({ place, onBack }: { readonly place: SeaPlace | null; readonly onBack: () => void }) {
-  const { locale, intlLocale } = useI18n();
-  const say = (VOYAGE_TOOL_COPY[locale] ?? VOYAGE_TOOL_COPY.en).fuel;
+  const { intlLocale } = useI18n();
+  const say = useHorizonWords('voyageTool', VOYAGE_TOOL_COPY).fuel;
   const { copy, year, setYear, distance, setDistance, shipType, setShipType, capacity, setCapacity, rows, writeRow, dropRow, addRow, result, capacityHint, missingNames } = useFuelEmissions();
   const n = (value: number, digits = 1) => value.toLocaleString(intlLocale, { maximumFractionDigits: digits });
   const cii = result?.cii ?? null;

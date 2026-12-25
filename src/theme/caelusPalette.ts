@@ -327,16 +327,26 @@ export function applyLightingThemeToDom(
   return resolved;
 }
 
-const LIGHTING_LABELS: Record<'tr' | 'en' | 'el' | 'fr', Record<LightingThemePreference, string>> = {
+const LIGHTING_LABELS: Record<string, Record<LightingThemePreference, string>> = {
   tr: { auto: 'Oto', day: 'Gündüz', dusk: 'Alacakaranlık', night: 'Gece' },
   en: { auto: 'Auto', day: 'Day', dusk: 'Dusk', night: 'Night' },
   el: { auto: 'Αυτόμ.', day: 'Ημέρα', dusk: 'Λυκόφως', night: 'Νύχτα' },
   fr: { auto: 'Auto', day: 'Jour', dusk: 'Crépuscule', night: 'Nuit' },
+  es: { auto: 'Auto', day: 'Día', dusk: 'Ocaso', night: 'Noche' },
+  de: { auto: 'Auto', day: 'Tag', dusk: 'Dämmerung', night: 'Nacht' },
+  it: { auto: 'Auto', day: 'Giorno', dusk: 'Crepuscolo', night: 'Notte' },
+  pl: { auto: 'Auto', day: 'Dzień', dusk: 'Zmierzch', night: 'Noc' },
+  nb: { auto: 'Auto', day: 'Dag', dusk: 'Skumring', night: 'Natt' },
+  hr: { auto: 'Auto', day: 'Dan', dusk: 'Sumrak', night: 'Noć' },
+  ru: { auto: 'Авто', day: 'День', dusk: 'Сумерки', night: 'Ночь' },
+  uk: { auto: 'Авто', day: 'День', dusk: 'Сутінки', night: 'Ніч' },
+  zh: { auto: '自动', day: '白天', dusk: '黄昏', night: '夜间' },
+  ar: { auto: 'تلقائي', day: 'نهار', dusk: 'غسق', night: 'ليل' },
 };
 
 export function getLightingThemeLabel(pref: LightingThemePreference, locale: string): string {
-  const key = (locale === 'tr' || locale === 'el' || locale === 'fr' ? locale : 'en') as keyof typeof LIGHTING_LABELS;
-  return LIGHTING_LABELS[key][pref];
+  const table = LIGHTING_LABELS[locale] ?? LIGHTING_LABELS.en;
+  return table[pref];
 }
 
 // ---------------------------------------------------------------------------

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
 import { HorizonFrame } from '../src/components/frame/HorizonFrame';
 import { FRAME_COPY } from '../src/components/frame/frameCopy';
-import { DEFAULT_CAELUS_FLAGS, readBrowserFeatureFlags } from '../src/domain/flags/featureFlags';
+import { DEFAULT_CAELUS_FLAGS } from '../src/domain/flags/featureFlags';
 import {
   MAX_PINS,
   WORK_SCREENS,
@@ -36,7 +36,6 @@ function setup(over: Partial<Parameters<typeof HorizonFrame>[0]> = {}) {
     page: null,
     badgeCounts: { fleetCount: 0, activeVoyageCount: 0, openIngestCount: 0, warningCount: 0 },
     companyBrand: null,
-    settings: <p>settings strip</p>,
     current: 'fleet' as const,
     persona: 'fleet_manager' as const,
     ship: { imo: '9074729', name: 'Test ship' },
@@ -48,8 +47,6 @@ function setup(over: Partial<Parameters<typeof HorizonFrame>[0]> = {}) {
     bridgeNight: mode(),
     exportHandlers: { onPrintA4: vi.fn(), onPrintAuthority: vi.fn(), onCopySummary: vi.fn(), onOpenStudio3d: vi.fn() },
     onOpen: vi.fn(),
-    settingsOpen: false,
-    onCloseSettings: vi.fn(),
     onRecent: vi.fn(),
     onShipPapers: vi.fn(),
     onShipRoute: vi.fn(),
@@ -114,9 +111,9 @@ describe('the list of work screens', () => {
 });
 
 describe('the horizon frame', () => {
-  it('is what everyone sees, and one flag brings the old frame back', () => {
+  it('is the default unified frame with all Horizon work pages promoted', () => {
     expect(DEFAULT_CAELUS_FLAGS.horizon_frame).toBe(true);
-    expect(readBrowserFeatureFlags('?flags=-horizon_frame', null).horizon_frame).toBe(false);
+    expect(DEFAULT_CAELUS_FLAGS.horizon_next).toBe(true);
   });
 
   it('has the emblem, the three acts and the four places on every screen', () => {
@@ -186,11 +183,6 @@ describe('the horizon frame', () => {
     expect(p.onShipRoute).toHaveBeenCalledOnce();
     press('topbar-tools-drawer-btn');
     expect(p.onOpen).toHaveBeenLastCalledWith('settings');
-    cleanup();
-    const open = setup({ settingsOpen: true });
-    expect(within(screen.getByTestId('frame-settings')).getByText('settings strip')).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('frame-settings-close'));
-    expect(open.onCloseSettings).toHaveBeenCalledOnce();
   });
 
   it('opens the search with / except while typing', () => {
@@ -209,11 +201,11 @@ describe('the horizon frame', () => {
   });
 });
 
-describe('the app with the horizon frame on', () => {
-  beforeEach(() => window.history.replaceState({}, '', '/?flags=horizon_frame,-ocean_intro'));
+describe('the app with the unified horizon frame', () => {
+  beforeEach(() => window.history.replaceState({}, '', '/?flags=-ocean_intro'));
   afterEach(() => window.history.replaceState({}, '', '/'));
 
-  it('replaces the old bar, rail and tab bar, and opens a screen, a home dialog and a drawer', async () => {
+  it('uses the unified horizon frame and opens promoted work pages directly by default', async () => {
     render(
       <I18nProvider initialLocale="tr">
         <App />
@@ -229,13 +221,15 @@ describe('the app with the horizon frame on', () => {
     };
 
     go('voyage_start');
+    expect(await screen.findByTestId('voyage-start-page', undefined, { timeout: 8000 })).toBeInTheDocument();
     expect(screen.getByTestId('nav-heading-sefer')).toHaveAttribute('aria-current', 'page');
     go('data_status');
-    expect(await screen.findByTestId('data-status-dialog', undefined, { timeout: 8000 })).toBeInTheDocument();
+    expect(await screen.findByTestId('data-status-page', undefined, { timeout: 8000 })).toBeInTheDocument();
     go('compare');
-    expect(await screen.findByTestId('compare-drawer', undefined, { timeout: 8000 })).toBeInTheDocument();
+    expect(await screen.findByTestId('compare-page', undefined, { timeout: 8000 })).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('frame-menu-btn'));
     fireEvent.click(screen.getByTestId('topbar-tools-drawer-btn'));
-    expect(within(screen.getByTestId('frame-settings')).getByTestId('topbar-daemon-status-btn')).toBeInTheDocument();
+    expect(await screen.findByTestId('settings-page', undefined, { timeout: 8000 })).toBeInTheDocument();
+    expect(screen.getByTestId('topbar-daemon-status-btn')).toBeInTheDocument();
   }, 30_000);
 });

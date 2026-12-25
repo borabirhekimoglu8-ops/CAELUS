@@ -12,6 +12,7 @@ import { usePortLive } from '../port/usePortLive';
 import { HorizonPage, PageField, PageRows, PageSection } from './HorizonPage';
 import { PortField } from './PortField';
 import { VOYAGE_CARGOES, VOYAGE_START_COPY, VOYAGE_STEPS, type VoyageCargo, type VoyageStep } from './voyageStartCopy';
+import { useHorizonWords } from './words';
 
 const ManifestCheckPanel = lazy(() => import('../../components/ManifestCheckPanel').then((m) => ({ default: m.ManifestCheckPanel })));
 
@@ -82,7 +83,7 @@ export function VoyageStartPage({ place, fleet, ship: atHand, from, to, onRoute,
   readonly onBack: () => void;
 }) {
   const { locale } = useI18n();
-  const copy = VOYAGE_START_COPY[locale] ?? VOYAGE_START_COPY.en;
+  const copy = useHorizonWords('voyageStart', VOYAGE_START_COPY);
   const over = [atHand?.imo ?? '', from, to].join('|');
   const [draft, setDraft] = useState<Draft>(() => {
     const kept = readDraft();

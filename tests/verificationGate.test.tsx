@@ -66,6 +66,13 @@ describe('NİHAİ DOĞRULAMA KAPISI (CAELUS v25 Uçtan Uca Denetim)', () => {
     fireEvent.click(screen.getByTestId('primary-rail-worldmonitor'));
     await waitFor(
       () => {
+        expect(screen.getByTestId('straits-page')).toBeInTheDocument();
+      },
+      { timeout: 6000 }
+    );
+    fireEvent.click(screen.getByTestId('straits-tab-operator'));
+    await waitFor(
+      () => {
         expect(screen.getByTestId('worldmonitor-tab')).toBeInTheDocument();
       },
       { timeout: 6000 }
@@ -76,7 +83,7 @@ describe('NİHAİ DOĞRULAMA KAPISI (CAELUS v25 Uçtan Uca Denetim)', () => {
     fireEvent.click(screen.getByTestId('primary-rail-verification'));
     await waitFor(
       () => {
-        expect(screen.getByTestId('gbrain-corporate-tab')).toBeInTheDocument();
+        expect(screen.getByTestId('verification-page')).toBeInTheDocument();
       },
       { timeout: 6000 }
     );

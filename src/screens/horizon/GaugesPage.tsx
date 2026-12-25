@@ -7,6 +7,7 @@ import { ModuleCardLook, type OperationalRole, type VisionCardSpec, type VisionM
 import type { SeaPlace } from '../../sea/useSeaHere';
 import { GAUGE_READERS, GAUGES_COPY, type GaugeReader, type GaugesCopy } from './gaugesCopy';
 import { HorizonPage } from './HorizonPage';
+import { useHorizonWords } from './words';
 
 const READER_OF_ROLE: Record<OperationalRole, GaugeReader> = { executive: 'finance', bridge: 'captain', compliance: 'port' };
 const OPERATIONAL_ROLES: readonly { id: OperationalRole; key: string }[] = [
@@ -23,8 +24,7 @@ export function GaugesPage({ ctx, place, onChoose, onBack }: {
   readonly onChoose: () => void;
   readonly onBack: () => void;
 }) {
-  const { locale } = useI18n();
-  const copy = GAUGES_COPY[locale] ?? GAUGES_COPY.en;
+  const copy = useHorizonWords('gauges', GAUGES_COPY);
   const [reader, setReader] = useState<GaugeReader>(READER_OF_ROLE[ctx.activeRole]);
   const [ready, setReady] = useState<Readonly<Record<string, boolean>>>({});
   const report = useCallback((id: string, is: boolean) => setReady((all) => (all[id] === is ? all : { ...all, [id]: is })), []);

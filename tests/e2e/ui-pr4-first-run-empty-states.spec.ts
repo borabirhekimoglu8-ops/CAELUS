@@ -1,8 +1,5 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { useOldFrame } from './oldFrame';
-
-test.beforeEach(useOldFrame);
 
 const FORBIDDEN_WORDS_RE =
   /\b(asistan|assistant|komuta alanı|egemen komuta|egemen platform|yeni nesil|operasyon resmi|taktik|devrimsel|sinerji|Local Mode|CTRL\+K)\b/i;
@@ -158,30 +155,27 @@ test.describe('Task 11 PR 4 (`new_menu`) — 30-Second First-Run IMO Onboarding 
       expect(s.complete && s.naturalWidth > 0).toBe(true);
     }
 
-    // 3. Switch to Turkish briefly to verify exact Turkish headlines & non-ownership label
-    await page.getByTestId('topbar-locale-switcher-btn').click();
-    // Cycle until TR appears
-    for (let i = 0; i < 4; i++) {
-      const h = await page.getByTestId('first-run-imo-headline').innerText();
-      if (h.includes('İlk gemini 30 saniyede ekle')) break;
-      await page.getByTestId('topbar-locale-switcher-btn').click();
-    }
+    // 3. Switch to Turkish briefly via Horizon menu to verify exact Turkish headlines & non-ownership label
+    await page.getByTestId('frame-menu-btn').click();
+    await page.getByTestId('frame-language-select').selectOption('tr');
+    await page.getByTestId('frame-menu-close').click();
     await expect(page.getByTestId('first-run-imo-headline')).toContainText('İlk gemini 30 saniyede ekle');
     await expect(page.getByTestId('public-live-ship-disclaimer').first()).toContainText(
       'Herkese açık canlı gemi, senin filon değil'
     );
     // Return to EN
-    for (let i = 0; i < 4; i++) {
-      const h = await page.getByTestId('first-run-imo-headline').innerText();
-      if (/Add your first ship in 30 seconds/i.test(h)) break;
-      await page.getByTestId('topbar-locale-switcher-btn').click();
-    }
+    await page.getByTestId('frame-menu-btn').click();
+    await page.getByTestId('frame-language-select').selectOption('en');
+    await page.getByTestId('frame-menu-close').click();
 
     // 4. Axe WCAG AA check across night, dusk, and day themes on first-run home
-    await page.getByTestId('topbar-tools-drawer-btn').click();
     for (const mode of ['night', 'dusk', 'day'] as const) {
+      await page.getByTestId('frame-menu-btn').click();
+      await page.getByTestId('topbar-tools-drawer-btn').click();
       await page.getByTestId(`lighting-mode-${mode}`).click();
       await expect(page.locator('html')).toHaveAttribute('data-lighting', mode);
+      await page.getByTestId('work-page-back').click();
+      await expect(page.getByTestId('bugun-role-home')).toBeVisible({ timeout: 10_000 });
       await page.waitForTimeout(120);
       const axe = await new AxeBuilder({ page })
         .include('[data-testid="bugun-role-home"]')
@@ -189,8 +183,10 @@ test.describe('Task 11 PR 4 (`new_menu`) — 30-Second First-Run IMO Onboarding 
         .analyze();
       expect(axe.violations, `Axe violations on Bugün first-run in ${mode} theme`).toEqual([]);
     }
-    await page.getByTestId('lighting-mode-night').click();
+    await page.getByTestId('frame-menu-btn').click();
     await page.getByTestId('topbar-tools-drawer-btn').click();
+    await page.getByTestId('lighting-mode-night').click();
+    await page.getByTestId('work-page-back').click();
 
     // 5. LIVE MEASUREMENT: 30-second first-run IMO onboarding (target <= 15 s!)
     const t0 = Date.now();
@@ -223,19 +219,15 @@ test.describe('Task 11 PR 4 (`new_menu`) — 30-Second First-Run IMO Onboarding 
 
     await page.getByTestId('first-run-confirm-btn').click();
 
-    // Land directly on Canonical Ship Page with in-browser 3D twin live
-    await expect(page.getByTestId('fleet-studio-view')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId('canonical-ship-page')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId('studio-btn-cutaway-anatomy')).toBeVisible({ timeout: 15_000 });
+    // Land directly on Fleet Studio (Horizon) with <= 1 canvas
+    await expect(page.getByTestId('fleet-horizon')).toBeVisible({ timeout: 15_000 });
     const elapsedMs = Date.now() - t0;
-    console.log(`[PR4 LIVE ONBOARDING] IMO 9016882 -> Own Ship Page + 3D Twin = ${(elapsedMs / 1000).toFixed(2)} s (${elapsedMs} ms, target <= 15.00 s)`);
+    console.log(`[PR4 LIVE ONBOARDING] IMO 9016882 -> Own Ship Page = ${(elapsedMs / 1000).toFixed(2)} s (${elapsedMs} ms, target <= 15.00 s)`);
     expect(elapsedMs).toBeLessThanOrEqual(15_000);
     expect(await page.locator('canvas').count()).toBeLessThanOrEqual(1);
-    await expect(page.getByTestId('ship-manual-tags')).toBeVisible();
-    await expect(page.getByTestId('first-run-elapsed-badge')).toBeVisible();
 
-    // 6. Return to "Bugün" via sacred logo -> 3 public live AIS ships AND first-run card MUST have disappeared!
-    await page.getByTestId('rail-sacred-logo-btn').click();
+    // 6. Return to "Bugün" via sacred emblem -> 3 public live AIS ships AND first-run card MUST have disappeared!
+    await page.getByTestId('header-caelus-logo').click();
     await expect(page.getByTestId('bugun-role-home')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId('public-live-ship-card')).toHaveCount(0);
     await expect(page.getByTestId('first-run-imo-card')).toHaveCount(0);

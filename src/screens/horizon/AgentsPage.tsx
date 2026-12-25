@@ -14,7 +14,8 @@ import { getModulesForSlot } from '../../modules/registry';
 import { ModuleCardLook, type VisionCardSpec, type VisionModulesContextData } from '../../modules/types';
 import type { SeaPlace } from '../../sea/useSeaHere';
 import { AGENTS_COPY, type AgentsCopy } from './agentsCopy';
-import { GAUGES_COPY } from './gaugesCopy';
+import { GAUGES_COPY, type GaugesCopy } from './gaugesCopy';
+import { useHorizonWords } from './words';
 import { HorizonPage, PageField, PageRows, PageSection, type PageRow } from './HorizonPage';
 import { StepsPicture } from './Picture';
 import { PortField } from './PortField';
@@ -58,8 +59,7 @@ const EMPTY_VISION_CTX: VisionModulesContextData = {
   calmNotice: null,
 };
 
-function questionOfTool(id: string, locale: 'tr' | 'en' | 'el' | 'fr', fallback: string): string {
-  const g = GAUGES_COPY[locale] ?? GAUGES_COPY.en;
+function questionOfTool(id: string, g: GaugesCopy, fallback: string): string {
   if (id === 'M05') return g.questions.passenger[4] ?? fallback;
   const num = Number(id.slice(1));
   if (Number.isFinite(num) && num >= 31 && num <= 40) {
@@ -81,7 +81,8 @@ export function AgentsPage({ place, port, imo, ctx, onPort, onChooseRoute, onBac
   readonly onBack: () => void;
 }) {
   const { t, tEnum, tCode, locale, fmtNum, fmtUtc, fmtDuration } = useI18n();
-  const copy = AGENTS_COPY[locale] ?? AGENTS_COPY.en;
+  const copy = useHorizonWords('agents', AGENTS_COPY);
+  const gaugesCopy = useHorizonWords('gauges', GAUGES_COPY);
   const resolvedCtx = ctx ?? EMPTY_VISION_CTX;
   const [tab, setTab] = useState<Tab>('who');
   const [agency, setAgency] = useState<GlobalAgencyRecord | null>(null);
@@ -114,7 +115,7 @@ export function AgentsPage({ place, port, imo, ctx, onPort, onChooseRoute, onBac
       <AgencyToolRow
         card={spec}
         copy={copy}
-        question={questionOfTool(spec.id, locale, spec.title)}
+        question={questionOfTool(spec.id, gaugesCopy, spec.title)}
         voyageUnconfigured={voyageUnconfigured}
         shipPaxUnknown={shipPaxUnknown}
         shipMeasuresUnknown={shipMeasuresUnknown}

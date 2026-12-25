@@ -48,7 +48,8 @@ html[data-lighting='bridge'] .hf-root {
 .hf-bar button:focus-visible,
 .hf-sheet :is(button, a, select, input):focus-visible,
 .hf-modes:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
-.hf-emblem { flex: none; display: block; width: 44px; height: 44px; }
+.hf-emblem { flex: none; display: block; width: 44px; height: 44px; overflow: hidden; }
+.hf-emblem .caelus-rail-logo-halo::before { inset: 0; }
 .hf-acts { margin-inline-start: auto; display: flex; gap: 24px; }
 
 .hf-places { position: absolute; inset-inline-start: 50%; transform: translateX(-50%); display: flex; gap: 36px; }
@@ -63,7 +64,9 @@ html[data-lighting='bridge'] .hf-root {
 .hf-root .caelus-sea-talk { padding-top: calc(var(--hf-bar-h) + 4px); }
 .hf-root .caelus-sea { min-height: clamp(584px, 86svh, 884px); }
 .hf-root:has(:is(.caelus-sea, .fl-stage, .hp-stage)) > .hf-bar[data-over-sea] { background: none; color: #f3f5f8; text-shadow: 0 1px 8px rgba(4, 11, 20, 0.85); }
-.hf-root:has(:is(.caelus-sea.is-day, .fl-stage[data-day], .hp-stage[data-day]) .horizon-sea canvas) > .hf-bar[data-over-sea] { color: #0a1f30; text-shadow: 0 0 8px rgba(238, 243, 247, 0.8); }
+html[data-lighting='day'] .hf-root:has(:is(.caelus-sea, .fl-stage, .hp-stage)) > .hf-bar[data-over-sea] { background: rgba(4, 11, 20, 0.74); color: #f3f5f8; text-shadow: 0 1px 8px rgba(4, 11, 20, 0.85); }
+.hf-root:has(:is(.caelus-sea.is-day, .fl-stage[data-day], .hp-stage[data-day]) .horizon-sea canvas) > .hf-bar[data-over-sea],
+html[data-lighting='day'] .hf-root:has(:is(.caelus-sea.is-day, .fl-stage[data-day], .hp-stage[data-day]) .horizon-sea canvas) > .hf-bar[data-over-sea] { background: none; color: #0a1f30; text-shadow: 0 0 8px rgba(238, 243, 247, 0.8); }
 
 .hf-modes {
   position: absolute;

@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
-/** The horizon frame (K1b step 2), the default since 24 Dec 2026. */
+/** The unified Horizon frame (K1b step 2) and promoted Horizon work pages (Paket E). */
 const SIZES = [
   { width: 360, height: 640 },
   { width: 390, height: 844 },
@@ -54,11 +54,9 @@ for (const size of SIZES) {
     expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
 
     await page.getByTestId('topbar-tools-drawer-btn').click();
-    await expect(page.getByTestId('frame-settings')).toBeVisible();
-    await expect(page.getByTestId('topbar-secondary-workspace-bar')).toBeVisible();
-    expect(await misfits(page, '.hf-sheet')).toEqual([]);
-    await page.keyboard.press('Escape');
-    await expect(page.getByTestId('frame-settings')).toHaveCount(0);
+    await expect(page.getByTestId('settings-page')).toBeVisible();
+    await page.getByTestId('work-page-back').click();
+    await expect(page.getByTestId('settings-page')).toHaveCount(0);
 
     await page.getByTestId('topbar-cmd-os-btn').click();
     await expect(page.getByTestId('command-palette-modal')).toBeVisible();
@@ -71,7 +69,7 @@ for (const size of SIZES) {
   });
 }
 
-test('the frame leads to the screens the old rail and home dialogs led to', async ({ page }) => {
+test('the frame leads directly to promoted Horizon work pages by default', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page);
   const go = async (id: string) => {
@@ -81,20 +79,20 @@ test('the frame leads to the screens the old rail and home dialogs led to', asyn
   };
 
   await go('marketplace');
-  await expect(page.getByTestId('port-call-marketplace-hub')).toBeInViewport();
+  await expect(page.getByTestId('market-page')).toBeVisible();
   await expect(page.getByTestId('nav-heading-sefer')).toHaveAttribute('aria-current', 'page');
   await page.getByTestId('nav-heading-sirket').click();
   await expect(page.getByTestId('nav-heading-sirket')).toHaveAttribute('aria-current', 'page');
   await go('compare');
-  await expect(page.getByTestId('compare-drawer')).toBeVisible();
+  await expect(page.getByTestId('compare-page')).toBeVisible();
 
   // The page under the bar starts below it.
   await open(page);
-  await page.getByTestId('nav-heading-sefer').click();
+  await page.getByTestId('nav-heading-sirket').click();
   const top = await page.evaluate(() => document.querySelector('.caelus-workspace-main')!.getBoundingClientRect().top);
   expect(top).toBeGreaterThanOrEqual(64);
 
-  // A home dialog asked for from another screen opens once and does not come back by itself.
+  // Promoted Data Status page opens directly from the menu.
   await go('data_status');
-  await expect(page.getByTestId('data-status-dialog')).toBeVisible();
+  await expect(page.getByTestId('data-status-page')).toBeVisible();
 });

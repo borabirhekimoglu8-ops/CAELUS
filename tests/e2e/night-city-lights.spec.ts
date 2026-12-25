@@ -71,15 +71,25 @@ test.describe('Prompt 27 Part A.4 — Night city lights (night_city_lights)', ()
     await page.getByTestId('night-city-lights-toggle').click();
     await expect(badge).toHaveAttribute('data-layer-active', 'true');
 
-    // Switch lighting to day in the settings sheet -> night lights badge disappears completely
+    // Switch lighting to day on the Settings page, return to passage map -> night lights badge disappears completely
     await page.getByTestId('frame-menu-btn').click();
     await page.getByTestId('topbar-tools-drawer-btn').click();
+    await expect(page.getByTestId('settings-page')).toBeVisible();
     await page.getByTestId('lighting-mode-day').click();
+    await expect(page.locator('html')).toHaveAttribute('data-lighting', 'day');
+    await page.getByTestId('work-page-back').click();
+    await expect(page.getByTestId('passage-map-canvas')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('night-city-lights-attribution')).toHaveCount(0);
 
-    // Switch back to night -> reappears
+    // Switch back to night on the Settings page, return to passage map -> reappears
+    await page.getByTestId('frame-menu-btn').click();
+    await page.getByTestId('topbar-tools-drawer-btn').click();
+    await expect(page.getByTestId('settings-page')).toBeVisible();
     await page.getByTestId('lighting-mode-night').click();
-    await expect(page.getByTestId('night-city-lights-attribution')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-lighting', 'night');
+    await page.getByTestId('work-page-back').click();
+    await expect(page.getByTestId('passage-map-canvas')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('night-city-lights-attribution')).toBeVisible({ timeout: 15_000 });
 
     expect(errors).toEqual([]);
   });

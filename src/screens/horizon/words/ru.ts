@@ -1,5 +1,6 @@
 import type { HorizonWords } from '../words';
 import { counted } from './count';
+import { pages } from './ruPages';
 
 const days = counted('ru-RU', { one: 'день', few: 'дня', many: 'дней', other: 'дня' });
 const entries = counted('ru-RU', { one: 'запись', few: 'записи', many: 'записей', other: 'записи' });
@@ -192,4 +193,5 @@ export const words: HorizonWords = {
     routesNote: 'Порты в пределах дальности вашего судна от выбранного порта.',
     findRoutes: 'Искать маршруты',
   },
+  ...pages,
 };

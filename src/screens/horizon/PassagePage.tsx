@@ -20,6 +20,7 @@ import type { RouteWeatherReading } from '../../world/route/routeWeather';
 import { HorizonPage, PageField, PageRows, PageSection } from './HorizonPage';
 import { PortField } from './PortField';
 import { PASSAGE_COPY, type PassageCopy } from './passageCopy';
+import { useHorizonWords } from './words';
 
 async function resolvePort(code: string): Promise<MaritimePort | null> {
   return (
@@ -142,8 +143,8 @@ export function PassagePage({
   readonly onOpenLog: () => void;
   readonly onBack: () => void;
 }) {
-  const { locale, intlLocale } = useI18n();
-  const copy = PASSAGE_COPY[locale] ?? PASSAGE_COPY.en;
+  const { intlLocale } = useI18n();
+  const copy = useHorizonWords('passage', PASSAGE_COPY);
 
   const [progressPct, setProgressPct] = useState(0);
   const [speedDraft, setSpeedDraft] = useState(() => String(speedKnots));

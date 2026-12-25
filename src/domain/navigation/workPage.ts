@@ -16,15 +16,15 @@ export type WorkPageId = (typeof WORK_PAGES)[number];
 
 const isWorkPage = (id: unknown): id is WorkPageId => (WORK_PAGES as readonly unknown[]).includes(id);
 
-/** Pages the owner has not approved yet: they open only with the flag `horizon_next`, the old screen otherwise. */
-const UNSEEN_PAGES: readonly WorkPageId[] = ['gauges', 'market_watch', 'settings', 'marketplace', 'company_team', 'voyage_start', 'crew_stcw', 'fuel_emissions', 'route_alternatives', 'compare', 'port_agents', 'worldmonitor', 'world', 'globe', 'data_status', 'verification', 'exports', 'field_mode', 'guided_demo', 'how_it_works', 'design_system', ...MODULE_PAGES];
+/** Pages still held behind `horizon_next`; empty once every approved Horizon page is default-on (Paket E). */
+const UNSEEN_PAGES: readonly WorkPageId[] = [];
 
 /** Whether a screen opens as its redrawn page here. */
-export const opensAsPage = (id: unknown, next: boolean): id is WorkPageId => isWorkPage(id) && (next || !UNSEEN_PAGES.includes(id));
+export const opensAsPage = (id: unknown, next = true): id is WorkPageId => isWorkPage(id) && (next || !UNSEEN_PAGES.includes(id));
 
 export const workPageHash = (id: WorkPageId) => `#/work/${id}`;
 
-export function readWorkPage(hash: string, next = false): WorkPageId | null {
+export function readWorkPage(hash: string, next = true): WorkPageId | null {
   const id = /^#\/work\/([a-z_0-9]+)\/?(?:\?|$)/.exec(hash)?.[1];
   return opensAsPage(id, next) ? id : null;
 }

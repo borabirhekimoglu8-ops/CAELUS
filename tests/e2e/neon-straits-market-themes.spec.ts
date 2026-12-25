@@ -1,9 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { buildGazetteFixture } from "./gazetteFixture";
 import { buildStraitFixture } from "./straitFixture";
-import { useOldFrame } from "./oldFrame";
-
-test.beforeEach(useOldFrame);
 
 const TURKISH_ONLY_CHAR_RE = /[ğĞşŞıİ]/;
 
@@ -41,9 +38,10 @@ test.describe("CAELUS NEON — N2 Themes & Risk Borders + N5b Straits / Market /
       `Turkish leak in EN Home: ${homeEnText.match(/.{0,24}[ğĞşŞıİ].{0,24}/)?.[0] ?? ""}`
     ).toBe(false);
 
-    // 2. Switch Day / Dusk / Night via Tools tray & verify persistence + #63 B&W preservation
+    // 2. Switch Day / Dusk / Night via Settings page & verify persistence + #63 B&W preservation
+    await page.getByTestId("frame-menu-btn").click();
     await page.getByTestId("topbar-tools-drawer-btn").click();
-    await expect(page.getByTestId("topbar-lighting-selector")).toBeVisible();
+    await expect(page.getByTestId("settings-page")).toBeVisible();
 
     for (const mode of ["day", "dusk", "night"] as const) {
       await page.getByTestId(`lighting-mode-${mode}`).click();
@@ -97,13 +95,15 @@ test.describe("CAELUS NEON — N2 Themes & Risk Borders + N5b Straits / Market /
     expect(geom.mapRadius).toBe("0px");
     expect(geom.mapShadow).toBe("none");
 
-    // Cycle all 4 locales and verify risk text badge updates in every language
+    // Cycle all 4 locales via Horizon menu language selector and verify risk text badge updates in every language
     const seenLabels = new Set<string>();
-    for (let i = 0; i < 4; i += 1) {
+    for (const loc of ["en", "tr", "el", "fr"] as const) {
+      await page.getByTestId("frame-menu-btn").click();
+      await page.getByTestId("frame-language-select").selectOption(loc);
+      await page.getByTestId("frame-menu-close").click();
+      await page.waitForTimeout(150);
       const txt = (await page.getByTestId("straits-chip-risk-istanbul").innerText()).trim();
       seenLabels.add(txt);
-      await page.getByTestId("topbar-locale-switcher-btn").click();
-      await page.waitForTimeout(150);
     }
     expect(seenLabels.size).toBeGreaterThanOrEqual(4);
 

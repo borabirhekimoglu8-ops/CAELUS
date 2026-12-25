@@ -10,6 +10,7 @@ import { HorizonPage, PageField, PageRows, PageSection } from './HorizonPage';
 import { PAGE_COPY } from './pageCopy';
 import { StepsPicture } from './Picture';
 import { VOYAGE_TOOL_COPY } from './voyageToolCopy';
+import { useHorizonWords } from './words';
 
 export function RouteOptionsPage({ place, onBack, onChooseRoute, showAlternatives, showScenario, ...voyage }: RouteAlternativesPanelProps & {
   readonly place: SeaPlace | null;
@@ -18,9 +19,9 @@ export function RouteOptionsPage({ place, onBack, onChooseRoute, showAlternative
   readonly showAlternatives: boolean;
   readonly showScenario: boolean;
 }) {
-  const { locale, intlLocale } = useI18n();
-  const page = PAGE_COPY[locale] ?? PAGE_COPY.en;
-  const say = (VOYAGE_TOOL_COPY[locale] ?? VOYAGE_TOOL_COPY.en).ways;
+  const { intlLocale } = useI18n();
+  const page = useHorizonWords('page', PAGE_COPY);
+  const say = useHorizonWords('voyageTool', VOYAGE_TOOL_COPY).ways;
   const { copy, alternatives, failed, speed, setSpeed, wave, setWave, waveMeters, checks } = useRouteAlternatives(voyage);
   const n = (value: number, digits = 1) => value.toLocaleString(intlLocale, { maximumFractionDigits: digits });
   const chosen = Boolean(voyage.origin && voyage.destination);

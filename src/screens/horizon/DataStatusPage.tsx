@@ -17,6 +17,7 @@ import {
 import { loadVoyages } from '../../voyage/voyageStore';
 import { DATA_STATUS_COPY } from './dataStatusCopy';
 import { HorizonPage, PageRows, PageSection } from './HorizonPage';
+import { useHorizonWords } from './words';
 
 export function DataStatusPage({ place, offlineMode, onOpen, onBack }: {
   readonly place: SeaPlace | null;
@@ -25,7 +26,7 @@ export function DataStatusPage({ place, offlineMode, onOpen, onBack }: {
   readonly onBack: () => void;
 }) {
   const { locale } = useI18n();
-  const copy = DATA_STATUS_COPY[locale] ?? DATA_STATUS_COPY.en;
+  const copy = useHorizonWords('dataStatus', DATA_STATUS_COPY);
   const station = useStation();
   const daemon = useCarbonDaemonStore();
   const here = useSeaHere(place);

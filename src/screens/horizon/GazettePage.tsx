@@ -10,6 +10,7 @@ import { isSectionChoice, searchStories, SECTION_ORDER, useGazette, type Section
 import { GAZETTE_COPY } from './gazetteCopy';
 import { HorizonPage, PageRows, PageSection } from './HorizonPage';
 import { PAGE_COPY } from './pageCopy';
+import { useHorizonWords } from './words';
 
 const SavedFilters = lazy(() => import('../../components/filters/SavedFiltersBar').then((m) => ({ default: m.SavedFiltersBar })));
 const RATES = [1, 1.15, 1.3, 0.9];
@@ -35,8 +36,8 @@ export function GazettePage({ place, onOpenStraits, onBack }: {
   readonly onBack: () => void;
 }) {
   const { locale } = useI18n();
-  const copy = GAZETTE_COPY[locale] ?? GAZETTE_COPY.en;
-  const tongue = (PAGE_COPY[locale] ?? PAGE_COPY.en).locale;
+  const copy = useHorizonWords('gazette', GAZETTE_COPY);
+  const tongue = useHorizonWords('page', PAGE_COPY).locale;
   const { c, gz, payload, items, lead, editionDate, straits, busy, refresh, bulletin, segments, currentSeg, currentItemId, rate, chooseRate, playBulletin, listenTo } = useGazette(locale);
   const [section, setSection] = useState<SectionChoice>('all');
   const [query, setQuery] = useState('');

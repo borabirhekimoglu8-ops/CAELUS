@@ -1,0 +1,296 @@
+/**
+ * Localized screen titles & tab labels for the 14 ModulePage screens plus Notebook/Logbook (`defter`) half tabs,
+ * in the 4 base locales (`tr`, `en`, `el`, `fr`). The 10 extra languages live in lazy chunks under `words/<lang>.ts`.
+ */
+import type { CaelusLocale } from '../../i18n';
+
+export const MODULE_SCREEN_IDS = [
+  'safety',
+  'channels',
+  'agents',
+  'notebook',
+  'report',
+  'iacs',
+  'certs',
+  'pi',
+  'drydock',
+  'fit',
+  'pricing',
+  'campaign',
+  'allotment',
+  'segments',
+  'onboard',
+  'whatif',
+  'split',
+  'goldenslot',
+  'board_pack',
+  'nato_dataroom',
+  'cashflow',
+  'matrix',
+  'heatmap',
+  'turnaround',
+  'schedule',
+  'pda_fda',
+  'diversion',
+  'laytime',
+  'nmea_bridge',
+  'dossier',
+  'quotes',
+  'authorities',
+  'desk',
+  'cards',
+  'hedge',
+  'autopsy',
+  'studio',
+  'valuation',
+  'shock',
+  'hub',
+  'nash',
+] as const;
+
+export type ModuleScreenKey = (typeof MODULE_SCREEN_IDS)[number];
+
+export interface DefterHalfCopy {
+  readonly tabsAria: string;
+  readonly notebookTab: string;
+  readonly logbookTab: (count: number) => string;
+  readonly openStandaloneLog: string;
+  readonly logMatchesHeading: string;
+  readonly switchLogHint: (count: number) => string;
+}
+
+export interface ModuleScreensCopy {
+  /** Per-screen [title, tabLabel] for every tab across the 14 ModulePage screens. */
+  readonly tabs: Record<ModuleScreenKey, readonly [title: string, tabLabel: string]>;
+  readonly defterHalf: DefterHalfCopy;
+}
+
+const tr: ModuleScreensCopy = {
+  tabs: {
+    safety: ['Rota Emniyeti ve Hız Optimizasyonu', 'Emniyet ve Hız'],
+    channels: ['6 Kanallı Satış ve Klas Bakım Maliyeti', '6 Kanal'],
+    agents: ['Liman Acenteleri ve Ege Rakip Analizi', 'Acente ve Tarife'],
+    notebook: ['Yerel Bilgi Defteri ve Kaynaklar', 'Kaynaklar'],
+    report: ['Yönetici Fizibilite Raporu', 'Fizibilite'],
+    iacs: ['IACS Klas Kuruluşları', 'IACS'],
+    certs: ['Sertifika Takvimi (90/60/30)', 'Sertifikalar'],
+    pi: ['P&I Teminat Panosu', 'P&I'],
+    drydock: ['Havuzlama ve Bakım Bütçesi', 'Havuzlama'],
+    fit: ['Gemi–Liman Uyum Matrisi', 'Liman Uyumu'],
+    pricing: ['Dinamik Bilet ve Yük Fiyatlama (3–5 Kademe)', 'Fiyatlama'],
+    campaign: ['Kampanya ve İndirim Simülatörü', 'Kampanya'],
+    allotment: ['Acente ve OTA Kontenjan Kontrolü', 'Kontenjan'],
+    segments: ['Yolcu Segmentasyonu Panosu', 'Segmentler'],
+    onboard: ['Gemi İçi Yan Gelir (RevPAX) Optimizasyonu', 'RevPAX'],
+    whatif: ['Canlı What-If Kaydırıcıları', 'What-If'],
+    split: ['Yan Yana Senaryo Karşılaştırma (A/B)', 'A/B Karşılaştır'],
+    goldenslot: ['Rakip Sefer ve Altın Slot Matrisi', 'Altın Slotlar'],
+    board_pack: ['CAELUS Markalı Kurul Sunum Paketi (PDF + HTML + .xlsx)', 'Kurul Paketi'],
+    nato_dataroom: ['NATO DIANA Quad Chart, Lloyd’s Sunumu ve M&A Veri Odası', 'Veri Odası'],
+    cashflow: ['52 Haftalık Nakit Akışı ve İşletme Sermayesi', '52H Nakit Akışı'],
+    matrix: ['Mürettebat STCW Sertifika ve Deniz Hizmeti Matrisi', 'STCW Matrisi'],
+    heatmap: ['365 Günlük Sezon Doluluk ve Ek Sefer Isı Haritası', 'Sezon Haritası'],
+    turnaround: ['Liman Dönüş Süresi ve Pasaport / Vize Kuyruğu', 'Dönüş Süresi'],
+    schedule: ['Çakışmasız Sefer Tarifesi', 'Tarife'],
+    pda_fda: ['Proforma / Kesin Liman Masrafları (PDA/FDA)', 'PDA / FDA'],
+    diversion: ['Kriz ve Yedek Liman (Diversion)', 'Yedek Liman'],
+    laytime: ['Starya ve Sürastarya Masası', 'Starya'],
+    nmea_bridge: ['Köprüüstü NMEA 0183 / 2000 ve AIS Yanıltma Denetimi', 'NMEA ve AIS'],
+    dossier: ['Liman Ziyareti Dosyası (FAL 1–7 + PDA)', 'Liman Dosyası'],
+    quotes: ['Tedarikçi Teklif Karşılaştırma ve Performans Karnesi', 'Teklif ve Karne'],
+    authorities: ['Liman Otoriteleri Rehberi (TR / GR)', 'Otoriteler'],
+    desk: ['4 Dilli Resmi Yazışma ve Hukuk Masası', 'Hukuk Masası'],
+    cards: ['SOPEP, SAR ve LOF Acil Durum Kartları', 'Acil Kartlar'],
+    hedge: ['Çoklu Kur (EUR / USD / TRY) Duyarlılık ve Doğal Hedge', 'Kur ve Hedge'],
+    autopsy: ['Sefer Sonrası Kâr-Zarar Otopsisi (Sapma Şelalesi)', 'Sefer Otopsisi'],
+    studio: ['10 Yıllık Alım / Kiralama / Yeni İnşa Stüdyosu (NPV–IRR)', 'NPV / IRR'],
+    valuation: ['İkinci El Gemi Değerlemesi (Kirasız / Kiralı)', 'S&P Değerleme'],
+    shock: ['Bileşik Şok, Monte Carlo (P10/P50/P90) ve CII 2026–2035', 'Şok ve CII'],
+    hub: ['Merkez–Çevre Hat Ağı Tasarımcısı', 'Hat Ağı'],
+    nash: ['Nash Dengesi Rekabet Matrisi', 'Nash Matrisi'],
+  },
+  defterHalf: {
+    tabsAria: 'Bilgi defteri ve güverte jurnali',
+    notebookTab: 'Bilgi defteri',
+    logbookTab: (n) => (n > 0 ? `Güverte jurnali (${n})` : 'Güverte jurnali'),
+    openStandaloneLog: 'Seyir defteri tam ekranını aç',
+    logMatchesHeading: 'İmzalı güverte jurnalinde eşleşen kayıtlar',
+    switchLogHint: (n) =>
+      n === 0
+        ? 'Bu cihazda henüz imzalı güverte jurnali kaydı yok.'
+        : `Bu cihazda Ed25519 imzalı ${n} güverte jurnali kaydı saklanıyor.`,
+  },
+};
+
+const en: ModuleScreensCopy = {
+  tabs: {
+    safety: ['Route Safety & Speed Optimization', 'Safety & Speed'],
+    channels: ['6-Channel Sales & Class Maintenance Cost', '6 Channels'],
+    agents: ['Port Agents & Aegean Competitor Analysis', 'Agents & Tariffs'],
+    notebook: ['Local Knowledge Notebook & Sources', 'Sources'],
+    report: ['Executive Feasibility Report', 'Feasibility'],
+    iacs: ['IACS Classification Societies', 'IACS'],
+    certs: ['Certificate Calendar (90/60/30)', 'Certificates'],
+    pi: ['P&I Cover Board', 'P&I'],
+    drydock: ['Drydock & Maintenance Budget', 'Drydock'],
+    fit: ['Vessel–Port Compatibility Matrix', 'Port Fit'],
+    pricing: ['Dynamic Ticket & Freight Pricing (3–5 Tiers)', 'Pricing'],
+    campaign: ['Campaign & Discount Simulator', 'Campaign'],
+    allotment: ['Agency & OTA Allotment Control', 'Allotment'],
+    segments: ['Passenger Segmentation Dashboard', 'Segments'],
+    onboard: ['Onboard Ancillary Revenue (RevPAX) Optimizer', 'RevPAX'],
+    whatif: ['Live What-If Sliders', 'What-If'],
+    split: ['Side-by-Side Scenario Comparison (A/B)', 'Compare A/B'],
+    goldenslot: ['Competitor Schedule & Golden Slot Matrix', 'Golden Slots'],
+    board_pack: ['CAELUS Branded Board Presentation Pack (PDF + HTML + .xlsx)', 'Board Pack'],
+    nato_dataroom: ['NATO DIANA Quad Chart, Lloyd’s Pitch & M&A Data Room', 'Data Room'],
+    cashflow: ['52-Week Cash Flow & Working Capital Waterfall', '52W Cash Flow'],
+    matrix: ['Crew STCW Certificates & Sea Service Matrix', 'STCW Matrix'],
+    heatmap: ['365-Day Seasonal Occupancy & Extra Sailing Heatmap', 'Season Map'],
+    turnaround: ['Port Turnaround & Passport / Visa Gate Queue', 'Turnaround'],
+    schedule: ['Conflict-Free Sailing Schedule', 'Schedule'],
+    pda_fda: ['Proforma / Final Port Disbursements (PDA/FDA)', 'PDA / FDA'],
+    diversion: ['Crisis & Alternate Port (Diversion)', 'Diversion'],
+    laytime: ['Laytime & Demurrage Desk', 'Laytime'],
+    nmea_bridge: ['Bridge NMEA 0183 / 2000 & AIS Spoofing Audit', 'NMEA & AIS'],
+    dossier: ['Port Call Dossier (FAL 1–7 + PDA)', 'Port Dossier'],
+    quotes: ['Vendor Quote Comparison & Performance Scorecard', 'Quotes & Score'],
+    authorities: ['Port Authorities Directory (TR / GR)', 'Authorities'],
+    desk: ['4-Language Official Correspondence & Legal Desk', 'Legal Desk'],
+    cards: ['SOPEP, SAR & LOF Emergency Action Cards', 'Emergency Cards'],
+    hedge: ['Multi-Currency (EUR / USD / TRY) Sensitivity & Natural Hedge', 'FX & Hedge'],
+    autopsy: ['Post-Voyage P&L Autopsy (Variance Waterfall)', 'Voyage Autopsy'],
+    studio: ['10-Year Buy / Charter / Newbuild Studio (NPV–IRR)', 'NPV / IRR'],
+    valuation: ['S&P Secondhand Valuation (Charter-Free / Attached)', 'S&P Valuation'],
+    shock: ['Compound Shock, Monte Carlo (P10/P50/P90) & CII 2026–2035', 'Shock & CII'],
+    hub: ['Hub-and-Spoke Route Network Designer', 'Hub Network'],
+    nash: ['Nash Equilibrium Competition Matrix', 'Nash Matrix'],
+  },
+  defterHalf: {
+    tabsAria: 'Knowledge notebook and deck logbook',
+    notebookTab: 'Knowledge notebook',
+    logbookTab: (n) => (n > 0 ? `Deck logbook (${n})` : 'Deck logbook'),
+    openStandaloneLog: 'Open full deck logbook page',
+    logMatchesHeading: 'Matching signed deck logbook entries',
+    switchLogHint: (n) =>
+      n === 0
+        ? 'No signed deck logbook entries on this device yet.'
+        : `${n} Ed25519-signed deck logbook ${n === 1 ? 'entry is' : 'entries are'} kept on this device.`,
+  },
+};
+
+const el: ModuleScreensCopy = {
+  tabs: {
+    safety: ['Ασφάλεια Διαδρομής & Βελτιστοποίηση Ταχύτητας', 'Ασφάλεια & Ταχύτητα'],
+    channels: ['Πωλήσεις 6 Καναλιών & Κόστος Συντήρησης Κλάσης', '6 Κανάλια'],
+    agents: ['Λιμενικοί Πράκτορες & Ανάλυση Ανταγωνισμού Αιγαίου', 'Πράκτορες & Τιμολόγια'],
+    notebook: ['Τοπικό Σημειωματάριο Γνώσης & Πηγές', 'Πηγές'],
+    report: ['Έκθεση Σκοπιμότητας Διοίκησης', 'Σκοπιμότητα'],
+    iacs: ['Νηογνώμονες IACS', 'IACS'],
+    certs: ['Ημερολόγιο Πιστοποιητικών (90/60/30)', 'Πιστοποιητικά'],
+    pi: ['Πίνακας Κάλυψης P&I', 'P&I'],
+    drydock: ['Προϋπολογισμός Δεξαμενισμού & Συντήρησης', 'Δεξαμενισμός'],
+    fit: ['Πίνακας Συμβατότητας Πλοίου–Λιμένα', 'Συμβατότητα Λιμένα'],
+    pricing: ['Δυναμική Τιμολόγηση Εισιτηρίων & Φορτίου (3–5 Κλίμακες)', 'Τιμολόγηση'],
+    campaign: ['Προσομοιωτής Καμπάνιας & Εκπτώσεων', 'Καμπάνια'],
+    allotment: ['Έλεγχος Κατανομής Πρακτορείων & OTA', 'Κατανομή'],
+    segments: ['Πίνακας Τμηματοποίησης Επιβατών', 'Τμήματα'],
+    onboard: ['Βελτιστοποίηση Πρόσθετων Εσόδων Εν Πλω (RevPAX)', 'RevPAX'],
+    whatif: ['Ζωντανοί Ρυθμιστές What-If', 'What-If'],
+    split: ['Σύγκριση Σεναρίων Δίπλα-Δίπλα (A/B)', 'Σύγκριση A/B'],
+    goldenslot: ['Δρομολόγια Ανταγωνιστών & Πίνακας Χρυσών Θυρίδων', 'Χρυσές Θυρίδες'],
+    board_pack: ['Πακέτο Παρουσίασης Διοικητικού Συμβουλίου (PDF + HTML + .xlsx)', 'Πακέτο ΔΣ'],
+    nato_dataroom: ['NATO DIANA Quad Chart, Παρουσίαση Lloyd’s & Αίθουσα Δεδομένων', 'Αίθουσα Δεδομένων'],
+    cashflow: ['Ταμειακή Ροή 52 Εβδομάδων & Κεφάλαιο Κίνησης', 'Ταμειακή Ροή 52Ε'],
+    matrix: ['Πίνακας Πιστοποιητικών STCW & Θαλάσσιας Υπηρεσίας', 'Πίνακας STCW'],
+    heatmap: ['Χάρτης Εποχικής Πληρότητας 365 Ημερών & Έκτακτων Δρομολογίων', 'Εποχικός Χάρτης'],
+    turnaround: ['Χρόνος Παραμονής & Ουρά Διαβατηρίων / Θεωρήσεων', 'Παραμονή'],
+    schedule: ['Πρόγραμμα Δρομολογίων Χωρίς Συγκρούσεις', 'Πρόγραμμα'],
+    pda_fda: ['Προτιμολόγιο / Τελικές Λιμενικές Δαπάνες (PDA/FDA)', 'PDA / FDA'],
+    diversion: ['Κρίση & Εναλλακτικός Λιμένας (Εκτροπή)', 'Εκτροπή'],
+    laytime: ['Γραφείο Σταλιών & Επισταλιών', 'Σταλίες'],
+    nmea_bridge: ['Έλεγχος Γέφυρας NMEA 0183 / 2000 & Παραπλάνησης AIS', 'NMEA & AIS'],
+    dossier: ['Φάκελος Προσέγγισης Λιμένα (FAL 1–7 + PDA)', 'Φάκελος Λιμένα'],
+    quotes: ['Σύγκριση Προσφορών Προμηθευτών & Βαθμολογία', 'Προσφορές'],
+    authorities: ['Κατάλογος Λιμενικών Αρχών (TR / GR)', 'Αρχές'],
+    desk: ['4-Γλωσσο Γραφείο Επίσημης Αλληλογραφίας & Δικαίου', 'Νομικό Γραφείο'],
+    cards: ['Κάρτες Έκτακτης Ανάγκης SOPEP, SAR & LOF', 'Κάρτες Ανάγκης'],
+    hedge: ['Ευαισθησία Πολλαπλών Νομισμάτων (EUR / USD / TRY) & Αντιστάθμιση', 'Συνάλλαγμα'],
+    autopsy: ['Μετα-Πλου Ανάλυση Αποτελεσμάτων (Καταρράκτης Αποκλίσεων)', 'Ανάλυση Πλου'],
+    studio: ['10ετές Στούντιο Αγοράς / Ναύλωσης / Νεότευκτου (NPV–IRR)', 'NPV / IRR'],
+    valuation: ['Αποτίμηση Μεταχειρισμένων Πλοίων S&P', 'Αποτίμηση S&P'],
+    shock: ['Σύνθετο Σοκ, Monte Carlo (P10/P50/P90) & CII 2026–2035', 'Σοκ & CII'],
+    hub: ['Σχεδιαστής Δικτύου Κόμβων & Ακτίνων', 'Δίκτυο Κόμβων'],
+    nash: ['Πίνακας Ανταγωνισμού Ισορροπίας Nash', 'Πίνακας Nash'],
+  },
+  defterHalf: {
+    tabsAria: 'Σημειωματάριο γνώσης και ημερολόγιο γέφυρας',
+    notebookTab: 'Σημειωματάριο γνώσης',
+    logbookTab: (n) => (n > 0 ? `Ημερολόγιο γέφυρας (${n})` : 'Ημερολόγιο γέφυρας'),
+    openStandaloneLog: 'Άνοιγμα πλήρους σελίδας ημερολογίου',
+    logMatchesHeading: 'Εγγραφές ημερολογίου γέφυρας που ταιριάζουν',
+    switchLogHint: (n) =>
+      n === 0
+        ? 'Δεν υπάρχουν ακόμη υπογεγραμμένες εγγραφές ημερολογίου σε αυτή τη συσκευή.'
+        : `Φυλάσσονται ${n} εγγραφές ημερολογίου με υπογραφή Ed25519 σε αυτή τη συσκευή.`,
+  },
+};
+
+const fr: ModuleScreensCopy = {
+  tabs: {
+    safety: ['Sécurité de Route & Optimisation de Vitesse', 'Sécurité & Vitesse'],
+    channels: ['Ventes 6 Canaux & Coût de Maintenance de Classe', '6 Canaux'],
+    agents: ['Agents Portuaires & Analyse Concurrence Égée', 'Agents & Tarifs'],
+    notebook: ['Carnet de Connaissances Local & Sources', 'Sources'],
+    report: ['Rapport de Faisabilité de Direction', 'Faisabilité'],
+    iacs: ['Sociétés de Classification IACS', 'IACS'],
+    certs: ['Calendrier des Certificats (90/60/30)', 'Certificats'],
+    pi: ['Tableau de Couverture P&I', 'P&I'],
+    drydock: ['Budget Carénage & Maintenance', 'Carénage'],
+    fit: ['Matrice Compatibilité Navire–Port', 'Compatibilité Port'],
+    pricing: ['Tarification Dynamique Billets & Fret (3–5 Paliers)', 'Tarification'],
+    campaign: ['Simulateur Campagnes & Remises', 'Campagnes'],
+    allotment: ['Contrôle des Contingents Agences & OTA', 'Contingents'],
+    segments: ['Tableau de Segmentation Passagers', 'Segments'],
+    onboard: ['Optimiseur Revenus Annexes à Bord (RevPAX)', 'RevPAX'],
+    whatif: ['Curseurs What-If en Direct', 'What-If'],
+    split: ['Comparaison Scénarios Côte à Côte (A/B)', 'Comparer A/B'],
+    goldenslot: ['Horaires Concurrents & Créneaux d’Or', 'Créneaux d’Or'],
+    board_pack: ['Dossier Conseil CAELUS (PDF + HTML + .xlsx)', 'Dossier Conseil'],
+    nato_dataroom: ['NATO DIANA Quad Chart, Pitch Lloyd’s & Salle de Données M&A', 'Salle de Données'],
+    cashflow: ['Trésorerie 52 Semaines & Fonds de Roulement', 'Trésorerie 52S'],
+    matrix: ['Matrice Certificats STCW & Temps de Mer Équipage', 'Matrice STCW'],
+    heatmap: ['Carte Saisonnière 365 Jours & Traversées Supplémentaires', 'Carte Saison'],
+    turnaround: ['Rotation Portuaire & File Passeports / Visas', 'Rotation'],
+    schedule: ['Horaires de Traversée Sans Conflit', 'Horaires'],
+    pda_fda: ['Frais Portuaires Proforma / Définitifs (PDA/FDA)', 'PDA / FDA'],
+    diversion: ['Crise & Port de Déroutement', 'Déroutement'],
+    laytime: ['Bureau Staries & Surestaries', 'Staries'],
+    nmea_bridge: ['Audit Passerelle NMEA 0183 / 2000 & Usurpation AIS', 'NMEA & AIS'],
+    dossier: ['Dossier d’Escale Portuaire (FAL 1–7 + PDA)', 'Dossier Escale'],
+    quotes: ['Comparaison Devis Fournisseurs & Notation', 'Devis & Note'],
+    authorities: ['Annuaire des Autorités Portuaires (TR / GR)', 'Autorités'],
+    desk: ['Bureau Correspondance Officielle 4 Langues & Juridique', 'Bureau Juridique'],
+    cards: ['Fiches d’Action d’Urgence SOPEP, SAR & LOF', 'Fiches Urgence'],
+    hedge: ['Sensibilité Multidevises (EUR / USD / TRY) & Couverture', 'Change & Hedge'],
+    autopsy: ['Autopsie P&L Post-Voyage (Cascade d’Écarts)', 'Autopsie Voyage'],
+    studio: ['Studio Achat / Affrètement / Neuf 10 Ans (VAN–TRI)', 'VAN / TRI'],
+    valuation: ['Valorisation Occasion S&P (Libre / Affrété)', 'Valorisation S&P'],
+    shock: ['Choc Composé, Monte Carlo (P10/P50/P90) & CII 2026–2035', 'Choc & CII'],
+    hub: ['Concepteur Réseau de Lignes Hub-and-Spoke', 'Réseau Hub'],
+    nash: ['Matrice de Concurrence Équilibre de Nash', 'Matrice Nash'],
+  },
+  defterHalf: {
+    tabsAria: 'Carnet de connaissances et journal de bord',
+    notebookTab: 'Carnet de connaissances',
+    logbookTab: (n) => (n > 0 ? `Journal de bord (${n})` : 'Journal de bord'),
+    openStandaloneLog: 'Ouvrir la page complète du journal de bord',
+    logMatchesHeading: 'Entrées signées correspondantes du journal de bord',
+    switchLogHint: (n) =>
+      n === 0
+        ? 'Aucune entrée signée du journal de bord sur cet appareil pour l’instant.'
+        : `${n} entrées du journal de bord signées Ed25519 sont gardées sur cet appareil.`,
+  },
+};
+
+export const MODULE_SCREENS_COPY: Record<CaelusLocale, ModuleScreensCopy> = { tr, en, el, fr };

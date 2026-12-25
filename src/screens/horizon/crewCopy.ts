@@ -1,7 +1,7 @@
 /** Words of the crew page in the app's first four languages; the others show English until translated. */
 import type { CaelusLocale } from '../../i18n';
 
-interface CrewCopy {
+export interface CrewCopy {
   readonly locale: string;
   readonly rested: string;
   readonly tired: string;

@@ -363,6 +363,7 @@ export function AddShip({ copy, firstImo, again, empty, onStage, onSaved, onCanc
           </form>
           <div className="fl-row">
             <button type="button" className="fl-word" data-testid="fleet-add-manual" disabled={busy} onClick={startManual}>{c.manualEntry}</button>
+            <button type="button" className="fl-word" data-testid="fleet-other-ways-open" onClick={() => onWorkshop()}>{c.otherWaysOpen}</button>
           </div>
         </>
       )}

@@ -273,13 +273,13 @@ describe('K5.26 · V7LivingMindHub & Verification honesty', () => {
 });
 
 describe('K5.25–K5.32 · Horizon core/management pages & workPage gating', () => {
-  it('registers all 7 new pages strictly behind horizon_next (UNSEEN_PAGES)', () => {
+  it('registers all 7 promoted core pages default-on in workPage', () => {
     const ids = ['data_status', 'verification', 'exports', 'field_mode', 'guided_demo', 'how_it_works', 'design_system'] as const;
     for (const id of ids) {
-      expect(opensAsPage(id, false)).toBe(false);
-      expect(opensAsPage(id, true)).toBe(true);
-      expect(readWorkPage(`#/work/${id}`, false)).toBeNull();
-      expect(readWorkPage(`#/work/${id}`, true)).toBe(id);
+      expect(opensAsPage(id)).toBe(true);
+      expect(opensAsPage(id, false)).toBe(true);
+      expect(readWorkPage(`#/work/${id}`)).toBe(id);
+      expect(readWorkPage(`#/work/${id}`, false)).toBe(id);
     }
   });
 

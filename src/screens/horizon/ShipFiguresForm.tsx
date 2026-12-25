@@ -2,15 +2,14 @@
 import { useState, type FormEvent } from 'react';
 import type { VerifiedImoVessel } from '../../data/imoVesselsRegistry';
 import type { ShipFigures } from '../../domain/fleet/ownShipFigures';
-import { useI18n } from '../../i18n';
 import { PageField } from './HorizonPage';
 import { PAGE_COPY } from './pageCopy';
+import { useHorizonWords } from './words';
 
 const written = (n: number) => (n > 0 ? String(n) : '');
 
 export function ShipFiguresForm({ ship, onSave }: { readonly ship: VerifiedImoVessel; readonly onSave: (figures: ShipFigures) => void }) {
-  const { locale } = useI18n();
-  const copy = (PAGE_COPY[locale] ?? PAGE_COPY.en).figures;
+  const copy = useHorizonWords('page', PAGE_COPY).figures;
   const [speed, setSpeed] = useState(written(ship.serviceSpeedKnots));
   const [seats, setSeats] = useState(written(ship.paxCapacity));
   const [fuel, setFuel] = useState(written(ship.fuelBurnKgPerHourAtService));

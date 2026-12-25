@@ -314,10 +314,10 @@ describe('NEON — Çift Beyinli Asistan, Cmd+K, Belge Yutucu, Seyir Defteri, Wa
     // Ayarlar sayfasında Çevrimdışı / Uçak Modu canlı test anahtarı
     fireEvent.click(await screen.findByTestId('frame-menu-btn', undefined, { timeout: 6000 }));
     fireEvent.click(screen.getByTestId('topbar-tools-drawer-btn'));
-    const offlineToggle = screen.getByTestId('offline-mode-toggle');
+    const offlineToggle = (await screen.findByTestId('offline-mode-toggle', undefined, { timeout: 6000 })) as HTMLInputElement;
     fireEvent.click(offlineToggle);
-    expect(offlineToggle.getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(screen.getByTestId('frame-settings-close'));
+    expect(offlineToggle.checked).toBe(true);
+    fireEvent.click(screen.getByTestId('work-page-back'));
 
     // Ctrl+K ile Tek Komut Paleti aç ve TRSEF -> GRSMI hızlı hattını çalıştır
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true });

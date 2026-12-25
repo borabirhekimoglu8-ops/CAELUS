@@ -45,9 +45,17 @@ describe('Default English Locale & Zero-Turkish-Leak Regression Gate', () => {
     expect(document.documentElement.lang).toBe('en-US');
     assertPureEnglish(container.textContent || '', 'HomeHub (default EN)');
 
-    // Open WorldMonitor tab
+    // Open WorldMonitor (Horizon StraitsPage + folded operator WorldMonitorTab)
     fireEvent.click(await screen.findByTestId('frame-menu-btn', undefined, { timeout: 6000 }));
     fireEvent.click(screen.getByTestId('primary-rail-worldmonitor'));
+    await waitFor(
+      () => {
+        expect(screen.getByTestId('straits-page')).toBeInTheDocument();
+      },
+      { timeout: 10_000 }
+    );
+    assertPureEnglish(screen.getByTestId('straits-page').textContent || '', 'StraitsPage (default EN)');
+    fireEvent.click(screen.getByTestId('straits-tab-operator'));
     await waitFor(
       () => {
         expect(screen.getByTestId('worldmonitor-tab')).toBeInTheDocument();
@@ -69,18 +77,18 @@ describe('Default English Locale & Zero-Turkish-Leak Regression Gate', () => {
     expect(coreText).toContain('CAELUS Core');
     assertPureEnglish(coreText, 'CAELUS Core panel (default EN)');
 
-    // Open Local Vault & Security Audit tab
+    // Open Verification & Software Inventory (Horizon VerificationPage)
     fireEvent.click(screen.getByTestId('frame-menu-btn'));
     fireEvent.click(screen.getByTestId('primary-rail-verification'));
     await waitFor(
       () => {
-        expect(screen.getByTestId('system-security-audit-panel')).toBeInTheDocument();
+        expect(screen.getByTestId('verification-page')).toBeInTheDocument();
       },
       { timeout: 10_000 }
     );
     assertPureEnglish(
-      screen.getByTestId('system-security-audit-panel').textContent || '',
-      'SystemSecurityAuditPanel (default EN)'
+      screen.getByTestId('verification-page').textContent || '',
+      'VerificationPage (default EN)'
     );
   });
 

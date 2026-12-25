@@ -85,7 +85,7 @@ test.describe('Prompt 27 Part A.2 — Compare mode (compare_mode)', () => {
     await page.getByTestId('frame-menu-btn').click();
     await expect(page.getByTestId('primary-rail-compare')).toBeVisible({ timeout: 20_000 });
     await page.getByTestId('primary-rail-compare').click();
-    await expect(page.getByTestId('compare-drawer')).toBeVisible();
+    await expect(page.getByTestId('compare-page')).toBeVisible();
     await expect(page.getByTestId('compare-empty-state')).toBeVisible();
 
     // Load two ships side by side
@@ -115,8 +115,8 @@ test.describe('Prompt 27 Part A.2 — Compare mode (compare_mode)', () => {
     await expect(page.getByTestId('compare-cell-portDailyCalls-left').getByTestId('trust-dot')).toHaveAttribute('data-trust-level', 'grey');
     await expect(page.getByTestId('compare-cell-portDailyCalls-right')).toHaveAttribute('data-unknown', 'true');
 
-    await page.getByTestId('compare-drawer-close').click();
-    await expect(page.getByTestId('compare-drawer')).toHaveCount(0);
+    await page.getByTestId('work-page-back').click();
+    await expect(page.getByTestId('compare-page')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 });

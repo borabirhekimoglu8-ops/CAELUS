@@ -1,6 +1,8 @@
 import type { HorizonWords } from '../words';
+import { pages } from './zhPages';
 
 export const words: HorizonWords = {
+  ...pages,
   page: {
     locale: 'zh-CN',
     back: '返回',

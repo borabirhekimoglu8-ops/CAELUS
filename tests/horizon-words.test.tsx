@@ -13,7 +13,8 @@ import { createEd25519DeckLogEntry } from '../src/voice/OfflineVoiceDeckLogbook'
 
 afterEach(cleanup);
 
-const EN: HorizonWords = { page: PAGE_COPY.en, vault: VAULT_COPY.en, letters: LETTERS_COPY.en, deckLog: DECK_LOG_COPY.en, dayEnd: DAY_END_COPY.en };
+type CoreFiveWords = Pick<HorizonWords, 'page' | 'vault' | 'letters' | 'deckLog' | 'dayEnd'>;
+const EN: CoreFiveWords = { page: PAGE_COPY.en, vault: VAULT_COPY.en, letters: LETTERS_COPY.en, deckLog: DECK_LOG_COPY.en, dayEnd: DAY_END_COPY.en };
 
 /** Every text of a page by its path; a text with blanks is filled with numbers first. */
 function texts(words: unknown, path = ''): Record<string, string> {
@@ -30,7 +31,9 @@ const BANNED = /\b(asistan|assistant|assistent|asistente|assistente|asystent)\b/
 
 describe('the horizon pages in the ten added languages', () => {
   it.each(EXTRA_LOCALES)('%s has every text of the four pages, in its own words', async (code) => {
-    const own = texts(await loadHorizonWords(code));
+    const full = await loadHorizonWords(code);
+    const core: CoreFiveWords = { page: full.page, vault: full.vault, letters: full.letters, deckLog: full.deckLog, dayEnd: full.dayEnd };
+    const own = texts(core);
     const en = texts(EN);
     expect(Object.keys(own).sort()).toEqual(Object.keys(en).sort());
     for (const [path, text] of Object.entries(own)) {

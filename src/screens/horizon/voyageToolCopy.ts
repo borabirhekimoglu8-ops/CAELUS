@@ -3,7 +3,7 @@ import type { CaelusLocale } from '../../i18n';
 
 type Say<A extends string[]> = (...words: A) => string;
 
-interface VoyageToolCopy {
+export interface VoyageToolCopy {
   readonly fuel: { readonly ask: string; readonly lead: string; readonly carbon: Say<[tonnes: string]>; readonly graded: Say<[tonnes: string, grade: string]>; readonly against: Say<[reached: string, allowed: string]>; readonly needs: Say<[what: string]>; readonly scale: string };
   readonly ways: { readonly shortest: Say<[miles: string]>; readonly around: Say<[passage: string, miles: string]>; readonly picture: string; readonly length: Say<[miles: string, hours: string]>; readonly none: string };
   readonly compare: { readonly ask: string; readonly lead: string; readonly longer: Say<[name: string, metres: string]>; readonly busier: Say<[name: string, calls: string]>; readonly same: string; readonly both: Say<[a: string, b: string]>; readonly bothLead: string; readonly port: string; readonly portHint: string; readonly imo: string };

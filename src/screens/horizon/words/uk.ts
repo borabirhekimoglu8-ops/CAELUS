@@ -1,5 +1,6 @@
 import type { HorizonWords } from '../words';
 import { counted } from './count';
+import { pages } from './ukPages';
 
 const days = counted('uk-UA', { one: 'день', few: 'дні', many: 'днів', other: 'дня' });
 const entries = counted('uk-UA', { one: 'запис', few: 'записи', many: 'записів', other: 'запису' });
@@ -192,4 +193,5 @@ export const words: HorizonWords = {
     routesNote: 'Порти в межах дальності вашого судна від вибраного порту.',
     findRoutes: 'Шукати маршрути',
   },
+  ...pages,
 };

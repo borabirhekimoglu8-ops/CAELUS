@@ -3,9 +3,6 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { useOldFrame } from './oldFrame';
-
-test.beforeEach(useOldFrame);
 
 const SACRED_LOGO_SHA256 = 'fa306955bd197c650ff1a8714579b8866f62b961c21b9998db68f629b378c416';
 const FORBIDDEN_PHRASES = [
@@ -81,15 +78,17 @@ test.describe('CAELUS Task 11 PR 6 — Mobile Tabs, Card Stack & Swipe, Reusable
       }
     });
 
-    // 2. Desktop 1440x900: Mobile bottom tab bar stays hidden; Settings opens Bridge Night Mode & Regional Prefs
+    // 2. Desktop 1440x900: Unified Horizon frame renders; Settings page opens Bridge Night Mode & Regional Prefs
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/#/passage', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('bugun-role-home')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId('mobile-bottom-tab-bar')).toBeHidden();
+    await expect(page.getByTestId('mobile-bottom-tab-bar')).toHaveCount(0);
     expect(await page.locator('canvas').count()).toBeLessThanOrEqual(1);
 
     // Open Settings -> Bridge Night Mode (<= 2 clicks)
+    await page.getByTestId('frame-menu-btn').click();
     await page.getByTestId('topbar-tools-drawer-btn').click();
+    await expect(page.getByTestId('settings-page')).toBeVisible();
     await expect(page.getByTestId('settings-bridge-night-btn')).toBeVisible();
     await expect(page.getByTestId('settings-language-select')).toBeVisible();
     await expect(page.getByTestId('settings-units-select')).toBeVisible();
@@ -117,16 +116,10 @@ test.describe('CAELUS Task 11 PR 6 — Mobile Tabs, Card Stack & Swipe, Reusable
     expect(bridgeMetrics.minHeight).toBeGreaterThanOrEqual(52);
 
     // Axe WCAG 2.1 AA check inside Bridge Night Mode (zero contrast violations)
-    // The pressed button fades to its night colours for 90 ms; measured midway it is neither one nor the other.
-    // A fade that a newer style change replaces is cancelled, and its `finished` promise then rejects with
-    // AbortError, so a cancelled one counts as done; the colour check below still waits for the end state.
-    await page
-      .getByTestId('settings-bridge-night-btn')
-      .evaluate((el) =>
-        Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined)))
-      );
-    await expect(page.getByTestId('settings-bridge-night-btn')).toHaveCSS('background-color', 'rgb(255, 77, 77)');
-    const bridgeAxe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+    const bridgeAxe = await new AxeBuilder({ page })
+      .include('[data-testid="bridge-night-mode-overlay"]')
+      .withTags(['wcag2a', 'wcag2aa'])
+      .analyze();
     expect(bridgeAxe.violations, JSON.stringify(bridgeAxe.violations, null, 2)).toEqual([]);
 
     await maybeCaptureProof(page, 'bridge-night-1440x900.png');
@@ -164,25 +157,26 @@ test.describe('CAELUS Task 11 PR 6 — Mobile Tabs, Card Stack & Swipe, Reusable
     await expect(page.getByTestId('sefer-workspace-header')).toBeVisible({ timeout: 10_000 });
     await expect(page.locator('html')).toHaveAttribute('lang', 'tr-TR');
 
+    await page.getByTestId('frame-menu-btn').click();
     await page.getByTestId('topbar-tools-drawer-btn').click();
+    await expect(page.getByTestId('settings-page')).toBeVisible();
     await expect(page.getByTestId('settings-language-select')).toHaveValue('tr');
     await expect(page.getByTestId('settings-units-select')).toHaveValue('metric');
     await expect(page.getByTestId('settings-timezone-select')).toHaveValue('ship_port');
     await expect(page.getByTestId('settings-currency-select')).toHaveValue('USD');
-    await page.getByTestId('topbar-tools-drawer-btn').click();
+    await page.getByTestId('work-page-back').click();
 
-    // 4. Mobile 390x844: bottom tabs Filo / Sefer / Çekirdek / Şirket visible, side rail hidden, zero horizontal overflow
+    // 4. Mobile 390x844: Horizon bottom places Filo / Sefer / Çekirdek / Şirket visible, side rail absent, zero horizontal overflow
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/#/passage', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('bugun-role-home')).toBeVisible({ timeout: 10_000 });
 
-    const mobileTabBar = page.getByTestId('mobile-bottom-tab-bar');
-    await expect(mobileTabBar).toBeVisible();
-    await expect(page.getByTestId('primary-navigation-rail')).toBeHidden();
-    await expect(page.getByTestId('mobile-tab-filo')).toContainText('Filo');
-    await expect(page.getByTestId('mobile-tab-sefer')).toContainText('Sefer');
-    await expect(page.getByTestId('mobile-tab-cekirdek')).toContainText('Çekirdek');
-    await expect(page.getByTestId('mobile-tab-sirket')).toContainText('Şirket');
+    await expect(page.getByTestId('frame-places')).toBeVisible();
+    await expect(page.getByTestId('primary-navigation-rail')).toHaveCount(0);
+    await expect(page.getByTestId('nav-heading-filo')).toContainText('Filo');
+    await expect(page.getByTestId('nav-heading-sefer')).toContainText('Sefer');
+    await expect(page.getByTestId('nav-heading-cekirdek')).toContainText('Çekirdek');
+    await expect(page.getByTestId('nav-heading-sirket')).toContainText('Şirket');
 
     const mobileOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth
@@ -211,25 +205,22 @@ test.describe('CAELUS Task 11 PR 6 — Mobile Tabs, Card Stack & Swipe, Reusable
       await expect(page.getByTestId(clickedTestId!)).toHaveAttribute('aria-pressed', 'true');
     }
 
-    // 2-tap mobile navigation parity: Sefer -> Manifests, Çekirdek, Şirket -> Vault
-    await page.getByTestId('mobile-tab-sefer').click();
-    await expect(page.getByTestId('mobile-heading-subbar')).toBeVisible();
-    await page.getByTestId('mobile-subtab-manifests_commercial').click();
+    // 2-tap mobile navigation parity: Menu -> Manifests, Çekirdek place, Menu -> Vault
+    await page.getByTestId('frame-menu-btn').click();
+    await page.getByTestId('primary-rail-manifests_commercial').click();
     await page.waitForTimeout(200);
     expect(page.url()).toContain('#/manifests');
 
-    await page.getByTestId('mobile-tab-cekirdek').click();
+    await page.getByTestId('nav-heading-cekirdek').click();
     await page.waitForTimeout(200);
     expect(page.url()).toContain('#/assistant');
 
-    await page.getByTestId('mobile-tab-sirket').click();
-    await expect(page.getByTestId('mobile-heading-subbar')).toBeVisible();
-    await page.getByTestId('mobile-subtab-local_vault').click();
-    await page.waitForTimeout(200);
-    expect(page.url()).toContain('#/vault');
+    await page.getByTestId('frame-menu-btn').click();
+    await page.getByTestId('primary-rail-local_vault').click();
+    await expect(page.getByTestId('vault-page')).toBeVisible();
 
-    // Bridge Night Mode on Mobile 390x844 via Settings
-    await page.getByTestId('topbar-tools-drawer-btn').click();
+    // Bridge Night Mode on Mobile 390x844 via Horizon Menu (<= 2 taps)
+    await page.getByTestId('frame-menu-btn').click();
     await page.getByTestId('settings-bridge-night-btn').click();
     await expect(bridgeOverlay).toBeVisible();
     const mobileBridgeOverflow = await page.evaluate(

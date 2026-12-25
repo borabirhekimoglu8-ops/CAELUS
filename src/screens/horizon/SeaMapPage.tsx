@@ -14,6 +14,7 @@ import { fetchCyclones, isPlace, type Cyclones } from '../../world/data/cyclones
 import { fetchWaveGrid, fetchWindGrid, type GridSource } from '../../world/data/seaGrid';
 import { HorizonPage, PageRows, PageSection } from './HorizonPage';
 import { SEA_MAP_COPY, type SeaRegionFilter } from './seaMapCopy';
+import { useHorizonWords } from './words';
 
 interface NavWarningsResp {
   readonly ok: boolean;
@@ -54,7 +55,7 @@ export function SeaMapPage({
   readonly onBack: () => void;
 }) {
   const { locale } = useI18n();
-  const copy = SEA_MAP_COPY[locale] ?? SEA_MAP_COPY.en;
+  const copy = useHorizonWords('seaMap', SEA_MAP_COPY);
 
   const [loading, setLoading] = useState(true);
   const [warningsOk, setWarningsOk] = useState(false);

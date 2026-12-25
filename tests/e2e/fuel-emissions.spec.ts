@@ -35,22 +35,24 @@ test.describe('Prompt 27 Part A.6 — Fuel and emissions (fuel_emissions)', () =
 
     await page.getByTestId('frame-menu-btn').click();
     await page.getByTestId('primary-rail-fuel_emissions').click();
-    const drawer = page.getByTestId('fuel-emissions-drawer');
-    await expect(drawer).toBeVisible();
-    await expect(drawer.getByTestId('fuel-emissions-empty')).toBeVisible();
+    const fuelPage = page.getByTestId('fuel-page');
+    await expect(fuelPage).toBeVisible();
+    await expect(fuelPage.getByTestId('fuel-lead')).toBeVisible();
+    await expect(fuelPage.getByTestId('fuel-result')).toHaveCount(0);
 
-    await drawer.getByTestId('fuel-emissions-tonnes-0').fill('100');
-    await expect(drawer.getByTestId('fuel-emissions-total-co2')).toContainText('311');
-    await expect(drawer.getByTestId('fuel-emissions-cii-missing')).toBeVisible();
+    await fuelPage.getByTestId('fuel-emissions-tonnes-0').fill('100');
+    await expect(fuelPage.getByTestId('fuel-result')).toContainText('311');
+    await expect(fuelPage.getByTestId('fuel-grades')).toHaveCount(0);
 
-    await drawer.getByTestId('fuel-emissions-distance').fill('2000');
-    await drawer.getByTestId('fuel-emissions-ship-type').selectOption('general_cargo');
-    await drawer.getByTestId('fuel-emissions-capacity').fill('12000');
-    await expect(drawer.getByTestId('fuel-emissions-grade')).toBeVisible();
-    await expect(drawer.getByTestId('fuel-emissions-sources')).toContainText('MEPC.354(78)');
+    await fuelPage.getByTestId('fuel-emissions-distance').fill('2000');
+    await fuelPage.getByTestId('fuel-emissions-ship-type').selectOption('general_cargo');
+    await fuelPage.getByTestId('fuel-emissions-capacity').fill('12000');
+    await expect(fuelPage.getByTestId('fuel-grades')).toBeVisible();
+    await expect(fuelPage.getByTestId('fuel-grades').locator('[aria-current="true"]')).toBeVisible();
+    await expect(fuelPage.getByTestId('fuel-emissions-sources')).toContainText('MEPC.354(78)');
 
-    await drawer.getByTestId('fuel-emissions-close').click();
-    await expect(drawer).toHaveCount(0);
+    await fuelPage.getByTestId('work-page-back').click();
+    await expect(fuelPage).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 });

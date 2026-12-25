@@ -12,9 +12,7 @@ import { HomeHubScreen, type HomePanelRequest } from './components/HomeHubScreen
 import { revealWhenMounted } from './lib/revealWhenMounted';
 import { HolographicCaelusBackdrop } from './components/HolographicCaelusBackdrop';
 import { PassageSimulatorShell } from './components/PassageSimulatorShell';
-import { TopTelemetryBar } from './components/hud/TopTelemetryBar';
 import { CommandPaletteOS, type CommandQuickActionId } from './components/command/CommandPaletteOS';
-import { PrimaryNavigationRail, type PrimaryDomainId } from './components/layout/PrimaryNavigationRail';
 import {
   formatClockForTimeZone,
   formatUserDepth,
@@ -42,15 +40,14 @@ import {
   type AccessibilityPrefs,
 } from './theme/accessibilityPrefs';
 import {
-  readNavFavourites,
   readNavRecents,
   readStoredMenuPersona,
   recordNavRecent,
   resolveMenuPersona,
-  toggleNavFavourite,
   writeStoredMenuPersona,
   type MenuPersonaId,
   type NavRecentEntry,
+  type PrimaryDomainId,
 } from './domain/navigation/menuModel';
 import { ProvenancePopover } from './components/ui/ProvenancePopover';
 import { CaelusErrorBoundary } from './components/ui/CaelusErrorBoundary';
@@ -192,11 +189,6 @@ const UniversalDropOverlayLazy = lazy(() =>
 );
 const BulletinMiniPlayerLazy = lazy(() =>
   import('./components/BulletinMiniPlayer').then((m) => ({ default: m.BulletinMiniPlayer }))
-);
-const MobileBottomTabBarLazy = lazy(() =>
-  import('./components/navigation/MobileBottomTabBar').then((m) => ({
-    default: m.MobileBottomTabBar,
-  }))
 );
 const HorizonFrameLazy = lazy(() =>
   import('./components/frame/HorizonFrame').then((m) => ({ default: m.HorizonFrame }))
@@ -548,27 +540,7 @@ const AppInner: React.FC = () => {
   // Zero-Fake Constitution: No hardcoded default ship or route on initial boot
   const [screen, setScreen] = useState<'home' | 'passage'>(initialBoot.screen);
   const [homeTab, setHomeTab] = useState<HomeHubTab>(initialBoot.homeTab);
-  // Sol menü: kullanıcının son seçimi hatırlanır; ilk açılışta geniş ekranda adlar görünür.
-  const [railExpanded, setRailExpanded] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    try {
-      const saved = window.localStorage.getItem('caelus.rail.expanded');
-      if (saved === '1') return true;
-      if (saved === '0') return false;
-    } catch {
-      /* depolama kapalıysa varsayılana düş */
-    }
-    if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent)) return false;
-    return window.innerWidth >= 1440;
-  });
   const [logoResetPulse, setLogoResetPulse] = useState<number>(0);
-  useEffect(() => {
-    try {
-      window.localStorage.setItem('caelus.rail.expanded', railExpanded ? '1' : '0');
-    } catch {
-      /* depolama kapalıysa sessizce geç */
-    }
-  }, [railExpanded]);
   const [bridgeInspectorOpen, setBridgeInspectorOpen] = useState<boolean>(false);
   const [originPort, setOriginPort] = useState<MaritimePort | null>(initialBoot.originPort);
   const [destinationPort, setDestinationPort] = useState<MaritimePort | null>(initialBoot.destinationPort);
@@ -595,13 +567,12 @@ const AppInner: React.FC = () => {
   const preDemoLightingRef = useRef<LightingThemePreference | null>(null);
   const [role, setRole] = useState<RoleId>('executive');
 
-  // Task 11 PR 1: Feature flags (`new_menu`), Accessibility prefs, Menu Persona, Favourites & Recents
+  // Task 11 PR 1: Feature flags (`new_menu`), Accessibility prefs, Menu Persona, Recents
   const featureFlags = useMemo(() => readBrowserFeatureFlags(), []);
   const newMenuEnabled = featureFlags.new_menu;
-  const frameOn = featureFlags.horizon_frame && newMenuEnabled;
   /** The redrawn work screen that is open over whatever was there before it. */
   const [workPage, setWorkPage] = useState<WorkPageId | null>(() =>
-    frameOn && typeof window !== 'undefined' ? readWorkPage(window.location.hash, featureFlags.horizon_next) : null
+    typeof window !== 'undefined' ? readWorkPage(window.location.hash, featureFlags.horizon_next) : null
   );
   const [homePanel, setHomePanel] = useState<HomePanelRequest | null>(null);
   const [accessibilityPrefs, setAccessibilityPrefs] = useState<AccessibilityPrefs>(readAccessibilityPrefs);
@@ -619,10 +590,6 @@ const AppInner: React.FC = () => {
     writeStoredMenuPersona(next);
   }, []);
 
-  const [navFavourites, setNavFavourites] = useState<PrimaryDomainId[]>(() => readNavFavourites());
-  const handleToggleNavFavourite = useCallback((domain: PrimaryDomainId) => {
-    setNavFavourites((prev) => toggleNavFavourite(prev, domain));
-  }, []);
   const [navRecents, setNavRecents] = useState<NavRecentEntry[]>(() => readNavRecents());
   const [cmdOsQuery, setCmdOsQuery] = useState<string>('');
   const [seferSubTab, setSeferSubTab] = useState<SeferSubViewId | null>(null);
@@ -843,7 +810,7 @@ const AppInner: React.FC = () => {
     const syncFromLocation = () => {
       // Back to the world is the stage's to load; reading it here would push a route over its address.
       if (/^#\/world($|[/?])/.test(window.location.hash) && readBrowserFeatureFlags().world_stage) return;
-      const page = frameOn ? readWorkPage(window.location.hash, featureFlags.horizon_next) : null;
+      const page = readWorkPage(window.location.hash, featureFlags.horizon_next);
       setWorkPage(page);
       const next = readInitialUrlBootState();
       if (page) {
@@ -909,12 +876,11 @@ const AppInner: React.FC = () => {
       window.removeEventListener('popstate', syncFromLocation);
       window.removeEventListener('hashchange', syncFromLocation);
     };
-  }, [originPort, destinationPort, frameOn, featureFlags.horizon_next]);
+  }, [originPort, destinationPort, featureFlags.horizon_next]);
 
   // Unified CARBON 127.0.0.1:8787 Reactive Store (Zero Duplicate Polling, Fail-Closed)
   const daemonState = useCarbonDaemonStore();
   const daemonHealth = daemonState.health;
-  const wsConnected = daemonState.wsConnected;
 
   // Empty-Start Company & Fleet Vault Store (USER_VAULT)
   const fleetVault = useFleetVaultStore();
@@ -935,8 +901,6 @@ const AppInner: React.FC = () => {
 
   const [redacted, setRedacted] = useState(false);
   const [boardMode, setBoardMode] = useState(false);
-  /** The old settings strip in its sheet, until the settings page has been approved. */
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [themeMode, setThemeMode] = useState<AppThemeMode>(readInitialThemeMode);
   const [forensicHudOpen, setForensicHudOpen] = useState(false);
   const [planLocked, setPlanLocked] = useState(false);
@@ -1390,7 +1354,7 @@ const AppInner: React.FC = () => {
 
   const ensureRouteAndEnterPassage = useCallback(
     (drawerToOpen?: PassageDrawerId) => {
-      if (frameOn && opensAsPage(drawerToOpen, featureFlags.horizon_next)) {
+      if (opensAsPage(drawerToOpen, featureFlags.horizon_next)) {
         setWorkPage(drawerToOpen);
         return;
       }
@@ -1414,7 +1378,7 @@ const AppInner: React.FC = () => {
         );
       }
     },
-    [originPort, destinationPort, notifyCalmSuccess, locale, frameOn, featureFlags.horizon_next]
+    [originPort, destinationPort, notifyCalmSuccess, locale, featureFlags.horizon_next]
   );
 
   // A module asked for by address (`?module=`, the world screen's search) opens once, on arrival.
@@ -1520,11 +1484,8 @@ const AppInner: React.FC = () => {
     } else if (job.targetAction === 'ship360') {
       ensureRouteAndEnterPassage(null);
       setViewMode('ship360');
-    } else if (job.targetAction === 'gbrain' && frameOn) {
-      setWorkPage('local_vault');
     } else if (job.targetAction === 'gbrain') {
-      setScreen('home');
-      setHomeTab('gbrain');
+      setWorkPage('local_vault');
     } else {
       ensureRouteAndEnterPassage('notebook');
     }
@@ -1540,13 +1501,10 @@ const AppInner: React.FC = () => {
       void fetchVerifiedVesselByImo(hit.entity_id).then((v) => {
         if (v) setSelectedVessel(v);
       });
-    } else if (frameOn) {
-      setWorkPage('local_vault');
     } else {
-      setScreen('home');
-      setHomeTab('gbrain');
+      setWorkPage('local_vault');
     }
-  }, [frameOn]);
+  }, []);
 
   const activeWatchlistAlerts = useMemo(
     () => watchlistAlerts.filter((a) => !a.dismissed),
@@ -1934,7 +1892,7 @@ const AppInner: React.FC = () => {
           const dest = getPortByUnlocode(intent.destUnlocode);
           if (dest) setDestinationPort(dest);
         }
-        if (frameOn && opensAsPage('voyage_start', featureFlags.horizon_next)) {
+        if (opensAsPage('voyage_start', featureFlags.horizon_next)) {
           setWorkPage('voyage_start');
           pulseAnswer();
           return;
@@ -1970,7 +1928,6 @@ const AppInner: React.FC = () => {
       destinationPort,
       originPort,
       handleAskCoreWithContext,
-      frameOn,
       featureFlags.horizon_next,
     ]
   );
@@ -2392,7 +2349,7 @@ const AppInner: React.FC = () => {
   };
 
   const startVoyageFromShip = () => {
-    if (frameOn && opensAsPage('voyage_start', featureFlags.horizon_next)) {
+    if (opensAsPage('voyage_start', featureFlags.horizon_next)) {
       setWorkPage('voyage_start');
       return;
     }
@@ -2441,21 +2398,17 @@ const AppInner: React.FC = () => {
     >
       <Suspense fallback={<SuspenseFallback oceanEnabled={featureFlags.ocean_intro} label={tf('status-loading-module')} />}>
       {tab === 'fleet_studio' ? (
-        frameOn ? (
-          <FleetHorizon
-            selectedVessel={selectedVessel}
-            homePort={destinationPort?.unlocode ?? originPort?.unlocode ?? null}
-            asked={pendingCoreShipQuery}
-            onSelectVessel={setSelectedVessel}
-            onStartVoyage={startVoyageFromShip}
-            onAskCore={handleAskCoreWithContext}
-            onOpenOnGlobe={openShipOnGlobe}
-            onBack={goHomeSea}
-            workshop={renderFleetWorkshop()}
-          />
-        ) : (
-          renderFleetWorkshop()
-        )
+        <FleetHorizon
+          selectedVessel={selectedVessel}
+          homePort={destinationPort?.unlocode ?? originPort?.unlocode ?? null}
+          asked={pendingCoreShipQuery}
+          onSelectVessel={setSelectedVessel}
+          onStartVoyage={startVoyageFromShip}
+          onAskCore={handleAskCoreWithContext}
+          onOpenOnGlobe={openShipOnGlobe}
+          onBack={goHomeSea}
+          workshop={renderFleetWorkshop()}
+        />
       ) : tab === 'agencies' ? (
         <PortsAuthoritiesOperationalView
           initialUnlocode={destinationPort?.unlocode ?? originPort?.unlocode ?? ''}
@@ -2857,8 +2810,7 @@ const AppInner: React.FC = () => {
         revealWhenMounted('[data-testid="company-workspace"], [data-testid="company-onboarding"], [data-testid="company-auth"]');
         return;
       case 'settings':
-        if (opensAsPage(id, featureFlags.horizon_next)) setWorkPage(id);
-        else setSettingsOpen(true);
+        setWorkPage('settings');
         return;
       case 'gauges':
         if (opensAsPage(id, featureFlags.horizon_next)) {
@@ -2902,64 +2854,10 @@ const AppInner: React.FC = () => {
     else handleOpenWork('executive_finance');
   };
 
-  const renderTopBar = (settingsOnly = false) => (
-    <TopTelemetryBar
-      corridorCode={corridorCode}
-      distanceNm={activeRoute?.totalDistanceNm ?? null}
-      vesselImo={selectedVessel?.imo ?? null}
-      vesselName={selectedVessel?.name ?? null}
-      daemonHealth={daemonHealth}
-      wsConnected={wsConnected}
-      redacted={redacted}
-      boardMode={boardMode}
-      themeMode={themeMode}
-      lightingPref={lightingPref}
-      resolvedLighting={bridgeLighting}
-      offlineMode={offlineMode}
-      forensicOpen={forensicHudOpen}
-      breadcrumb={{
-        portAuthority: originPort ? `${originPort.country} · ${originPort.unlocode}` : null,
-        coastalFacility: originPort ? originPort.name : null,
-        berth: destinationPort ? `→ ${destinationPort.unlocode}` : null,
-        vessel: selectedVessel ? `${selectedVessel.name} (${selectedVessel.imo})` : null,
-      }}
-      visionCtx={visionModulesCtx}
-      newMenuEnabled={newMenuEnabled}
-      menuPersona={activeMenuPersona}
-      onChangeMenuPersona={handleChangeMenuPersona}
-      accessibilityPrefs={accessibilityPrefs}
-      onChangeAccessibilityPrefs={setAccessibilityPrefs}
-      featureFlags={featureFlags}
-      exportHandlers={screenExportHandlers}
-      onClickBrand={goHomeSea}
-      onChangeThemeMode={setThemeMode}
-      onChangeLightingPref={setLightingPref}
-      onToggleOfflineMode={toggleOfflineMode}
-      onToggleRedaction={() => setRedacted((v) => !v)}
-      onToggleBoardMode={() => setBoardMode((v) => !v)}
-      onToggleForensicHud={() => setForensicHudOpen((v) => !v)}
-      onOpenCommandOS={() => openQuickJump('')}
-      onSubmitCoreQuery={handleCoreBarQuery}
-      onOpenCore={() => handleSelectPrimaryDomain('assistant')}
-      bridgeNightOpen={bridgeNightOpen}
-      onToggleBridgeNight={() => setBridgeNightOpen((v) => !v)}
-      compareOpen={compareOpen}
-      onOpenCompare={featureFlags.compare_mode ? () => setCompareOpen((v) => !v) : undefined}
-      crisisOpen={crisisOpen}
-      onOpenCrisis={featureFlags.crisis_room ? () => setCrisisOpen((v) => !v) : undefined}
-      companyBrand={featureFlags.company_white_label ? companyBrand : null}
-      routeAlternativesOpen={routeAlternativesOpen}
-      onOpenRouteAlternatives={featureFlags.route_alternatives || featureFlags.scenario_simulator ? () => setRouteAlternativesOpen((v) => !v) : undefined}
-      fuelEmissionsOpen={fuelEmissionsOpen}
-      onOpenFuelEmissions={featureFlags.fuel_emissions ? () => setFuelEmissionsOpen((v) => !v) : undefined}
-      settingsOnly={settingsOnly}
-    />
-  );
-
   return (
     <CaelusProvider value={caelusContextValue}>
       <div
-        className={frameOn ? 'hf-root' : undefined}
+        className="hf-root"
         data-redacted={redacted ? 'true' : 'false'}
         data-board-mode={boardMode ? 'true' : 'false'}
         style={{
@@ -2979,97 +2877,45 @@ const AppInner: React.FC = () => {
             <OceanIntroOverlayLazy enabled={featureFlags.ocean_intro} />
           </Suspense>
         )}
-        {frameOn ? (
-          <Suspense fallback={<div style={{ height: '64px', flex: 'none' }} aria-hidden="true" />}>
-            <HorizonFrameLazy
-              activeDomain={activePrimaryDomain}
-              inPassage={inPassage}
-              page={workPage}
-              badgeCounts={menuBadgeCounts}
-              companyBrand={featureFlags.company_white_label ? companyBrand : null}
-              settings={renderTopBar(true)}
-              settingsOpen={settingsOpen}
-              onCloseSettings={() => setSettingsOpen(false)}
-              current={currentWorkScreen}
-              persona={activeMenuPersona}
-              ship={selectedVessel ? { imo: selectedVessel.imo, name: selectedVessel.name } : null}
-              voyage={activeRoute ? corridorCode : null}
-              recents={navRecents}
-              hidden={hiddenWorkScreens}
-              redaction={{ on: redacted, toggle: () => setRedacted((v) => !v) }}
-              board={{ on: boardMode, toggle: () => setBoardMode((v) => !v) }}
-              bridgeNight={{ on: bridgeNightOpen, toggle: () => setBridgeNightOpen((v) => !v) }}
-              exportHandlers={screenExportHandlers}
-              onOpen={handleOpenWork}
-              onRecent={handleSelectNavRecent}
-              onShipPapers={() => ensureRouteAndEnterPassage('class_fleet')}
-              onShipRoute={() => handleOpenWork('globe')}
-              onSearch={openQuickJump}
-              onAsk={handleCoreBarQuery}
-              onHome={goHomeSea}
-              onPlace={handleOpenPlace}
-              onEmergency={() => {
-                if (featureFlags.crisis_room) setCrisisOpen(true);
-                else handleOpenWork('emergency_cards');
-              }}
-            />
-          </Suspense>
-        ) : (
-          renderTopBar()
-        )}
+        <Suspense fallback={<div style={{ height: '64px', flex: 'none' }} aria-hidden="true" />}>
+          <HorizonFrameLazy
+            activeDomain={activePrimaryDomain}
+            inPassage={inPassage}
+            page={workPage}
+            badgeCounts={menuBadgeCounts}
+            companyBrand={featureFlags.company_white_label ? companyBrand : null}
+            oceanIntroEnabled={featureFlags.ocean_intro}
+            current={currentWorkScreen}
+            persona={activeMenuPersona}
+            ship={selectedVessel ? { imo: selectedVessel.imo, name: selectedVessel.name } : null}
+            voyage={activeRoute ? corridorCode : null}
+            recents={navRecents}
+            hidden={hiddenWorkScreens}
+            redaction={{ on: redacted, toggle: () => setRedacted((v) => !v) }}
+            board={{ on: boardMode, toggle: () => setBoardMode((v) => !v) }}
+            bridgeNight={{ on: bridgeNightOpen, toggle: () => setBridgeNightOpen((v) => !v) }}
+            exportHandlers={screenExportHandlers}
+            onOpen={handleOpenWork}
+            onRecent={handleSelectNavRecent}
+            onShipPapers={() => ensureRouteAndEnterPassage('class_fleet')}
+            onShipRoute={() => handleOpenWork('globe')}
+            onSearch={openQuickJump}
+            onAsk={handleCoreBarQuery}
+            onHome={goHomeSea}
+            onPlace={handleOpenPlace}
+            onEmergency={() => {
+              if (featureFlags.crisis_room) setCrisisOpen(true);
+              else handleOpenWork('emergency_cards');
+            }}
+          />
+        </Suspense>
 
         <div
           className="caelus-workspace-shell"
           data-new-menu={newMenuEnabled ? 'true' : 'false'}
-          data-rail-hidden={frameOn || inPassage ? 'true' : 'false'}
-          style={
-            {
-              '--caelus-rail-active-w':
-                frameOn || inPassage
-                  ? '0px'
-                  : railExpanded
-                    ? 'var(--caelus-rail-w-expanded)'
-                    : 'var(--caelus-rail-w-collapsed)',
-            } as React.CSSProperties
-          }
+          data-rail-hidden="true"
+          style={{ '--caelus-rail-active-w': '0px' } as React.CSSProperties}
         >
-          {!frameOn && !inPassage && (
-            <PrimaryNavigationRail
-              activeDomain={activePrimaryDomain}
-              expanded={railExpanded}
-              onToggleExpanded={() => setRailExpanded((v) => !v)}
-              onSelectDomain={handleSelectPrimaryDomain}
-              newMenuEnabled={newMenuEnabled}
-              oceanIntroEnabled={featureFlags.ocean_intro}
-              menuPersona={activeMenuPersona}
-              badgeCounts={menuBadgeCounts}
-              selectedShip={
-                selectedVessel
-                  ? { imo: selectedVessel.imo, name: selectedVessel.name }
-                  : null
-              }
-              favourites={navFavourites}
-              recents={navRecents}
-              onToggleFavourite={handleToggleNavFavourite}
-              onSelectRecent={handleSelectNavRecent}
-              onOpenQuickJump={openQuickJump}
-              onSubmitCoreQuery={handleCoreBarQuery}
-              onClickHomeLogo={goHomeSea}
-              onShipShortcutCerts={() => ensureRouteAndEnterPassage('class_fleet')}
-              onShipShortcutRoute={() => {
-                if (activeRoute) {
-                  setScreen('passage');
-                } else {
-                  setScreen('home');
-                  setHomeTab('passage');
-                }
-              }}
-              onShipShortcutTwin={() => {
-                setScreen('home');
-                setHomeTab('fleet_studio');
-              }}
-            />
-          )}
 
           <div className="caelus-workspace-main">
             {workPage ? (
@@ -3167,7 +3013,7 @@ const AppInner: React.FC = () => {
                   windDirectionDeg={chosenWindDirDeg}
                   weatherStatusLabel={routeWeather.statusText}
                   onOpenHorizonRoute={
-                    frameOn && opensAsPage('globe', featureFlags.horizon_next)
+                    opensAsPage('globe', featureFlags.horizon_next)
                       ? () => setWorkPage('globe')
                       : undefined
                   }
@@ -3331,17 +3177,6 @@ const AppInner: React.FC = () => {
           </div>
         </div>
 
-        {!frameOn && newMenuEnabled && !inPassage && (
-          <Suspense fallback={null}>
-            <MobileBottomTabBarLazy
-              activeDomain={activePrimaryDomain}
-              badgeCounts={menuBadgeCounts}
-              oceanIntroEnabled={featureFlags.ocean_intro}
-              onSelectDomain={handleSelectPrimaryDomain}
-            />
-          </Suspense>
-        )}
-
         {bridgeNightOpen && (
           <Suspense fallback={null}>
             <BridgeNightModeViewLazy
@@ -3496,7 +3331,7 @@ const AppInner: React.FC = () => {
           vessels={allFleetVessels}
           externalOpenTrigger={cmdOsPulse}
           initialQuery={cmdOsQuery}
-          onOpenScreen={frameOn ? handleOpenWork : undefined}
+          onOpenScreen={handleOpenWork}
           hiddenScreens={hiddenWorkScreens}
           onAsk={handleCoreBarQuery}
         />

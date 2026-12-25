@@ -15,8 +15,10 @@ import type { ModuleId } from '../../platform/types';
 import { LegacyRenderContext } from '../legacyContext';
 import { useModuleScreen } from '../useModuleScreen';
 import { HorizonPage } from './HorizonPage';
+import { MODULE_SCREENS_COPY, type ModuleScreenKey } from './moduleCopy';
 import { PAGE_COPY } from './pageCopy';
 import { ShipFiguresForm } from './ShipFiguresForm';
+import { useHorizonWords } from './words';
 
 export function ModulePage({ id, place, onChooseRoute, onChooseShip, onShipFigures, renderMain, onBack }: {
   readonly id: ModulePageId;
@@ -28,8 +30,11 @@ export function ModulePage({ id, place, onChooseRoute, onChooseShip, onShipFigur
   readonly renderMain?: (id: ModuleId) => ReactNode;
   readonly onBack: () => void;
 }) {
-  const { locale, intlLocale } = useI18n();
-  const copy = PAGE_COPY[locale] ?? PAGE_COPY.en;
+  const { intlLocale } = useI18n();
+  const copy = useHorizonWords('page', PAGE_COPY);
+  const moduleCopy = useHorizonWords('modules', MODULE_SCREENS_COPY);
+  const screenCopy = (screenId: string | undefined) =>
+    screenId && Object.hasOwn(moduleCopy.tabs, screenId) ? moduleCopy.tabs[screenId as ModuleScreenKey] : null;
   const { module, screen, select } = useModuleScreen(id);
   const [finding, setFinding] = useState<Finding | null>(null);
   const { route, vessel, evalBundle } = useBaseCaelus();
@@ -46,7 +51,7 @@ export function ModulePage({ id, place, onChooseRoute, onChooseShip, onShipFigur
     <HorizonPage
       testId="module-page"
       screen={id}
-      title={missing ? copy[missing].title : bare ? copy.figures.title : working ? copy.loading : (finding?.title ?? screen?.titleTr ?? copy.loading)}
+      title={missing ? copy[missing].title : bare ? copy.figures.title : working ? copy.loading : (finding?.title ?? screenCopy(screen?.id)?.[0] ?? screen?.titleTr ?? copy.loading)}
       lead={
         missing ? (
           <>
@@ -66,13 +71,13 @@ export function ModulePage({ id, place, onChooseRoute, onChooseShip, onShipFigur
         <div className="hp-tabs" role="tablist" aria-label={module.titleTr}>
           {module.screens.map((s) => (
             <button key={s.id} type="button" role="tab" data-testid={`screen-tab-${s.id}`} aria-selected={s.id === screen?.id} onClick={() => select(s.id)}>
-              {s.tabLabelTr}
+              {screenCopy(s.id)?.[1] ?? s.tabLabelTr}
             </button>
           ))}
         </div>
       )}
       <FindingContext.Provider value={setFinding}>
-        <div className="hp-module" data-testid="module-body" data-module={id} data-screen={screen?.id} role={module && module.screens.length > 1 ? 'tabpanel' : undefined} aria-label={screen?.titleTr}>
+        <div className="hp-module" data-testid="module-body" data-module={id} data-screen={screen?.id} role={module && module.screens.length > 1 ? 'tabpanel' : undefined} aria-label={screenCopy(screen?.id)?.[0] ?? screen?.titleTr}>
           {Body && (
             <LegacyRenderContext.Provider value={renderMain ?? (() => null)}>
               <Body />

@@ -59,7 +59,7 @@ import {
   type HomeHubTab,
   type StraitRiskLevel,
 } from '../theme/caelusPalette';
-import type { PrimaryDomainId } from './layout/PrimaryNavigationRail';
+import type { PrimaryDomainId } from '../domain/navigation/menuModel';
 import type { ModuleId } from '../platform/types';
 import { OPERATIONAL_MODULES_15 } from './operationalModules';
 import { BosphorusLoop, BOSPHORUS_LOOP_CREDIT, BOSPHORUS_LOOP_CREDIT_FULL } from './home/BosphorusLoop';

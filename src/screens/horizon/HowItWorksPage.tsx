@@ -1,17 +1,16 @@
 /** K5.31 · How It Works: four-step workflow, methodology & honest capability boundaries. */
 import type { WorkScreenId } from '../../domain/navigation/workScreens';
-import { useI18n } from '../../i18n';
 import type { SeaPlace } from '../../sea/useSeaHere';
 import { HorizonPage, PageRows, PageSection } from './HorizonPage';
 import { HOW_IT_WORKS_COPY } from './howItWorksCopy';
+import { useHorizonWords } from './words';
 
 export function HowItWorksPage({ place, onOpen, onBack }: {
   readonly place: SeaPlace | null;
   readonly onOpen: (screen: WorkScreenId) => void;
   readonly onBack: () => void;
 }) {
-  const { locale } = useI18n();
-  const copy = HOW_IT_WORKS_COPY[locale] ?? HOW_IT_WORKS_COPY.en;
+  const copy = useHorizonWords('howItWorks', HOW_IT_WORKS_COPY);
 
   return (
     <HorizonPage

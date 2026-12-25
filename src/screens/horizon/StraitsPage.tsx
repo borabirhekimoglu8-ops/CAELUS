@@ -54,6 +54,7 @@ import { straitsCopyFor } from '../../views/Straits/straitsCopy';
 import '../../views/Straits/straits.css';
 import { HorizonPage, PageField, PageRows, PageSection, type PageRow } from './HorizonPage';
 import { STRAITS_PAGE_COPY, type StraitsPageCopy } from './straitsPageCopy';
+import { useHorizonWords } from './words';
 
 const SavedFiltersBarLazy = lazy(() =>
   import('../../components/filters/SavedFiltersBar').then((m) => ({ default: m.SavedFiltersBar }))
@@ -136,7 +137,7 @@ export function StraitsPage({
   readonly onBack: () => void;
 }) {
   const { locale, t } = useI18n();
-  const copy = STRAITS_PAGE_COPY[locale] ?? STRAITS_PAGE_COPY.en;
+  const copy = useHorizonWords('straitsPage', STRAITS_PAGE_COPY);
   const mapCopy = straitsCopyFor(locale);
   const loc = useCallback((text: string) => localizeStraitText(text, locale), [locale]);
   const seaDrawing = useSeaDraws();

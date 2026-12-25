@@ -9,6 +9,7 @@ import type { SeaPlace } from '../../sea/useSeaHere';
 import { HorizonPage, PageField, PageSection } from './HorizonPage';
 import { PortField } from './PortField';
 import { VOYAGE_TOOL_COPY } from './voyageToolCopy';
+import { useHorizonWords } from './words';
 
 export function ComparePage({ place, fleetVessels, activeShipImo, onBack }: {
   readonly place: SeaPlace | null;
@@ -16,8 +17,8 @@ export function ComparePage({ place, fleetVessels, activeShipImo, onBack }: {
   readonly activeShipImo: string | null;
   readonly onBack: () => void;
 }) {
-  const { locale, intlLocale } = useI18n();
-  const say = (VOYAGE_TOOL_COPY[locale] ?? VOYAGE_TOOL_COPY.en).compare;
+  const { intlLocale } = useI18n();
+  const say = useHorizonWords('voyageTool', VOYAGE_TOOL_COPY).compare;
   const c = useCompare({ fleetVessels, activeShipImo });
   const { copy, mode } = c;
   const ships = mode === 'ships';

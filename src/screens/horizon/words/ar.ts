@@ -1,10 +1,12 @@
 import type { HorizonWords } from '../words';
 import { counted } from './count';
+import { pages } from './arPages';
 
 const days = counted('ar', { few: 'أيام', many: 'يومًا', other: 'يوم' });
 const entries = counted('ar', { few: 'قيود', many: 'قيدًا', other: 'قيد' });
 
 export const words: HorizonWords = {
+  ...pages,
   page: {
     locale: 'ar-AE',
     back: 'رجوع',
