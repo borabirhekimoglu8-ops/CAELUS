@@ -1,8 +1,11 @@
 /**
- * Words of the horizon frame in the app's first four languages. Loaded with the frame, not with the
- * entry bundle, which has a 250 KB budget. The other languages show English until they are translated.
+ * Words of the horizon frame in all 14 languages. The first four (`tr`, `en`, `el`, `fr`) are
+ * bundled with the frame; the 10 extra languages (`es`, `de`, `it`, `pl`, `nb`, `hr`, `ru`, `uk`,
+ * `zh`, `ar`) load on demand as lazy chunks so the entry JS stays within its 250 KB gzip budget.
  */
-import type { CaelusLocale } from '../../i18n';
+import { useEffect, useState } from 'react';
+import { useI18n, type CaelusLocale, type UiLocale } from '../../i18n';
+import { isExtraLocale, type ExtraLocale } from '../../i18n/extraLocales';
 import type { FuzzySearchDoc } from '../../lib/localFuzzySearch';
 import type { FramePlace, WorkScreenId } from '../../domain/navigation/workScreens';
 
@@ -373,3 +376,67 @@ const fr: FrameCopy = {
 };
 
 export const FRAME_COPY: Record<CaelusLocale, FrameCopy> = { tr, en, el, fr };
+
+const EXTRA_FRAME_LOADERS: Record<ExtraLocale, () => Promise<{ frameCopy: FrameCopy }>> = {
+  es: () => import('../../i18n/extra/frame/es'),
+  de: () => import('../../i18n/extra/frame/de'),
+  it: () => import('../../i18n/extra/frame/it'),
+  pl: () => import('../../i18n/extra/frame/pl'),
+  nb: () => import('../../i18n/extra/frame/nb'),
+  hr: () => import('../../i18n/extra/frame/hr'),
+  ru: () => import('../../i18n/extra/frame/ru'),
+  uk: () => import('../../i18n/extra/frame/uk'),
+  zh: () => import('../../i18n/extra/frame/zh'),
+  ar: () => import('../../i18n/extra/frame/ar'),
+};
+
+const EXTRA_FRAME_CACHE: Partial<Record<ExtraLocale, FrameCopy>> = {};
+const PENDING_FRAME_LOADS = new Map<ExtraLocale, Promise<FrameCopy>>();
+
+/** Loads the horizon frame copy for any of the 14 UI languages; extra languages load on demand. */
+export async function loadFrameCopy(locale: UiLocale): Promise<FrameCopy> {
+  if (!isExtraLocale(locale)) return FRAME_COPY[locale] ?? FRAME_COPY.en;
+  const cached = EXTRA_FRAME_CACHE[locale];
+  if (cached) return cached;
+  const pending = PENDING_FRAME_LOADS.get(locale);
+  if (pending) return pending;
+  const task = EXTRA_FRAME_LOADERS[locale]()
+    .then((mod) => {
+      EXTRA_FRAME_CACHE[locale] = mod.frameCopy;
+      return mod.frameCopy;
+    })
+    .catch(() => FRAME_COPY.en)
+    .finally(() => {
+      PENDING_FRAME_LOADS.delete(locale);
+    });
+  PENDING_FRAME_LOADS.set(locale, task);
+  return task;
+}
+
+/** Synchronous lookup: returns the loaded copy for `locale`, falling back to English while an extra chunk loads. */
+export function getFrameCopy(locale: UiLocale): FrameCopy {
+  if (!isExtraLocale(locale)) return FRAME_COPY[locale] ?? FRAME_COPY.en;
+  return EXTRA_FRAME_CACHE[locale] ?? FRAME_COPY.en;
+}
+
+/** React hook returning the horizon frame copy for the active UI language (lazy-loading extra languages). */
+export function useFrameCopy(): FrameCopy {
+  const { uiLocale } = useI18n();
+  const [copy, setCopy] = useState<FrameCopy>(() => getFrameCopy(uiLocale));
+
+  useEffect(() => {
+    let active = true;
+    const immediate = getFrameCopy(uiLocale);
+    setCopy(immediate);
+    if (isExtraLocale(uiLocale) && !EXTRA_FRAME_CACHE[uiLocale]) {
+      void loadFrameCopy(uiLocale).then((loaded) => {
+        if (active) setCopy(loaded);
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, [uiLocale]);
+
+  return copy;
+}
