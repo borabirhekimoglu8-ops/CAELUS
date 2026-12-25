@@ -78,7 +78,29 @@ Direct visual inspection of GitHub Actions run `50408379305` artifact `172747298
 - **Offshore detections:** Offshore open-water detections in the Dover Strait and offshore Marmara are substantially cleaner.
 - **Rollout decision (25 Dec 2026, Paket L):** Authorized by the owner to turn `sentinel1_ghost_lights` on by default while keeping the strictly non-accusatory label (`"denizde parlak cisim"` / `"bright object at sea"`), explicit `"Canlı takip değildir"` / `"Not live tracking"` notice, exact scene UTC timestamp, visible coastal `10m` land-mask caveat in `GhostLightPanel.tsx`, and `handCheckedFalseAlarmPct = null` (no fabricated precision number until a formal 50-sample hand tally or finer coastline mask replaces Natural Earth `10m`).
 
+## Paket N Upgrade — OSM Coastline/Pier Mask, SAR Azimuth Ambiguity Filter, Daily Keyless Workflow & Edge Endpoint
+
+Following the 25 Dec 2026 visual inspection above, the pipeline was upgraded end-to-end while keeping strictly non-accusatory wording (`"denizde parlak cisim"` / `"bright object at sea"`), zero API keys, permissive SPDX dependencies (`numpy`, `rasterio` only in batch), and `handCheckedFalseAlarmPct = null` (never fabricated):
+
+1. **High-resolution OSM coastline, island & pier land mask (`scripts/research/s1_cfar_core.py`, `scripts/research/s1_cfar.py`):**
+   - Queries keyless public EU Overpass mirrors (`overpass-api.de`, `lz4.overpass-api.de`, `overpass.private.coffee`) with polite `User-Agent`, short timeout (`25 s`), retry/mirror fallback, and ODbL attribution (`OpenStreetMap contributors`).
+   - Fetches `natural=coastline`, `place~"^(island|islet)$"`, `man_made~"^(pier|breakwater|groyne|quay)$"`, `harbour=yes` (excluding open-water basins tagged `natural=water`/`water=*`), and coastal `landuse~"^(port|industrial)$"` within 250 m of the coastline.
+   - Rasterizes the union of **Natural Earth `10m` land (+ 555 m buffer) ∪ OSM coastlines/islands/piers/breakwaters (+ configurable pier buffer, default 160 m via `S1_OSM_PIER_BUFFER_M`)** on a `0.0002°` (~22 m) grid aligned to the 20 m SAR pixel grid.
+   - **Honest fallback:** If all Overpass mirrors time out or are unreachable, the run falls back cleanly to Natural Earth `10m` without crashing and records exact provenance: `"land_mask_source": "osm_overpass+ne_10m"` vs `"ne_10m_fallback"`, plus `"osm_feature_count": N`.
+2. **Deterministic SAR azimuth-ambiguity streak suppression (`suppress_azimuth_ambiguities` in `scripts/research/s1_cfar_core.py`):**
+   - Detects unnaturally collinear multi-detection azimuth streaks (`>= 4` faint aligned detections within a `±5 px` cross-track band, consecutive along-track spacing `<= 350 px`, azimuth tilt `<= 8°`, aligned with bright land/coastal scatterers along the range column).
+   - Preserves isolated offshore detections and dominant bright vessel scatterers (`peak_dn >= 4x` streak median), and logs `azimuth_ambiguities_dropped: N` honestly in both `summary.json`, per-area GeoJSON, quicklook overlays (cyan boxes), and `sentinel1_ghost_lights.json`.
+3. **Automated daily keyless workflow (`.github/workflows/research-s1-cfar.yml`):**
+   - Runs daily on `cron: '15 4 * * *'` plus `workflow_dispatch`.
+   - Emits the combined `out/sentinel1_ghost_lights.json` pack (with canonical SHA-256, `not_live_tracking: true`, `hand_checked_false_alarm_pct: null`, and strictly non-accusatory `"denizde parlak cisim"` / `"bright object at sea"` labels).
+   - **Atomic publish safety:** Validates `status == "ok"` and `>= 1` valid area before uploading to the `sea-layers-latest` GitHub Release and mirroring to Cloudflare KV (`files:sea-layers-latest/sentinel1_ghost_lights.json`, skipped gracefully when Cloudflare secrets are absent). Failed runs never overwrite an existing valid pack.
+4. **Live Cloudflare Edge endpoint (`GET /api/v1/sea-layers/sentinel1-ghost-lights`):**
+   - Implemented in `functions/api/v1/sea-layers/sentinel1-ghost-lights.ts` and wired in `deploy/cloudflare/worker-app.ts`.
+   - Enforces runtime feature flag `sentinel1_ghost_lights` (`404 FEATURE_OFF` when turned off via `?flags=-sentinel1_ghost_lights` or KV `flags:v1`).
+   - Reads `sea-layers-latest/sentinel1_ghost_lights.json` via `withReleaseMirror` (KV mirror first, GitHub Release fallback) and validates every scene and detection against `parseGhostLightPack`.
+   - Returns honest HTTP `200` `{ status: "no_image", reason: "NO_PUBLISHED_PACK", fetched_at_utc, data: { areas: [] } }` with zero invented detections whenever no valid pack is published yet.
+
 ## What it needs next
 
-- Replace the Natural Earth `10m` coastline mask in `scripts/research/s1_cfar.py` with a higher-resolution shoreline/pier mask (e.g. OSM coastline) to suppress coastal pier/island false alarms.
-- Complete a formal 50-sample human hand tally for a measured numeric precision percentage.
+- Monitor the first scheduled daily run with the live OSM coastline/pier mask and azimuth suppression to measure the live coastal false-alarm reduction across Dover, Marmara/Istanbul, and Singapore.
+- Complete a formal 50-sample human hand tally on post-Paket-N quicklooks before ever replacing `handCheckedFalseAlarmPct = null`.
