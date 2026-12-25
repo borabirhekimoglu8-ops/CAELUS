@@ -276,4 +276,28 @@ describe('competitor overlap score (prompt 26.4 / 22.2 & 22.K2)', () => {
     expect(empty.early).toBe(true);
     expect(empty.competitors).toEqual([]);
   });
+
+  it('matches calls by ISO week in UTC, not by how many hours lie between them', () => {
+    const call = (companyId: string, arrivedUtc: string) => ({
+      companyId,
+      legalName: companyId,
+      shortCode: null,
+      unlocode: 'TRIST',
+      arrivedUtc,
+      companyShipType: 'Ro-Ro',
+      aisShipType: null,
+    });
+    const overlap = (ours: string, theirs: string) =>
+      computeCompetitorOverlap({
+        companyId: 'ours',
+        locale: 'en',
+        nowMs: Date.parse('2026-12-23T12:00:00Z'),
+        earliestRecordedUtc: '2026-09-01T00:00:00Z',
+        matchedCalls: [call('ours', ours), call('rival', theirs)],
+      }).competitors.map((c) => [c.companyId, c.overlapPct, c.sharedWeeks]);
+
+    // Two hours apart on both lines; the new week starts on Monday 21 December at 00:00 UTC.
+    expect(overlap('2026-12-20T23:00:00Z', '2026-12-21T01:00:00Z')).toEqual([]);
+    expect(overlap('2026-12-21T01:00:00Z', '2026-12-21T03:00:00Z')).toEqual([['rival', 100, 1]]);
+  });
 });
