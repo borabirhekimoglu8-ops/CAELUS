@@ -11,6 +11,9 @@ ignore = [
     { id = "RUSTSEC-2026-0251", reason = "sized-chunks 0.6.5 is pulled only via im 15.1.0 <- automerge 0.5.12; same upstream blocker as RUSTSEC-2026-0248" },
     { id = "RUSTSEC-2026-0173", reason = "proc-macro-error2 2.0.1 is a compile-time proc-macro dependency of libcrux-ml-kem 0.0.12 via hax-lib-macros; no runtime code, and bumping libcrux would put the FIPS 203 pq-hybrid vault at risk" },
     { id = "RUSTSEC-2026-0543", reason = "chrono 0.4.x is used directly by 10 workspace crates; migration to jiff is tracked as a separate refactor" },
+    { id = "RUSTSEC-2026-0370", reason = "zvariant 5.15.1 is pulled transitively by zbus 5.19.0 via tauri-plugin-single-instance and tauri-plugin-notification on Linux; merged into zbus 6.0.0 upstream" },
+    { id = "RUSTSEC-2026-0371", reason = "zbus_names 4.3.5 is pulled transitively by zbus 5.19.0 on Linux; merged into zbus 6.0.0 upstream" },
+    { id = "RUSTSEC-2026-0372", reason = "zvariant_derive 5.15.1 is pulled transitively by zbus 5.19.0 on Linux; merged into zbus 6.0.0 upstream" },
 ]
 
 [licenses]

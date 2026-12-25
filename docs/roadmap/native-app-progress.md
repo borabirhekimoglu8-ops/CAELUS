@@ -8,24 +8,24 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 
 | Item | What | Status | PR |
 |---|---|---|---|
-| C0 | Ground: verified facts, reproduced S1–S7 & A2, open-PR check, dependency audit, this ledger | PR #232 | #232 |
-| C1.1 | Station forwarder library (`crates/caelus_station`): fix S1–S7, USB serial (`serialport`), >=10 s flush | blocked: awaiting owner dependency approval (C0) | — |
-| C1.2 | In-app station engine (`apps/desktop/src-tauri`): sealed device-keystore identity, signed-in registration, `/api/v1/desktop/station/*` | blocked: awaiting C1.1 | — |
-| C1.3 | Station screen (`İstasyonum` in `CaelusNetworkPanel.tsx` behind `native_station`), shared `_aivdm.ts`, heard-ships publisher in `src/network/` | blocked: awaiting C1.2 | — |
-| C1.4 | Stay on: system tray, single-instance, optional autostart, sleep/network recovery, 1-page Turkish guide | blocked: awaiting C1.3 | — |
-| C2.1 | Bridge Night Mode native pin & full-screen hook (`src/platform/` + `BridgeNightModeView.tsx` behind `native_bridge`) | todo | — |
-| C2.2 | Separate dark `bridge` window with minimal capability, live telemetry forwarding, 60 s staleness indicator, monitor memory | todo | — |
-| C2.3 | Scoped alert source `GET /api/v1/desktop/alerts` + A2 fix (`watch.ts` & `morning-brief.ts`) with two-company isolation test | todo | — |
-| C2.4 | Rust background notifications (`native_alerts`), offline certificate reminders (`browserCertificateStore.ts` mirror), A1 simulation guard | todo | — |
-| C3.1 | Release workflow (`desktop-release.yml` on `desktop-v*`), draft GitHub Release, fixed `desktop-stable` `latest.json` | todo | — |
-| C3.2 | Signing key Turkish guide & public key in `tauri.conf.json` (stop point until owner adds GitHub secrets) | todo | — |
-| C3.3 | In-app signed updater (startup + daily check, queue/store flush before Windows install, MSI/`.deb` link fallback) | todo | — |
-| C3.4 | Honest first-install download page (SmartScreen + SHA-256 verification) & Windows signing options comparison | todo | — |
-| C4.1 | Android debug APK proof (not merged): `caelus_vault`/SQLite/CRDT on `arm64-v8a`, Z3 WebView check, MapLibre/3D twin FPS/memory/size, session persistence | blocked: starts only after C3 is merged | — |
-| C4.2 | Android app (`gen/android`), notch/keyboard/back/one-hand layout, desktop-only controls omitted | blocked: awaiting C4.1 | — |
-| C4.3 | Android scheduled certificate notifications & real periodic alert delay measurement | blocked: awaiting C4.2 | — |
-| C4.4 | Android UDP-only station while open (USB receivers explicitly marked out of scope) | blocked: awaiting C4.2 | — |
-| C4.5 | Android signed APK release, PR APK build job, owner signing guide, and January 2027 Google developer verification options | blocked: awaiting C4.2–C4.4 | — |
+| C0 | Ground: verified facts, reproduced S1–S7 & A2, open-PR check, dependency audit, this ledger | merged | #232 |
+| C1.1 | Station forwarder library (`crates/caelus_station`): fix S1–S7, USB serial (`serialport`), >=10 s flush | merged | #249 |
+| C1.2 | In-app station engine (`apps/desktop/src-tauri`): sealed device-keystore identity, signed-in registration, `/api/v1/desktop/station/*` (measured NSIS `24,575,622` bytes) | merged | #392 |
+| C1.3 | Station screen (`İstasyonum` in `CaelusNetworkPanel.tsx` behind `native_station`), shared `_aivdm.ts`, heard-ships publisher in `src/network/` | merged | #390 |
+| C1.4 | Stay on: system tray, single-instance, optional autostart, sleep/network recovery, 1-page Turkish guide | in progress (this PR) | — |
+| C2.1 | Bridge Night Mode native pin & full-screen hook (`src/platform/` + `BridgeNightModeView.tsx` behind `native_bridge`) | merged | #389 |
+| C2.2 | Separate dark `bridge` window with minimal capability, live telemetry forwarding, 60 s staleness indicator, monitor memory | in progress (this PR) | — |
+| C2.3 | Scoped alert source `GET /api/v1/desktop/alerts` + A2 fix (`watch.ts` & `morning-brief.ts`) with two-company isolation test | PR #393 | #393 |
+| C2.4 | Rust background notifications (`native_alerts`), offline certificate reminders (`browserCertificateStore.ts` mirror), A1 simulation guard | in progress (this PR) | — |
+| C3.1 | Release workflow (`desktop-release.yml` on `desktop-v*`), draft GitHub Release, fixed `desktop-stable` `latest.json` | PR #393 | #393 |
+| C3.2 | Signing key Turkish guide & public key in `tauri.conf.json` (stop point until owner adds GitHub secrets) | blocked: awaiting owner minisign keypair & TAURI_SIGNING_PRIVATE_KEY secret (`docs/desktop-signing-and-install.md`) | #393 |
+| C3.3 | In-app signed updater (startup + daily check, queue/store flush before Windows install, MSI/`.deb` link fallback) | in progress (this PR) | — |
+| C3.4 | Honest first-install download page (SmartScreen + SHA-256 verification) & Windows signing options comparison | PR #393 | #393 |
+| C4.1 | Android debug APK proof (not merged): `caelus_vault`/SQLite/CRDT on `arm64-v8a`, Z3 WebView check, MapLibre/3D twin FPS/memory/size, session persistence | blocked: starts only after C3 is merged & owner signs first desktop-v* release | — |
+| C4.2 | Android app (`gen/android`), notch/keyboard/back/one-hand layout, desktop-only controls omitted | blocked: starts only after C3 is merged & owner signs first desktop-v* release | — |
+| C4.3 | Android scheduled certificate notifications & real periodic alert delay measurement | blocked: starts only after C3 is merged & owner signs first desktop-v* release | — |
+| C4.4 | Android UDP-only station while open (USB receivers explicitly marked out of scope) | blocked: starts only after C3 is merged & owner signs first desktop-v* release | — |
+| C4.5 | Android signed APK release, PR APK build job, owner signing guide, and January 2027 Google developer verification options | blocked: starts only after C3 is merged & owner signs first desktop-v* release | — |
 
 ## C0 findings (22 December 2026, `main` `072d46a3`)
 

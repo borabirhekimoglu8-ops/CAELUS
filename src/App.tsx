@@ -138,11 +138,17 @@ import {
 import { hasKnownDraft } from './components/route/vesselDraft';
 import { isTauriRuntime } from './platform/dataAccess';
 import {
+  getNativeBridgeWindowState,
   getNativeWindowState,
+  isBridgeWindowHash,
+  openNativeBridgeWindow,
+  pushNativeBridgeTelemetry,
   readBridgeAlwaysOnTopPref,
   setNativeAlwaysOnTop,
   setNativeFullscreen,
 } from './platform/nativeWindow';
+import { startDesktopAlertsPoller } from './platform/desktopAlertsBridge';
+import { loadAllShipCertificates } from './data/browserCertificateStore';
 import type { DecisionNoteEntry, VisionModulesContextData } from './modules/types';
 import type {
   HybridSearchHit,
@@ -206,6 +212,11 @@ const CaptainVoiceModeLazy = lazy(() =>
 const BridgeNightModeViewLazy = lazy(() =>
   import('./components/bridge/BridgeNightModeView').then((m) => ({
     default: m.BridgeNightModeView,
+  }))
+);
+const StandaloneBridgeWindowLazy = lazy(() =>
+  import('./components/bridge/StandaloneBridgeWindow').then((m) => ({
+    default: m.StandaloneBridgeWindow,
   }))
 );
 const RightInspectorDrawer = lazy(() =>
@@ -612,6 +623,7 @@ const AppInner: React.FC = () => {
   const { prefs: regionalPrefs } = useUserRegionalPrefs();
   const [bridgeNightOpen, setBridgeNightOpen] = useState<boolean>(false);
   const nativeBridgeActive = isTauriRuntime() && featureFlags.native_bridge;
+  const [bridgeSeparateWindowOpen, setBridgeSeparateWindowOpen] = useState<boolean>(false);
   const [bridgeAlwaysOnTop, setBridgeAlwaysOnTop] = useState<boolean>(false);
   const [bridgeFullscreen, setBridgeFullscreen] = useState<boolean>(false);
   const bridgeAlwaysOnTopRef = useRef<boolean>(false);
@@ -761,6 +773,44 @@ const AppInner: React.FC = () => {
     }
     setBridgeNightOpen(false);
   }, [nativeBridgeActive]);
+
+  // C2.4: Background desktop notifications + offline mirrored certificate reminders (desktop only).
+  useEffect(() => {
+    if (!isTauriRuntime() || !featureFlags.native_alerts) return;
+    return startDesktopAlertsPoller({
+      initialCertificates: loadAllShipCertificates(),
+    });
+  }, [featureFlags.native_alerts]);
+
+  // C1.4: Wake/clock-jump (>30s) & online station recovery hook (desktop only).
+  useEffect(() => {
+    if (!isTauriRuntime() || !featureFlags.native_station) return;
+    let lastTickEpochSecs = Math.floor(Date.now() / 1000);
+    const triggerRecover = (reason: string, prevSecs?: number, nowSecs?: number) => {
+      void fetch('/api/v1/desktop/station/recover', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reason,
+          ...(typeof prevSecs === 'number' ? { prev_epoch_secs: prevSecs } : {}),
+          ...(typeof nowSecs === 'number' ? { now_epoch_secs: nowSecs } : {}),
+        }),
+      }).catch(() => undefined);
+    };
+    const onOnline = () => triggerRecover('online');
+    window.addEventListener('online', onOnline);
+    const intervalId = window.setInterval(() => {
+      const nowSecs = Math.floor(Date.now() / 1000);
+      if (nowSecs - lastTickEpochSecs > 30) {
+        triggerRecover('clock_jump', lastTickEpochSecs, nowSecs);
+      }
+      lastTickEpochSecs = nowSecs;
+    }, 15_000);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.clearInterval(intervalId);
+    };
+  }, [featureFlags.native_station]);
 
   // Record last 3 real visited ships & ports automatically (zero sample items)
   useEffect(() => {
@@ -2789,6 +2839,37 @@ const AppInner: React.FC = () => {
     chosenWaveM,
   ]);
 
+  const handleOpenSeparateBridgeWindow = useCallback(() => {
+    if (!nativeBridgeActive) return;
+    void openNativeBridgeWindow(bridgeNightTelemetry).then((opened) => {
+      if (opened) setBridgeSeparateWindowOpen(true);
+    });
+  }, [nativeBridgeActive, bridgeNightTelemetry]);
+
+  // C2.2: Sync open state of the dedicated `bridge` window and stream live telemetry while open.
+  useEffect(() => {
+    if (!nativeBridgeActive) return;
+    let alive = true;
+    const syncOpenState = () => {
+      void getNativeBridgeWindowState().then((st) => {
+        if (alive && st) setBridgeSeparateWindowOpen(st.open);
+      });
+    };
+    syncOpenState();
+    window.addEventListener('focus', syncOpenState);
+    const id = window.setInterval(syncOpenState, 15_000);
+    return () => {
+      alive = false;
+      window.removeEventListener('focus', syncOpenState);
+      window.clearInterval(id);
+    };
+  }, [nativeBridgeActive]);
+
+  useEffect(() => {
+    if (!nativeBridgeActive || !bridgeSeparateWindowOpen) return;
+    void pushNativeBridgeTelemetry(bridgeNightTelemetry);
+  }, [nativeBridgeActive, bridgeSeparateWindowOpen, bridgeNightTelemetry]);
+
   const inPassage = screen === 'passage' && Boolean(activeRoute);
   const goHomeSea = () => {
     setWorkPage(null);
@@ -3346,6 +3427,7 @@ const AppInner: React.FC = () => {
               onToggleAlwaysOnTop={nativeBridgeActive ? handleToggleBridgeAlwaysOnTop : undefined}
               isFullscreen={nativeBridgeActive ? bridgeFullscreen : undefined}
               onToggleFullscreen={nativeBridgeActive ? handleToggleBridgeFullscreen : undefined}
+              onOpenSeparateWindow={nativeBridgeActive ? handleOpenSeparateBridgeWindow : undefined}
               captainVoiceSlot={featureFlags.captain_voice ? <CaptainVoiceModeLazy telemetry={bridgeNightTelemetry} /> : undefined}
             />
           </Suspense>
@@ -3562,10 +3644,20 @@ const AppInner: React.FC = () => {
   );
 };
 
-const App: React.FC = () => (
-  <I18nProvider initialLocale={readStoredUserLocale() ?? 'en'}>
-    <AppInner />
-  </I18nProvider>
-);
+const App: React.FC = () => {
+  const standaloneBridge =
+    isTauriRuntime() && readBrowserFeatureFlags().native_bridge && isBridgeWindowHash();
+  return (
+    <I18nProvider initialLocale={readStoredUserLocale() ?? 'en'}>
+      {standaloneBridge ? (
+        <Suspense fallback={<div style={{ background: '#000000', minHeight: '100vh' }} />}>
+          <StandaloneBridgeWindowLazy />
+        </Suspense>
+      ) : (
+        <AppInner />
+      )}
+    </I18nProvider>
+  );
+};
 
 export default App;

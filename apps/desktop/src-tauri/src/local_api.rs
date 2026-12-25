@@ -5,10 +5,14 @@
 //! gönderir; eşleşmezse canlı API'yi çağırır. Burada olmayan hiçbir uç uydurulmaz: yerel
 //! karşılığı olmayan istek `None` döner ve web yoluna düşer.
 
+use crate::alerts;
+use crate::bridge_window;
 use crate::crdt_store::{self, CrdtSyncBody};
 use crate::local_model;
 use crate::local_store::LocalStore;
 use crate::station;
+use crate::tray;
+use crate::updater;
 use caelus_vault::pq_hybrid::{run_live_pq_hybrid_self_test, self_test_status_json};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -35,7 +39,21 @@ pub const LOCAL_ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/v1/desktop/station/heard"),
     ("POST", "/api/v1/desktop/station/start"),
     ("POST", "/api/v1/desktop/station/stop"),
+    ("POST", "/api/v1/desktop/station/recover"),
     ("POST", "/api/v1/desktop/station/register-payload"),
+    ("GET", "/api/v1/desktop/autostart"),
+    ("POST", "/api/v1/desktop/autostart"),
+    ("POST", "/api/v1/desktop/bridge-window/open"),
+    ("POST", "/api/v1/desktop/bridge-window/close"),
+    ("POST", "/api/v1/desktop/bridge-window/telemetry"),
+    ("GET", "/api/v1/desktop/bridge-window/state"),
+    ("GET", "/api/v1/desktop/alerts/state"),
+    ("POST", "/api/v1/desktop/alerts/prefs"),
+    ("POST", "/api/v1/desktop/certificates/mirror"),
+    ("POST", "/api/v1/desktop/alerts/evaluate"),
+    ("GET", "/api/v1/desktop/updater/status"),
+    ("POST", "/api/v1/desktop/updater/check"),
+    ("POST", "/api/v1/desktop/updater/prepare-install"),
 ];
 
 #[derive(Debug, Clone, Deserialize)]
@@ -148,32 +166,94 @@ fn desktop_status(app_version: &str) -> LocalApiResponse {
 
 /// Yerel uç varsa yanıtlar; yoksa `None` (istek canlı API'ye gider).
 pub fn handle(req: &LocalApiRequest, ctx: &LocalContext) -> Option<LocalApiResponse> {
+    handle_with_app(req, ctx, None)
+}
+
+/// Tauri `AppHandle` bağlamıyla yerel uçları yanıtlar (pencere, bildirim, otomatik başlatma).
+pub fn handle_with_app(
+    req: &LocalApiRequest,
+    ctx: &LocalContext,
+    app: Option<&tauri::AppHandle>,
+) -> Option<LocalApiResponse> {
     if !is_local_route(&req.method, &req.path) {
         return None;
     }
-    match normalize_path(&req.path) {
-        "/api/v1/vault/crypto-status" | "/api/v1/vault/self-test" => Some(vault_self_test()),
-        "/api/v1/desktop/status" => Some(desktop_status(&ctx.app_version)),
-        "/api/v1/crdt/sync" => Some(crdt_sync(ctx, req.body.as_ref())),
-        "/api/v1/desktop/local-model" => Some(local_model::status(&ctx.data_dir)),
-        "/api/v1/desktop/local-model/download" => Some(local_model::start_download(
+    let updater_pubkey = app.and_then(|a| updater::extract_pubkey_from_config(a.config()));
+    match (
+        req.method.to_ascii_uppercase().as_str(),
+        normalize_path(&req.path),
+    ) {
+        (_, "/api/v1/vault/crypto-status" | "/api/v1/vault/self-test") => Some(vault_self_test()),
+        (_, "/api/v1/desktop/status") => Some(desktop_status(&ctx.app_version)),
+        (_, "/api/v1/crdt/sync") => Some(crdt_sync(ctx, req.body.as_ref())),
+        (_, "/api/v1/desktop/local-model") => Some(local_model::status(&ctx.data_dir)),
+        (_, "/api/v1/desktop/local-model/download") => Some(local_model::start_download(
             &ctx.data_dir,
             &ctx.app_version,
             req.body.as_ref(),
         )),
-        "/api/v1/desktop/local-model/cancel" => Some(local_model::cancel_download()),
-        "/api/v1/desktop/local-model/remove" => Some(local_model::remove(&ctx.data_dir)),
-        "/api/v1/desktop/local-model/ask" => {
+        (_, "/api/v1/desktop/local-model/cancel") => Some(local_model::cancel_download()),
+        (_, "/api/v1/desktop/local-model/remove") => Some(local_model::remove(&ctx.data_dir)),
+        (_, "/api/v1/desktop/local-model/ask") => {
             Some(local_model::ask(&ctx.data_dir, req.body.as_ref()))
         }
-        "/api/v1/desktop/station/status" => Some(station::status(&ctx.data_dir)),
-        "/api/v1/desktop/station/ports" => Some(station::ports()),
-        "/api/v1/desktop/station/heard" => Some(station::heard(&ctx.data_dir)),
-        "/api/v1/desktop/station/start" => Some(station::start(&ctx.data_dir, req.body.as_ref())),
-        "/api/v1/desktop/station/stop" => Some(station::stop(&ctx.data_dir)),
-        "/api/v1/desktop/station/register-payload" => {
+        (_, "/api/v1/desktop/station/status") => Some(station::status(&ctx.data_dir)),
+        (_, "/api/v1/desktop/station/ports") => Some(station::ports()),
+        (_, "/api/v1/desktop/station/heard") => Some(station::heard(&ctx.data_dir)),
+        (_, "/api/v1/desktop/station/start") => {
+            Some(station::start(&ctx.data_dir, req.body.as_ref()))
+        }
+        (_, "/api/v1/desktop/station/stop") => Some(station::stop(&ctx.data_dir)),
+        (_, "/api/v1/desktop/station/recover") => {
+            Some(station::recover(&ctx.data_dir, req.body.as_ref()))
+        }
+        (_, "/api/v1/desktop/station/register-payload") => {
             Some(station::register_payload(&ctx.data_dir, req.body.as_ref()))
         }
+        ("GET", "/api/v1/desktop/autostart") => Some(tray::autostart_status(&ctx.data_dir, app)),
+        ("POST", "/api/v1/desktop/autostart") => {
+            Some(tray::set_autostart(&ctx.data_dir, app, req.body.as_ref()))
+        }
+        (_, "/api/v1/desktop/bridge-window/open") => Some(bridge_window::open_bridge_window(
+            &ctx.data_dir,
+            app,
+            req.body.as_ref(),
+        )),
+        (_, "/api/v1/desktop/bridge-window/close") => {
+            Some(bridge_window::close_bridge_window(&ctx.data_dir, app))
+        }
+        (_, "/api/v1/desktop/bridge-window/telemetry") => {
+            Some(bridge_window::push_telemetry(app, req.body.as_ref()))
+        }
+        (_, "/api/v1/desktop/bridge-window/state") => {
+            Some(bridge_window::state(&ctx.data_dir, app))
+        }
+        (_, "/api/v1/desktop/alerts/state") => Some(alerts::state(&ctx.data_dir)),
+        (_, "/api/v1/desktop/alerts/prefs") => {
+            Some(alerts::update_prefs(&ctx.data_dir, req.body.as_ref()))
+        }
+        (_, "/api/v1/desktop/certificates/mirror") => Some(alerts::mirror_certificates(
+            &ctx.data_dir,
+            req.body.as_ref(),
+        )),
+        (_, "/api/v1/desktop/alerts/evaluate") => {
+            Some(alerts::evaluate(&ctx.data_dir, app, req.body.as_ref()))
+        }
+        (_, "/api/v1/desktop/updater/status") => Some(updater::status(
+            &ctx.data_dir,
+            &ctx.app_version,
+            updater_pubkey.as_deref(),
+        )),
+        (_, "/api/v1/desktop/updater/check") => Some(updater::check_sync(
+            &ctx.data_dir,
+            &ctx.app_version,
+            updater_pubkey.as_deref(),
+            req.body.as_ref(),
+        )),
+        (_, "/api/v1/desktop/updater/prepare-install") => Some(updater::prepare_install(
+            &ctx.data_dir,
+            updater_pubkey.as_deref(),
+        )),
         _ => None,
     }
 }

@@ -2,16 +2,34 @@
  * CAELUS Native Desktop Window Control Bridge (Tauri 2, C2.1 / C2.2).
  *
  * Pure TypeScript IPC wrapper over `window.__TAURI_INTERNALS__.invoke` with zero
- * `@tauri-apps/api` bundle imports and zero extra npm dependencies. Every call is
- * fail-safe in web browsers (returns `false` / safe defaults without throwing).
+ * `@tauri-apps/api` bundle imports in browser mode and zero extra npm dependencies.
+ * Every call is fail-safe in web browsers (returns `false` / safe defaults without throwing).
  */
 import { isTauriRuntime } from './dataAccess';
 
 export const BRIDGE_ALWAYS_ON_TOP_STORAGE_KEY = 'caelus.bridge.alwaysOnTop.v1' as const;
+export const BRIDGE_WINDOW_HASH = '#/bridge-window' as const;
+export const BRIDGE_TELEMETRY_EVENT = 'caelus:bridge-telemetry' as const;
+export const BRIDGE_TELEMETRY_STALE_MS = 60_000 as const;
 
 export interface NativeWindowState {
   readonly alwaysOnTop: boolean;
   readonly fullscreen: boolean;
+}
+
+export interface NativeBridgeWindowState {
+  readonly open: boolean;
+  readonly latestTelemetry: unknown;
+  readonly receivedAtUtc: string | null;
+  readonly receivedAtEpochMs: number | null;
+  readonly staleAfterSecs: number;
+}
+
+export interface NativeBridgeTelemetryEventPayload {
+  readonly telemetry: unknown;
+  readonly receivedAtUtc: string | null;
+  readonly receivedAtEpochMs: number | null;
+  readonly staleAfterSecs: number;
 }
 
 type TauriInvokeFn = <T = unknown>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
@@ -41,6 +59,20 @@ function getTauriInvoke(): TauriInvokeFn | null {
 function getCurrentWindowLabel(): string {
   const label = getTauriInternals()?.metadata?.currentWindow?.label;
   return typeof label === 'string' && label.trim().length > 0 ? label : 'main';
+}
+
+/**
+ * Returns `true` when the location hash targets the standalone C2.2 Bridge Night Mode window
+ * (`#/bridge-window`). Safe in SSR and test environments.
+ */
+export function isBridgeWindowHash(hash?: string): boolean {
+  const raw =
+    typeof hash === 'string'
+      ? hash
+      : typeof window !== 'undefined'
+        ? window.location.hash
+        : '';
+  return /^#\/bridge-window($|[/?])/.test(raw);
 }
 
 /**
@@ -221,7 +253,47 @@ export async function openNativeBridgeWindow(telemetry?: unknown): Promise<boole
 }
 
 /**
- * Forwards live Bridge Night Mode telemetry snapshots to the native desktop host (C2.2).
+ * Closes the dedicated C2.2 Bridge Night Mode native window cleanly (persisting monitor bounds).
+ * Returns `false` cleanly outside native desktop.
+ */
+export async function closeNativeBridgeWindow(): Promise<boolean> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return false;
+  try {
+    const res = await invoke<boolean | void>('desktop_close_bridge_window');
+    return typeof res === 'boolean' ? res : true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Pushes a live Bridge Night Mode telemetry snapshot to the native desktop host (C2.2).
+ * Tries `desktop_push_bridge_telemetry` first and falls back to `desktop_bridge_telemetry`.
+ * No-op returning `false` outside native desktop.
+ */
+export async function pushNativeBridgeTelemetry(snapshot: unknown): Promise<boolean> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return false;
+  try {
+    const res = await invoke<boolean | void>('desktop_push_bridge_telemetry', {
+      telemetry: snapshot,
+    });
+    return typeof res === 'boolean' ? res : true;
+  } catch {
+    try {
+      const res = await invoke<boolean | void>('desktop_bridge_telemetry', {
+        telemetry: snapshot,
+      });
+      return typeof res === 'boolean' ? res : true;
+    } catch {
+      return false;
+    }
+  }
+}
+
+/**
+ * Forwards live Bridge Night Mode telemetry snapshots to the native desktop host (C2.1/C2.2 alias).
  * No-op returning `false` outside native desktop.
  */
 export async function forwardNativeBridgeTelemetry(telemetry: unknown): Promise<boolean> {
@@ -232,5 +304,79 @@ export async function forwardNativeBridgeTelemetry(telemetry: unknown): Promise<
     return typeof res === 'boolean' ? res : true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Reads the current C2.2 separate Bridge window state and latest stored telemetry snapshot from
+ * the local Rust API (`GET /api/v1/desktop/bridge-window/state`). Returns `null` cleanly outside
+ * Tauri desktop or on error.
+ */
+export async function getNativeBridgeWindowState(
+  fetchImpl?: typeof fetch
+): Promise<NativeBridgeWindowState | null> {
+  if (!fetchImpl && !isTauriRuntime()) return null;
+  const doFetch = fetchImpl ?? (typeof fetch === 'function' ? fetch : null);
+  if (!doFetch) return null;
+  try {
+    const res = await doFetch('/api/v1/desktop/bridge-window/state', {
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) return null;
+    const raw = (await res.json()) as Record<string, unknown>;
+    if (!raw || raw.ok !== true) return null;
+    return {
+      open: Boolean(raw.open),
+      latestTelemetry: raw.latest_telemetry ?? null,
+      receivedAtUtc: typeof raw.received_at_utc === 'string' ? raw.received_at_utc : null,
+      receivedAtEpochMs:
+        typeof raw.received_at_epoch_ms === 'number' && Number.isFinite(raw.received_at_epoch_ms)
+          ? raw.received_at_epoch_ms
+          : null,
+      staleAfterSecs:
+        typeof raw.stale_after_secs === 'number' && Number.isFinite(raw.stale_after_secs)
+          ? raw.stale_after_secs
+          : 60,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Subscribes to `caelus:bridge-telemetry` events emitted by the Rust host to the `bridge` window.
+ * Dynamically imports `@tauri-apps/api/event` ONLY inside Tauri so the web bundle stays unchanged.
+ */
+export async function listenNativeBridgeTelemetry(
+  onTelemetry: (payload: NativeBridgeTelemetryEventPayload) => void
+): Promise<() => void> {
+  if (!isTauriRuntime()) return () => undefined;
+  try {
+    const { listen } = await import('@tauri-apps/api/event');
+    const unlisten = await listen<Record<string, unknown>>(BRIDGE_TELEMETRY_EVENT, (event) => {
+      const raw = event.payload;
+      if (!raw || typeof raw !== 'object') return;
+      onTelemetry({
+        telemetry: raw.telemetry ?? null,
+        receivedAtUtc: typeof raw.received_at_utc === 'string' ? raw.received_at_utc : null,
+        receivedAtEpochMs:
+          typeof raw.received_at_epoch_ms === 'number' && Number.isFinite(raw.received_at_epoch_ms)
+            ? raw.received_at_epoch_ms
+            : null,
+        staleAfterSecs:
+          typeof raw.stale_after_secs === 'number' && Number.isFinite(raw.stale_after_secs)
+            ? raw.stale_after_secs
+            : 60,
+      });
+    });
+    return () => {
+      try {
+        unlisten();
+      } catch {
+        // Ignore teardown errors when window is already closing.
+      }
+    };
+  } catch {
+    return () => undefined;
   }
 }
