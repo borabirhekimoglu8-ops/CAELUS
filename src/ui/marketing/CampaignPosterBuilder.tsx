@@ -217,7 +217,7 @@ export const CampaignPosterBuilder: React.FC<CampaignPosterBuilderProps> = ({
     vesselName ??
     pickLocaleText(
       {
-        tr: 'M/V İDO EGE',
+        tr: 'M/V AEGEAN EXPRESS',
         en: 'M/V AEGEAN EXPRESS',
         el: 'M/V AEGEAN EXPRESS',
         fr: 'M/V AEGEAN EXPRESS',

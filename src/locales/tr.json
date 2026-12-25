@@ -514,7 +514,7 @@
                                     },
                     "diversion":  {
                                       "title":  "Kriz: alternatif liman",
-                                      "defaultVesselBanner":  "Gemi seçilmedi — varsayılan İDO EGE sınıfı parametreler kullanılıyor.",
+                                      "defaultVesselBanner":  "Gemi seçilmedi — gemi parametrelerini doldurmak için Filo Stüdyosu'ndan bir gemi seçin.",
                                       "affectedPort":  "Krizden etkilenen liman: {{port}} ({{code}}) — aday listeden çıkarılır.",
                                       "recommendationBadge":  "Öneri",
                                       "candidateMeta":  "skor {{score}} · ek {{extraNm}} NM · ≈ {{extraMin}} dk · ek yakıt {{extraFuel}}",
@@ -530,7 +530,7 @@
                     "dossier":  {
                                     "title":  "Liman Ziyareti Dosyası",
                                     "stepsAria":  "Dosya adımları",
-                                    "defaultVesselBanner":  "Gemi seçilmedi — varsayılan İDO EGE sınıfı kayıtlı verisi kullanılıyor; belgede de belirtilir.",
+                                    "defaultVesselBanner":  "Gemi seçilmedi — üretilen belgelerdeki gemi bilgilerini doldurmak için Filo Stüdyosu'ndan bir gemi seçin.",
                                     "step1Title":  "1. Sefer ve gemi",
                                     "blankDashPlaceholder":  "boş = çizgi",
                                     "blankFieldsNote":  "Boş bıraktığınız alanlar belgede \"{{dash}}\" olarak kalır; CAELUS tahmin etmez.",
@@ -587,7 +587,7 @@
                                  },
                     "turnaround":  {
                                        "title":  "Dönüş süresi ve gişe kuyruğu",
-                                       "defaultVesselBanner":  "Gemi seçilmedi — varsayılan İDO EGE sınıfı parametreler kullanılıyor.",
+                                       "defaultVesselBanner":  "Gemi seçilmedi — gemi parametrelerini doldurmak için Filo Stüdyosu'ndan bir gemi seçin.",
                                        "unstableTitle":  "Kuyruk kararsız (ρ ≥ 1)",
                                        "unstableBody":  "Gişe kapasitesi varış hızını karşılamıyor; ortalama bekleme tanımsızdır.",
                                        "recommendationTitle":  "Gişe önerisi",

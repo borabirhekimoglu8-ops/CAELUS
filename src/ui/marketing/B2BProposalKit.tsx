@@ -265,7 +265,7 @@ export const B2BProposalKit: React.FC<{ theme?: BrandThemeSpec }> = ({
       ),
       vesselName: pickLocaleText(
         {
-          tr: 'M/V İDO EGE',
+          tr: 'M/V AEGEAN EXPRESS',
           en: 'M/V AEGEAN EXPRESS',
           el: 'M/V AEGEAN EXPRESS',
           fr: 'M/V AEGEAN EXPRESS',
