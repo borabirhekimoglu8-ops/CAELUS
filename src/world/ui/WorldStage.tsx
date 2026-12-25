@@ -35,6 +35,15 @@ import { StormList } from './StormList';
 import { fetchGhostLights, type GhostLightDetection, type GhostLightFeed } from '../data/ghostLights';
 import { drawGhostLights, GHOST_LIGHTS_CORE_LAYER } from '../layers/ghostLights';
 import { GhostLightPanel } from './GhostLightPanel';
+import {
+  appendStageShipsToRollingBuffer,
+  combinePackAndLiveGnssSafety,
+  fetchGnssSafetyFeed,
+  type GnssSafetyFeedState,
+} from '../data/gnssSafety';
+import { drawGnssSafetyCells } from '../layers/gnssSafety';
+import { GnssSafetyNote } from './GnssSafetyNote';
+import type { GnssAisObservation } from '../../domain/gnss';
 import { fetchPorts, type Port } from '../data/ports';
 import { portView, type PortShape } from '../data/portShape';
 import { PortSheet } from './PortSheet';
@@ -188,6 +197,9 @@ export function WorldStage() {
   const [ghostFeed, setGhostFeed] = useState<GhostLightFeed | null>(null);
   const [selectedGhost, setSelectedGhost] = useState<GhostLightDetection | null>(null);
   const ghostDetectionsRef = useRef<readonly GhostLightDetection[]>([]);
+  const gnssSafetyEnabled = useMemo(() => readBrowserFeatureFlags().gnss_safety_warning, []);
+  const [gnssPackFeed, setGnssPackFeed] = useState<GnssSafetyFeedState | null>(null);
+  const [gnssRollingObs, setGnssRollingObs] = useState<readonly GnssAisObservation[]>([]);
   const [view, setView] = useState<Box | null>(null);
   const ships = useStageShips(view);
   const [shipView, setShipView] = useState<ShipView | null>(null);
@@ -484,6 +496,21 @@ export function WorldStage() {
   }, [ghostLightsEnabled, ghostFeed, mapReady, lightChoice, sunHere]);
 
   useEffect(() => {
+    if (!gnssSafetyEnabled) return;
+    const abort = new AbortController();
+    const load = () =>
+      void fetchGnssSafetyFeed(abort.signal).then((next) => {
+        if (!abort.signal.aborted) setGnssPackFeed(next);
+      });
+    load();
+    const every = setInterval(load, 15 * 60_000);
+    return () => {
+      abort.abort();
+      clearInterval(every);
+    };
+  }, [gnssSafetyEnabled]);
+
+  useEffect(() => {
     const abort = new AbortController();
     void fetchPorts(abort.signal).then((next) => {
       if (!abort.signal.aborted) setPorts(next);
@@ -522,6 +549,17 @@ export function WorldStage() {
   const pickedHeight = picked && waves?.status === 'ok' && waveStep !== null ? waveHeightAt(waves.file, waveStep, picked.lon, picked.lat) : null;
 
   const list = useMemo(() => (ships?.status === 'ok' ? ships.ships : []), [ships]);
+  useEffect(() => {
+    if (!gnssSafetyEnabled || list.length === 0) return;
+    setGnssRollingObs((prev) => appendStageShipsToRollingBuffer(prev, list, worldClock.get().atMs));
+  }, [gnssSafetyEnabled, list]);
+  const gnssFeed = useMemo(
+    () =>
+      gnssSafetyEnabled
+        ? combinePackAndLiveGnssSafety(gnssPackFeed, gnssRollingObs, ports, clockMs)
+        : null,
+    [gnssSafetyEnabled, gnssPackFeed, gnssRollingObs, ports, clockMs]
+  );
   const selected = stop.kind === 'ship' ? (list.find((s) => s.mmsi === stop.id) ?? null) : null;
   // The sun where the user is looking: the tapped point on the planet, the ship when close.
   const sunPlace = stop.kind === 'ship' ? selected : picked;
@@ -615,13 +653,20 @@ export function WorldStage() {
 
   const light = lightChoice === 'auto' ? lightAt(sunHere) : lightChoice;
   useEffect(() => {
+    if (!gnssSafetyEnabled) return;
+    const map = mapRef.current;
+    if (map && mapReady) {
+      drawGnssSafetyCells(map, gnssFeed?.cells ?? [], 'ships', light);
+    }
+  }, [gnssSafetyEnabled, gnssFeed, mapReady, light]);
+  useEffect(() => {
     document.documentElement.dataset.lighting = light;
     const map = mapRef.current;
     if (!map || !mapReady) return;
     paintMapLight(map, light);
     measuredRef.current?.setLook(light);
     waveRef.current?.setLook(light === 'day' || light === 'bridge' ? light : 'dark');
-  }, [light, mapReady, ports, straits, cyclones, wind, ground, ghostFeed]);
+  }, [light, mapReady, ports, straits, cyclones, wind, ground, ghostFeed, gnssFeed]);
   useEffect(() => () => void delete document.documentElement.dataset.lighting, []);
   const unknown = pickLocaleText({ tr: 'bilinmiyor', en: 'unknown' });
   const inViewCount = view ? list.filter((s) => inside(view, s.lon, s.lat)).length : list.length;
@@ -789,6 +834,13 @@ export function WorldStage() {
               goRef.current(regionStop(detection.lon, detection.lat));
             }}
             onClearSelected={() => setSelectedGhost(null)}
+          />
+        )}
+        {gnssSafetyEnabled && (stop.kind === 'planet' || stop.kind === 'region') && (
+          <GnssSafetyNote
+            feed={gnssFeed}
+            light={light}
+            onPickCell={(cell) => goRef.current(regionStop(cell.centerLon, cell.centerLat))}
           />
         )}
         {stop.kind === 'planet' && list.length > 0 && <ShipList ships={list} onPick={(ship) => goRef.current(shipStop(ship))} />}

@@ -1,6 +1,6 @@
 # K8 — Sivil Deniz Seyir Güvenliği: AIS Tabanlı GNSS Konum Sapması Uyarı Tasarım Notu
 
-- **Durum:** Tasarım Notu (Adım 1 / 2) — Sahip yazılı onayı (`"onaylıyorum / başla"`) bekleniyor; **sıfır ürün kodu değiştirildi**.
+- **Durum:** Tasarım Notu Onaylandı & Adım 2 Uygulandı (`PR #377`, sahip onayı 25 Aralık 2026) — `gnss_safety_warning: false` varsayılan kapalı olarak tüm kapılarla doğrulandı.
 - **Dayanak:** `docs/research/gnss-interference.md` (Prompt 13 Track B3 fizibilite ölçümü, GitHub Actions koşusu `49787310939`), `docs/ais-sources.md`, `AGENTS.md` (Kural 1, 5, 8, 9, 11, 12, 13) ve `docs/roadmap/handoff-carbon.md` (`K8`).
 - **Kapsam Sınırı:** Yalnızca sivil ticari denizcilik seyir emniyeti (IMO MSC.1/Circ.1575 ve SOLAS Bölüm V Kural 19 köprüüstü vardiya ihtiyatı: uydu konumunun görsel kerteriz, radar paralel indeks ve iskandil ile çapraz doğrulanması). Kaynak/ülke/aktör atfı, verici konumlandırma ve askeri/elektronik harp çerçevelemesi **kesinlikle kapsam dışıdır**.
 
@@ -140,8 +140,8 @@ Yeni hiçbir ücretli servis, API anahtarı, kullanıcı hesabı veya üçüncü
 8. **Canlı tarayıcı ve kontrast E2E (`k8-gnss-civilian-warning.spec.ts`):** Bayrak kapalıyken `0` DOM/katman izi; bayrak açıkken `day`, `dusk`, `night`, `bridge` ışık modlarında ve `360×640`, `390×844`, `1440×900` boyutlarında `>= 4.5:1` kontrast, `0px` köşe, `>= 14px` yazı, `>= 44px` dokunma hedefi ve klavye ile liste odaklanması.
 
 ### 7.3 Ölçülebilir Kabul Kriterleri (Adım 2 Definition of Done)
-- [ ] `gnss_safety_warning` varsayılan olarak `false`; kapalıyken mevcut ekranlarda sıfır görsel veya ağ farkı.
-- [ ] `S1`, `S2`, `S3` sinyalleri %100 deterministik; sentetik demo kümesi veya ML modeli yok; `< 3` gemide ve tüm tekil transponder/liman senaryolarında `0` yanlış alarm.
-- [ ] Her doğrulanmış uyarıda sivil seyir emniyeti metni, UTC gözlem aralığı, AIS kaynak/lisans atfı ve `SHA-256` özeti mevcut; ülke/aktör/verici atfı ve yasaklı kelime eşleşmesi `0`.
-- [ ] `day/dusk/night/bridge` ışık modlarında ve `360×640`, `390×844`, `1440×900` görünümlerinde kontrast `>= 4.5:1`, köşe yarıçapı `0px`, yazı `>= 14px`, `#b8452f` yalnız doğrulanmış çoklu gemi eşiğinde.
-- [ ] `npm run typecheck`, `npm run lint`, `npm run audit:i18n`, `npm run gate:zero-fake`, `MANIFEST.sha256` kontrolü, birim/çekişmeli testler ve CI kapılarının tamamı yeşil.
+- [x] `gnss_safety_warning` varsayılan olarak `false`; kapalıyken mevcut ekranlarda sıfır görsel veya ağ farkı.
+- [x] `S1`, `S2`, `S3` sinyalleri %100 deterministik; sentetik demo kümesi veya ML modeli yok; `< 3` gemide ve tüm tekil transponder/liman senaryolarında `0` yanlış alarm.
+- [x] Her doğrulanmış uyarıda sivil seyir emniyeti metni, UTC gözlem aralığı, AIS kaynak/lisans atfı ve `SHA-256` özeti mevcut; ülke/aktör/verici atfı ve yasaklı kelime eşleşmesi `0`.
+- [x] `day/dusk/night/bridge` ışık modlarında ve `360×640`, `390×844`, `1440×900` görünümlerinde kontrast `>= 4.5:1`, köşe yarıçapı `0px`, yazı `>= 14px`, `#b8452f` yalnız doğrulanmış çoklu gemi eşiğinde.
+- [x] `npm run typecheck`, `npm run lint`, `npm run audit:i18n`, `npm run gate:zero-fake`, `MANIFEST.sha256` kontrolü, birim/çekişmeli testler ve CI kapılarının tamamı yeşil.

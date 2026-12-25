@@ -28,6 +28,7 @@ describe('deployed Worker routes', () => {
   it('reads the preview server route table', () => {
     expect(previewPaths.length).toBeGreaterThan(10);
     expect(previewPaths).toContain('/api/v1/core/morning-brief');
+    expect(previewPaths).toContain('/api/v1/world/gnss-safety');
   });
 
   it.each([

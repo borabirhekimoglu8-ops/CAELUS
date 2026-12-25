@@ -10,7 +10,13 @@ import { CaelusNetworkPanel } from '../../components/CaelusNetworkPanel';
 import { buildChokepointOverrideRecord, type ChokepointOperatorOverride } from '../../components/WorldMonitorTab';
 import { useSeaDraws } from '../../components/caelus/oneScene';
 import { readBrowserFeatureFlags } from '../../domain/flags/featureFlags';
+import {
+  formatGnssUtc,
+  formatGnssWindowUtc,
+  getGnssSafetyCopy,
+} from '../../domain/gnss';
 import type { ChokepointSummary } from '../../domain/portwatch/portwatch';
+import { fetchGnssSafetyFeed, type GnssSafetyFeedState } from '../../world/data/gnssSafety';
 import {
   localizeFeedModeLabel,
   localizeFeedName,
@@ -154,6 +160,18 @@ export function StraitsPage({
   const [trend, setTrend] = useState<Record<string, TrendPoint[]>>({});
   const mapSectionRef = useRef<HTMLDivElement | null>(null);
   const savedFiltersEnabled = useMemo(() => readBrowserFeatureFlags().saved_filters, []);
+  const gnssSafetyEnabled = useMemo(() => readBrowserFeatureFlags().gnss_safety_warning, []);
+  const [gnssFeed, setGnssFeed] = useState<GnssSafetyFeedState | null>(null);
+  const gnssCopy = useMemo(() => getGnssSafetyCopy(locale), [locale]);
+
+  useEffect(() => {
+    if (!gnssSafetyEnabled) return;
+    const abort = new AbortController();
+    void fetchGnssSafetyFeed(abort.signal).then((next) => {
+      if (!abort.signal.aborted) setGnssFeed(next);
+    });
+    return () => abort.abort();
+  }, [gnssSafetyEnabled]);
 
   const refresh = useCallback(async () => {
     setBusy(true);
@@ -470,6 +488,50 @@ export function StraitsPage({
           </button>
         ))}
       </div>
+
+      {gnssSafetyEnabled && (
+        <PageSection
+          title={gnssCopy.sectionTitle}
+          note={
+            gnssFeed?.stale
+              ? gnssCopy.offlineCacheBadge(formatGnssUtc(gnssFeed.windowEndUtc ?? gnssFeed.fetchedAtUtc))
+              : formatGnssWindowUtc(gnssFeed?.windowStartUtc ?? null, gnssFeed?.windowEndUtc ?? null)
+          }
+          testId="straits-gnss-safety"
+        >
+          {gnssFeed === null ? (
+            <p>{gnssCopy.loadingStatus}</p>
+          ) : !gnssFeed.stale && gnssFeed.verifiedCells.length > 0 ? (
+            <div
+              data-testid="straits-gnss-verified"
+              style={{ borderInlineStart: '3px solid #b8452f', paddingInlineStart: 14 }}
+            >
+              <p style={{ fontWeight: 600 }}>{gnssCopy.warningHeadline}</p>
+              <p>{gnssCopy.warningDetail}</p>
+              <ul className="hp-list">
+                {gnssFeed.verifiedCells.map((cell) => (
+                  <li key={cell.cellId} data-testid={`straits-gnss-cell-${cell.cellId}`}>
+                    <strong>
+                      {`${cell.cellId} (${cell.centerLat.toFixed(2)}°, ${cell.centerLon.toFixed(2)}°) — ${gnssCopy.cellSummary(cell.anomalousShips, cell.pairedShips)}`}
+                    </strong>
+                    <small>
+                      {`${cell.signals.map((s) => gnssCopy.signalLabels[s]).join(' · ')} · ${formatGnssWindowUtc(cell.windowStartUtc, cell.windowEndUtc)} · ${cell.sources.map((s) => `${s.label} (${s.licence})`).join(', ')} · SHA-256:${cell.sha256.slice(0, 12)}`}
+                    </small>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <p data-testid="straits-gnss-honest-state">
+              {gnssFeed.status === 'unknown'
+                ? gnssCopy.unknownStatus
+                : gnssFeed.status === 'candidate'
+                  ? gnssCopy.candidateStatus
+                  : gnssCopy.normalStatus}
+            </p>
+          )}
+        </PageSection>
+      )}
 
       {tab === 'watch' && payload && strait && (
         <>

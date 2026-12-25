@@ -48,6 +48,7 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 | 8.1–8.4 | The screen that draws itself | merged (PR 376) |
 | 9.1–9.3 | Two sides, one room | merged (PR 376) |
 | 10 | Second eye from space | in review (`feat/pkg-h-k6-phase10`: wired behind off-by-default `sentinel1_ghost_lights`, `"denizde parlak cisim"` / `"bright object at sea"`, exact UTC timestamp, non-live & no-image states, sample/false-alarm owner table) |
+| K8 | Civilian AIS GNSS position-anomaly navigation safety warning | in review (`PR #377`, `feat/pkg-i-k8-gnss`: owner-approved `docs/roadmap/k8-gnss-civilian-design.md` + deterministic `S1/S2/S3` multi-vessel engine, keyless hourly pack & `/api/v1/world/gnss-safety`, off-by-default `gnss_safety_warning` on World, Straits & Data Status) |
 | – | Ships drawn from their own data only: photo model, AIS outline, or a mark (`src/naval/realShip`) | merged (PR 273) |
 
 Phases 1 and 2 must be merged before Phase 3. Phases 6 to 10 are independent once Phase 5 is done.

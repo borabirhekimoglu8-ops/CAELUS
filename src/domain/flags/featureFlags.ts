@@ -34,6 +34,7 @@ export const CAELUS_FEATURE_FLAGS = [
   'horizon_frame',
   'horizon_next',
   'sentinel1_ghost_lights',
+  'gnss_safety_warning',
 ] as const;
 
 export type CaelusFeatureFlag = (typeof CAELUS_FEATURE_FLAGS)[number];
@@ -101,6 +102,10 @@ export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   // faint ghost lights at exact scene UTC ("denizde parlak cisim" / "bright object at sea").
   // Stays off until the owner inspects the human-checked sample & false-alarm rate table.
   sentinel1_ghost_lights: false,
+  // K8: Strictly civilian AIS-based GNSS position anomaly navigation safety warning (`#/world`,
+  // `#/work/worldmonitor`, `#/work/data_status`). Off by default until 7-day false-alarm audit
+  // and owner visual review (`docs/roadmap/k8-gnss-civilian-design.md`).
+  gnss_safety_warning: false,
 };
 
 export function isCaelusFeatureFlag(name: string): name is CaelusFeatureFlag {
