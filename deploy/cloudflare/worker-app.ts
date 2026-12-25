@@ -78,6 +78,7 @@ import * as v1NetworkRegister from '../../functions/api/v1/network/register';
 import * as v1NetworkIngest from '../../functions/api/v1/network/ingest';
 import * as v1NetworkCoverage from '../../functions/api/v1/network/coverage';
 import * as v1DesktopSync from '../../functions/api/v1/desktop/sync';
+import * as v1DesktopStationRegister from '../../functions/api/v1/desktop/station/register';
 import * as v1NetworkMyStations from '../../functions/api/v1/network/my-stations';
 import * as v1VoyageEta from '../../functions/api/v1/voyage/eta';
 import * as v1SeaLayers from '../../functions/api/v1/sea-layers/layer';
@@ -565,6 +566,17 @@ async function routeApiRequest(
       return v1DesktopSync.onRequestPost(ctx);
     }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  if (pathname === '/api/v1/desktop/station/register') {
+    if (method === 'POST') {
+      return v1DesktopStationRegister.onRequestPost(ctx);
+    }
+    return jsonResponse(
+      { error: 'METHOD_NOT_ALLOWED', method, path: pathname },
+      405,
+      { Vary: 'Cookie', 'Cache-Control': 'no-store' }
+    );
   }
 
   if (pathname === '/api/v1/traffic/straits') {

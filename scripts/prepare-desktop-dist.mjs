@@ -23,8 +23,8 @@ import { fileURLToPath } from 'node:url';
 import { EXPECTED_Z3_BUILT_WASM_SHA256 } from './stage-z3-wasm.mjs';
 
 export const DESKTOP_ON_DEMAND_MANIFEST = 'desktop-on-demand.json';
-/** Monthly data: too large for the installer and rebuilt on the site, so fetched live by the app. */
-export const DESKTOP_LIVE_DATA = ['data/coastal-places', 'data/agency-offices'];
+/** Monthly/annual data: too large for the installer and rebuilt on the site, so fetched live by the app. */
+export const DESKTOP_LIVE_DATA = ['data/coastal-places', 'data/agency-offices', 'data/holidays'];
 
 function sha256Hex(buf) {
   return crypto.createHash('sha256').update(buf).digest('hex');
@@ -33,6 +33,7 @@ function sha256Hex(buf) {
 function contentTypeFor(file) {
   if (file.endsWith('.wasm')) return 'application/wasm';
   if (file.endsWith('.webp')) return 'image/webp';
+  if (file.endsWith('.json')) return 'application/json';
   return 'application/octet-stream';
 }
 
@@ -77,7 +78,14 @@ export function prepareDesktopDist(repoRoot = path.resolve(path.dirname(fileURLT
     .filter((name) => /\.(pack|webp)$/.test(name))
     .sort();
   if (ports.length === 0) throw new Error('[prepare-desktop-dist] Ölçülmüş liman dosyaları bulunamadı.');
-  const onDemandPaths = ['/models/u2netp.onnx', ...ortWasm, ...highsWasm, ...ports];
+  const onDemandPaths = [
+    '/models/u2netp.onnx',
+    '/assets/ibl/aegean_daylight.hdr',
+    '/data/wpi_pub150_by_unlocode.json',
+    ...ortWasm,
+    ...highsWasm,
+    ...ports,
+  ];
   const assets = onDemandPaths.map((urlPath) => {
     const file = path.join(outDir, urlPath.slice(1));
     const bytes = fs.readFileSync(file);

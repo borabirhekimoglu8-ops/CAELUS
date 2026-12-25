@@ -8,6 +8,7 @@
 use crate::crdt_store::{self, CrdtSyncBody};
 use crate::local_model;
 use crate::local_store::LocalStore;
+use crate::station;
 use caelus_vault::pq_hybrid::{run_live_pq_hybrid_self_test, self_test_status_json};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -29,6 +30,12 @@ pub const LOCAL_ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/v1/desktop/local-model/cancel"),
     ("POST", "/api/v1/desktop/local-model/remove"),
     ("POST", "/api/v1/desktop/local-model/ask"),
+    ("GET", "/api/v1/desktop/station/status"),
+    ("GET", "/api/v1/desktop/station/ports"),
+    ("GET", "/api/v1/desktop/station/heard"),
+    ("POST", "/api/v1/desktop/station/start"),
+    ("POST", "/api/v1/desktop/station/stop"),
+    ("POST", "/api/v1/desktop/station/register-payload"),
 ];
 
 #[derive(Debug, Clone, Deserialize)]
@@ -158,6 +165,14 @@ pub fn handle(req: &LocalApiRequest, ctx: &LocalContext) -> Option<LocalApiRespo
         "/api/v1/desktop/local-model/remove" => Some(local_model::remove(&ctx.data_dir)),
         "/api/v1/desktop/local-model/ask" => {
             Some(local_model::ask(&ctx.data_dir, req.body.as_ref()))
+        }
+        "/api/v1/desktop/station/status" => Some(station::status(&ctx.data_dir)),
+        "/api/v1/desktop/station/ports" => Some(station::ports()),
+        "/api/v1/desktop/station/heard" => Some(station::heard(&ctx.data_dir)),
+        "/api/v1/desktop/station/start" => Some(station::start(&ctx.data_dir, req.body.as_ref())),
+        "/api/v1/desktop/station/stop" => Some(station::stop(&ctx.data_dir)),
+        "/api/v1/desktop/station/register-payload" => {
+            Some(station::register_payload(&ctx.data_dir, req.body.as_ref()))
         }
         _ => None,
     }
