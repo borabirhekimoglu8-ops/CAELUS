@@ -3,9 +3,10 @@
  * emblem is the app's own file, drawn as it is.
  */
 import { useEffect, useRef, useState } from 'react';
-import { MENU_COPY_BY_LOCALE, type PrimaryDomainId } from '../../domain/navigation/menuModel';
+import { K7_MENU_SURFACES, MENU_COPY_BY_LOCALE, type PrimaryDomainId } from '../../domain/navigation/menuModel';
 import { useI18n } from '../../i18n';
 import { pickLocaleText } from '../../i18n/activeLocale';
+import { useFrameCopy } from '../../components/frame/frameCopy';
 import type { Port } from '../data/ports';
 import { searchWorld, type ScreenLink } from '../data/search';
 import type { StageShip } from '../data/ships';
@@ -28,6 +29,7 @@ interface Props {
 export function WorldMenu({ ships, ports, onShip, onPort, onFind, onLightChange }: Props) {
   const { locale } = useI18n();
   const copy = MENU_COPY_BY_LOCALE[locale] ?? MENU_COPY_BY_LOCALE.en;
+  const frameCopy = useFrameCopy();
   const [open, setOpen] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const bar = useRef<HTMLElement>(null);
@@ -109,6 +111,11 @@ export function WorldMenu({ ships, ports, onShip, onPort, onFind, onLightChange 
           label: pickLocaleText({ tr: item.tr, en: item.en, el: item.el, fr: item.fr }),
           keywords: item.keywords,
         })),
+        ...K7_MENU_SURFACES.map((surface) => ({
+          path: surface.hash,
+          label: frameCopy.screens[surface.id][0],
+          keywords: `${surface.id} ${surface.hash} ${surface.keywords} ${frameCopy.screens[surface.id][1]}`,
+        })),
         ...[...OPERATIONAL_MODULES_15, ...EXTRA_DRAWERS].map((m) => ({
           path: moduleHref(m.id),
           label: `${'code' in m ? `${m.code} · ` : ''}${pickLocaleText({ tr: m.titleTr, en: m.titleEn })}`,
@@ -163,13 +170,20 @@ export function WorldMenu({ ships, ports, onShip, onPort, onFind, onLightChange 
               )}
               {heading.domains.map((domain) => (
                 <li key={domain}>
-                  <a href={SCREEN_PATHS[domain]}>{label(domain)}</a>
+                  <a href={SCREEN_PATHS[domain]} onClick={() => setOpen(null)}>{label(domain)}</a>
+                </li>
+              ))}
+              {K7_MENU_SURFACES.filter((s) => s.heading === heading.id).map((surface) => (
+                <li key={surface.id}>
+                  <a data-testid={`world-menu-${surface.id}`} href={surface.hash} onClick={() => setOpen(null)}>
+                    {frameCopy.screens[surface.id][0]}
+                  </a>
                 </li>
               ))}
               {heading.id === 'sirket' &&
                 WORLD_UTILITY_LINKS.map((item) => (
                   <li key={item.id}>
-                    <a data-testid={`world-menu-${item.id}`} href={item.path}>
+                    <a data-testid={`world-menu-${item.id}`} href={item.path} onClick={() => setOpen(null)}>
                       {pickLocaleText({ tr: item.tr, en: item.en, el: item.el, fr: item.fr })}
                     </a>
                   </li>
@@ -215,7 +229,7 @@ export function WorldMenu({ ships, ports, onShip, onPort, onFind, onLightChange 
                 {screen.action ? (
                   <button type="button" onClick={() => pick(screen.action!)}>{screen.label}</button>
                 ) : (
-                  <a href={screen.path}>{screen.label}</a>
+                  <a href={screen.path} onClick={() => setOpen(null)}>{screen.label}</a>
                 )}
               </li>
             ))}

@@ -3,7 +3,7 @@
 Taken from `main` 89b3b99 on 21 December 2026. This is the acceptance list for "nothing was deleted": every row must still be reachable in at most 2 clicks or Ctrl+K at Phase 5.
 It is read from the source code, not clicked through by hand. Cards and tabs inside each home screen (Bugün, fleet studio, marketplace, straits, market watch, vault, core) are covered by the test id list, not row by row. Every static and templated `data-testid` is listed in [world-testid-inventory.md](world-testid-inventory.md).
 
-## 1. Menu and global surfaces (18 rows, from `menuModel.ts` MENU_PARITY_MAP)
+## 1. Menu and global surfaces (22 rows, from `menuModel.ts` MENU_PARITY_MAP)
 
 | id | surface | route or test id | reached today | clicks |
 |---|---|---|---|---|
@@ -25,8 +25,12 @@ It is read from the source code, not clicked through by hand. Cards and tabs ins
 | mobile-bottom-tabs | Mobil Gezinme (Filo / Sefer / Çekirdek / Şirket) | `mobile-bottom-tab-bar · mobile-heading-subbar` | Alt Sekme Çubuğu (Filo / Sefer / Çekirdek / Şirket) + 2-Dokunuş Alt Şeridi | 2 |
 | bridge-night-mode | Köprüüstü Gece Görüşü (Kırmızı Işık / Otomatik Karartma / Tam Ekran) | `settings-bridge-night-btn · bridge-night-mode-overlay` | Ayarlar › Köprü Gece + Hızlı git (Ctrl+K) — ECDIS/OT bağlantısız ortak bileşen | 2 |
 | regional-user-prefs | Dil, Birimler, Saat Dilimi & Para Birimi Tercihleri | `settings-regional-prefs · port-units` | Ayarlar › Bölge & Birimler (Tüm ekranlarda senkronize, sahte kur yok) | 2 |
+| k7-notary | K7 Faz 6 › Deniz Noteri (Liman Uğrağı Zaman Çizelgesi & Mühür) | `#/notary · primary-rail-notary` | Sefer › Deniz Noteri + Hızlı git (Ctrl+K) | 2 |
+| k7-notary-verify | K7 Faz 6 › Hesapsız Mühür Doğrulama (Çevrimdışı Ed25519) | `#/notary/verify · primary-rail-notary_verify` | Şirket › Mühür Doğrulama + Hızlı git (Ctrl+K) | 2 |
+| k7-wait-killer | K7 Faz 7 › Bekleme Katili (Demirde Bekleme & Hız Penceresi) | `#/wait-killer · primary-rail-wait_killer` | Sefer › Bekleme Katili + Hızlı git (Ctrl+K) | 2 |
+| k7-negotiation-room | K7 Faz 9 › İki Taraf, Tek Oda (İkili Müzakere Odası) | `#/agencies?tab=negotiation · primary-rail-negotiation_room` | Sefer › İki Taraf, Tek Oda + Hızlı git (Ctrl+K) | 2 |
 
-## 2. Hash routes (15 in the table, plus `/#/passage`, `/#/dossier`, `/#/demo`, `/#/vitrin/<address>`)
+## 2. Hash routes (15 in the table, plus `/#/passage`, `/#/dossier`, `/#/demo`, `/#/vitrin/<address>`, `/#/notary`, `/#/notary/verify`, `/#/wait-killer`, `/#/agencies?tab=negotiation`)
 
 | route | home tab |
 |---|---|
@@ -206,13 +210,13 @@ Searches ports, registry ships, vision modules and local vault records. Quick ac
 
 ## 9. Feature flags
 
-Surfaces behind an off flag still count: they must survive. `new_menu` on, `ocean_intro` on, `core_model_next` on, `doc_drop_review` on, `sea_twin_beta` on, `sea_layers` off, `compare_mode` on, `saved_filters` on, `night_city_lights` on, `company_white_label` on, `route_alternatives` on, `public_showcase` on, `fleet_drafts` on, `ship_voice` on, `fuel_emissions` on, `ship_collab` on, `crisis_room` on, `agency_one_click` on, `photo_damage_note` off, `captain_voice` on, `ar_table` on, `scenario_simulator` on, `world_stage` on, `kahin` on, `horizon_frame` on, `horizon_next` on, `sentinel1_ghost_lights` off (added in K7 Phase 10; stays off until owner sample/false-alarm review). `weather_selfhost` is on in code.
+Surfaces behind an off flag still count: they must survive. `new_menu` on, `ocean_intro` on, `core_model_next` on, `doc_drop_review` on, `sea_twin_beta` on, `sea_layers` off, `compare_mode` on, `saved_filters` on, `night_city_lights` on, `company_white_label` on, `route_alternatives` on, `public_showcase` on, `fleet_drafts` on, `ship_voice` on, `fuel_emissions` on, `ship_collab` on, `crisis_room` on, `agency_one_click` on, `photo_damage_note` off, `captain_voice` on, `ar_table` on, `scenario_simulator` on, `world_stage` on, `kahin` on, `horizon_frame` on, `horizon_next` on, `sentinel1_ghost_lights` off (merged in PR #378; stays `false` until owner sample/false-alarm review), `gnss_safety_warning` off (merged in PR #377; stays `false` until owner rollout approval). `weather_selfhost` is on in code. Default startup landing page stays `/` until owner real-phone speed check and written approval.
 
 ## 10. K6 World Screen Row-by-Row Parity & Day/Night Audit Matrix (25 December 2026)
 
-Verified on branch `feat/pkg-h-k6-phase10` across `360×640`, `390×844`, and `1440×900` in both **day** and **bridge night (red/black)** modes. **Default startup landing page (`/`) was NOT changed to `#/world`** (gated on owner physical-phone speed check and written approval).
+Merged in `PR #378` (with K7 product surface menu & `Ctrl+K` wiring completed in Paket J) across `360×640`, `390×844`, and `1440×900` in both **day** and **bridge night (red/black)** modes. **Default startup landing page (`/`) was NOT changed to `#/world`** (gated on owner physical-phone speed check and written approval).
 
-### 10.1 Global surfaces & menu parity (18 / 18 rows verified)
+### 10.1 Global surfaces & menu parity (22 / 22 rows verified)
 
 | id | inventory surface | reached from world screen (`#/world`) | clicks / shortcut | Back returns to world | K6 status |
 |---|---|---|---|---|---|
@@ -234,6 +238,10 @@ Verified on branch `feat/pkg-h-k6-phase10` across `360×640`, `390×844`, and `1
 | `mobile-bottom-tabs` | Mobil Gezinme (`360×640`, `390×844`) | Slim top menu (`Filo`/`Sefer`/`Şirket`/`Search`, all `>= 44 px`, `<= 360 px` width) + bottom actions | 1–2 | Yes | Fixed & Verified |
 | `bridge-night-mode` | Köprüüstü Gece Görüşü (Kırmızı / Siyah) | `world-stage-light` (`bridge`) + `Ctrl+K` (`toggle_bridge_night_mode`) + `Şirket` › `Ayarlar` | 1–2 / `Ctrl+K` | Yes | Fixed & Verified |
 | `regional-user-prefs` | Dil, Birimler, Saat Dilimi & Para Birimi | `Şirket` › `Ayarlar` (`#/work/settings`) | 2 / `Ctrl+K` | Yes | Fixed & Verified |
+| `k7-notary` | K7 Faz 6 › Deniz Noteri (`#/notary`) | `Sefer` › `Deniz Noteri` (`world-menu-notary`) + `Ctrl+K` & `HorizonFrame` `Sefer` menu | 2 / `Ctrl+K` | Yes | Wired & Verified |
+| `k7-notary-verify` | K7 Faz 6 › Mühür Doğrulama (`#/notary/verify`) | `Şirket` › `Mühür Doğrulama` (`world-menu-notary_verify`) + `Ctrl+K` & `HorizonFrame` `Şirket` menu | 2 / `Ctrl+K` | Yes | Wired & Verified |
+| `k7-wait-killer` | K7 Faz 7 › Bekleme Katili (`#/wait-killer`) | `Sefer` › `Bekleme Katili` (`world-menu-wait_killer`) + `Ctrl+K` & `HorizonFrame` `Sefer` menu | 2 / `Ctrl+K` | Yes | Wired & Verified |
+| `k7-negotiation-room` | K7 Faz 9 › İki Taraf, Tek Oda (`#/agencies?tab=negotiation`) | `Sefer` › `İki Taraf, Tek Oda` (`world-menu-negotiation_room`) + `Ctrl+K` & `HorizonFrame` `Sefer` menu | 2 / `Ctrl+K` | Yes | Wired & Verified |
 
 ### 10.2 Remaining inventory sections (2–9) parity summary
 
