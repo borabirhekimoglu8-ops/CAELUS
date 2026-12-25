@@ -246,7 +246,7 @@ function ShipForm({
                       {(f.key === 'imo' || f.key === 'name') && ' *'}
                     </span>
                     {src && (
-                      <span data-testid={`fleet-ship-source-${f.key}`} style={{ color: src === 'official' ? '#34D399' : '#737373' }}>
+                      <span data-testid={`fleet-ship-source-${f.key}`} style={{ color: src === 'official' ? '#34D399' : '#A3A3A3' }}>
                         {src === 'official' ? t.official : t.manual}
                       </span>
                     )}
@@ -366,11 +366,11 @@ function PhotoManager({
   return (
     <div data-testid={`fleet-ship-photos-${ship.imo}`} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
       <span className="caelus-label-xs">{t.photos}</span>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: '6px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: photoNotesOn ? 'repeat(auto-fill, minmax(220px, 1fr))' : 'repeat(auto-fill, minmax(140px, 1fr))', gap: '8px' }}>
         {photos.map((p) => (
-          <figure key={p.id} style={{ margin: 0, border: `1px solid ${p.is_primary ? '#34D399' : '#262626'}`, padding: '4px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <img src={companyApi.photoUrl(companyId, ship.id, p.id)} alt={`${ship.name} · ${t.views[p.view]}`} loading="lazy" style={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover' }} />
-            <figcaption style={{ fontSize: '12px', color: '#D4D4D4' }}>
+          <figure key={p.id} style={{ margin: 0, border: `1px solid ${p.is_primary ? '#34D399' : '#262626'}`, borderRadius: '0px', padding: '8px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <img src={companyApi.photoUrl(companyId, ship.id, p.id)} alt={`${ship.name} · ${t.views[p.view]}`} loading="lazy" style={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', borderRadius: '0px' }} />
+            <figcaption style={{ fontSize: '12px', color: '#E5E5E5' }}>
               {t.views[p.view]}
               {p.is_primary ? ` · ${t.primary}` : ''}
               {p.caption ? ` · ${p.caption}` : ''}

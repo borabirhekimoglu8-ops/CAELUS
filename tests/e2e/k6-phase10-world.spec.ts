@@ -298,16 +298,16 @@ test.describe('K6 — World screen day/night parity audit & K7 Phase 10 Ghost Li
       expect(overflowX, `bare / overflow at ${vp.width}x${vp.height}`).toBe(false);
     }
 
-    // Leaving bare / WorldStage to #/home opens the app cleanly without bouncing back to WorldStage.
+    // Leaving bare / WorldStage to #/home triggers a full reload into the app without looping back to WorldStage.
     await page.goto('/#/home', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByTestId('world-stage')).toHaveCount(0);
     await expect(page.getByTestId('horizon-frame')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('world-stage')).toHaveCount(0);
 
     // Kill-switch: ?flags=-world_stage restores the app on bare /.
     await page.goto('about:blank');
     await page.goto('/?flags=-world_stage', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByTestId('world-stage')).toHaveCount(0);
     await expect(page.getByTestId('horizon-frame')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('world-stage')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 

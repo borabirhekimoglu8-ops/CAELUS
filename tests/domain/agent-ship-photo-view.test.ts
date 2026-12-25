@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { agentShipPhotoView, COMMONS_THUMB_WIDTHS } from '../../src/data/agentShipPhotoView';
-import { HLOD_LOD0_MAX_METERS_SEA_LAYERS, selectGlobeHlodTierMeters } from '../../src/three/gpuDrivenVesselPipeline';
+import { readBrowserFeatureFlags } from '../../src/domain/flags/featureFlags';
+import {
+  HLOD_LOD0_MAX_METERS,
+  HLOD_LOD0_MAX_METERS_SEA_LAYERS,
+  selectGlobeHlodTierMeters,
+} from '../../src/three/gpuDrivenVesselPipeline';
 
 const direct = 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/MV_Example_2019.jpg/1280px-MV_Example_2019.jpg';
 const body = {
@@ -42,9 +47,19 @@ describe('ship photo from Wikidata/Commons (prompt 13 §5 item 1)', () => {
 });
 
 describe('glyph to 3D distance (prompt 13 §5 item 3)', () => {
-  it('switches to 3D below ~3 km with sea_layers and keeps 1.5 km otherwise', () => {
-    expect(selectGlobeHlodTierMeters(2_500)).toBe(1);
-    expect(selectGlobeHlodTierMeters(2_500, HLOD_LOD0_MAX_METERS_SEA_LAYERS)).toBe(0);
-    expect(selectGlobeHlodTierMeters(3_200, HLOD_LOD0_MAX_METERS_SEA_LAYERS)).toBe(1);
+  it('uses 3 km 3D transition by default (sea_layers: true) and reverts to 1.5 km when killed', () => {
+    const defaultFlags = readBrowserFeatureFlags('', null);
+    expect(defaultFlags.sea_layers).toBe(true);
+    const defaultMaxM = defaultFlags.sea_layers ? HLOD_LOD0_MAX_METERS_SEA_LAYERS : HLOD_LOD0_MAX_METERS;
+    expect(defaultMaxM).toBe(3_000);
+    expect(selectGlobeHlodTierMeters(2_500, defaultMaxM)).toBe(0);
+    expect(selectGlobeHlodTierMeters(3_200, defaultMaxM)).toBe(1);
+
+    const killedFlags = readBrowserFeatureFlags('?flags=-sea_layers', null);
+    expect(killedFlags.sea_layers).toBe(false);
+    const killedMaxM = killedFlags.sea_layers ? HLOD_LOD0_MAX_METERS_SEA_LAYERS : HLOD_LOD0_MAX_METERS;
+    expect(killedMaxM).toBe(1_500);
+    expect(selectGlobeHlodTierMeters(2_500, killedMaxM)).toBe(1);
+    expect(selectGlobeHlodTierMeters(1_200, killedMaxM)).toBe(0);
   });
 });

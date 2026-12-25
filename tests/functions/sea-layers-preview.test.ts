@@ -3,13 +3,22 @@ import type { PagesContext } from '../../functions/api/_shared';
 import { onPreviewGet } from '../../functions/api/v1/sea-layers/layer';
 
 const PREVIEW = 'https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/31/U/ET/2026/12/S2C_31UET_20261215_0_L2A/preview.jpg';
-const ctx = (u: string, flag = true) =>
-  ({ request: new Request(`https://x.test/api/v1/sea-layers/sentinel2/preview?u=${encodeURIComponent(u)}${flag ? '&flags=sea_layers' : ''}`), env: {} }) as unknown as PagesContext;
+const ctx = (u: string, extra = '', env: Record<string, unknown> = {}) =>
+  ({ request: new Request(`https://x.test/api/v1/sea-layers/sentinel2/preview?u=${encodeURIComponent(u)}${extra}`), env }) as unknown as PagesContext;
 
 describe('GET /api/v1/sea-layers/sentinel2/preview', () => {
-  it('stays off unless sea_layers is on', async () => {
-    const res = await onPreviewGet(ctx(PREVIEW, false), { fetchFn: async () => new Response('x') });
-    expect(res.status).toBe(404);
+  it('is on by default and turns off cleanly via ?flags=-sea_layers or KV kill-switch', async () => {
+    const offRes = await onPreviewGet(ctx(PREVIEW, '&flags=-sea_layers'), { fetchFn: async () => new Response('x') });
+    expect(offRes.status).toBe(404);
+    expect(await offRes.json()).toMatchObject({ error: 'FEATURE_OFF', flag: 'sea_layers' });
+
+    const kv = {
+      get: async (key: string) =>
+        key === 'flags:v1' ? new TextEncoder().encode('{"sea_layers":false}').buffer : null,
+    };
+    const kvOff = await onPreviewGet(ctx(PREVIEW, '', { CAELUS_FLAGS: kv }), { fetchFn: async () => new Response('x') });
+    expect(kvOff.status).toBe(404);
+    expect(await kvOff.json()).toMatchObject({ error: 'FEATURE_OFF', flag: 'sea_layers' });
   });
 
   it.each([
