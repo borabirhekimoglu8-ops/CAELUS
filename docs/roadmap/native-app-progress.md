@@ -12,20 +12,27 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 | C1.1 | Station forwarder library (`crates/caelus_station`): fix S1–S7, USB serial (`serialport`), >=10 s flush | merged | #249 |
 | C1.2 | In-app station engine (`apps/desktop/src-tauri`): sealed device-keystore identity, signed-in registration, `/api/v1/desktop/station/*` (measured NSIS `24,575,622` bytes) | merged | #392 |
 | C1.3 | Station screen (`İstasyonum` in `CaelusNetworkPanel.tsx` behind `native_station`), shared `_aivdm.ts`, heard-ships publisher in `src/network/` | merged | #390 |
-| C1.4 | Stay on: system tray, single-instance, optional autostart, sleep/network recovery, 1-page Turkish guide | in progress (this PR) | — |
+| C1.4 | Stay on: system tray, single-instance, optional autostart, sleep/network recovery, 1-page Turkish guide | merged | #394 |
 | C2.1 | Bridge Night Mode native pin & full-screen hook (`src/platform/` + `BridgeNightModeView.tsx` behind `native_bridge`) | merged | #389 |
-| C2.2 | Separate dark `bridge` window with minimal capability, live telemetry forwarding, 60 s staleness indicator, monitor memory | in progress (this PR) | — |
-| C2.3 | Scoped alert source `GET /api/v1/desktop/alerts` + A2 fix (`watch.ts` & `morning-brief.ts`) with two-company isolation test | PR #393 | #393 |
-| C2.4 | Rust background notifications (`native_alerts`), offline certificate reminders (`browserCertificateStore.ts` mirror), A1 simulation guard | in progress (this PR) | — |
-| C3.1 | Release workflow (`desktop-release.yml` on `desktop-v*`), draft GitHub Release, fixed `desktop-stable` `latest.json` | PR #393 | #393 |
-| C3.2 | Signing key Turkish guide & public key in `tauri.conf.json` (stop point until owner adds GitHub secrets) | blocked: awaiting owner minisign keypair & TAURI_SIGNING_PRIVATE_KEY secret (`docs/desktop-signing-and-install.md`) | #393 |
-| C3.3 | In-app signed updater (startup + daily check, queue/store flush before Windows install, MSI/`.deb` link fallback) | in progress (this PR) | — |
-| C3.4 | Honest first-install download page (SmartScreen + SHA-256 verification) & Windows signing options comparison | PR #393 | #393 |
-| C4.1 | Android debug APK proof (not merged): `caelus_vault`/SQLite/CRDT on `arm64-v8a`, Z3 WebView check, MapLibre/3D twin FPS/memory/size, session persistence | blocked: starts only after C3 is merged & owner signs first desktop-v* release | — |
-| C4.2 | Android app (`gen/android`), notch/keyboard/back/one-hand layout, desktop-only controls omitted | blocked: starts only after C3 is merged & owner signs first desktop-v* release | — |
-| C4.3 | Android scheduled certificate notifications & real periodic alert delay measurement | blocked: starts only after C3 is merged & owner signs first desktop-v* release | — |
-| C4.4 | Android UDP-only station while open (USB receivers explicitly marked out of scope) | blocked: starts only after C3 is merged & owner signs first desktop-v* release | — |
-| C4.5 | Android signed APK release, PR APK build job, owner signing guide, and January 2027 Google developer verification options | blocked: starts only after C3 is merged & owner signs first desktop-v* release | — |
+| C2.2 | Separate dark `bridge` window with minimal capability, live telemetry forwarding, 60 s staleness indicator, monitor memory | merged | #394 |
+| C2.3 | Scoped alert source `GET /api/v1/desktop/alerts` + A2 fix (`watch.ts` & `morning-brief.ts`) with two-company isolation test | merged | #393 |
+| C2.4 | Rust background notifications (`native_alerts`), offline certificate reminders (`browserCertificateStore.ts` mirror), A1 simulation guard | merged | #394 |
+| C3.1 | Release workflow (`desktop-release.yml` on `desktop-v*`), draft GitHub Release, fixed `desktop-stable` `latest.json` | merged | #393 |
+| C3.2 | Signing key Turkish guide & public key in `tauri.conf.json` (stop point until owner adds GitHub secrets) | blocked: awaiting owner minisign keypair & TAURI_SIGNING_PRIVATE_KEY secret (`docs/desktop-signing-and-install.md`) | #393, #394 |
+| C3.3 | In-app signed updater (startup + daily check, queue/store flush before Windows install, MSI/`.deb` link fallback; measured Windows NSIS `24,791,652` bytes < `25,000,000` bytes) | merged | #394 |
+| C3.4 | Honest first-install download page (SmartScreen + SHA-256 verification) & Windows signing options comparison | merged | #393 |
+| C4.1 | Android debug APK build & proof (`Paket V` `feat/android-c4-1-c4-5-build-and-release`): `caelus_vault`/SQLite/CRDT on `arm64-v8a`, Z3 WebView check, MapLibre/3D twin FPS/memory/size, session persistence | in progress (`Paket V`: `feat/android-c4-1-c4-5-build-and-release`; awaiting physical Android phone verification of Z3/MapLibre FPS & memory) | Paket V |
+| C4.2 | Android app (`gen/android` in `Paket V`), notch/keyboard/back/one-hand layout & desktop-only control omission (`Paket W` `feat/android-c4-2-c4-4-mobile-ui-and-ledgers`) | in progress (`Paket V` & `Paket W`: `feat/android-c4-2-c4-4-mobile-ui-and-ledgers`) | Paket V, Paket W |
+| C4.3 | Android scheduled certificate notifications & real periodic alert delay measurement (`Paket W` `feat/android-c4-2-c4-4-mobile-ui-and-ledgers`) | in progress (`Paket W`: `feat/android-c4-2-c4-4-mobile-ui-and-ledgers`; awaiting physical Android phone Doze delay measurement) | Paket W |
+| C4.4 | Android UDP-only station while open (USB serial receivers omitted and explicitly marked out of scope; `Paket V` & `Paket W` `feat/android-c4-2-c4-4-mobile-ui-and-ledgers`) | in progress (`Paket V` & `Paket W`: `feat/android-c4-2-c4-4-mobile-ui-and-ledgers`) | Paket V, Paket W |
+| C4.5 | Android signed APK release, PR APK build job, owner signing guide (`docs/android-signing-and-install.md`), and January 2027 Google developer verification options (`Paket V` `feat/android-c4-1-c4-5-build-and-release`) | blocked: `Paket V` (`feat/android-c4-1-c4-5-build-and-release`) ready; awaiting owner Android release keystore secrets (`docs/android-signing-and-install.md`) | Paket V |
+
+### Remaining owner-device & signing steps (Desktop & Android closeout)
+
+- **Desktop (`C1.4`, `C2.2`, `C2.3`, `C2.4`, `C3.1`, `C3.3`, `C3.4` merged in `#393` & `#394`; measured Windows NSIS `24,791,652` bytes < `25,000,000` bytes):** Only `C3.2` remains blocked on the owner generating the minisign keypair and adding `TAURI_SIGNING_PRIVATE_KEY` (`docs/desktop-signing-and-install.md`).
+- **Android (`Paket V` `feat/android-c4-1-c4-5-build-and-release` + `Paket W` `feat/android-c4-2-c4-4-mobile-ui-and-ledgers`):** Two remaining owner-device / signing steps before production release:
+  1. Physical Android phone verification of Z3/MapLibre FPS, memory, and Android Doze periodic alert delay (`C4.1`, `C4.3`).
+  2. Owner Android release keystore secrets configured per `docs/android-signing-and-install.md` (`C4.5`).
 
 ## C0 findings (22 December 2026, `main` `072d46a3`)
 

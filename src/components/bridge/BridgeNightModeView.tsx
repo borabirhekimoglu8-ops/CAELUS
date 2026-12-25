@@ -35,6 +35,7 @@ import { useI18n } from '../../i18n';
 import { pickLocaleText } from '../../i18n/activeLocale';
 import { readBrowserFeatureFlags } from '../../domain/flags/featureFlags';
 import { MOBILE_BRIDGE_COPY_BY_LOCALE } from '../../domain/mobile/mobileBridgeCopy';
+import { isAndroidTauriRuntime } from '../../platform/mobilePlatform';
 import {
   applyBridgeNightToDom,
   BRIDGE_NIGHT_AIRGAP_INVARIANT,
@@ -106,7 +107,10 @@ export const BridgeNightModeView: React.FC<BridgeNightModeViewProps> = ({
 }) => {
   const { locale } = useI18n();
   const copy = MOBILE_BRIDGE_COPY_BY_LOCALE[locale] ?? MOBILE_BRIDGE_COPY_BY_LOCALE.en;
-  const nativeControlsActive = Boolean(isNativeDesktop && readBrowserFeatureFlags().native_bridge);
+  const isAndroidNative = isAndroidTauriRuntime();
+  const nativeControlsActive = Boolean(
+    isNativeDesktop && !isAndroidNative && readBrowserFeatureFlags().native_bridge
+  );
 
   const [prefs, setPrefs] = useState<BridgeNightPrefs>(() => readBridgeNightPrefs());
   const [isAutoDimmed, setIsAutoDimmed] = useState(false);

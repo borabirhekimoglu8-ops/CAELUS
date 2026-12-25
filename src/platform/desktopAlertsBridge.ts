@@ -9,7 +9,11 @@
  *   `scenario*` sources) are NEVER forwarded for native OS notifications.
  */
 import { readBrowserFeatureFlags } from '../domain/flags/featureFlags';
-import { certificateKind, type ShipCertificate } from '../domain/portEntry/certificateTracker';
+import {
+  certificateKind,
+  isIsoDate,
+  type ShipCertificate,
+} from '../domain/portEntry/certificateTracker';
 import { isTauriRuntime } from './dataAccess';
 
 export interface DesktopAlertCandidate {
@@ -31,6 +35,200 @@ export interface DesktopAlertsEvalSummary {
   readonly suppressedSimulated: number;
   readonly suppressedDuplicate: number;
   readonly certificateReminderCount: number;
+}
+
+export type ScheduledCertificateBucket = '30d' | '7d' | '0d';
+
+export interface ScheduledCertificateReminder {
+  readonly scheduleId: string;
+  readonly certificateId: string;
+  readonly imo: string;
+  readonly kind: string;
+  readonly title: string;
+  readonly expiresOn: string;
+  readonly daysBeforeExpiry: 30 | 7 | 0;
+  readonly bucket: ScheduledCertificateBucket;
+  readonly triggerDateYmd: string;
+  readonly triggerAtUtc: string;
+  readonly severity: 'high' | 'critical';
+}
+
+export interface PeriodicAlertDelayStats {
+  readonly samples: number;
+  readonly lastDelayMs: number | null;
+  readonly maxDelayMs: number | null;
+  readonly expectedIntervalMs: number | null;
+  readonly lastPollUtc: string | null;
+}
+
+const NO_EXPIRY_CERT_KINDS = new Set(['itc', 'iee', 'afs']);
+const MS_PER_DAY = 86_400_000;
+
+const SCHEDULE_OFFSETS: ReadonlyArray<{
+  readonly daysBeforeExpiry: 30 | 7 | 0;
+  readonly bucket: ScheduledCertificateBucket;
+  readonly severity: 'high' | 'critical';
+}> = [
+  { daysBeforeExpiry: 30, bucket: '30d', severity: 'high' },
+  { daysBeforeExpiry: 7, bucket: '7d', severity: 'critical' },
+  { daysBeforeExpiry: 0, bucket: '0d', severity: 'critical' },
+];
+
+function subtractUtcDays(ymd: string, days: number): string {
+  const epochMs = Date.parse(`${ymd}T00:00:00Z`) - days * MS_PER_DAY;
+  return new Date(epochMs).toISOString().slice(0, 10);
+}
+
+/**
+ * Computes deterministic upcoming 30-day, 7-day, and expiry-day (`09:00:00Z`) local notification
+ * schedule items strictly from real user-entered ship certificates (`C4.3`).
+ *
+ * - Skips `noExpiry` certificate kinds (`itc`, `iee`, `afs`).
+ * - Skips entries with missing or invalid `expiresOn` dates.
+ * - Skips schedule trigger dates strictly earlier than `todayYmd`.
+ * - Never invents certificates.
+ */
+export function buildScheduledCertificateReminders(
+  certificates: readonly ShipCertificate[],
+  todayYmd: string
+): ScheduledCertificateReminder[] {
+  if (!isIsoDate(todayYmd) || certificates.length === 0) return [];
+
+  const seen = new Set<string>();
+  const scheduled: ScheduledCertificateReminder[] = [];
+
+  for (const cert of certificates) {
+    if (!cert || typeof cert.id !== 'string' || cert.id.trim().length === 0) continue;
+    const normalizedKind = typeof cert.kind === 'string' ? cert.kind.trim().toLowerCase() : '';
+    if (!normalizedKind) continue;
+
+    const kindMeta = certificateKind(normalizedKind);
+    if (kindMeta?.noExpiry || NO_EXPIRY_CERT_KINDS.has(normalizedKind)) continue;
+    if (!isIsoDate(cert.expiresOn)) continue;
+
+    const certId = cert.id.trim();
+    const title = (cert.customTitle?.trim() || kindMeta?.title.tr || cert.kind).trim();
+
+    for (const offset of SCHEDULE_OFFSETS) {
+      const triggerDateYmd = subtractUtcDays(cert.expiresOn, offset.daysBeforeExpiry);
+      if (triggerDateYmd < todayYmd) continue;
+
+      const scheduleId = `sched:cert:${certId}:${cert.expiresOn}:${offset.bucket}`;
+      if (seen.has(scheduleId)) continue;
+      seen.add(scheduleId);
+
+      scheduled.push({
+        scheduleId,
+        certificateId: certId,
+        imo: cert.imo,
+        kind: cert.kind,
+        title,
+        expiresOn: cert.expiresOn,
+        daysBeforeExpiry: offset.daysBeforeExpiry,
+        bucket: offset.bucket,
+        triggerDateYmd,
+        triggerAtUtc: `${triggerDateYmd}T09:00:00Z`,
+        severity: offset.severity,
+      });
+    }
+  }
+
+  scheduled.sort((a, b) => {
+    if (a.triggerAtUtc !== b.triggerAtUtc) return a.triggerAtUtc.localeCompare(b.triggerAtUtc);
+    if (a.certificateId !== b.certificateId) return a.certificateId.localeCompare(b.certificateId);
+    return b.daysBeforeExpiry - a.daysBeforeExpiry;
+  });
+
+  return scheduled;
+}
+
+/**
+ * Honest wall-clock periodic alert delay tracker (`C4.3`, e.g. Android Doze / App Standby drift).
+ * Keeps `lastDelayMs` and `maxDelayMs` strictly `null` until at least 2 real poll ticks occur;
+ * never invents synthetic latency numbers.
+ */
+export class PeriodicAlertDelayTracker {
+  private lastTickMs: number | null = null;
+  private samples = 0;
+  private lastDelayMs: number | null = null;
+  private maxDelayMs: number | null = null;
+  private expectedIntervalMs: number | null = null;
+  private lastPollUtc: string | null = null;
+
+  constructor(expectedIntervalMs?: number) {
+    if (
+      typeof expectedIntervalMs === 'number' &&
+      Number.isFinite(expectedIntervalMs) &&
+      expectedIntervalMs > 0
+    ) {
+      this.expectedIntervalMs = Math.trunc(expectedIntervalMs);
+    }
+  }
+
+  recordTick(expectedIntervalMs?: number, nowMs: number = Date.now()): PeriodicAlertDelayStats {
+    const effectiveExpected =
+      typeof expectedIntervalMs === 'number' &&
+      Number.isFinite(expectedIntervalMs) &&
+      expectedIntervalMs > 0
+        ? Math.trunc(expectedIntervalMs)
+        : this.expectedIntervalMs;
+
+    if (!Number.isFinite(nowMs) || nowMs < 0) {
+      return this.getStats();
+    }
+
+    if (effectiveExpected !== null) {
+      this.expectedIntervalMs = effectiveExpected;
+    }
+
+    if (this.lastTickMs !== null && this.expectedIntervalMs !== null) {
+      const elapsedMs = Math.max(0, Math.round(nowMs - this.lastTickMs));
+      const delayMs = Math.max(0, elapsedMs - this.expectedIntervalMs);
+      this.samples += 1;
+      this.lastDelayMs = delayMs;
+      this.maxDelayMs = this.maxDelayMs === null ? delayMs : Math.max(this.maxDelayMs, delayMs);
+    }
+
+    this.lastTickMs = nowMs;
+    this.lastPollUtc = new Date(nowMs).toISOString();
+    return this.getStats();
+  }
+
+  getStats(): PeriodicAlertDelayStats {
+    return {
+      samples: this.samples,
+      lastDelayMs: this.lastDelayMs,
+      maxDelayMs: this.maxDelayMs,
+      expectedIntervalMs: this.expectedIntervalMs,
+      lastPollUtc: this.lastPollUtc,
+    };
+  }
+
+  reset(): void {
+    this.lastTickMs = null;
+    this.samples = 0;
+    this.lastDelayMs = null;
+    this.maxDelayMs = null;
+    this.expectedIntervalMs = null;
+    this.lastPollUtc = null;
+  }
+}
+
+const defaultPeriodicAlertDelayTracker = new PeriodicAlertDelayTracker();
+
+export function recordPeriodicAlertTick(
+  expectedIntervalMs: number,
+  nowMs: number = Date.now()
+): PeriodicAlertDelayStats {
+  return defaultPeriodicAlertDelayTracker.recordTick(expectedIntervalMs, nowMs);
+}
+
+export function getPeriodicAlertDelayStats(): PeriodicAlertDelayStats {
+  return defaultPeriodicAlertDelayTracker.getStats();
+}
+
+export function resetPeriodicAlertDelayTracker(): void {
+  defaultPeriodicAlertDelayTracker.reset();
 }
 
 /**
@@ -158,6 +356,8 @@ export async function pollAndEvaluateDesktopAlerts(options?: {
   readonly fetchImpl?: typeof fetch;
   readonly cursorUtc?: string | null;
   readonly todayYmd?: string;
+  readonly expectedIntervalMs?: number;
+  readonly nowEpochMs?: number;
 }): Promise<DesktopAlertsEvalSummary | null> {
   if (!options?.fetchImpl && !isTauriRuntime()) return null;
   if (!readBrowserFeatureFlags().native_alerts) return null;
@@ -201,6 +401,13 @@ export async function pollAndEvaluateDesktopAlerts(options?: {
         })),
         ...(options?.todayYmd ? { today_ymd: options.todayYmd } : {}),
         ...(nextCursor ? { cursor_utc: nextCursor } : {}),
+        ...(typeof options?.expectedIntervalMs === 'number' &&
+        Number.isFinite(options.expectedIntervalMs)
+          ? { expected_interval_ms: Math.trunc(options.expectedIntervalMs) }
+          : {}),
+        ...(typeof options?.nowEpochMs === 'number' && Number.isFinite(options.nowEpochMs)
+          ? { now_epoch_ms: Math.trunc(options.nowEpochMs) }
+          : {}),
       }),
     });
     if (!evalRes.ok) return null;
@@ -222,8 +429,8 @@ export async function pollAndEvaluateDesktopAlerts(options?: {
 }
 
 /**
- * Starts the periodic desktop background alert & offline certificate reminder poller when running
- * inside Tauri with `featureFlags.native_alerts` enabled. Returns a cleanup function.
+ * Starts the periodic desktop/Android background alert & offline certificate reminder poller when
+ * running inside Tauri with `featureFlags.native_alerts` enabled. Returns a cleanup function.
  */
 export function startDesktopAlertsPoller(options?: {
   readonly intervalMs?: number;
@@ -237,7 +444,12 @@ export function startDesktopAlertsPoller(options?: {
 
   const tick = () => {
     if (stopped) return;
-    void pollAndEvaluateDesktopAlerts();
+    const nowEpochMs = Date.now();
+    recordPeriodicAlertTick(intervalMs, nowEpochMs);
+    void pollAndEvaluateDesktopAlerts({
+      expectedIntervalMs: intervalMs,
+      nowEpochMs,
+    });
   };
 
   if (options?.initialCertificates && options.initialCertificates.length > 0) {

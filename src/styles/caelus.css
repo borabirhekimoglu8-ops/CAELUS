@@ -1995,3 +1995,71 @@ html[data-lighting-switching="true"] *::before,
 html[data-lighting-switching="true"] *::after {
   transition: none !important;
 }
+
+/* ============================================================================
+   C4.2 — Android Tauri Safe-Area, Notch, Soft-Keyboard & One-Hand Touch Layout
+   Strictly scoped to `html[data-caelus-native-platform="android"]` so desktop/web
+   and desktop Tauri viewports remain 100% pixel-identical (0 pixel drift).
+   ============================================================================ */
+html[data-caelus-native-platform="android"] {
+  --caelus-safe-top: env(safe-area-inset-top, 0px);
+  --caelus-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --caelus-safe-left: env(safe-area-inset-left, 0px);
+  --caelus-safe-right: env(safe-area-inset-right, 0px);
+  --caelus-bottom-clearance: calc(
+    env(safe-area-inset-bottom, 0px) + var(--caelus-keyboard-inset, 0px)
+  );
+}
+
+html[data-caelus-native-platform="android"] .hf-root {
+  --hf-bar-h: calc(64px + env(safe-area-inset-top, 0px));
+  --hf-tabs-h: calc(56px + env(safe-area-inset-bottom, 0px) + var(--caelus-keyboard-inset, 0px));
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+html[data-caelus-native-platform="android"] .hf-bar {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+html[data-caelus-native-platform="android"] .hf-places,
+html[data-caelus-native-platform="android"] .caelus-mobile-bottom-nav {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--caelus-keyboard-inset, 0px));
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+html[data-caelus-native-platform="android"] .hf-sheet-body,
+html[data-caelus-native-platform="android"] .hf-palette > [data-testid='command-palette-modal'] {
+  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px) + var(--caelus-keyboard-inset, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+html[data-caelus-native-platform="android"] .caelus-bridge-night-overlay {
+  padding-top: calc(14px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px) + var(--caelus-keyboard-inset, 0px));
+  padding-left: calc(12px + env(safe-area-inset-left, 0px));
+  padding-right: calc(12px + env(safe-area-inset-right, 0px));
+}
+
+html[data-caelus-native-platform="android"] :is(
+  .hf-bar button,
+  .hf-places button,
+  .hf-sheet-body button,
+  .hf-sheet-body a,
+  .hf-sheet-body select,
+  .caelus-mobile-touch-btn,
+  .caelus-mobile-tab-btn,
+  .cx-btn
+) {
+  min-height: 48px;
+  border-radius: 0px;
+}
+
+html[data-caelus-native-platform="android"][data-caelus-keyboard-open="true"] .hf-places,
+html[data-caelus-native-platform="android"][data-caelus-keyboard-open="true"] .caelus-mobile-bottom-nav {
+  display: none;
+}
