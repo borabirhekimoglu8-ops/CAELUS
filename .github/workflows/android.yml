@@ -204,16 +204,18 @@ jobs:
           fi
 
           APK_SIZE=$(stat -c %s "$APK_PATH")
+          echo "Built APK: $(basename "$APK_PATH") (${APK_SIZE} bayt)"
           {
             echo "### Android arm64-v8a Debug APK (C4.1 Kanıt)"
             echo "- Dosya: \`$(basename "$APK_PATH")\`"
             echo "- Boyut: \`${APK_SIZE}\` bayt"
           } >> "$GITHUB_STEP_SUMMARY"
 
-          LISTING=$(unzip -l "$APK_PATH")
+          LISTING_FILE="$RUNNER_TEMP/apk-listing.txt"
+          unzip -l "$APK_PATH" > "$LISTING_FILE"
 
           # 1. Native Rust kitaplığı (caelus_vault PQ-hybrid + rusqlite + caelus_pier_crdt + caelus_station UDP)
-          if ! echo "$LISTING" | grep -q "lib/arm64-v8a/libcaelus_desktop_lib.so"; then
+          if ! grep -q "lib/arm64-v8a/libcaelus_desktop_lib.so" "$LISTING_FILE"; then
             echo "::error::APK içinde lib/arm64-v8a/libcaelus_desktop_lib.so bulunamadı"
             exit 1
           fi
@@ -224,17 +226,18 @@ jobs:
             echo "::error::lib/arm64-v8a/libcaelus_desktop_lib.so boş (0 bayt)"
             exit 1
           fi
+          echo "Verified lib/arm64-v8a/libcaelus_desktop_lib.so (${SO_SIZE} bayt)"
           echo "- \`lib/arm64-v8a/libcaelus_desktop_lib.so\`: \`${SO_SIZE}\` bayt" >> "$GITHUB_STEP_SUMMARY"
 
           # 2. AndroidManifest.xml mevcut olmalı
-          if ! echo "$LISTING" | grep -q "AndroidManifest.xml"; then
+          if ! grep -q "AndroidManifest.xml" "$LISTING_FILE"; then
             echo "::error::APK içinde AndroidManifest.xml bulunamadı"
             exit 1
           fi
 
           # 3. Z3 WASM ve desktop-on-demand.json (APK assets/ veya Tauri EmbeddedAssets içinde)
           HAS_Z3=0
-          if echo "$LISTING" | grep -Eq "assets/wasm/z3-built(\.wasm\.data)?|z3-built"; then
+          if grep -Eq "assets/wasm/z3-built(\.wasm\.data)?|z3-built" "$LISTING_FILE"; then
             HAS_Z3=1
           elif grep -aFq "z3-built" "$SO_TMP"; then
             HAS_Z3=1
@@ -245,7 +248,7 @@ jobs:
           fi
 
           HAS_ON_DEMAND=0
-          if echo "$LISTING" | grep -q "assets/desktop-on-demand.json"; then
+          if grep -q "assets/desktop-on-demand.json" "$LISTING_FILE"; then
             HAS_ON_DEMAND=1
           elif grep -aFq "desktop-on-demand.json" "$SO_TMP"; then
             HAS_ON_DEMAND=1
@@ -256,12 +259,12 @@ jobs:
           fi
 
           # 4. Masaüstü ikilileri veya yerel yapay zeka modelleri APK içine girmemeli
-          if echo "$LISTING" | grep -Eiq '\.(exe|dll|onnx|gguf)\s*$'; then
+          if grep -Eiq '\.(exe|dll|onnx|gguf)\s*$' "$LISTING_FILE"; then
             echo "::error::APK içinde yasaklı masaüstü/model dosyası (.exe/.dll/.onnx/.gguf) tespit edildi"
             exit 1
           fi
 
-          rm -f "$SO_TMP"
+          rm -f "$SO_TMP" "$LISTING_FILE"
           mkdir -p android-debug-artifact
           cp "$APK_PATH" android-debug-artifact/
 
