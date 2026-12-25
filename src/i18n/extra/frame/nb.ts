@@ -76,6 +76,7 @@ export const frameCopy: FrameCopy = {
     data_status: ['Datastatus', 'Hvilken kilde som ble oppdatert når'],
     field_mode: ['Feltmodus', 'Store knapper for hender med hansker'],
     verification: ['Kontroller og programvareliste', 'Siste kontrollresultater, signert SBOM'],
+    exports: ['Eksport og salgsstudio', 'A4, NATO DIANA-datarom, SBOM og salgsstudio'],
     design_system: ['Designsystem', 'Farger, skrift og komponenter'],
     settings: ['Innstillinger', 'Tema, lys, enheter, tid, valuta, diagnostikk'],
   },

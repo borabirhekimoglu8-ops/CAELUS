@@ -76,6 +76,7 @@ export const frameCopy: FrameCopy = {
     data_status: ['数据状态', '各数据源的更新时间'],
     field_mode: ['现场模式', '适合戴手套操作的大按钮'],
     verification: ['核验与软件清单', '最新核验结果与签名 SBOM'],
+    exports: ['导出与商务工作室', 'A4 报告、NATO DIANA 数据室、SBOM 与商务工作室'],
     design_system: ['设计系统', '色彩、字体与组件'],
     settings: ['设置', '主题、亮度、单位、时间、币种与诊断'],
   },

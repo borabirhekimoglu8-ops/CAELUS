@@ -76,6 +76,7 @@ export const frameCopy: FrameCopy = {
     data_status: ['Stan danych', 'Które źródło i kiedy zostało zaktualizowane'],
     field_mode: ['Tryb pokładowy', 'Duże przyciski do obsługi w rękawicach'],
     verification: ['Kontrole i wykaz oprogramowania', 'Ostatnie wyniki kontroli, podpisany SBOM'],
+    exports: ['Eksport i studio handlowe', 'A4, pokój danych NATO DIANA, SBOM i studio handlowe'],
     design_system: ['System wzorniczy', 'Kolory, typografia i komponenty'],
     settings: ['Ustawienia', 'Motyw, światło, jednostki, czas, waluta, diagnostyka'],
   },
