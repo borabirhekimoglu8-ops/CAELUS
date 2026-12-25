@@ -758,7 +758,7 @@ export function resolveDeterministicToolCall(
     );
   }
 
-  // 7. Gemi Seçimi ("İDO EGE gemisini seç", "Select Champion Jet 1")
+  // 7. Gemi Seçimi ("Champion Jet 1 gemisini seç", "Select Champion Jet 1")
   const mentionedVessel = extractVesselFromQuery(q);
   if (
     mentionedVessel &&
@@ -1975,7 +1975,7 @@ async function executeDualBrainCommandInner(params: {
   const fallbackMap: Record<AssistantLocale, string> = {
     tr: context.evalBundle
       ? `Aktif bağlam (${routeName}): Emniyet "${context.evalBundle.safety.verdictBadgeTr}", hız ${context.evalBundle.optimization.recommendedSpeedKnots} kn, günlük net katkı ${context.evalBundle.optimization.dailyNetOperatingMarginEur.toLocaleString(getActiveIntlLocale('tr'))} €. "Sığacık'tan Samos'a rota aç", "Hızı 24 knot yap", "Klas maliyetini göster" veya "90 saniyelik brifingi oku" komutlarını kullanabilirsiniz.`
-      : `CAELUS Çekirdek hazır. "Sığacık'tan Samos'a rota aç", "İDO EGE gemisini seç", "Klas maliyetini göster" veya "08:42 rıhtım 3 palamar verildi, rüzgar 22 kt KD" gibi komutları sesli ya da yazılı verebilirsiniz.`,
+      : `CAELUS Çekirdek hazır. "Sığacık'tan Samos'a rota aç", "Filodan gemi seç", "Klas maliyetini göster" veya "08:42 rıhtım 3 palamar verildi, rüzgar 22 kt KD" gibi komutları sesli ya da yazılı verebilirsiniz.`,
     en: context.evalBundle
       ? `Active context (${routeName}): safety verified, speed ${context.evalBundle.optimization.recommendedSpeedKnots} kn, daily net margin €${context.evalBundle.optimization.dailyNetOperatingMarginEur}. Try "Open route Cesme to Chios", "Set speed to 24 knots", "Show class cost", or "Read 90 second briefing".`
       : `CAELUS Core ready. Say or type "Open route from Sigacik to Samos", "Set speed to 24 knots", or "Read 90 second executive briefing".`,

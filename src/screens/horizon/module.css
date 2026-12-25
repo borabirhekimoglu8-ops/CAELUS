@@ -1,6 +1,9 @@
 /* The screens of a work module on a page of the horizon design: the same parts as in the old drawer
-   (src/styles/ui.css), without boxes or capitals, in the page's type and colours. */
-.hp-module .cx {
+   (src/styles/ui.css), without boxes or capitals, in the page's type and colours.
+   Scoped with html[data-lighting] .hp-root .hp-body .hp-module so the global day-mode .cx drawer
+   palette in src/styles/caelus.css never paints dark #0B1220 ink on Horizon's dark ocean ground. */
+.hp-module .cx,
+html[data-lighting='day'] .hp-root .hp-body .hp-module .cx {
   --cx-panel: transparent;
   --cx-line: var(--hp-line);
   --cx-line-strong: var(--hp-quiet);
@@ -16,6 +19,19 @@
   max-width: 1240px;
   font: inherit;
   color: inherit;
+}
+html[data-lighting='day'] .hp-root .hp-body .hp-module :is(.cx-proof, .cx-proof-f, .cx-slider-head output, .cx-linkbtn, .cx-pill, .cx-btn, .cx-iconbtn, .cx-seg, .cx-seg button) {
+  background: none;
+  color: var(--hp-ink);
+  border-color: var(--hp-line);
+}
+html[data-lighting='day'] .hp-root .hp-body .hp-module .cx-pill.ok { color: var(--hp-live); }
+html[data-lighting='day'] .hp-root .hp-body .hp-module .cx-pill:is(.warn, .risk) { color: var(--hp-warn); }
+html[data-lighting='day'] .hp-root .hp-body .hp-module .cx-btn.primary { background: #e2c68e; color: #0a1f30; border-color: #e2c68e; }
+html[data-lighting='day'] .hp-root .hp-body .hp-module .cx :is(input[type='number'], input[type='text'], input[type='date'], select, textarea) {
+  background: none;
+  color: var(--hp-ink);
+  border-color: var(--hp-quiet);
 }
 .hp-module .cx-stack { gap: 0; }
 .hp-module [style*='font-size'] { font-size: 16px !important; }

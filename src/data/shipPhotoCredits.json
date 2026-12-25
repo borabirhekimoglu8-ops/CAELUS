@@ -12,19 +12,6 @@
     "verifiedAtUtc": "2026-12-01T23:44:53.752Z",
     "license": "VesselFinder Registry Reference"
   },
-  "8607933": {
-    "localUrl": "/assets/ships/IMO_8607933.webp",
-    "sourceTitle": "IDO EGE (IMO 8607933)",
-    "sourceRegistry": "ShipSpotting",
-    "sourceUrl": "https://www.shipspotting.com/photos/gallery?imo=8607933",
-    "imageUrl": "https://www.shipspotting.com/photos/middle/7/0/6/3995607.jpg?cb=0",
-    "width": 800,
-    "height": 534,
-    "aspectRatio": 1.498,
-    "sha256": "e5811c723f695e5cbba008ed15102daeae8fad4ebbf99f10b1d7ada8f9d2d610",
-    "verifiedAtUtc": "2026-12-01T13:23:20.509Z",
-    "license": "ShipSpotting Registry Reference"
-  },
   "9003304": {
     "localUrl": "/assets/ships/IMO_9003304.webp",
     "sourceTitle": "MSC Anafi (IMO 9003304)",
