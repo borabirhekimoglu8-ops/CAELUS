@@ -510,3 +510,15 @@ test.describe('K6 — World screen day/night parity audit & K7 Phase 10 Ghost Li
     expect(errLive).toEqual([]);
   });
 });
+
+test('a browser without WebGL opens the app at the site address, not an empty page', async ({ page }) => {
+  await page.addInitScript(() => {
+    const real = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+      return /webgl/i.test(kind) ? null : (real as (...args: unknown[]) => unknown).call(this, kind, ...rest);
+    } as typeof real;
+  });
+  await page.goto('/');
+  await expect(page).toHaveURL(/#\/home$/);
+  await expect(page.getByTestId('horizon-frame')).toBeVisible();
+});

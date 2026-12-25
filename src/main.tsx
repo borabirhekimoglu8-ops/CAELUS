@@ -8,6 +8,7 @@ import { I18nProvider, readStoredUserLocale } from './i18n';
 import { readShowcaseSlugFromHash } from './domain/company/publicShowcase';
 import { resolveK7Route, tryRenderK7Route } from './screens/notary/routes';
 import { readyVoiceOnFirstTap } from './voice/deviceVoice';
+import { StageGuard } from './world/ui/StageGuard';
 import './styles/tokens.css';
 import './styles/caelus.css';
 import './styles/ui.css';
@@ -63,9 +64,11 @@ function renderWorldStage(): void {
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
       <I18nProvider initialLocale={readStoredUserLocale() ?? 'en'}>
-        <React.Suspense fallback={null}>
-          <Stage />
-        </React.Suspense>
+        <StageGuard landing={isBareRootLanding(window.location.pathname, window.location.hash)}>
+          <React.Suspense fallback={null}>
+            <Stage />
+          </React.Suspense>
+        </StageGuard>
       </I18nProvider>
     </React.StrictMode>
   );
