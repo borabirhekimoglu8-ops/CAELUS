@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { AGENCY_PREFILL_COPY } from '../../domain/marketplace/agencyRequestPrefill';
 import {
   Briefcase,
@@ -10,13 +10,20 @@ import {
   XCircle,
   AlertTriangle,
   MapPin,
+  Lock,
 } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import { DA_LINE_CODES, RFQ_SERVICE_CODES } from '../../domain/marketplace/daBenchmarkAndVariance';
 import { COVERAGE_PRESETS, MARKETPLACE_COPY } from './marketplaceCopy';
+import { NEGOTIATION_ROOM_COPY } from './NegotiationRoomCopy';
+import { isNegotiationTabRequestedInWindowLocation } from '../../domain/negotiationRoom';
 import { usePortCallMarket } from './usePortCallMarket';
 
-type HubTabId = 'rfq' | 'inbox' | 'coverage';
+const NegotiationRoomPanelLazy = lazy(() =>
+  import('./NegotiationRoomPanel').then((m) => ({ default: m.NegotiationRoomPanel }))
+);
+
+type HubTabId = 'rfq' | 'inbox' | 'coverage' | 'negotiation';
 
 const UTC_FORMAT_HINT = 'YYYY-MM-DDTHH:MM:SSZ';
 
@@ -34,8 +41,28 @@ export const PortCallMarketplaceHub: React.FC<PortCallMarketplaceHubProps> = ({
 }) => {
   const { locale } = useI18n();
   const copy = MARKETPLACE_COPY[locale] ?? MARKETPLACE_COPY.en;
+  const negCopy = NEGOTIATION_ROOM_COPY[locale] ?? NEGOTIATION_ROOM_COPY.en;
 
-  const [activeTab, setActiveTab] = useState<HubTabId>('coverage');
+  const [activeTab, setActiveTab] = useState<HubTabId>(() => {
+    if (isNegotiationTabRequestedInWindowLocation()) {
+      return 'negotiation';
+    }
+    return 'coverage';
+  });
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onLocationChange = () => {
+      if (isNegotiationTabRequestedInWindowLocation()) {
+        setActiveTab('negotiation');
+      }
+    };
+    window.addEventListener('hashchange', onLocationChange);
+    window.addEventListener('popstate', onLocationChange);
+    return () => {
+      window.removeEventListener('hashchange', onLocationChange);
+      window.removeEventListener('popstate', onLocationChange);
+    };
+  }, []);
   const hubRef = useRef<HTMLElement | null>(null);
   const {
     companies, activeCompanyId, chooseCompany, activeCompany, canMutate, canAdmin,
@@ -158,6 +185,7 @@ export const PortCallMarketplaceHub: React.FC<PortCallMarketplaceHubProps> = ({
             { id: 'coverage' as const, label: copy.tabCoverage, icon: MapPin },
             { id: 'rfq' as const, label: copy.tabRfq, icon: Briefcase },
             { id: 'inbox' as const, label: copy.tabInbox, icon: Mail },
+            { id: 'negotiation' as const, label: negCopy.tabLabel, icon: Lock },
           ]
         ).map((tab) => {
           const Icon = tab.icon;
@@ -907,6 +935,15 @@ export const PortCallMarketplaceHub: React.FC<PortCallMarketplaceHubProps> = ({
             </>
           )}
         </div>
+      )}
+      {activeTab === 'negotiation' && (
+        <Suspense fallback={null}>
+          <NegotiationRoomPanelLazy
+            initialUnlocode={coveragePortInput || formPort}
+            activeCompanyId={activeCompanyId}
+            activeCompanyName={activeCompany?.legal_name ?? ''}
+          />
+        </Suspense>
       )}
     </section>
   );

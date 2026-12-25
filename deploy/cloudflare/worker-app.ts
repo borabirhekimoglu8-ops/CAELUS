@@ -33,6 +33,7 @@ import * as v1VaultSelfTest from '../../functions/api/v1/vault/self-test';
 import { handleCompanyApi } from '../../functions/api/v1/company/router';
 import { handleEntitiesApi } from '../../functions/api/v1/entities/router';
 import { handleMarketplaceApi } from '../../functions/api/v1/marketplace/router';
+import { handleNegotiationApi } from '../../functions/api/v1/negotiation/router';
 import { handleNotaryApi } from '../../functions/api/v1/notary/router';
 import {
   handleInboxApi,
@@ -135,6 +136,10 @@ async function routeApiRequest(
   // Port-call RFQ marketplace, anonymised DA benchmarks, Final DA variance & one-port beachhead scoreboard.
   const marketplaceResponse = await handleMarketplaceApi(request, env, pathname);
   if (marketplaceResponse) return finishMethodResponse(method, marketplaceResponse);
+
+  // Bilateral Port-Call Negotiation Room (K7 Phase 9: isolated private limits, single-use invite, dual SHA-256 lock).
+  const negotiationResponse = await handleNegotiationApi(request, env, pathname);
+  if (negotiationResponse) return finishMethodResponse(method, negotiationResponse);
 
   // Port-call Notary: published keys, company-scoped sealed records.
   const notaryResponse = await handleNotaryApi(request, env, pathname);

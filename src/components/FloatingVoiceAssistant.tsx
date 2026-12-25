@@ -1,5 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { SeaCanvas } from './caelus/SeaCanvas';
+
+const SelfDrawingWorkspaceLazy = lazy(() =>
+  import('./selfDrawing/SelfDrawingWorkspace').then((m) => ({ default: m.SelfDrawingWorkspace }))
+);
 import { useSpeech } from './caelus/useSpeech';
 import { isKahinQuestion } from '../sea/kahinSea';
 import {
@@ -1477,6 +1481,19 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
           <Send size={14} />
         </button>
       </form>
+      {embeddedFullPage && (
+        <div style={{ padding: '14px', borderTop: '1px solid var(--caelus-border-subtle)' }}>
+          <Suspense fallback={null}>
+            <SelfDrawingWorkspaceLazy
+              route={route}
+              vessel={vessel}
+              evalBundle={evalBundle}
+              screenContext={screenContext}
+              dispatchers={dispatchers}
+            />
+          </Suspense>
+        </div>
+      )}
     </div>
   );
 };
