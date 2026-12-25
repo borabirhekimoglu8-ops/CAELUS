@@ -100,7 +100,7 @@ export function computeSynchronizedConvoyFormation(params: {
     },
     {
       slot: 'astern_guard',
-      imo: escorts[2]?.imo ?? '8607933',
+      imo: escorts[2]?.imo ?? '',
       vesselName: escorts[2]?.name ?? pickLocaleText({ tr: 'Artçı Filo Gemisi', en: 'Astern Fleet Guard Vessel' }),
       loaMeters: escorts[2]?.loaMeters ?? 85,
       glbUnderThreeMb: true,

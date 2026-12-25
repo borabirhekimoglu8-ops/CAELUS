@@ -514,7 +514,7 @@
                                     },
                     "diversion":  {
                                       "title":  "Crise : port de déroutement",
-                                      "defaultVesselBanner":  "Aucun navire sélectionné — paramètres par défaut de classe IDO EGE appliqués.",
+                                      "defaultVesselBanner":  "Aucun navire sélectionné — sélectionnez un navire dans le Studio de flotte pour renseigner ses paramètres.",
                                       "affectedPort":  "Port affecté : {{port}} ({{code}}) — exclu des candidats.",
                                       "recommendationBadge":  "Recommandé",
                                       "candidateMeta":  "score {{score}} · +{{extraNm}} NM · ≈ {{extraMin}} min · +soute {{extraFuel}}",
@@ -530,7 +530,7 @@
                     "dossier":  {
                                     "title":  "Dossier d’escale portuaire",
                                     "stepsAria":  "Étapes du dossier",
-                                    "defaultVesselBanner":  "Aucun navire sélectionné — données par défaut IDO EGE utilisées et signalées sur le document.",
+                                    "defaultVesselBanner":  "Aucun navire sélectionné — sélectionnez un navire dans le Studio de flotte pour renseigner les données du navire sur les documents.",
                                     "step1Title":  "1. Voyage et navire",
                                     "blankDashPlaceholder":  "vide = tiret",
                                     "blankFieldsNote":  "Les champs laissés vides restent « {{dash}} » dans les documents ; CAELUS ne fabrique aucune valeur.",
@@ -587,7 +587,7 @@
                                  },
                     "turnaround":  {
                                        "title":  "Temps d’escale et file aux guichets",
-                                       "defaultVesselBanner":  "Aucun navire sélectionné — paramètres par défaut IDO EGE appliqués.",
+                                       "defaultVesselBanner":  "Aucun navire sélectionné — sélectionnez un navire dans le Studio de flotte pour renseigner ses paramètres.",
                                        "unstableTitle":  "File instable (ρ ≥ 1)",
                                        "unstableBody":  "La capacité des guichets est inférieure au flux d’arrivée ; l’attente diverge.",
                                        "recommendationTitle":  "Recommandation guichets",

@@ -82,7 +82,6 @@ const RAW_CHAPTERS: Array<Omit<GuidedDemoChapter, 'index' | 'startSec' | 'endSec
     targetDrawer: null,
     targetLighting: 'dusk',
     selectDefaultCorridor: ['TRSEF', 'GRSMI'],
-    selectVesselImo: '8607933',
   },
   {
     id: 'select_vessel_and_safety',

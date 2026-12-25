@@ -514,7 +514,7 @@
                                     },
                     "diversion":  {
                                       "title":  "Crisis: Alternate Port",
-                                      "defaultVesselBanner":  "No vessel selected — using default IDO EGE class parameters.",
+                                      "defaultVesselBanner":  "No vessel selected — select a vessel in Fleet Studio to populate vessel parameters.",
                                       "affectedPort":  "Disrupted port: {{port}} ({{code}}) — excluded from candidate list.",
                                       "recommendationBadge":  "Recommended",
                                       "candidateMeta":  "score {{score}} · extra {{extraNm}} NM · ≈ {{extraMin}} min · extra fuel {{extraFuel}}",
@@ -530,7 +530,7 @@
                     "dossier":  {
                                     "title":  "Port Call Dossier",
                                     "stepsAria":  "Dossier steps",
-                                    "defaultVesselBanner":  "No vessel selected — using default IDO EGE class data, which is noted on generated documents.",
+                                    "defaultVesselBanner":  "No vessel selected — select a vessel in Fleet Studio to populate vessel particulars on generated documents.",
                                     "step1Title":  "1. Voyage and vessel",
                                     "blankDashPlaceholder":  "blank = dash",
                                     "blankFieldsNote":  "Fields left empty remain \"{{dash}}\" in generated documents; CAELUS never fabricates values.",
@@ -587,7 +587,7 @@
                                  },
                     "turnaround":  {
                                        "title":  "Turnaround \u0026 Gate Queue",
-                                       "defaultVesselBanner":  "No vessel selected — using default IDO EGE class parameters.",
+                                       "defaultVesselBanner":  "No vessel selected — select a vessel in Fleet Studio to populate vessel parameters.",
                                        "unstableTitle":  "Unstable queue (ρ ≥ 1)",
                                        "unstableBody":  "Gate service rate is below arrival demand; average waiting time is unbounded.",
                                        "recommendationTitle":  "Gate recommendation",
