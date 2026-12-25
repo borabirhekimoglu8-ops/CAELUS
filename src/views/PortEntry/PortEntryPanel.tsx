@@ -14,7 +14,12 @@ import { PortEntrySituationCard } from './PortEntrySituationCard';
 import { PortEtaCard } from './PortEtaCard';
 import { KahinCard } from './KahinCard';
 import { isKahinLang } from './kahin/words';
-import { useI18n } from '../../i18n';
+import { ALL_LOCALES, getIntlLocale, useI18n, type UiLocale } from '../../i18n';
+import {
+  formatRuleSourceText,
+  usePortEntryCopy,
+  type PortEntryMissingField,
+} from '../../i18n/portEntryCopy';
 import { PortGlobalIntelSection } from './PortGlobalIntelSection';
 import { PortEvidencePanel } from './PortEvidencePanel';
 import type { TwinSeaContext, VoyageEtaResponse } from '../../data/voyageClient';
@@ -64,24 +69,6 @@ export interface PortEntryResponse {
   fetchedAtUtc: string;
 }
 
-/** Says when the official source last changed and whether the rule was compared with that text. */
-function ruleSourceText(check: RuleSourceState, lang: Lang): string {
-  const { state, officialVersion, reviewedVersion, checkedUtc } = check;
-  const checked = checkedUtc?.slice(0, 10) ?? '';
-  if (lang === 'tr') {
-    if (state === 'needs_review')
-      return `Gözden geçirilmeli: resmî metin ${officialVersion} tarihinde değişti, kural ${reviewedVersion} tarihli hâline göre.`;
-    if (state === 'current') return `Resmî metin son kez ${officialVersion} tarihinde değişti (denetim ${checked}).`;
-    if (state === 'manual_only') return `Kaynak otomatik denetlenemiyor. Kuralın yazıldığı tarih: ${reviewedVersion}.`;
-    return `Kaynağın güncel olup olmadığı şu an bilinmiyor.${checked ? ` Kaynak en son ${checked} tarihinde okunabildi.` : ''} Kuralın yazıldığı tarih: ${reviewedVersion}.`;
-  }
-  if (state === 'needs_review')
-    return `Needs review: the official text changed on ${officialVersion}; this rule follows the text as of ${reviewedVersion}.`;
-  if (state === 'current') return `The official text last changed on ${officialVersion} (checked ${checked}).`;
-  if (state === 'manual_only') return `This source cannot be checked automatically. Rule written on ${reviewedVersion}.`;
-  return `Whether the source has changed is not known right now.${checked ? ` It was last read on ${checked}.` : ''} Rule written on ${reviewedVersion}.`;
-}
-
 type AgencyRow = PortAgentRow;
 
 interface PortHit {
@@ -93,112 +80,6 @@ interface PortHit {
 
 type Lang = 'tr' | 'en';
 
-const COPY: Record<Lang, Record<string, string>> = {
-  tr: {
-    needImo: 'Önce geçerli bir IMO girin.',
-    port: 'Varış limanı',
-    portPh: 'Liman adı veya UN/LOCODE (ör. Rotterdam, NLRTM)',
-    loading: 'Resmi kayıtlar ve kurallar okunuyor...',
-    failed: 'Gereklilikler alınamadı',
-    ship: 'Gemi',
-    unknownVal: 'bilinmiyor',
-    srcWikidata: 'Wikidata',
-    srcAis: 'AIS kaydı',
-    srcManual: 'elle girildi',
-    gt: 'Gros tonaj',
-    len: 'Boy',
-    flag: 'Bayrak',
-    built: 'İnşa yılı',
-    type: 'Tip',
-    fillMissing: 'Kayıtta olmayan bilgiyi girin; sonuç buna göre yeniden hesaplanır:',
-    authority: 'Ulusal otorite',
-    psc: 'Liman devleti kontrolü',
-    required: 'Gerekli',
-    conditional: 'Koşullu',
-    upcoming: 'Yakında',
-    unknown: 'Bilgi eksik',
-    missing: 'Eksik',
-    from: 'yürürlük',
-    groups_certificate: 'Sertifikalar',
-    groups_insurance: 'Sigorta belgeleri',
-    groups_document: 'Gemide bulunacak belgeler',
-    groups_notification: 'Varış öncesi bildirimler',
-    groups_crew: 'Mürettebat yeterlikleri',
-    groups_operational: 'Limanda uyulacak kurallar',
-    national: 'Bu motor ulusal ve yerel liman kurallarının tamamını kapsamaz. Ek şartlar için ulusal otoriteye bakın.',
-    verify: 'Kaynağında doğrulayın',
-    login: 'üyelik gerekir',
-    agents: 'Limandaki acenteler',
-    agentsLoading: 'Acente kayıtları aranıyor...',
-    agentsNone: 'Açık kayıtlarda bu liman için acente bulunamadı.',
-    agentsRegistryTr: 'Yetkili acente listesi: UAB Gemi Acenteleri Bilgi Sistemi',
-    eca: 'Emisyon kontrol alanı',
-    ecaIn: 'içinde',
-    ecaOut: 'dışında',
-    ecaUnknown: 'belirsiz',
-    pickType: 'Tip seçin',
-  },
-  en: {
-    needImo: 'Enter a valid IMO first.',
-    port: 'Port of call',
-    portPh: 'Port name or UN/LOCODE (e.g. Rotterdam, NLRTM)',
-    loading: 'Reading official records and rules...',
-    failed: 'Could not load requirements',
-    ship: 'Ship',
-    unknownVal: 'unknown',
-    srcWikidata: 'Wikidata',
-    srcAis: 'AIS record',
-    srcManual: 'entered by you',
-    gt: 'Gross tonnage',
-    len: 'Length',
-    flag: 'Flag',
-    built: 'Built',
-    type: 'Type',
-    fillMissing: 'Enter what the records do not hold; the result is recalculated:',
-    authority: 'National authority',
-    psc: 'Port State Control',
-    required: 'Required',
-    conditional: 'Conditional',
-    upcoming: 'Upcoming',
-    unknown: 'Missing data',
-    missing: 'Missing',
-    from: 'from',
-    groups_certificate: 'Certificates',
-    groups_insurance: 'Insurance certificates',
-    groups_document: 'Documents on board',
-    groups_notification: 'Pre-arrival notifications',
-    groups_crew: 'Crew qualifications',
-    groups_operational: 'Rules in port',
-    national: 'This engine does not cover every national and local port rule. Check the national authority for additional requirements.',
-    verify: 'Verify at source',
-    login: 'login required',
-    agents: 'Agents at this port',
-    agentsLoading: 'Searching agent records...',
-    agentsNone: 'No agents found for this port in open registries.',
-    agentsRegistryTr: 'Licensed agents: Turkish Ministry ship agency registry',
-    eca: 'Emission Control Area',
-    ecaIn: 'inside',
-    ecaOut: 'outside',
-    ecaUnknown: 'uncertain',
-    pickType: 'Pick type',
-  },
-};
-
-const TYPE_LABEL: Record<ShipCategory, Bilingual> = {
-  passenger: { tr: 'Yolcu gemisi', en: 'Passenger ship' },
-  oil_tanker: { tr: 'Petrol tankeri', en: 'Oil tanker' },
-  chemical_tanker: { tr: 'Kimyasal tankeri', en: 'Chemical tanker' },
-  gas_carrier: { tr: 'Gaz taşıyıcı', en: 'Gas carrier' },
-  tanker: { tr: 'Tanker (yük türü belirtilmemiş)', en: 'Tanker (cargo not stated)' },
-  bulk_carrier: { tr: 'Dökme yük gemisi', en: 'Bulk carrier' },
-  container: { tr: 'Konteyner gemisi', en: 'Container ship' },
-  general_cargo: { tr: 'Genel yük gemisi', en: 'General cargo ship' },
-  ro_ro_cargo: { tr: 'Ro-Ro / araç taşıyıcı', en: 'Ro-ro / vehicle carrier' },
-  offshore: { tr: 'Offshore gemisi', en: 'Offshore ship' },
-  other_cargo: { tr: 'Yük gemisi', en: 'Cargo ship' },
-  unknown: { tr: 'Bilinmiyor', en: 'Unknown' },
-};
-
 const STATUS_TONE: Record<RequirementStatus, { fg: string; border: string; bg: string }> = {
   required: { fg: '#9fe8c4', border: 'rgba(74,222,154,0.55)', bg: 'rgba(74,222,154,0.08)' },
   conditional: { fg: '#F5D58A', border: 'rgba(245,213,138,0.5)', bg: 'rgba(245,213,138,0.06)' },
@@ -209,14 +90,7 @@ const STATUS_TONE: Record<RequirementStatus, { fg: string; border: string; bg: s
 
 const GROUP_ORDER: RequirementItem['group'][] = ['certificate', 'insurance', 'document', 'crew', 'notification', 'operational'];
 
-const MISSING_LABEL: Record<string, Bilingual> = {
-  grossTonnage: { tr: 'gros tonaj', en: 'gross tonnage' },
-  lengthMeters: { tr: 'boy', en: 'length' },
-  category: { tr: 'gemi tipi', en: 'ship type' },
-  buildYear: { tr: 'inşa yılı', en: 'build year' },
-  flagIso2: { tr: 'bayrak', en: 'flag' },
-  coordinates: { tr: 'liman konumu', en: 'port position' },
-};
+const isUiLocale = (code: string): code is UiLocale => (ALL_LOCALES as readonly string[]).includes(code);
 
 export function buildRequirementsUrl(
   imo: string,
@@ -238,9 +112,11 @@ export function PortEntryPanel(props: {
   onSeaContext?: (ctx: TwinSeaContext | null) => void;
 }) {
   const { imo, defaultUnlocode, locale, onSeaContext } = props;
-  const lang: Lang = locale === 'tr' ? 'tr' : 'en';
   const { uiLocale } = useI18n();
-  const c = COPY[lang];
+  const panelLocale: UiLocale = isUiLocale(locale) && locale !== 'en' ? locale : uiLocale;
+  const lang: Lang = panelLocale === 'tr' ? 'tr' : 'en';
+  const c = usePortEntryCopy(panelLocale);
+  const numberLocale = panelLocale === 'tr' ? 'tr-TR' : panelLocale === 'en' ? 'en-GB' : getIntlLocale(panelLocale);
   const [unlocode, setUnlocode] = useState<string>(defaultUnlocode ?? '');
   const [portQuery, setPortQuery] = useState<string>('');
   const [portHits, setPortHits] = useState<PortHit[]>([]);
@@ -422,8 +298,8 @@ export function PortEntryPanel(props: {
               {v.name.value ?? `IMO ${data.imo}`}
               <span style={{ color: '#8CA2B3', fontWeight: 500 }}>{`  →  ${data.port.name ?? data.port.unlocode} (${data.port.unlocode})`}</span>
             </div>
-            {fact(c.type, { value: v.category.value ? TYPE_LABEL[v.category.value][lang] : null, source: v.category.source })}
-            {fact(c.gt, v.grossTonnage, (x) => Number(x).toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-GB'))}
+            {fact(c.type, { value: v.category.value ? c.typeLabels[v.category.value] : null, source: v.category.source })}
+            {fact(c.gt, v.grossTonnage, (x) => Number(x).toLocaleString(numberLocale))}
             {fact(c.len, v.lengthMeters, (x) => `${Number(x).toFixed(1)} m`)}
             {fact(c.flag, v.flagIso2)}
             {fact(c.built, v.buildYear)}
@@ -441,11 +317,11 @@ export function PortEntryPanel(props: {
                     style={{ gridColumn: '1 / -1', padding: '6px 8px' }}
                   >
                     <option value="">{c.pickType}</option>
-                    {(Object.keys(TYPE_LABEL) as ShipCategory[])
+                    {(Object.keys(c.typeLabels) as ShipCategory[])
                       .filter((k) => k !== 'unknown' && k !== 'tanker')
                       .map((k) => (
                         <option key={k} value={k}>
-                          {TYPE_LABEL[k][lang]}
+                          {c.typeLabels[k]}
                         </option>
                       ))}
                   </select>
@@ -514,13 +390,15 @@ export function PortEntryPanel(props: {
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' }}>
                       <span style={{ fontSize: 12.5, color: '#E9F0F5', fontWeight: 600 }}>{r.title[lang]}</span>
                       <span style={{ fontSize: 12, color: STATUS_TONE[r.status].fg, whiteSpace: 'nowrap' }}>
-                        {c[r.status]}
+                        {r.status !== 'not_required' ? c[r.status] : ''}
                         {r.status === 'upcoming' && r.effectiveFrom ? ` · ${c.from} ${r.effectiveFrom}` : ''}
                       </span>
                     </div>
                     <span style={{ fontSize: 12, color: '#8CA2B3' }}>{r.reason[lang]}</span>
                     {r.status === 'unknown' && r.missing.length > 0 && (
-                      <span style={{ fontSize: 12, color: '#F2A3A3' }}>{`${c.missing}: ${r.missing.map((m) => MISSING_LABEL[m]?.[lang] ?? m).join(', ')}`}</span>
+                      <span style={{ fontSize: 12, color: '#F2A3A3' }}>
+                        {`${c.missing}: ${r.missing.map((m) => (m in c.missingLabels ? c.missingLabels[m as PortEntryMissingField] : m)).join(', ')}`}
+                      </span>
                     )}
                     <a href={r.sourceUrl} target="_blank" rel="noreferrer" style={{ fontSize: 12, color: '#5FA9C9' }}>{r.basis}</a>
                     {r.sourceCheck && (
@@ -529,7 +407,7 @@ export function PortEntryPanel(props: {
                         data-source-state={r.sourceCheck.state}
                         style={{ fontSize: 12, color: r.sourceCheck.state === 'needs_review' ? '#F5D58A' : '#8CA2B3' }}
                       >
-                        {ruleSourceText(r.sourceCheck, lang)}
+                        {formatRuleSourceText(r.sourceCheck, c)}
                       </span>
                     )}
                   </article>
