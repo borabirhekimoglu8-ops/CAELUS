@@ -44,6 +44,7 @@ describe('deployed Worker routes', () => {
     '/api/v1/negotiation/rooms',
     '/api/v1/negotiation/invites/claim',
     '/api/v1/negotiation/rooms/nrm_testroom1',
+    '/api/v1/desktop/station/register',
   ])(
     'the Worker knows %s',
     async (pathname) => {

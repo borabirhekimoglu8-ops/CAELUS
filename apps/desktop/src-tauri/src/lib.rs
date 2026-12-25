@@ -14,6 +14,7 @@ pub mod crdt_store;
 pub mod local_api;
 pub mod local_model;
 pub mod local_store;
+pub mod station;
 
 use local_api::{LocalApiRequest, LocalApiResponse, LocalContext, LOCAL_ROUTES};
 use serde::Serialize;
