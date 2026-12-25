@@ -8,7 +8,7 @@ import { MENU_COPY_BY_LOCALE, type MenuPersonaId, type NavRecentEntry } from '..
 import { WORK_GROUPS, WORK_SCREENS, type FramePlace, type WorkScreenId } from '../../domain/navigation/workScreens';
 import type { ScreenExportHandlers } from '../ui/ScreenExportMenu';
 import { FrameSheet } from './FrameSheet';
-import { FRAME_COPY } from './frameCopy';
+import { useFrameCopy } from './frameCopy';
 
 export interface FrameMode {
   readonly on: boolean;
@@ -74,7 +74,7 @@ function Row({ testId, title, summary, onClick, pressed }: {
 
 export function HorizonMenu(props: HorizonMenuProps) {
   const { locale, uiLocale, setLocale } = useI18n();
-  const copy = FRAME_COPY[locale] ?? FRAME_COPY.en;
+  const copy = useFrameCopy();
   const old = MENU_COPY_BY_LOCALE[locale] ?? MENU_COPY_BY_LOCALE.en;
   const [query, setQuery] = useState('');
   const { current, pins, visited, recents, hidden, ship, voyage, exportHandlers, onClose } = props;

@@ -7,6 +7,7 @@ import { onRequestGet as seaStateGet } from '../../functions/api/v1/sea-state';
 import {
   clearWeatherRouterCachesForTests,
   fetchRoutedWeatherAndMarine,
+  isSameSeaFallbackTile,
   SEA_LAYERS_WAVE_GRID_URL,
 } from '../../functions/api/v1/_weather_router';
 import {
@@ -576,5 +577,116 @@ describe('Task 13 Track 0 — Own Weather & Sea-State Service (`weather_selfhost
     expect(waveOnlyBody.current.windKn).toBeNull();
     expect(waveOnlyBody.evidence.source_path).toBe('fallback');
     expect(waveOnlyBody.evidence.trust_dot).toBe('amber');
+  });
+
+  it('N4-guard: fallback tiles up to 650 nm away NEVER supply a wave height from another sea (Aegean->Marmara, Med->Suez, Caribbean->Pacific) while same-sea tiles pass', async () => {
+    const nowIso = '2026-12-24T12:00:00.000Z';
+    const nowMs = Date.parse(nowIso);
+    const aegeanSeries = makeHourlySeries(nowIso, 1.8, 18.0);
+    const medSeries = makeHourlySeries(nowIso, 1.35, 14.0);
+    const caribSeries = makeHourlySeries(nowIso, 1.6, 15.0);
+    const northSeaSeries = makeHourlySeries(nowIso, 2.1, 20.0);
+
+    const freshPack: WeatherFallbackTilePack = {
+      version: 1,
+      generated_utc: nowIso,
+      model_run_utc: nowIso,
+      model_name: 'NOAA GFS 0.25° + WaveWatch III (Hourly Tile Fallback)',
+      attribution: WEATHER_ATTRIBUTION,
+      source_url: 'https://github.com/borabirhekimoglu8-ops/CAELUS/releases/download/weather-tiles-latest/weather_fallback_tiles.json',
+      nodes: [
+        {
+          id: 'GRPIR',
+          label: 'Piraeus (Aegean Sea)',
+          continent: 'Europe',
+          lat: 37.9,
+          lon: 23.62,
+          marine: aegeanSeries.marine,
+          weather: aegeanSeries.weather,
+        },
+        {
+          id: 'EGPSD',
+          label: 'Port Said / Suez North (Mediterranean)',
+          continent: 'Africa',
+          lat: 31.34,
+          lon: 32.35,
+          marine: medSeries.marine,
+          weather: medSeries.weather,
+        },
+        {
+          id: 'PACOL',
+          label: 'Colon (Caribbean)',
+          continent: 'Americas',
+          lat: 9.36,
+          lon: -79.9,
+          marine: caribSeries.marine,
+          weather: caribSeries.weather,
+        },
+        {
+          id: 'NLRTM',
+          label: 'Rotterdam (North Sea)',
+          continent: 'Europe',
+          lat: 51.985,
+          lon: 3.92,
+          marine: northSeaSeries.marine,
+          weather: northSeaSeries.weather,
+        },
+      ],
+    };
+
+    const downFetch: typeof fetch = vi.fn(async () => new Response('tunnel down', { status: 502 }));
+
+    // Direct helper checks: cross-sea pairs must be rejected, same-sea pairs accepted.
+    expect(isSameSeaFallbackTile(40.97, 27.5, 37.9, 23.62, 258)).toBe(false); // Marmara vs Aegean
+    expect(isSameSeaFallbackTile(29.95, 32.55, 31.34, 32.35, 84)).toBe(false); // Suez vs Med
+    expect(isSameSeaFallbackTile(8.95, -79.57, 9.36, -79.9, 31)).toBe(false); // Pacific Balboa vs Caribbean Colon
+    expect(isSameSeaFallbackTile(38.44, 27.14, 37.9, 23.62, 169)).toBe(true); // Izmir vs Piraeus (both Aegean)
+    expect(isSameSeaFallbackTile(52.1, 3.5, 51.985, 3.92, 17)).toBe(true); // Off Rotterdam vs Rotterdam (both North Sea)
+
+    // 1. Tekirdag (Marmara) -> nearest tile is GRPIR (Aegean, ~258 nm < 650 nm): wave MUST stay null!
+    const marmara = await seaStateGet(
+      { request: new Request('https://app.caelusmaritime.dev/api/v1/sea-state?lat=40.97&lon=27.5&hours=12'), env: {}, params: {} },
+      { fetchFn: downFetch, nowMs, fallbackPack: freshPack, disableWaveGridFallback: true }
+    );
+    expect(marmara.status).toBe(200);
+    const marmaraBody = (await marmara.json()) as any;
+    expect(marmaraBody.current.waveHeightM).toBeNull();
+    expect(marmaraBody.current.windKn).toBe(18.0);
+
+    // 2. Suez (Red Sea) -> nearest tile is EGPSD (Mediterranean, ~84 nm < 650 nm): wave MUST stay null!
+    const suez = await seaStateGet(
+      { request: new Request('https://app.caelusmaritime.dev/api/v1/sea-state?lat=29.95&lon=32.55&hours=12'), env: {}, params: {} },
+      { fetchFn: downFetch, nowMs, fallbackPack: freshPack, disableWaveGridFallback: true }
+    );
+    expect(suez.status).toBe(200);
+    const suezBody = (await suez.json()) as any;
+    expect(suezBody.current.waveHeightM).toBeNull();
+    expect(suezBody.current.windKn).toBe(14.0);
+
+    // 3. Balboa (Pacific) -> nearest tile is PACOL (Caribbean, ~31 nm < 650 nm): wave MUST stay null!
+    const balboa = await seaStateGet(
+      { request: new Request('https://app.caelusmaritime.dev/api/v1/sea-state?lat=8.95&lon=-79.57&hours=12'), env: {}, params: {} },
+      { fetchFn: downFetch, nowMs, fallbackPack: freshPack, disableWaveGridFallback: true }
+    );
+    expect(balboa.status).toBe(200);
+    const balboaBody = (await balboa.json()) as any;
+    expect(balboaBody.current.waveHeightM).toBeNull();
+
+    // 4. Same-sea tiles PASS: Izmir (Aegean -> GRPIR) and off-Rotterdam (North Sea -> NLRTM)
+    const izmir = await seaStateGet(
+      { request: new Request('https://app.caelusmaritime.dev/api/v1/sea-state?lat=38.44&lon=27.14&hours=12'), env: {}, params: {} },
+      { fetchFn: downFetch, nowMs, fallbackPack: freshPack, disableWaveGridFallback: true }
+    );
+    expect(izmir.status).toBe(200);
+    const izmirBody = (await izmir.json()) as any;
+    expect(izmirBody.current.waveHeightM).toBe(1.8);
+
+    const northSea = await seaStateGet(
+      { request: new Request('https://app.caelusmaritime.dev/api/v1/sea-state?lat=52.1&lon=3.5&hours=12'), env: {}, params: {} },
+      { fetchFn: downFetch, nowMs, fallbackPack: freshPack, disableWaveGridFallback: true }
+    );
+    expect(northSea.status).toBe(200);
+    const northSeaBody = (await northSea.json()) as any;
+    expect(northSeaBody.current.waveHeightM).toBe(2.1);
   });
 });

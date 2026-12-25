@@ -35,8 +35,11 @@ import type { WaveGridFile } from '../../../src/domain/seaLayers/grid';
 import {
   isWaveGridFile,
   sampleWaveGridAsOpenMeteoMarine,
+  WAVE_GRID_REACH_NM,
   type WaveGridMarineSample,
 } from '../../../src/domain/seaState/waveGridMarine';
+import { haversineNm } from '../../../src/domain/math/geo';
+import { isSameSea } from '../../../src/domain/seaState/sameSea';
 import { withReleaseMirror } from './_release_mirror';
 
 const ONE_MODEL_CYCLE_MS = 6 * 3_600_000;
@@ -229,6 +232,66 @@ function waveCellOf(sample: WaveGridMarineSample | null): Pick<WeatherEvidenceMe
 function hasMarineWaveHeight(marine: OpenMeteoMarineJson | null | undefined): boolean {
   const cur = marine?.current?.wave_height;
   return (typeof cur === 'number' && Number.isFinite(cur)) || hasHourlyValues(marine, 'wave_height');
+}
+
+const SAME_SEA_CELL_STEP_DEG = 2.5;
+const SAME_SEA_CELL_LAT_MIN = -77.5;
+const SAME_SEA_CELL_LON_MIN = -180;
+const SAME_SEA_LON_CELLS = Math.round(360 / SAME_SEA_CELL_STEP_DEG);
+
+function normalizeLon180(lon: number): number {
+  return ((((lon + 180) % 360) + 360) % 360) - 180;
+}
+
+/**
+ * Checks whether a fallback tile node lies in the same sea as `(lat, lon)` using the shared
+ * `sameSea.ts` water-connectivity table. Prevents a tile up to 650 nm away from supplying a wave
+ * height across land or a closed strait (e.g. Aegean -> Marmara, Mediterranean -> Suez).
+ */
+export function isSameSeaFallbackTile(
+  lat: number,
+  lon: number,
+  nodeLat: number,
+  nodeLon: number,
+  distanceNm: number
+): boolean {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || !Number.isFinite(nodeLat) || !Number.isFinite(nodeLon)) {
+    return false;
+  }
+  // Exact station/port hit (< 2 nm): same point.
+  if (distanceNm <= 2) return true;
+  const point = { lat, lon };
+  const node = { lat: nodeLat, lon: nodeLon };
+  // `sameSea.json` only guarantees water connectivity within `WAVE_GRID_REACH_NM` (180 nm) for sea cells;
+  // bits for land cells or cells beyond 180 nm are RLE "don't care" bits and must never be trusted.
+  if (distanceNm <= WAVE_GRID_REACH_NM && isSameSea(point, node) && isSameSea(node, point)) {
+    return true;
+  }
+
+  // Coastal nodes may sit on a 2.5° cell center that falls on land; check whether both the
+  // queried point and the tile node open onto at least one common 2.5° sea cell (`isSameSea(cell, cell)`)
+  // within `WAVE_GRID_REACH_NM`.
+  const r0 = Math.round((lat - SAME_SEA_CELL_LAT_MIN) / SAME_SEA_CELL_STEP_DEG);
+  const c0 = Math.round(((((lon - SAME_SEA_CELL_LON_MIN) % 360) + 360) % 360) / SAME_SEA_CELL_STEP_DEG) % SAME_SEA_LON_CELLS;
+  for (let dr = -1; dr <= 1; dr += 1) {
+    const cellLat = SAME_SEA_CELL_LAT_MIN + (r0 + dr) * SAME_SEA_CELL_STEP_DEG;
+    if (cellLat < -77.5 || cellLat > 77.5) continue;
+    for (let dc = -1; dc <= 1; dc += 1) {
+      const col = (((c0 + dc) % SAME_SEA_LON_CELLS) + SAME_SEA_LON_CELLS) % SAME_SEA_LON_CELLS;
+      const cellLon = normalizeLon180(SAME_SEA_CELL_LON_MIN + col * SAME_SEA_CELL_STEP_DEG);
+      const cell = { lat: cellLat, lon: cellLon };
+      if (
+        haversineNm(lat, lon, cellLat, cellLon) <= WAVE_GRID_REACH_NM &&
+        haversineNm(nodeLat, nodeLon, cellLat, cellLon) <= WAVE_GRID_REACH_NM &&
+        isSameSea(cell, cell) &&
+        isSameSea(point, cell) &&
+        isSameSea(node, cell)
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 async function loadSeaLayersWaveGrid(opts: WeatherRouterOptions, nowMs: number, timeoutMs: number): Promise<WaveGridFile | null> {
@@ -441,7 +504,8 @@ export async function fetchRoutedWeatherAndMarine(
     const pack = await loadFallbackTilePack(opts, nowMs);
     const tileHit = pack && isFallbackPackFresh(pack, nowMs) ? lookupFallbackTileNode(pack, lat, lon, 650) : null;
     if (tileHit && pack) {
-      let marine = tileHit.node.marine;
+      const sameSeaTile = isSameSeaFallbackTile(lat, lon, tileHit.node.lat, tileHit.node.lon, tileHit.distanceNm);
+      let marine = sameSeaTile ? tileHit.node.marine : null;
       const sources = [`${pack.source_url}#node=${tileHit.node.id}`];
       let modelName = pack.model_name || DEFAULT_MODEL_NAME;
       let attribution = pack.attribution || WEATHER_ATTRIBUTION;
