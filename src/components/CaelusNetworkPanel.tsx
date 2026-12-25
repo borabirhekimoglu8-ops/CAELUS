@@ -31,10 +31,13 @@ import {
   refreshHeardShipsFromDesktop,
   useLocalHeardShips,
 } from '../network/heardShipsStore';
+import { isAndroidTauriRuntime } from '../platform/mobilePlatform';
 
 export interface CaelusNetworkPanelProps {
   /** Test / preview override to render the desktop "İstasyonum" station panel outside Tauri. */
   forceDesktopStation?: boolean;
+  /** Test / preview override to render Android Tauri UDP-only station UI without mutating global UA. */
+  forceAndroidPlatform?: boolean;
 }
 
 interface PublicStationSummary {
@@ -185,6 +188,7 @@ interface DesktopStationCopy {
   isolationTitle: string;
   isolationBody: string;
   gplSeparationBody: string;
+  androidUdpOnlyNotice: string;
 }
 
 const NETWORK_COPY: Record<CaelusLocale, NetworkCopy> = {
@@ -389,6 +393,8 @@ function getDesktopStationCopy(locale: CaelusLocale): DesktopStationCopy {
           'Gemilerde bu masaüstü istasyonunu yalnızca mürettebat veya Starlink internetine bağlayın; köprüüstü seyir veya OT ağlarına asla bağlamayın (IACS UR E26/E27).',
         gplSeparationBody:
           'Lisans sınırı: AIS-catcher GPL-3.0 lisanslıdır ve CAELUS içine gömülmez veya bağlanmaz; yalnızca kullanıcının ayrı kurduğu dış işlem olarak yerel UDP (127.0.0.1:10110) üzerinden veri aktarır.',
+        androidUdpOnlyNotice:
+          'Android istasyonu yalnızca uygulama açıkken yerel UDP (127.0.0.1:10110) dinler; USB seri AIS alıcıları Android sürümünde kapsam dışıdır.',
       },
       en: {
         title: 'My Station',
@@ -430,6 +436,8 @@ function getDesktopStationCopy(locale: CaelusLocale): DesktopStationCopy {
           'On ships, connect this desktop station ONLY to crew or Starlink internet — never to bridge navigation or OT networks (IACS UR E26/E27).',
         gplSeparationBody:
           'Licence boundary: AIS-catcher is GPL-3.0 and is never bundled or linked inside CAELUS; run it strictly as a separate user-installed external process feeding localhost UDP (127.0.0.1:10110).',
+        androidUdpOnlyNotice:
+          'Android station listens on local UDP (127.0.0.1:10110) only while the app is open; USB serial AIS receivers are out of scope on Android.',
       },
       el: {
         title: 'Ο Σταθμός μου',
@@ -471,6 +479,8 @@ function getDesktopStationCopy(locale: CaelusLocale): DesktopStationCopy {
           'Σε πλοία, συνδέστε τον σταθμό ΜΟΝΟ σε δίκτυο πληρώματος ή Starlink — ποτέ σε δίκτυα γέφυρας ή OT (IACS UR E26/E27).',
         gplSeparationBody:
           'Όριο άδειας: το AIS-catcher έχει άδεια GPL-3.0 και δεν ενσωματώνεται ποτέ στο CAELUS· εκτελείται μόνο ως ξεχωριστή εξωτερική διεργασία μέσω τοπικού UDP (127.0.0.1:10110).',
+        androidUdpOnlyNotice:
+          'Ο σταθμός Android ακούει μόνο τοπικό UDP (127.0.0.1:10110) όσο η εφαρμογή είναι ανοιχτή· οι σειριακοί δέκτες USB AIS είναι εκτός πεδίου στο Android.',
       },
       fr: {
         title: 'Ma Station',
@@ -512,6 +522,8 @@ function getDesktopStationCopy(locale: CaelusLocale): DesktopStationCopy {
           'À bord, connectez cette station UNIQUEMENT au réseau équipage ou Starlink — jamais aux réseaux passerelle ni OT (IACS UR E26/E27).',
         gplSeparationBody:
           'Frontière de licence : AIS-catcher est sous GPL-3.0 et n’est jamais intégré ni lié à CAELUS ; il s’exécute uniquement comme processus externe installé par l’utilisateur via UDP local (127.0.0.1:10110).',
+        androidUdpOnlyNotice:
+          "La station Android écoute uniquement en UDP local (127.0.0.1:10110) tant que l'application est ouverte ; les récepteurs AIS série USB sont hors périmètre sur Android.",
       },
     },
     locale
@@ -520,12 +532,15 @@ function getDesktopStationCopy(locale: CaelusLocale): DesktopStationCopy {
 
 export const CaelusNetworkPanel: React.FC<CaelusNetworkPanelProps> = ({
   forceDesktopStation = false,
+  forceAndroidPlatform = false,
 }) => {
   const { locale, fmtUtc } = useI18n();
   const copy = NETWORK_COPY[locale] ?? NETWORK_COPY.en;
   const desktopCopy = getDesktopStationCopy(locale);
 
-  const showDesktopStation = forceDesktopStation || isNativeStationVisible();
+  const isAndroid = Boolean(forceAndroidPlatform) || isAndroidTauriRuntime();
+  const showDesktopStation =
+    forceDesktopStation || Boolean(forceAndroidPlatform) || isNativeStationVisible();
   const heardShips = useLocalHeardShips();
 
   const [subTab, setSubTab] = useState<'coverage' | 'mystation'>(() =>
@@ -572,6 +587,7 @@ export const CaelusNetworkPanel: React.FC<CaelusNetworkPanelProps> = ({
   }, []);
 
   const refreshSerialPorts = useCallback(async () => {
+    if (isAndroid) return;
     setPortsBusy(true);
     try {
       const res = await fetchDesktopSerialPorts();
@@ -583,7 +599,7 @@ export const CaelusNetworkPanel: React.FC<CaelusNetworkPanelProps> = ({
     } finally {
       setPortsBusy(false);
     }
-  }, []);
+  }, [isAndroid]);
 
   const refreshDesktopStation = useCallback(async () => {
     const [status] = await Promise.all([
@@ -591,19 +607,21 @@ export const CaelusNetworkPanel: React.FC<CaelusNetworkPanelProps> = ({
       refreshHeardShipsFromDesktop(),
     ]);
     setStationStatus(status);
-    if (status.input_mode === 'udp' || status.input_mode === 'serial') {
+    if (isAndroid) {
+      setInputMode('udp');
+    } else if (status.input_mode === 'udp' || status.input_mode === 'serial') {
       setInputMode(status.input_mode);
     }
     if (status.udp_listen_addr) {
       setUdpAddr(status.udp_listen_addr);
     }
-    if (status.serial_port) {
+    if (!isAndroid && status.serial_port) {
       setSelectedPort(status.serial_port);
     }
-    if (typeof status.baud_rate === 'number' && status.baud_rate > 0) {
+    if (!isAndroid && typeof status.baud_rate === 'number' && status.baud_rate > 0) {
       setBaudRate(status.baud_rate);
     }
-  }, []);
+  }, [isAndroid]);
 
   useEffect(() => {
     void loadNetwork();
@@ -612,8 +630,10 @@ export const CaelusNetworkPanel: React.FC<CaelusNetworkPanelProps> = ({
   useEffect(() => {
     if (!showDesktopStation) return;
     void refreshDesktopStation();
-    void refreshSerialPorts();
-  }, [showDesktopStation, refreshDesktopStation, refreshSerialPorts]);
+    if (!isAndroid) {
+      void refreshSerialPorts();
+    }
+  }, [showDesktopStation, isAndroid, refreshDesktopStation, refreshSerialPorts]);
 
   useEffect(() => {
     if (!showDesktopStation || !stationStatus?.running) return;
@@ -625,16 +645,18 @@ export const CaelusNetworkPanel: React.FC<CaelusNetworkPanelProps> = ({
     };
   }, [showDesktopStation, stationStatus?.running, refreshDesktopStation]);
 
+  const effectiveInputMode: DesktopStationInputMode = isAndroid ? 'udp' : inputMode;
+
   const handleToggleStation = async () => {
     setStationBusy(true);
     try {
       const next = stationStatus?.running
         ? await stopDesktopStation()
         : await startDesktopStation({
-            mode: inputMode,
-            udp_listen_addr: inputMode === 'udp' ? udpAddr : undefined,
-            serial_port: inputMode === 'serial' ? selectedPort : undefined,
-            baud_rate: inputMode === 'serial' ? baudRate : undefined,
+            mode: effectiveInputMode,
+            udp_listen_addr: effectiveInputMode === 'udp' ? udpAddr : undefined,
+            serial_port: effectiveInputMode === 'serial' ? selectedPort : undefined,
+            baud_rate: effectiveInputMode === 'serial' ? baudRate : undefined,
             station_kind: 'desktop',
           });
       setStationStatus(next);
@@ -677,7 +699,7 @@ export const CaelusNetworkPanel: React.FC<CaelusNetworkPanelProps> = ({
 
   const isRunning = Boolean(stationStatus?.running);
   const canToggleStation =
-    !stationBusy && (isRunning || inputMode === 'udp' || selectedPort.trim().length > 0);
+    !stationBusy && (isRunning || effectiveInputMode === 'udp' || selectedPort.trim().length > 0);
 
   return (
     <div
@@ -1050,14 +1072,29 @@ export const CaelusNetworkPanel: React.FC<CaelusNetworkPanelProps> = ({
                 </div>
               )}
 
-              {/* Input Source Switcher (UDP vs USB Serial Port) */}
+              {/* Input Source Switcher (UDP vs USB Serial Port; UDP-only on Android) */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <div style={{ fontSize: '14px', fontWeight: 700 }}>{desktopCopy.inputModeLabel}</div>
+                {isAndroid && (
+                  <div
+                    data-testid="android-station-udp-only-notice"
+                    role="note"
+                    style={{
+                      borderRadius: '0px',
+                      border: '1px solid var(--caelus-ink-primary, #FFFFFF)',
+                      padding: '10px 12px',
+                      fontSize: '14px',
+                      fontWeight: 600,
+                    }}
+                  >
+                    {desktopCopy.androidUdpOnlyNotice}
+                  </div>
+                )}
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                   <button
                     type="button"
                     data-testid="my-station-mode-udp"
-                    aria-pressed={inputMode === 'udp'}
+                    aria-pressed={effectiveInputMode === 'udp'}
                     onClick={() => setInputMode('udp')}
                     style={{
                       borderRadius: '0px',
@@ -1067,9 +1104,11 @@ export const CaelusNetworkPanel: React.FC<CaelusNetworkPanelProps> = ({
                       cursor: 'pointer',
                       border: '1px solid var(--caelus-ink-primary, #FFFFFF)',
                       background:
-                        inputMode === 'udp' ? 'var(--caelus-ink-primary, #FFFFFF)' : 'transparent',
+                        effectiveInputMode === 'udp'
+                          ? 'var(--caelus-ink-primary, #FFFFFF)'
+                          : 'transparent',
                       color:
-                        inputMode === 'udp'
+                        effectiveInputMode === 'udp'
                           ? 'var(--caelus-surface-primary, #000000)'
                           : 'var(--caelus-ink-primary, #FFFFFF)',
                       display: 'inline-flex',
@@ -1080,40 +1119,42 @@ export const CaelusNetworkPanel: React.FC<CaelusNetworkPanelProps> = ({
                     <Wifi size={15} />
                     <span>{desktopCopy.modeUdp}</span>
                   </button>
-                  <button
-                    type="button"
-                    data-testid="my-station-mode-serial"
-                    aria-pressed={inputMode === 'serial'}
-                    onClick={() => {
-                      setInputMode('serial');
-                      void refreshSerialPorts();
-                    }}
-                    style={{
-                      borderRadius: '0px',
-                      padding: '8px 14px',
-                      fontSize: '14px',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      border: '1px solid var(--caelus-ink-primary, #FFFFFF)',
-                      background:
-                        inputMode === 'serial'
-                          ? 'var(--caelus-ink-primary, #FFFFFF)'
-                          : 'transparent',
-                      color:
-                        inputMode === 'serial'
-                          ? 'var(--caelus-surface-primary, #000000)'
-                          : 'var(--caelus-ink-primary, #FFFFFF)',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                    }}
-                  >
-                    <Usb size={15} />
-                    <span>{desktopCopy.modeSerial}</span>
-                  </button>
+                  {!isAndroid && (
+                    <button
+                      type="button"
+                      data-testid="my-station-mode-serial"
+                      aria-pressed={effectiveInputMode === 'serial'}
+                      onClick={() => {
+                        setInputMode('serial');
+                        void refreshSerialPorts();
+                      }}
+                      style={{
+                        borderRadius: '0px',
+                        padding: '8px 14px',
+                        fontSize: '14px',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        border: '1px solid var(--caelus-ink-primary, #FFFFFF)',
+                        background:
+                          effectiveInputMode === 'serial'
+                            ? 'var(--caelus-ink-primary, #FFFFFF)'
+                            : 'transparent',
+                        color:
+                          effectiveInputMode === 'serial'
+                            ? 'var(--caelus-surface-primary, #000000)'
+                            : 'var(--caelus-ink-primary, #FFFFFF)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                      }}
+                    >
+                      <Usb size={15} />
+                      <span>{desktopCopy.modeSerial}</span>
+                    </button>
+                  )}
                 </div>
 
-                {inputMode === 'udp' ? (
+                {effectiveInputMode === 'udp' ? (
                   <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxWidth: '340px' }}>
                     <span style={{ fontSize: '14px', fontWeight: 600 }}>{desktopCopy.udpAddressLabel}</span>
                     <input

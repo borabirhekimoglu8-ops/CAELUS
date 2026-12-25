@@ -138,6 +138,11 @@ import {
 import { hasKnownDraft } from './components/route/vesselDraft';
 import { isTauriRuntime } from './platform/dataAccess';
 import {
+  isAndroidTauriRuntime,
+  registerAndroidBackHandler,
+  syncMobilePlatformDomAttributes,
+} from './platform/mobilePlatform';
+import {
   getNativeBridgeWindowState,
   getNativeWindowState,
   isBridgeWindowHash,
@@ -622,7 +627,9 @@ const AppInner: React.FC = () => {
   } | null>(null);
   const { prefs: regionalPrefs } = useUserRegionalPrefs();
   const [bridgeNightOpen, setBridgeNightOpen] = useState<boolean>(false);
-  const nativeBridgeActive = isTauriRuntime() && featureFlags.native_bridge;
+  const androidTauriRuntime = isAndroidTauriRuntime();
+  const nativeBridgeActive =
+    isTauriRuntime() && !androidTauriRuntime && featureFlags.native_bridge;
   const [bridgeSeparateWindowOpen, setBridgeSeparateWindowOpen] = useState<boolean>(false);
   const [bridgeAlwaysOnTop, setBridgeAlwaysOnTop] = useState<boolean>(false);
   const [bridgeFullscreen, setBridgeFullscreen] = useState<boolean>(false);
@@ -630,6 +637,9 @@ const AppInner: React.FC = () => {
   const bridgeFullscreenRef = useRef<boolean>(false);
   const [compareOpen, setCompareOpen] = useState<boolean>(false);
   const [crisisOpen, setCrisisOpen] = useState<boolean>(false);
+
+  // C4.2: Sync data-caelus-native-platform & Android visualViewport keyboard/back listeners (no-op on web/desktop).
+  useEffect(() => syncMobilePlatformDomAttributes(), []);
   const [companyBrand, setCompanyBrand] = useState<CompanyWhiteLabelBrand | null>(() =>
     featureFlags.company_white_label ? activeCompanyBrandStore.get() : null
   );
@@ -773,6 +783,31 @@ const AppInner: React.FC = () => {
     }
     setBridgeNightOpen(false);
   }, [nativeBridgeActive]);
+
+  // C4.2: Register LIFO Android Back handlers so hardware/gesture Back closes open overlays cleanly first.
+  useEffect(() => {
+    if (!bridgeNightOpen) return;
+    return registerAndroidBackHandler(() => {
+      handleCloseBridgeNight();
+      return true;
+    });
+  }, [bridgeNightOpen, handleCloseBridgeNight]);
+
+  useEffect(() => {
+    if (!compareOpen) return;
+    return registerAndroidBackHandler(() => {
+      setCompareOpen(false);
+      return true;
+    });
+  }, [compareOpen]);
+
+  useEffect(() => {
+    if (!crisisOpen) return;
+    return registerAndroidBackHandler(() => {
+      setCrisisOpen(false);
+      return true;
+    });
+  }, [crisisOpen]);
 
   // C2.4: Background desktop notifications + offline mirrored certificate reminders (desktop only).
   useEffect(() => {
@@ -3646,7 +3681,10 @@ const AppInner: React.FC = () => {
 
 const App: React.FC = () => {
   const standaloneBridge =
-    isTauriRuntime() && readBrowserFeatureFlags().native_bridge && isBridgeWindowHash();
+    isTauriRuntime() &&
+    !isAndroidTauriRuntime() &&
+    readBrowserFeatureFlags().native_bridge &&
+    isBridgeWindowHash();
   return (
     <I18nProvider initialLocale={readStoredUserLocale() ?? 'en'}>
       {standaloneBridge ? (
