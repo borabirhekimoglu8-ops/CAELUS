@@ -16,6 +16,7 @@
     "desktop:dist": "npm run build && node scripts/prepare-desktop-dist.mjs",
     "desktop:dev": "cd apps/desktop && tauri dev",
     "desktop:build": "cd apps/desktop && tauri build",
+    "tauri": "cd apps/desktop && tauri",
     "build": "npm run audit:i18n && tsx scripts/zero-fake-gate.ts && tsc --noEmit && node scripts/stage-z3-wasm.mjs && vite build && node scripts/generate-sbom.mjs",
     "preview": "vite preview --port 4173",
     "test": "vitest run",

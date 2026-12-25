@@ -254,6 +254,8 @@ jobs:
 
       - name: Sürüm arm64-v8a APK derle
         working-directory: ${{ env.DESKTOP_DIR }}
+        env:
+          TAURI_CONFIG: '{"build":{"beforeBuildCommand":""}}'
         run: npx tauri android build --apk --target aarch64 --config '{"build":{"beforeBuildCommand":""}}'
 
       - name: APK hizala (zipalign), imzala (apksigner), doğrula ve SHA256SUMS.txt üret
