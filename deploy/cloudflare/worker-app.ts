@@ -77,6 +77,7 @@ import * as v1NavWarnings from '../../functions/api/v1/navwarnings';
 import * as v1NetworkRegister from '../../functions/api/v1/network/register';
 import * as v1NetworkIngest from '../../functions/api/v1/network/ingest';
 import * as v1NetworkCoverage from '../../functions/api/v1/network/coverage';
+import * as v1DesktopAlerts from '../../functions/api/v1/desktop/alerts';
 import * as v1DesktopSync from '../../functions/api/v1/desktop/sync';
 import * as v1DesktopStationRegister from '../../functions/api/v1/desktop/station/register';
 import * as v1NetworkMyStations from '../../functions/api/v1/network/my-stations';
@@ -557,6 +558,13 @@ async function routeApiRequest(
   if (pathname === '/api/v1/network/my-stations') {
     if (method === 'GET' || method === 'HEAD') {
       return finishMethodResponse(method, await v1NetworkMyStations.onRequestGet(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  if (pathname === '/api/v1/desktop/alerts') {
+    if (method === 'GET' || method === 'HEAD') {
+      return finishMethodResponse(method, await v1DesktopAlerts.onRequestGet(ctx));
     }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }

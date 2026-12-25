@@ -820,6 +820,61 @@
       color: var(--text-secondary);
     }
 
+    /* Desktop Download & Verification */
+    #desktop-download {
+      scroll-margin-top: 96px;
+    }
+
+    .desktop-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .desktop-notice {
+      margin-top: 18px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-strong);
+      border-left: 4px solid var(--brand-navy);
+      padding: 18px 20px;
+    }
+
+    .desktop-notice h3 {
+      margin: 0 0 6px;
+      font-size: 15px;
+      color: var(--text-primary);
+    }
+
+    .desktop-notice p {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+    }
+
+    .desktop-verify {
+      margin-top: 18px;
+    }
+
+    .desktop-verify h3 {
+      margin: 0 0 8px;
+      font-size: 15px;
+      color: var(--text-primary);
+    }
+
+    .code-block {
+      margin: 0;
+      padding: 14px 16px;
+      background: #0A0D12;
+      color: #F8FAFC;
+      border: 1px solid #111111;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.55;
+      overflow-x: auto;
+      max-width: 100%;
+    }
+
     /* Contact / Footer */
     .contact-banner {
       background: var(--bg-surface);
@@ -1094,6 +1149,10 @@
               <a class="btn-secondary" href="#dogrulama">
                 <span class="t-tr">Kanıt &amp; SBOM</span>
                 <span class="t-en" lang="en">Evidence &amp; SBOM</span>
+              </a>
+              <a class="btn-secondary" href="#desktop-download">
+                <span class="t-tr">Masaüstü İndir</span>
+                <span class="t-en" lang="en">Desktop Download</span>
               </a>
             </div>
             <ul class="principle-list" aria-label="Temel mühendislik ilkeleri / Core engineering principles">
@@ -2429,8 +2488,136 @@
         </div>
       </section>
 
+      <!-- Desktop Download -->
+      <section id="desktop-download" class="section" data-testid="site-desktop-download">
+        <div class="container">
+          <div class="section-header">
+            <p class="section-kicker">
+              <span class="t-tr">07 · Masaüstü Uygulaması (Tauri 2)</span>
+              <span class="t-en" lang="en">07 · Desktop Application (Tauri 2)</span>
+            </p>
+            <h2>
+              <span class="t-tr">Windows ve Linux Kurulum Paketleri</span>
+              <span class="t-en" lang="en">Windows &amp; Linux Installers</span>
+            </h2>
+            <p>
+              <span class="t-tr">
+                Yerel şifreli SQLite + ML-KEM-768/X25519 kasa, cihaz içi Z3 kural doğrulaması ve çevrimdışı CRDT
+                eşitleme tek masaüstü uygulamasında çalışır. İsteğe bağlı yerel dil modeli kurulum paketine dahil
+                edilmez; kullanıcı isterse uygulama içinden SHA-256 doğrulamasıyla ayrıca indirir.
+              </span>
+              <span class="t-en" lang="en">
+                Encrypted local SQLite + ML-KEM-768/X25519 vault, on-device Z3 rule checks, and offline CRDT sync
+                run in one native desktop app. The optional local language model is excluded from installers and
+                downloaded separately inside the app with SHA-256 verification.
+              </span>
+            </p>
+          </div>
+
+          <div class="desktop-actions">
+            <a class="btn-primary" href="https://github.com/borabirhekimoglu8-ops/CAELUS/releases/tag/desktop-stable" rel="noopener noreferrer" data-testid="link-desktop-stable">
+              <span class="t-tr">Kararlı Masaüstü Sürümü (desktop-stable)</span>
+              <span class="t-en" lang="en">Download Stable Release (desktop-stable)</span>
+            </a>
+            <a class="btn-secondary" href="https://github.com/borabirhekimoglu8-ops/CAELUS/releases" rel="noopener noreferrer" data-testid="link-desktop-releases">
+              <span class="t-tr">Tüm Sürümler &amp; SHA256SUMS.txt</span>
+              <span class="t-en" lang="en">All Releases &amp; SHA256SUMS.txt</span>
+            </a>
+          </div>
+
+          <div class="grid-2">
+            <article class="card">
+              <span class="card-code">WINDOWS · X86_64 · NSIS &lt; 25 MB · MSI</span>
+              <h3>
+                <span class="t-tr">Windows — NSIS (&lt; 25 MB) ve Kurumsal MSI</span>
+                <span class="t-en" lang="en">Windows — NSIS (&lt; 25 MB) &amp; Enterprise MSI</span>
+              </h3>
+              <p>
+                <span class="t-tr">
+                  Bireysel kullanıcılar için 25 MB sınırının altında tutulan NSIS kurulum dosyası
+                  (<span class="mono">*-setup.exe</span>) ve kurumsal BT/GPO dağıtımları için MSI paketi
+                  (<span class="mono">*.msi</span>) GitHub Releases üzerinden yayımlanır.
+                </span>
+                <span class="t-en" lang="en">
+                  Published on GitHub Releases as a user NSIS installer (<span class="mono">*-setup.exe</span>,
+                  strictly capped under 25 MB) and an enterprise MSI package (<span class="mono">*.msi</span>)
+                  for managed IT deployment.
+                </span>
+              </p>
+              <a class="card-link" href="https://github.com/borabirhekimoglu8-ops/CAELUS/releases/tag/desktop-stable" rel="noopener noreferrer">
+                <span><span class="t-tr">desktop-stable Sürümüne Git</span><span class="t-en" lang="en">Open desktop-stable Release</span></span>
+                <span>GitHub Releases &rarr;</span>
+              </a>
+            </article>
+
+            <article class="card">
+              <span class="card-code">LINUX · X86_64 · .DEB · .APPIMAGE</span>
+              <h3>
+                <span class="t-tr">Linux — Debian/Ubuntu (.deb) ve AppImage</span>
+                <span class="t-en" lang="en">Linux — Debian/Ubuntu (.deb) &amp; AppImage</span>
+              </h3>
+              <p>
+                <span class="t-tr">
+                  Ubuntu 22.04+ / Debian 12+ sistemler için <span class="mono">.deb</span> paketi ve doğrudan
+                  çalıştırılabilir <span class="mono">.AppImage</span> arşivi, kriptografik
+                  <span class="mono">.sig</span> imzaları ve <span class="mono">SHA256SUMS.txt</span> ile sunulur.
+                </span>
+                <span class="t-en" lang="en">
+                  Provided as a <span class="mono">.deb</span> package for Ubuntu 22.04+ / Debian 12+ and a
+                  portable <span class="mono">.AppImage</span> archive accompanied by minisign
+                  <span class="mono">.sig</span> signatures and <span class="mono">SHA256SUMS.txt</span>.
+                </span>
+              </p>
+              <a class="card-link" href="https://github.com/borabirhekimoglu8-ops/CAELUS/releases" rel="noopener noreferrer">
+                <span><span class="t-tr">Tüm Sürüm Paketlerini Gör</span><span class="t-en" lang="en">View All Release Packages</span></span>
+                <span>GitHub Releases &rarr;</span>
+              </a>
+            </article>
+          </div>
+
+          <div class="desktop-notice" data-testid="desktop-smartscreen-notice">
+            <h3>
+              <span class="t-tr">Windows SmartScreen Hakkında Dürüst Bilgilendirme</span>
+              <span class="t-en" lang="en">Honest Notice Regarding Windows SmartScreen</span>
+            </h3>
+            <p>
+              <span class="t-tr">
+                Ücretli Windows Authenticode sertifikası bulunmayan kurulum dosyalarında Windows Defender SmartScreen
+                ilk çalıştırmada <strong>&ldquo;Windows kişisel bilgisayarınızı korudu&rdquo;</strong> uyarısı
+                gösterir. Dosyayı çalıştırmadan önce aşağıdaki <span class="mono">SHA256SUMS.txt</span> özetini
+                doğrulayın; özet birebir eşleşiyorsa <strong>&ldquo;Ek bilgi&rdquo; &rarr; &ldquo;Yine de
+                çalıştır&rdquo;</strong> adımıyla kurulumu başlatın. Uygulama içi güncellemeler Authenticode&rsquo;dan
+                bağımsız olarak Tauri <span class="mono">minisign</span> (<span class="mono">Ed25519</span>)
+                imzasıyla doğrulanır.
+              </span>
+              <span class="t-en" lang="en">
+                Installers distributed without a paid Windows Authenticode certificate trigger the Windows Defender
+                SmartScreen prompt (<strong>&ldquo;Windows protected your PC&rdquo;</strong>) on first run. Verify
+                the file hash against <span class="mono">SHA256SUMS.txt</span> below first; once confirmed, select
+                <strong>&ldquo;More info&rdquo; &rarr; &ldquo;Run anyway&rdquo;</strong>. In-app updates are
+                cryptographically verified via Tauri <span class="mono">minisign</span>
+                (<span class="mono">Ed25519</span>) signatures independently of Authenticode.
+              </span>
+            </p>
+          </div>
+
+          <div class="desktop-verify">
+            <h3>
+              <span class="t-tr">Kurulumdan Önce SHA-256 Bütünlük Doğrulaması (SHA256SUMS.txt)</span>
+              <span class="t-en" lang="en">Verify SHA-256 Integrity Before Installing (SHA256SUMS.txt)</span>
+            </h3>
+            <pre class="code-block" tabindex="0" aria-label="SHA-256 verification commands"><code># Windows (PowerShell)
+Get-FileHash -Algorithm SHA256 .\CAELUS_*_x64-setup.exe
+Get-Content .\SHA256SUMS.txt
+
+# Linux
+sha256sum -c --ignore-missing SHA256SUMS.txt</code></pre>
+          </div>
+        </div>
+      </section>
+
       <!-- Contact -->
-      <section id="iletisim" class="section">
+      <section id="iletisim" class="section alt">
         <div class="container">
           <div class="contact-banner">
             <div>

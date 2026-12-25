@@ -299,6 +299,7 @@ const EDGE_ROUTES = new Map([
   ['/api/v1/world/ships', 'functions/api/v1/world/ships.ts'],
   ['/api/v1/world/gnss-safety', 'functions/api/v1/world/gnss-safety.ts'],
   ['/api/v1/ais/aegean-marmara', 'functions/api/v1/ais/aegean-marmara.ts'],
+  ['/api/v1/desktop/alerts', 'functions/api/v1/desktop/alerts.ts'],
 ]);
 const NETWORK_POST_ROUTES = new Map([
   ['/api/v1/core/morning-brief', 'functions/api/v1/core/morning-brief.ts'],

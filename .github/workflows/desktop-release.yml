@@ -1,0 +1,465 @@
+name: CAELUS Masaüstü İmzalı Sürüm (Tauri 2)
+
+# `desktop-v*` etiketinde (veya manuel workflow_dispatch ile) Windows (NSIS + MSI) ve Linux
+# (.deb + .AppImage) kurulum paketlerini minisign ile imzalar, SHA256SUMS.txt ve Tauri v2
+# latest.json üretir ve taslak (draft) GitHub Release oluşturur.
+# İmza sırları veya tauri.conf.json içindeki `plugins.updater.pubkey` eksikse iş başlangıçta
+# durur (fail-closed) ve imzasız güncelleme üstverisi ASLA yayımlamaz.
+on:
+  push:
+    tags:
+      - "desktop-v*"
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: "Sürüm etiketi (ör. desktop-v25.0.0); boşsa mevcut ref kullanılır"
+        required: false
+        type: string
+      publish_stable:
+        description: "Doğrulanmış latest.json ve SHA256SUMS.txt dosyalarını desktop-stable sürümüne işle"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-release-${{ inputs.tag_name || github.ref }}
+  cancel-in-progress: false
+
+env:
+  RUST_TOOLCHAIN: "1.95.0"
+  NODE_VERSION: "22"
+  DESKTOP_DIR: apps/desktop
+  TAURI_CONF_PATH: apps/desktop/src-tauri/tauri.conf.json
+  # Windows kullanıcı kurulumu (NSIS setup.exe) kesin olarak 25 MB altında kalmalıdır.
+  INSTALLER_LIMIT_BYTES: "25000000"
+
+jobs:
+  signing-preflight:
+    name: İmza ön denetimi (fail-closed)
+    runs-on: ubuntu-latest
+    outputs:
+      release_tag: ${{ steps.check.outputs.release_tag }}
+      release_version: ${{ steps.check.outputs.release_version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: İmza anahtarı, pubkey ve etiket doğrulaması
+        id: check
+        env:
+          HAS_TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+          INPUT_TAG_NAME: ${{ inputs.tag_name }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const errors = [];
+
+            const rawTag = (process.env.INPUT_TAG_NAME || process.env.GITHUB_REF_NAME || "").trim();
+            if (!/^desktop-v\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?$/.test(rawTag)) {
+              errors.push(
+                `Geçersiz sürüm etiketi: "${rawTag}". Etiket "desktop-v<major>.<minor>.<patch>" biçiminde olmalıdır.`
+              );
+            }
+            const releaseVersion = rawTag.replace(/^desktop-v/, "");
+
+            if (process.env.HAS_TAURI_SIGNING_PRIVATE_KEY !== "true") {
+              errors.push(
+                "GitHub Repository Secrets içinde TAURI_SIGNING_PRIVATE_KEY tanımlı değil. " +
+                "İmzasız güncelleme üstverisi yayımlanamaz. Rehber: docs/desktop-signing-and-install.md"
+              );
+            }
+
+            const confPath = process.env.TAURI_CONF_PATH || "apps/desktop/src-tauri/tauri.conf.json";
+            let pubkey = "";
+            try {
+              const conf = JSON.parse(fs.readFileSync(confPath, "utf8"));
+              const rawKey = conf?.plugins?.updater?.pubkey;
+              pubkey = typeof rawKey === "string" ? rawKey.trim() : "";
+            } catch (err) {
+              errors.push(`${confPath} okunamadı: ${err.message}`);
+            }
+
+            if (!pubkey || /^(todo|replace|changeme|placeholder|dummy)/i.test(pubkey)) {
+              errors.push(
+                `${confPath} içinde geçerli bir plugins.updater.pubkey bulunamadı. ` +
+                "Önce docs/desktop-signing-and-install.md (Sahip Durak Noktası) adımlarını tamamlayın."
+              );
+            }
+
+            if (errors.length > 0) {
+              for (const msg of errors) {
+                console.error(`::error::${msg}`);
+              }
+              console.error("Detaylı kurulum adımları: docs/desktop-signing-and-install.md");
+              process.exit(1);
+            }
+
+            const out = process.env.GITHUB_OUTPUT;
+            fs.appendFileSync(out, `release_tag=${rawTag}\n`);
+            fs.appendFileSync(out, `release_version=${releaseVersion}\n`);
+            console.log(`[preflight] İmza ön denetimi geçti: tag=${rawTag}, version=${releaseVersion}`);
+          '
+
+  web-dist:
+    name: Arayüz derlemesi (dist-desktop)
+    runs-on: ubuntu-latest
+    needs: signing-preflight
+    env:
+      READ_ONLY_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      Z3_SYS_Z3_VERSION: "5.4.1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: false
+
+      # `npm run desktop:dist` imzalı SBOM üretir; imzalayıcı (caelus_vault) Ada SPARK kapısına bağlıdır.
+      - name: Setup Ada SPARK 2014 (GNAT + GPRbuild + GNATprove)
+        run: |
+          bash scripts/setup-ada-spark.sh
+          echo "CAELUS_REQUIRE_NATIVE_SPARK=1" >> "$GITHUB_ENV"
+          echo "CC=/usr/bin/gcc" >> "$GITHUB_ENV"
+          echo "CXX=/usr/bin/g++" >> "$GITHUB_ENV"
+
+      - name: Download & Verify Pinned Z3 5.4.1 Release Checksum (SHA-256)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          Z3_DIR="$RUNNER_TEMP/z3-pinned-5.4.1"
+          rm -rf "$Z3_DIR" && mkdir -p "$Z3_DIR"
+          gh release download z3-5.4.1 \
+            --repo Z3Prover/z3 \
+            --pattern "z3-5.4.1-x64-glibc-2.39.zip" \
+            --dir "$Z3_DIR"
+          echo "b548bac48ef2452b4e09ea2945cf4b011d5f43fcf39e4799df268ee7e0769d85  $Z3_DIR/z3-5.4.1-x64-glibc-2.39.zip" | sha256sum -c -
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
+
+      - name: Masaüstü arayüz kopyasını hazırla (npm run desktop:dist)
+        run: npm run desktop:dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-desktop
+          path: dist-desktop
+          retention-days: 7
+
+  build-windows:
+    name: Windows imzalı paketler (NSIS + MSI)
+    runs-on: windows-latest
+    needs: [signing-preflight, web-dist]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+          save-if: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist-desktop
+          path: dist-desktop
+
+      - name: tauri build (imzalı NSIS + MSI)
+        working-directory: ${{ env.DESKTOP_DIR }}
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npx tauri build --config '{"build":{"beforeBuildCommand":""},"bundle":{"createUpdaterArtifacts":true}}' --bundles nsis,msi
+
+      - name: NSIS < 25 MB ve .sig imza doğrulaması
+        shell: bash
+        run: |
+          status=0
+          found_exe=0
+          found_sig=0
+          mkdir -p release-windows
+          for f in apps/desktop/src-tauri/target/release/bundle/nsis/*.exe; do
+            [ -f "$f" ] || continue
+            found_exe=1
+            size=$(stat -c %s "$f")
+            echo "$size bayt  $(basename "$f")" | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ "$size" -ge "$INSTALLER_LIMIT_BYTES" ]; then
+              echo "::error::$f $size bayt, sınır $INSTALLER_LIMIT_BYTES bayt"
+              status=1
+            fi
+            cp "$f" release-windows/
+            if [ -s "${f}.sig" ]; then
+              found_sig=1
+              cp "${f}.sig" release-windows/
+            else
+              echo "::error::İmza dosyası eksik veya boş: ${f}.sig"
+              status=1
+            fi
+          done
+          if [ "$found_exe" -eq 0 ] || [ "$found_sig" -eq 0 ]; then
+            echo "::error::İmzalı Windows NSIS setup.exe ve .sig üretilemedi"
+            status=1
+          fi
+          for f in apps/desktop/src-tauri/target/release/bundle/msi/*.msi; do
+            [ -f "$f" ] || continue
+            echo "$(stat -c %s "$f") bayt  $(basename "$f") (MSI, sınır yok)" | tee -a "$GITHUB_STEP_SUMMARY"
+            cp "$f" release-windows/
+            if [ -s "${f}.sig" ]; then
+              cp "${f}.sig" release-windows/
+            fi
+          done
+          exit $status
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: release-windows/*
+          retention-days: 90
+
+  build-linux:
+    name: Linux imzalı paketler (deb + AppImage)
+    runs-on: ubuntu-22.04
+    needs: [signing-preflight, web-dist]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: WebKitGTK ve paketleme bağımlılıkları
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev \
+            libayatana-appindicator3-dev librsvg2-dev libudev-dev pkg-config file
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+          save-if: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist-desktop
+          path: dist-desktop
+
+      - name: tauri build (imzalı deb + AppImage)
+        working-directory: ${{ env.DESKTOP_DIR }}
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npx tauri build --config '{"build":{"beforeBuildCommand":""},"bundle":{"createUpdaterArtifacts":true}}' --bundles deb,appimage
+
+      - name: Linux paket ve .sig imza doğrulaması
+        run: |
+          status=0
+          found_deb=0
+          found_appimage=0
+          found_sig=0
+          mkdir -p release-linux
+          for f in apps/desktop/src-tauri/target/release/bundle/deb/*.deb; do
+            [ -f "$f" ] || continue
+            found_deb=1
+            echo "$(stat -c %s "$f") bayt  $(basename "$f")" | tee -a "$GITHUB_STEP_SUMMARY"
+            cp "$f" release-linux/
+          done
+          for f in apps/desktop/src-tauri/target/release/bundle/appimage/*.AppImage; do
+            [ -f "$f" ] || continue
+            found_appimage=1
+            echo "$(stat -c %s "$f") bayt  $(basename "$f")" | tee -a "$GITHUB_STEP_SUMMARY"
+            cp "$f" release-linux/
+            if [ -s "${f}.sig" ]; then
+              found_sig=1
+              cp "${f}.sig" release-linux/
+            else
+              echo "::error::İmza dosyası eksik veya boş: ${f}.sig"
+              status=1
+            fi
+          done
+          if [ "$found_deb" -eq 0 ] || [ "$found_appimage" -eq 0 ] || [ "$found_sig" -eq 0 ]; then
+            echo "::error::Linux .deb, .AppImage veya .AppImage.sig eksik"
+            status=1
+          fi
+          exit $status
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: release-linux/*
+          retention-days: 90
+
+  publish-release:
+    name: SHA256SUMS, latest.json ve taslak GitHub Release
+    runs-on: ubuntu-latest
+    needs: [signing-preflight, build-windows, build-linux]
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-windows
+          path: release-assets
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-linux
+          path: release-assets
+
+      - name: Tauri v2 latest.json ve SHA256SUMS.txt üret
+        env:
+          RELEASE_TAG: ${{ needs.signing-preflight.outputs.release_tag }}
+          RELEASE_VERSION: ${{ needs.signing-preflight.outputs.release_version }}
+          REPO: ${{ github.repository }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const crypto = require("node:crypto");
+
+            const dir = path.resolve("release-assets");
+            const files = fs.readdirSync(dir).sort();
+            const tag = process.env.RELEASE_TAG;
+            const version = process.env.RELEASE_VERSION;
+            const repo = process.env.REPO;
+
+            const winExe = files.find((f) => f.endsWith(".exe") && !f.endsWith(".sig"));
+            const winSig = winExe ? `${winExe}.sig` : null;
+            const linuxAppImage = files.find((f) => f.endsWith(".AppImage") && !f.endsWith(".sig"));
+            const linuxSig = linuxAppImage ? `${linuxAppImage}.sig` : null;
+
+            if (!winExe || !winSig || !files.includes(winSig)) {
+              console.error("::error::Windows NSIS kurulum dosyası veya .sig bulunamadı");
+              process.exit(1);
+            }
+            if (!linuxAppImage || !linuxSig || !files.includes(linuxSig)) {
+              console.error("::error::Linux AppImage dosyası veya .sig bulunamadı");
+              process.exit(1);
+            }
+
+            const winSigText = fs.readFileSync(path.join(dir, winSig), "utf8").trim();
+            const linuxSigText = fs.readFileSync(path.join(dir, linuxSig), "utf8").trim();
+            if (!winSigText || !linuxSigText) {
+              console.error("::error::İmza dosyaları boş olamaz");
+              process.exit(1);
+            }
+
+            const baseDownloadUrl = `https://github.com/${repo}/releases/download/${tag}`;
+            const latestJson = {
+              version,
+              notes: `CAELUS ${tag} imzalı masaüstü sürümü. Kurulumdan önce SHA256SUMS.txt ile dosya bütünlüğünü doğrulayın.`,
+              pub_date: new Date().toISOString(),
+              platforms: {
+                "windows-x86_64": {
+                  signature: winSigText,
+                  url: `${baseDownloadUrl}/${encodeURIComponent(winExe)}`,
+                },
+                "linux-x86_64": {
+                  signature: linuxSigText,
+                  url: `${baseDownloadUrl}/${encodeURIComponent(linuxAppImage)}`,
+                },
+              },
+            };
+            fs.writeFileSync(
+              path.join(dir, "latest.json"),
+              `${JSON.stringify(latestJson, null, 2)}\n`,
+              "utf8"
+            );
+
+            const sumTargets = fs
+              .readdirSync(dir)
+              .filter((f) => f !== "SHA256SUMS.txt")
+              .sort();
+            const sumLines = sumTargets.map((f) => {
+              const hash = crypto
+                .createHash("sha256")
+                .update(fs.readFileSync(path.join(dir, f)))
+                .digest("hex");
+              return `${hash}  ${f}`;
+            });
+            fs.writeFileSync(path.join(dir, "SHA256SUMS.txt"), `${sumLines.join("\n")}\n`, "utf8");
+            console.log("[release] latest.json ve SHA256SUMS.txt üretildi:");
+            console.log(sumLines.join("\n"));
+          '
+
+      - name: Taslak (draft) GitHub Release oluştur veya güncelle
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ needs.signing-preflight.outputs.release_tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          cat <<EOF > release-notes.md
+          ## CAELUS Masaüstü ${RELEASE_TAG}
+
+          - **Windows:** NSIS kurulum paketi (\`*-setup.exe\`, < 25 MB) ve kurumsal MSI (\`*.msi\`)
+          - **Linux:** Debian/Ubuntu paketi (\`*.deb\`) ve taşınabilir \`*.AppImage\`
+          - **Doğrulama:** \`SHA256SUMS.txt\`, minisign \`*.sig\` dosyaları ve Tauri v2 \`latest.json\`
+
+          Kurulum ve doğrulama adımları için \`docs/desktop-signing-and-install.md\` rehberine bakın.
+          EOF
+
+          if gh release view "$RELEASE_TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" release-assets/* --repo "$REPO" --clobber
+          else
+            gh release create "$RELEASE_TAG" release-assets/* \
+              --repo "$REPO" \
+              --draft \
+              --title "CAELUS Masaüstü ${RELEASE_TAG}" \
+              --notes-file release-notes.md
+          fi
+
+      - name: Doğrulanmış sürümü desktop-stable kanalına işle (yalnız publish_stable=true)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_stable == true }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ needs.signing-preflight.outputs.release_tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          cat <<EOF > stable-notes.md
+          Sabit CAELUS masaüstü güncelleme kanalı (\`desktop-stable\`).
+
+          - Etkin sürüm: \`${RELEASE_TAG}\`
+          - İmzalı güncelleme üstverisi: \`latest.json\`
+          - Dosya bütünlüğü: \`SHA256SUMS.txt\`
+
+          Not: İndirme bağlantılarının herkese açık çalışması için \`${RELEASE_TAG}\` taslak sürümü yayımlanmış olmalıdır.
+          EOF
+
+          if gh release view desktop-stable --repo "$REPO" >/dev/null 2>&1; then
+            gh release edit desktop-stable --repo "$REPO" --notes-file stable-notes.md
+            gh release upload desktop-stable release-assets/latest.json release-assets/SHA256SUMS.txt --repo "$REPO" --clobber
+          else
+            gh release create desktop-stable release-assets/latest.json release-assets/SHA256SUMS.txt \
+              --repo "$REPO" \
+              --latest=false \
+              --title "CAELUS Masaüstü (Kararlı Kanal)" \
+              --notes-file stable-notes.md
+          fi
