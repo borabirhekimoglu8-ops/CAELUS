@@ -39,6 +39,9 @@ describe('deployed Worker routes', () => {
     '/api/v1/fleet/imo/9778791/identity',
     '/api/v1/notary/keys',
     '/api/v1/wait-killer/companies/cmp_probe/ledger',
+    '/api/v1/negotiation/rooms',
+    '/api/v1/negotiation/invites/claim',
+    '/api/v1/negotiation/rooms/nrm_testroom1',
   ])(
     'the Worker knows %s',
     async (pathname) => {

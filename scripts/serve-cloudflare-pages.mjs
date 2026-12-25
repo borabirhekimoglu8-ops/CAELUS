@@ -602,24 +602,38 @@ async function handleApiRoute(req, res, reqUrl, distDir) {
     return true;
   }
 
-  // Task 10 & K7: Port-call RFQ marketplace, inbox, notary & wait-killer run directly via the real Edge router
-  // BEFORE `tryProxyToLocalDaemon` so live `caelus_daemon` on port 8787 never returns 404.
+  // Task 10 & K7: Port-call RFQ marketplace, inbox, notary, wait-killer & bilateral negotiation room run directly
+  // via the real Edge router BEFORE `tryProxyToLocalDaemon` so live `caelus_daemon` on port 8787 never returns 404.
   const isNotary = pathname.startsWith('/api/v1/notary/');
   const isWaitKiller = pathname.startsWith('/api/v1/wait-killer/');
-  if (isNotary || isWaitKiller || pathname.startsWith('/api/v1/marketplace') || pathname.startsWith('/api/v1/inbox')) {
+  const isNegotiation = pathname === '/api/v1/negotiation' || pathname.startsWith('/api/v1/negotiation/');
+  if (
+    isNotary ||
+    isWaitKiller ||
+    isNegotiation ||
+    pathname.startsWith('/api/v1/marketplace') ||
+    pathname.startsWith('/api/v1/inbox')
+  ) {
     try {
       const isMarketplace = pathname.startsWith('/api/v1/marketplace');
-      const mod = await loadEdgeModule(
-        `functions/api/v1/${isNotary ? 'notary' : isWaitKiller ? 'wait-killer' : isMarketplace ? 'marketplace' : 'inbox'}/router.ts`
-      );
+      const routerName = isNotary
+        ? 'notary'
+        : isWaitKiller
+          ? 'wait-killer'
+          : isNegotiation
+            ? 'negotiation'
+            : isMarketplace
+              ? 'marketplace'
+              : 'inbox';
       const method = (req.method || 'GET').toUpperCase();
       const rawBody = method === 'POST' || method === 'PUT' || method === 'PATCH' ? await readRawBody(req) : null;
+      const mod = await loadEdgeModule(`functions/api/v1/${routerName}/router.ts`);
       const headers = new Headers();
       for (const [k, v] of Object.entries(req.headers)) {
         if (typeof v === 'string') headers.set(k, v);
         else if (Array.isArray(v)) headers.set(k, v.join(', '));
       }
-      const env = process.env.CAELUS_LOCAL_D1 === '1' ? await getLocalD1Env() : {};
+      const env = isNegotiation || process.env.CAELUS_LOCAL_D1 === '1' ? await getLocalD1Env() : {};
       const webReq = new Request(reqUrl.toString(), {
         method,
         headers,
@@ -629,9 +643,11 @@ async function handleApiRoute(req, res, reqUrl, distDir) {
         ? await mod.handleNotaryApi(webReq, env, pathname)
         : isWaitKiller
           ? await mod.handleWaitKillerApi(webReq, env, pathname)
-          : isMarketplace
-            ? await mod.handleMarketplaceApi(webReq, env, pathname)
-            : await mod.handleInboxApi(webReq, env, pathname);
+          : isNegotiation
+            ? await mod.handleNegotiationApi(webReq, env, pathname)
+            : isMarketplace
+              ? await mod.handleMarketplaceApi(webReq, env, pathname)
+              : await mod.handleInboxApi(webReq, env, pathname);
       if (resp) {
         res.statusCode = resp.status;
         resp.headers.forEach((value, key) => res.setHeader(key, value));
