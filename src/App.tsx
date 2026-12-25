@@ -1010,6 +1010,7 @@ const AppInner: React.FC = () => {
 
   // Proaktif İzleme Alarmları (koridor seçildiğinde dolar — sabit koridor yok)
   const [watchlistAlerts, setWatchlistAlerts] = useState<Wave2WatchlistAlert[]>([]);
+  const [watchlistAlertsSimulated, setWatchlistAlertsSimulated] = useState<boolean>(false);
   const [watchlistVisible, setWatchlistVisible] = useState<boolean>(false);
   const [watchlistIdx, setWatchlistIdx] = useState<number>(0);
 
@@ -1177,9 +1178,16 @@ const AppInner: React.FC = () => {
       ? computedRoute
       : preliminaryRoute;
 
+  const watchlistWeatherSimulated =
+    shockScenario !== 'nominal' ||
+    guidedDemoActive ||
+    routeWeather.kind === 'assumed' ||
+    windOverrideKnots !== null;
+
   useEffect(() => {
     if (!activeRoute) return;
     const code = `${activeRoute.origin.unlocode}-${activeRoute.destination.unlocode}`;
+    setWatchlistAlertsSimulated(watchlistWeatherSimulated);
     setWatchlistAlerts(
       scanProactiveWatchlistAlerts({
         activeCorridorCode: code,
@@ -1189,7 +1197,14 @@ const AppInner: React.FC = () => {
       })
     );
     setWatchlistIdx(0);
-  }, [activeRoute?.origin.unlocode, activeRoute?.destination.unlocode, chosenWindKnots, watchlistWaveM, selectedVessel?.imo]);
+  }, [
+    activeRoute?.origin.unlocode,
+    activeRoute?.destination.unlocode,
+    chosenWindKnots,
+    watchlistWaveM,
+    selectedVessel?.imo,
+    watchlistWeatherSimulated,
+  ]);
 
   const activeDemoChapter = useMemo(
     () => getDemoChapterAtSecond(guidedDemoElapsedSec),
@@ -1523,21 +1538,52 @@ const AppInner: React.FC = () => {
     [watchlistAlerts]
   );
 
-  // Task 11 PR 5: Critical alerts only — short bronze ship-bell sound when Settings toggle is enabled
+  // Task 11 PR 5 + A1 guard: Critical live alerts only — short bronze ship-bell sound when
+  // Settings toggle is enabled; never sounded during shock scenarios, assumed weather, or drills.
   useEffect(() => {
     if (!featureFlags.ocean_intro || !accessibilityPrefs.shipBellSound) return;
+    if (watchlistWeatherSimulated || watchlistAlertsSimulated) return;
     const critical = activeWatchlistAlerts.find((a) => {
       const sev = String((a as { severity?: string }).severity ?? '').toLowerCase();
       return sev === 'critical' || sev === 'high' || sev === 'halt';
     });
     if (!critical) return;
-    void import('./domain/oceanIntro/shipBellAudio').then((m) =>
+    let cancelled = false;
+    const severity = String((critical as { severity?: string }).severity ?? 'critical');
+    void import('./domain/oceanIntro/shipBellAudio').then((m) => {
+      if (cancelled) return;
+      if (
+        !m.shouldSoundShipBellForWatchlist({
+          enabled: Boolean(accessibilityPrefs.shipBellSound),
+          severity,
+          shockScenario,
+          isSimulated: watchlistAlertsSimulated || watchlistWeatherSimulated,
+          weatherOrigin: routeWeather.kind,
+          guidedDemoActive,
+          alertKind: critical.kind,
+        })
+      ) {
+        return;
+      }
       m.playCriticalShipBell(critical.id, {
         enabled: true,
-        severity: String((critical as { severity?: string }).severity ?? 'critical'),
-      })
-    );
-  }, [activeWatchlistAlerts, accessibilityPrefs.shipBellSound, featureFlags.ocean_intro]);
+        severity,
+        isSimulated: false,
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    activeWatchlistAlerts,
+    accessibilityPrefs.shipBellSound,
+    featureFlags.ocean_intro,
+    shockScenario,
+    guidedDemoActive,
+    routeWeather.kind,
+    watchlistWeatherSimulated,
+    watchlistAlertsSimulated,
+  ]);
 
   const assistantContext = useMemo<AssistantScreenContext>(
     () => ({
@@ -3068,6 +3114,7 @@ const AppInner: React.FC = () => {
                   onToggleWatchlist={() => {
                     if (activeWatchlistAlerts.length === 0) {
                       const code = `${activeRoute.origin.unlocode}-${activeRoute.destination.unlocode}`;
+                      setWatchlistAlertsSimulated(watchlistWeatherSimulated);
                       setWatchlistAlerts(
                         scanProactiveWatchlistAlerts({
                           activeCorridorCode: code,

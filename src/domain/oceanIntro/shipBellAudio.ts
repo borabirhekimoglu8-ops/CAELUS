@@ -17,10 +17,49 @@ export function resetShipBellDedupeForTests(): void {
   rungAlertIds.clear();
 }
 
+export interface WatchlistShipBellGuardInput {
+  readonly enabled: boolean;
+  readonly severity?: string | null;
+  readonly shockScenario?: string | null;
+  readonly isSimulated?: boolean;
+  readonly weatherOrigin?: 'live' | 'assumed' | 'unknown' | null;
+  readonly guidedDemoActive?: boolean;
+  readonly alertKind?: string | null;
+}
+
+/**
+ * Pure guard preventing simulated stress tests, shock scenarios (`meltem_surge`, `bunker_spike`,
+ * `border_queue`), manual assumed weather overrides, or guided demo drills from sounding the
+ * critical bridge ship bell. Real live critical alerts pass cleanly.
+ */
+export function shouldSoundShipBellForWatchlist(input: WatchlistShipBellGuardInput): boolean {
+  if (!input.enabled) return false;
+  if (!isCriticalAlertSeverity(input.severity)) return false;
+  if (input.isSimulated === true) return false;
+  if (input.guidedDemoActive === true) return false;
+
+  const scenario =
+    typeof input.shockScenario === 'string' ? input.shockScenario.trim().toLowerCase() : '';
+  if (scenario !== '' && scenario !== 'nominal' && scenario !== 'none') {
+    return false;
+  }
+
+  const kind = typeof input.alertKind === 'string' ? input.alertKind.trim().toLowerCase() : '';
+  if (input.weatherOrigin === 'assumed') {
+    return false;
+  }
+  if (kind === 'storm_squall' && input.weatherOrigin && input.weatherOrigin !== 'live') {
+    return false;
+  }
+
+  return true;
+}
+
 export interface ShipBellPlayOptions {
   readonly enabled?: boolean;
   readonly severity?: string | null;
   readonly forcePreview?: boolean;
+  readonly isSimulated?: boolean;
 }
 
 /**
@@ -31,8 +70,9 @@ export function playCriticalShipBell(
   alertId = 'critical-alert',
   opts: ShipBellPlayOptions = {}
 ): boolean {
-  const { enabled = true, severity = 'critical', forcePreview = false } = opts;
+  const { enabled = true, severity = 'critical', forcePreview = false, isSimulated = false } = opts;
   if (!enabled && !forcePreview) return false;
+  if (isSimulated && !forcePreview) return false;
   if (!forcePreview && !isCriticalAlertSeverity(severity)) return false;
   if (!forcePreview && alertId && rungAlertIds.has(alertId)) return false;
   if (!forcePreview && alertId) rungAlertIds.add(alertId);

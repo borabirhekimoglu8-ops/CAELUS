@@ -9,11 +9,12 @@
  *   `@cf/meta/llama-3.1-8b-instruct-fast` when `env.AI` is bound AND `neurons_used_today < 8,000`;
  *   otherwise falls back cleanly to `buildDeterministicMorningBrief` (0 neurons, 0 external calls).
  */
-import { jsonResponse, type PagesContext } from '../../_shared';
+import { jsonResponse, type D1DatabaseLike, type PagesContext } from '../../_shared';
 import type { CaelusLocale } from '../../../../src/i18n';
 import type { MenuPersonaId } from '../../../../src/domain/navigation/menuModel';
 import { buildDeterministicMorningBrief } from '../../../../src/domain/today/bugunEngine';
 import { sha256Hex } from '../_live_maritime_edge';
+import { currentUser } from '../company/_auth';
 import {
   beginAgentRun,
   finishAgentRun,
@@ -23,6 +24,7 @@ import {
   listRecentEvents,
   writeFact,
 } from '../agents/_sea_memory';
+import type { SeaMemoryEvent } from '../agents/_types';
 
 export const MORNING_BRIEF_AI_MODEL = '@cf/meta/llama-3.1-8b-instruct-fast';
 export const MORNING_BRIEF_DAILY_NEURON_CEILING = 8_000;
@@ -61,17 +63,239 @@ function normalizeRole(raw: unknown): MenuPersonaId {
   return 'fleet_manager';
 }
 
-function parseCookieSession(req: Request): string | null {
-  const raw = req.headers.get('cookie') || '';
-  const match = raw.match(/(?:^|;\s*)caelus_sid=([^;]+)/);
-  return match?.[1] ? match[1].trim() : null;
+interface CallerCompanyScope {
+  readonly userId: string | null;
+  readonly companyIds: ReadonlySet<string>;
+  readonly allowedVesselImos: ReadonlySet<string>;
 }
 
-async function resolveScopeKey(req: Request, explicitUserKey: unknown): Promise<string> {
-  const sid = parseCookieSession(req);
-  if (sid) {
-    const hash = await sha256Hex(`sid:${sid}`);
-    return `u_${hash.slice(0, 12)}`;
+interface ScopedWatchAlert {
+  readonly id: string;
+  readonly kind: string;
+  readonly subjectKind: string;
+  readonly subjectId: string;
+  readonly createdUtc: string;
+  readonly payload: Record<string, unknown>;
+}
+
+function normalizeImo(raw: unknown): string {
+  return String(raw ?? '')
+    .replace(/^IMO\s*/i, '')
+    .trim()
+    .toUpperCase();
+}
+
+/**
+ * Resolves the caller's verified company memberships and owned vessel IMOs strictly from
+ * the authenticated `caelus_sid` session cookie in D1 (`sessions` -> `memberships` -> `ships`).
+ * Unauthenticated query params (`company_id`, `userKey`) NEVER grant access to any company.
+ */
+async function resolveCallerCompanyScope(
+  db: D1DatabaseLike | undefined,
+  req: Request,
+  requestedCompanyId: unknown
+): Promise<CallerCompanyScope> {
+  const empty: CallerCompanyScope = {
+    userId: null,
+    companyIds: new Set<string>(),
+    allowedVesselImos: new Set<string>(),
+  };
+  if (!db) return empty;
+
+  let user: { id: string } | null = null;
+  try {
+    user = await currentUser(db, req);
+  } catch {
+    return empty;
+  }
+  if (!user) return empty;
+
+  const authorizedCompanyIds = new Set<string>();
+  try {
+    const memRes = await db
+      .prepare('SELECT company_id FROM memberships WHERE user_id = ?')
+      .bind(user.id)
+      .all<{ company_id: string }>();
+    for (const row of memRes.results ?? []) {
+      const cid = typeof row.company_id === 'string' ? row.company_id.trim() : '';
+      if (cid) authorizedCompanyIds.add(cid);
+    }
+  } catch {
+    return { userId: user.id, companyIds: new Set<string>(), allowedVesselImos: new Set<string>() };
+  }
+
+  // Optional `company_id` filter can ONLY narrow within the caller's already-verified memberships.
+  const requested = typeof requestedCompanyId === 'string' ? requestedCompanyId.trim() : '';
+  const activeCompanyIds = requested
+    ? authorizedCompanyIds.has(requested)
+      ? new Set<string>([requested])
+      : new Set<string>()
+    : authorizedCompanyIds;
+
+  const allowedVesselImos = new Set<string>();
+  if (activeCompanyIds.size > 0) {
+    try {
+      const ids = Array.from(activeCompanyIds);
+      const placeholders = ids.map(() => '?').join(', ');
+      const shipRes = await db
+        .prepare(`SELECT imo FROM ships WHERE company_id IN (${placeholders})`)
+        .bind(...ids)
+        .all<{ imo: string }>();
+      for (const row of shipRes.results ?? []) {
+        const imo = normalizeImo(row.imo);
+        if (imo) allowedVesselImos.add(imo);
+      }
+    } catch {
+      // Fail closed with empty IMO set if `ships` table is unavailable
+    }
+  }
+
+  return {
+    userId: user.id,
+    companyIds: activeCompanyIds,
+    allowedVesselImos,
+  };
+}
+
+function sanitizeCompanyFieldsForScope(
+  payload: Record<string, unknown>,
+  allowedVesselImos: ReadonlySet<string> | null
+): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...payload };
+  if ('affected_company_ships' in out) {
+    if (!allowedVesselImos || allowedVesselImos.size === 0 || !Array.isArray(out.affected_company_ships)) {
+      out.affected_company_ships = [];
+    } else {
+      out.affected_company_ships = out.affected_company_ships.filter((imo) =>
+        allowedVesselImos.has(normalizeImo(imo))
+      );
+    }
+  }
+  if ('task06_decisions' in out) {
+    if (!allowedVesselImos || allowedVesselImos.size === 0 || !Array.isArray(out.task06_decisions)) {
+      out.task06_decisions = [];
+    } else {
+      out.task06_decisions = out.task06_decisions.filter(
+        (item) =>
+          Boolean(item) &&
+          typeof item === 'object' &&
+          allowedVesselImos.has(normalizeImo((item as { imo?: unknown }).imo))
+      );
+    }
+  }
+  return out;
+}
+
+function filterAndSanitizeWatchEvent(
+  ev: SeaMemoryEvent,
+  scope: CallerCompanyScope
+): ScopedWatchAlert | null {
+  if (ev.kind !== 'watch_alert' && ev.kind !== 'conflict' && ev.kind !== 'regulation_change') {
+    return null;
+  }
+
+  let rawPayload: Record<string, unknown> = {};
+  try {
+    const parsed = JSON.parse(ev.payload_json) as unknown;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      rawPayload = parsed as Record<string, unknown>;
+    }
+  } catch {
+    rawPayload = {};
+  }
+
+  const hasCompanyIdKey = Object.prototype.hasOwnProperty.call(rawPayload, 'company_id');
+  const rawCompanyId = rawPayload.company_id;
+
+  // Case 1: Explicitly company-scoped alert (`payload.company_id` is a non-empty string)
+  if (typeof rawCompanyId === 'string') {
+    const ownerCompanyId = rawCompanyId.trim();
+    if (!ownerCompanyId || !scope.companyIds.has(ownerCompanyId)) {
+      return null;
+    }
+    const sanitized = sanitizeCompanyFieldsForScope(rawPayload, scope.allowedVesselImos);
+    sanitized.company_id = ownerCompanyId;
+    return {
+      id: ev.id,
+      kind: ev.kind,
+      subjectKind: ev.subject_kind,
+      subjectId: ev.subject_id,
+      createdUtc: ev.created_utc,
+      payload: sanitized,
+    };
+  }
+
+  // Case 2: Explicit public alert (`payload.company_id === null`)
+  if (hasCompanyIdKey && rawCompanyId === null) {
+    if (ev.subject_kind === 'company' || ev.subject_kind === 'vessel') {
+      return null;
+    }
+    const sanitized = sanitizeCompanyFieldsForScope(rawPayload, null);
+    sanitized.company_id = null;
+    return {
+      id: ev.id,
+      kind: ev.kind,
+      subjectKind: ev.subject_kind,
+      subjectId: ev.subject_id,
+      createdUtc: ev.created_utc,
+      payload: sanitized,
+    };
+  }
+
+  // Case 3: Malformed non-string / non-null `company_id` -> fail closed
+  if (hasCompanyIdKey && rawCompanyId !== undefined) {
+    return null;
+  }
+
+  // Case 4: Legacy pre-existing D1 row lacking `company_id` in payload
+  if (ev.subject_kind === 'company') {
+    if (!scope.companyIds.has(ev.subject_id)) return null;
+  } else if (ev.subject_kind === 'vessel') {
+    if (scope.companyIds.size === 0 || !scope.allowedVesselImos.has(normalizeImo(ev.subject_id))) {
+      return null;
+    }
+  }
+
+  const sanitized =
+    scope.companyIds.size === 0
+      ? sanitizeCompanyFieldsForScope(rawPayload, null)
+      : sanitizeCompanyFieldsForScope(rawPayload, scope.allowedVesselImos);
+  if (scope.companyIds.size === 0) {
+    sanitized.company_id = null;
+  }
+
+  return {
+    id: ev.id,
+    kind: ev.kind,
+    subjectKind: ev.subject_kind,
+    subjectId: ev.subject_id,
+    createdUtc: ev.created_utc,
+    payload: sanitized,
+  };
+}
+
+async function loadScopedWatchAlerts(
+  db: D1DatabaseLike | undefined,
+  scope: CallerCompanyScope
+): Promise<ScopedWatchAlert[]> {
+  if (!db) return [];
+  const rawEvents = await listRecentEvents(db, { limit: 80 });
+  const filtered: ScopedWatchAlert[] = [];
+  for (const ev of rawEvents) {
+    const safe = filterAndSanitizeWatchEvent(ev, scope);
+    if (safe) {
+      filtered.push(safe);
+      if (filtered.length >= 10) break;
+    }
+  }
+  return filtered;
+}
+
+async function resolveScopeKey(scope: CallerCompanyScope, explicitUserKey: unknown): Promise<string> {
+  if (scope.userId) {
+    const companiesPart = Array.from(scope.companyIds).sort().join(',');
+    const hash = await sha256Hex(`user:${scope.userId}:co:${companiesPart}`);
+    return `u_${hash.slice(0, 16)}`;
   }
   if (typeof explicitUserKey === 'string') {
     const clean = explicitUserKey.trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24);
@@ -215,47 +439,33 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
   const url = new URL(context.request.url);
   const locale = normalizeLocale(url.searchParams.get('locale'));
   const role = normalizeRole(url.searchParams.get('role'));
-  const scopeKey = await resolveScopeKey(context.request, url.searchParams.get('userKey'));
+  const db = context.env?.DB;
+  const callerScope = await resolveCallerCompanyScope(
+    db,
+    context.request,
+    url.searchParams.get('company_id')
+  );
+  const scopeKey = await resolveScopeKey(callerScope, url.searchParams.get('userKey'));
   const subjectId = buildCacheSubjectId(scopeKey, role, locale, dateUtc);
 
-  const db = context.env?.DB;
-  const [overview, rawEvents, cachedBrief] = await Promise.all([
+  const [overview, watchAlerts, cachedBrief] = await Promise.all([
     getSeaMemoryOverview(db, nowMs),
-    db ? listRecentEvents(db, { limit: 15 }) : Promise.resolve([]),
+    loadScopedWatchAlerts(db, callerScope),
     readCachedBrief(context, subjectId, nowMs),
   ]);
 
-  const watchAlerts = rawEvents
-    .filter((ev) => ev.kind === 'watch_alert' || ev.kind === 'conflict' || ev.kind === 'regulation_change')
-    .slice(0, 10)
-    .map((ev) => {
-      let payload: Record<string, unknown> = {};
-      try {
-        const parsed = JSON.parse(ev.payload_json) as unknown;
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-          payload = parsed as Record<string, unknown>;
-        }
-      } catch {
-        payload = {};
-      }
-      return {
-        id: ev.id,
-        kind: ev.kind,
-        subjectKind: ev.subject_kind,
-        subjectId: ev.subject_id,
-        createdUtc: ev.created_utc,
-        payload,
-      };
-    });
-
-  return jsonResponse({
-    ok: true,
-    date_utc: dateUtc,
-    watch_alerts: watchAlerts,
-    cached_brief: cachedBrief,
-    neurons_used_today: overview.neurons_used_today,
-    daily_neuron_limit: overview.daily_neuron_limit || FREE_PLAN_DAILY_NEURON_LIMIT,
-  });
+  return jsonResponse(
+    {
+      ok: true,
+      date_utc: dateUtc,
+      watch_alerts: watchAlerts,
+      cached_brief: cachedBrief,
+      neurons_used_today: overview.neurons_used_today,
+      daily_neuron_limit: overview.daily_neuron_limit || FREE_PLAN_DAILY_NEURON_LIMIT,
+    },
+    200,
+    { Vary: 'Cookie' }
+  );
 }
 
 export async function onRequestPost(context: PagesContext): Promise<Response> {
@@ -275,23 +485,32 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
 
   const locale = normalizeLocale(body.locale);
   const role = normalizeRole(body.role);
-  const scopeKey = await resolveScopeKey(context.request, body.userKey);
+  const db = context.env?.DB;
+  const callerScope = await resolveCallerCompanyScope(db, context.request, body.company_id);
+  const scopeKey = await resolveScopeKey(callerScope, body.userKey);
   const subjectId = buildCacheSubjectId(scopeKey, role, locale, dateUtc);
 
-  const db = context.env?.DB;
-  const overview = await getSeaMemoryOverview(db, nowMs);
+  const [overview, watchAlerts, existing] = await Promise.all([
+    getSeaMemoryOverview(db, nowMs),
+    loadScopedWatchAlerts(db, callerScope),
+    readCachedBrief(context, subjectId, nowMs),
+  ]);
 
   // 1. Once-per-day cache hit (0 neurons)
-  const existing = await readCachedBrief(context, subjectId, nowMs);
   if (existing) {
-    return jsonResponse({
-      ok: true,
-      cached: true,
-      neurons_used: 0,
-      neurons_used_today: overview.neurons_used_today,
-      daily_neuron_limit: overview.daily_neuron_limit || FREE_PLAN_DAILY_NEURON_LIMIT,
-      brief: existing,
-    });
+    return jsonResponse(
+      {
+        ok: true,
+        cached: true,
+        neurons_used: 0,
+        neurons_used_today: overview.neurons_used_today,
+        daily_neuron_limit: overview.daily_neuron_limit || FREE_PLAN_DAILY_NEURON_LIMIT,
+        watch_alerts: watchAlerts,
+        brief: existing,
+      },
+      200,
+      { Vary: 'Cookie' }
+    );
   }
 
   const shipsAtSeaCount = Math.max(0, Math.min(9999, Math.round(Number(body.shipsAtSeaCount ?? 0) || 0)));
@@ -356,12 +575,17 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
 
   await storeCachedBrief(context, subjectId, record, nowMs);
 
-  return jsonResponse({
-    ok: true,
-    cached: false,
-    neurons_used: neuronsUsed,
-    neurons_used_today: overview.neurons_used_today + neuronsUsed,
-    daily_neuron_limit: overview.daily_neuron_limit || FREE_PLAN_DAILY_NEURON_LIMIT,
-    brief: record,
-  });
+  return jsonResponse(
+    {
+      ok: true,
+      cached: false,
+      neurons_used: neuronsUsed,
+      neurons_used_today: overview.neurons_used_today + neuronsUsed,
+      daily_neuron_limit: overview.daily_neuron_limit || FREE_PLAN_DAILY_NEURON_LIMIT,
+      watch_alerts: watchAlerts,
+      brief: record,
+    },
+    200,
+    { Vary: 'Cookie' }
+  );
 }
