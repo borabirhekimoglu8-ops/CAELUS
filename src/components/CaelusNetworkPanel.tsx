@@ -1,7 +1,41 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Radio, RefreshCw, ShieldCheck, ShieldAlert, Copy, Check } from 'lucide-react';
-import { useI18n, type CaelusLocale } from '../i18n';
-import { buildDesktopStationCommands } from '../network/stationDesktopBridge';
+import {
+  Radio,
+  RefreshCw,
+  ShieldCheck,
+  ShieldAlert,
+  Copy,
+  Check,
+  Play,
+  Square,
+  Usb,
+  Link2,
+  Wifi,
+} from 'lucide-react';
+import { pickLocaleText, useI18n, type CaelusLocale } from '../i18n';
+import {
+  buildDesktopStationCommands,
+  DEFAULT_DESKTOP_STATION_CONFIG,
+  fetchDesktopSerialPorts,
+  fetchDesktopStationStatus,
+  isNativeStationVisible,
+  linkDesktopStationToCompany,
+  startDesktopStation,
+  stopDesktopStation,
+  type DesktopSerialPortInfo,
+  type DesktopStationInputMode,
+  type DesktopStationStatus,
+  type LinkDesktopStationResult,
+} from '../network/stationDesktopBridge';
+import {
+  refreshHeardShipsFromDesktop,
+  useLocalHeardShips,
+} from '../network/heardShipsStore';
+
+export interface CaelusNetworkPanelProps {
+  /** Test / preview override to render the desktop "İstasyonum" station panel outside Tauri. */
+  forceDesktopStation?: boolean;
+}
 
 interface PublicStationSummary {
   station_id: string;
@@ -111,6 +145,46 @@ interface NetworkCopy {
   uptimeLabel: string;
   capacityLabel: string;
   unknownCoord: string;
+}
+
+interface DesktopStationCopy {
+  title: string;
+  subtitle: string;
+  statusRunning: string;
+  statusStopped: string;
+  stationIdLabel: string;
+  batchesSentLabel: string;
+  sentencesReceivedLabel: string;
+  lastFlushLabel: string;
+  lastErrorLabel: string;
+  notFlushedYet: string;
+  inputModeLabel: string;
+  modeUdp: string;
+  modeSerial: string;
+  udpAddressLabel: string;
+  serialPortLabel: string;
+  baudRateLabel: string;
+  refreshPortsBtn: string;
+  serialEmpty: string;
+  startBtn: string;
+  stopBtn: string;
+  workingBtn: string;
+  linkCompanyBtn: string;
+  linkingBtn: string;
+  linkSuccessCompany: string;
+  linkSuccessAnon: string;
+  linkFailedPrefix: string;
+  heardHeading: string;
+  colMmsi: string;
+  colVesselName: string;
+  colSog: string;
+  colPosition: string;
+  colHeardUtc: string;
+  heardEmpty: string;
+  unknownValue: string;
+  isolationTitle: string;
+  isolationBody: string;
+  gplSeparationBody: string;
 }
 
 const NETWORK_COPY: Record<CaelusLocale, NetworkCopy> = {
@@ -272,26 +346,223 @@ const NETWORK_COPY: Record<CaelusLocale, NetworkCopy> = {
   },
 };
 
-export const CaelusNetworkPanel: React.FC = () => {
-  const { locale } = useI18n();
-  const copy = NETWORK_COPY[locale] ?? NETWORK_COPY.en;
+function getDesktopStationCopy(locale: CaelusLocale): DesktopStationCopy {
+  return pickLocaleText<DesktopStationCopy>(
+    {
+      tr: {
+        title: 'İstasyonum',
+        subtitle: 'Yerel masaüstü AIS alıcı akışı, Ed25519 kimliği ve şirket hesabı bağlantısı.',
+        statusRunning: 'ÇALIŞIYOR',
+        statusStopped: 'DURDURULDU',
+        stationIdLabel: 'İstasyon Kimliği',
+        batchesSentLabel: 'Gönderilen Paket',
+        sentencesReceivedLabel: 'Alınan NMEA Satırı',
+        lastFlushLabel: 'Son Gönderim (UTC)',
+        lastErrorLabel: 'Son Hata',
+        notFlushedYet: 'henüz gönderilmedi',
+        inputModeLabel: 'Giriş Kaynağı',
+        modeUdp: 'UDP (127.0.0.1:10110)',
+        modeSerial: 'USB Seri Port',
+        udpAddressLabel: 'Yerel UDP Dinleme Adresi',
+        serialPortLabel: 'USB AIS Seri Portu',
+        baudRateLabel: 'Baud Hızı',
+        refreshPortsBtn: 'Portları Tara',
+        serialEmpty: 'Bağlı USB AIS alıcısı bulunamadı',
+        startBtn: 'İstasyonu Başlat',
+        stopBtn: 'İstasyonu Durdur',
+        workingBtn: 'İşleniyor...',
+        linkCompanyBtn: 'Şirketime Bağla (Pro)',
+        linkingBtn: 'Bağlanıyor...',
+        linkSuccessCompany: 'İstasyon şirket hesabına imzalı olarak bağlandı',
+        linkSuccessAnon: 'İstasyon imzalı olarak kaydedildi (oturum açılmadığı için şirket bağlantısı beklemede)',
+        linkFailedPrefix: 'Bağlama başarısız',
+        heardHeading: 'Yerel Olarak Duyulan Gemiler (Canlı AIVDM)',
+        colMmsi: 'MMSI',
+        colVesselName: 'GEMİ ADI',
+        colSog: 'SOG (KN)',
+        colPosition: 'KONUM',
+        colHeardUtc: 'DUYULDU (UTC)',
+        heardEmpty: 'Henüz yerel alıcıdan geçerli AIVDM mesajı duyulmadı.',
+        unknownValue: 'bilinmiyor',
+        isolationTitle: 'Gemi Ağı İzolasyonu (IACS UR E26/E27) ve Lisans Sınırı',
+        isolationBody:
+          'Gemilerde bu masaüstü istasyonunu yalnızca mürettebat veya Starlink internetine bağlayın; köprüüstü seyir veya OT ağlarına asla bağlamayın (IACS UR E26/E27).',
+        gplSeparationBody:
+          'Lisans sınırı: AIS-catcher GPL-3.0 lisanslıdır ve CAELUS içine gömülmez veya bağlanmaz; yalnızca kullanıcının ayrı kurduğu dış işlem olarak yerel UDP (127.0.0.1:10110) üzerinden veri aktarır.',
+      },
+      en: {
+        title: 'My Station',
+        subtitle: 'Local desktop AIS receiver stream, Ed25519 device identity, and company account link.',
+        statusRunning: 'RUNNING',
+        statusStopped: 'STOPPED',
+        stationIdLabel: 'Station ID',
+        batchesSentLabel: 'Batches Sent',
+        sentencesReceivedLabel: 'NMEA Lines Received',
+        lastFlushLabel: 'Last Flush (UTC)',
+        lastErrorLabel: 'Last Error',
+        notFlushedYet: 'not sent yet',
+        inputModeLabel: 'Input Source',
+        modeUdp: 'UDP (127.0.0.1:10110)',
+        modeSerial: 'USB Serial Port',
+        udpAddressLabel: 'Local UDP Listen Address',
+        serialPortLabel: 'USB AIS Serial Port',
+        baudRateLabel: 'Baud Rate',
+        refreshPortsBtn: 'Scan Ports',
+        serialEmpty: 'No USB AIS receiver connected',
+        startBtn: 'Start Station',
+        stopBtn: 'Stop Station',
+        workingBtn: 'Working...',
+        linkCompanyBtn: 'Link to My Company (Pro)',
+        linkingBtn: 'Linking...',
+        linkSuccessCompany: 'Station signed and linked to your company account',
+        linkSuccessAnon: 'Station registered anonymously (sign in to link to your company)',
+        linkFailedPrefix: 'Link failed',
+        heardHeading: 'Locally Heard Vessels (Live AIVDM)',
+        colMmsi: 'MMSI',
+        colVesselName: 'VESSEL NAME',
+        colSog: 'SOG (KN)',
+        colPosition: 'POSITION',
+        colHeardUtc: 'HEARD (UTC)',
+        heardEmpty: 'No valid AIVDM messages decoded from the local receiver yet.',
+        unknownValue: 'unknown',
+        isolationTitle: 'Shipboard Isolation (IACS UR E26/E27) & Licence Boundary',
+        isolationBody:
+          'On ships, connect this desktop station ONLY to crew or Starlink internet — never to bridge navigation or OT networks (IACS UR E26/E27).',
+        gplSeparationBody:
+          'Licence boundary: AIS-catcher is GPL-3.0 and is never bundled or linked inside CAELUS; run it strictly as a separate user-installed external process feeding localhost UDP (127.0.0.1:10110).',
+      },
+      el: {
+        title: 'Ο Σταθμός μου',
+        subtitle: 'Τοπική ροή δέκτη AIS υπολογιστή, ταυτότητα Ed25519 και σύνδεση εταιρικού λογαριασμού.',
+        statusRunning: 'ΣΕ ΛΕΙΤΟΥΡΓΙΑ',
+        statusStopped: 'ΣΤΑΜΑΤΗΜΕΝΟΣ',
+        stationIdLabel: 'Κωδικός Σταθμού',
+        batchesSentLabel: 'Απεσταλμένα Πακέτα',
+        sentencesReceivedLabel: 'Γραμμές NMEA',
+        lastFlushLabel: 'Τελευταία Αποστολή (UTC)',
+        lastErrorLabel: 'Τελευταίο Σφάλμα',
+        notFlushedYet: 'δεν στάλθηκε ακόμη',
+        inputModeLabel: 'Πηγή Εισόδου',
+        modeUdp: 'UDP (127.0.0.1:10110)',
+        modeSerial: 'Σειριακή Θύρα USB',
+        udpAddressLabel: 'Τοπική Διεύθυνση UDP',
+        serialPortLabel: 'Σειριακή Θύρα USB AIS',
+        baudRateLabel: 'Ρυθμός Baud',
+        refreshPortsBtn: 'Σάρωση Θυρών',
+        serialEmpty: 'Δεν βρέθηκε συνδεδεμένος δέκτης USB AIS',
+        startBtn: 'Εκκίνηση Σταθμού',
+        stopBtn: 'Διακοπή Σταθμού',
+        workingBtn: 'Επεξεργασία...',
+        linkCompanyBtn: 'Σύνδεση με την Εταιρεία μου (Pro)',
+        linkingBtn: 'Σύνδεση...',
+        linkSuccessCompany: 'Ο σταθμός υπογράφηκε και συνδέθηκε με τον εταιρικό λογαριασμό',
+        linkSuccessAnon: 'Ο σταθμός καταχωρήθηκε ανώνυμα (συνδεθείτε για σύνδεση εταιρείας)',
+        linkFailedPrefix: 'Αποτυχία σύνδεσης',
+        heardHeading: 'Πλοία που Ακούστηκαν Τοπικά (Ζωντανό AIVDM)',
+        colMmsi: 'MMSI',
+        colVesselName: 'ΟΝΟΜΑ ΠΛΟΙΟΥ',
+        colSog: 'SOG (KN)',
+        colPosition: 'ΘΕΣΗ',
+        colHeardUtc: 'ΛΗΨΗ (UTC)',
+        heardEmpty: 'Δεν έχουν αποκωδικοποιηθεί ακόμη έγκυρα μηνύματα AIVDM από τον τοπικό δέκτη.',
+        unknownValue: 'άγνωστο',
+        isolationTitle: 'Απομόνωση Δικτύου Πλοίου (IACS UR E26/E27) & Όριο Άδειας',
+        isolationBody:
+          'Σε πλοία, συνδέστε τον σταθμό ΜΟΝΟ σε δίκτυο πληρώματος ή Starlink — ποτέ σε δίκτυα γέφυρας ή OT (IACS UR E26/E27).',
+        gplSeparationBody:
+          'Όριο άδειας: το AIS-catcher έχει άδεια GPL-3.0 και δεν ενσωματώνεται ποτέ στο CAELUS· εκτελείται μόνο ως ξεχωριστή εξωτερική διεργασία μέσω τοπικού UDP (127.0.0.1:10110).',
+      },
+      fr: {
+        title: 'Ma Station',
+        subtitle: 'Flux local du récepteur AIS bureau, identité Ed25519 et liaison au compte entreprise.',
+        statusRunning: 'EN MARCHE',
+        statusStopped: 'ARRÊTÉE',
+        stationIdLabel: 'Identifiant Station',
+        batchesSentLabel: 'Lots Envoyés',
+        sentencesReceivedLabel: 'Lignes NMEA Reçues',
+        lastFlushLabel: 'Dernier Envoi (UTC)',
+        lastErrorLabel: 'Dernière Erreur',
+        notFlushedYet: 'aucun envoi',
+        inputModeLabel: 'Source d’Entrée',
+        modeUdp: 'UDP (127.0.0.1:10110)',
+        modeSerial: 'Port Série USB',
+        udpAddressLabel: 'Adresse d’Écoute UDP Locale',
+        serialPortLabel: 'Port Série AIS USB',
+        baudRateLabel: 'Débit (Bauds)',
+        refreshPortsBtn: 'Scanner les Ports',
+        serialEmpty: 'Aucun récepteur AIS USB connecté',
+        startBtn: 'Démarrer la Station',
+        stopBtn: 'Arrêter la Station',
+        workingBtn: 'En cours...',
+        linkCompanyBtn: 'Lier à Mon Entreprise (Pro)',
+        linkingBtn: 'Liaison...',
+        linkSuccessCompany: 'Station signée et liée au compte de votre entreprise',
+        linkSuccessAnon: 'Station enregistrée de manière anonyme (connectez-vous pour la lier)',
+        linkFailedPrefix: 'Échec de liaison',
+        heardHeading: 'Navires Captés Localement (AIVDM en direct)',
+        colMmsi: 'MMSI',
+        colVesselName: 'NOM DU NAVIRE',
+        colSog: 'SOG (KN)',
+        colPosition: 'POSITION',
+        colHeardUtc: 'CAPTÉ (UTC)',
+        heardEmpty: 'Aucun message AIVDM valide décodé depuis le récepteur local pour le moment.',
+        unknownValue: 'inconnu',
+        isolationTitle: 'Isolation Navire (IACS UR E26/E27) & Frontière de Licence',
+        isolationBody:
+          'À bord, connectez cette station UNIQUEMENT au réseau équipage ou Starlink — jamais aux réseaux passerelle ni OT (IACS UR E26/E27).',
+        gplSeparationBody:
+          'Frontière de licence : AIS-catcher est sous GPL-3.0 et n’est jamais intégré ni lié à CAELUS ; il s’exécute uniquement comme processus externe installé par l’utilisateur via UDP local (127.0.0.1:10110).',
+      },
+    },
+    locale
+  );
+}
 
-  const [subTab, setSubTab] = useState<'coverage' | 'mystation'>('coverage');
+export const CaelusNetworkPanel: React.FC<CaelusNetworkPanelProps> = ({
+  forceDesktopStation = false,
+}) => {
+  const { locale, fmtUtc } = useI18n();
+  const copy = NETWORK_COPY[locale] ?? NETWORK_COPY.en;
+  const desktopCopy = getDesktopStationCopy(locale);
+
+  const showDesktopStation = forceDesktopStation || isNativeStationVisible();
+  const heardShips = useLocalHeardShips();
+
+  const [subTab, setSubTab] = useState<'coverage' | 'mystation'>(() =>
+    showDesktopStation ? 'mystation' : 'coverage'
+  );
   const [coverage, setCoverage] = useState<NetworkCoverageResponse | null>(null);
   const [myStations, setMyStations] = useState<MyStationsResponse | null>(null);
   const [lookupId, setLookupId] = useState('');
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
 
+  // Desktop "İstasyonum" state (active strictly when `showDesktopStation` is true)
+  const [stationStatus, setStationStatus] = useState<DesktopStationStatus | null>(null);
+  const [inputMode, setInputMode] = useState<DesktopStationInputMode>('udp');
+  const [udpAddr, setUdpAddr] = useState<string>(DEFAULT_DESKTOP_STATION_CONFIG.udpListenAddr);
+  const [serialPorts, setSerialPorts] = useState<DesktopSerialPortInfo[]>([]);
+  const [selectedPort, setSelectedPort] = useState<string>('');
+  const [baudRate, setBaudRate] = useState<number>(38_400);
+  const [stationBusy, setStationBusy] = useState(false);
+  const [portsBusy, setPortsBusy] = useState(false);
+  const [linkingCompany, setLinkingCompany] = useState(false);
+  const [linkResult, setLinkResult] = useState<LinkDesktopStationResult | null>(null);
+
   const loadNetwork = useCallback(async (stationQuery?: string) => {
     setLoading(true);
     try {
-      const qs = stationQuery && /^stn_[0-9a-f]{24}$/.test(stationQuery.trim())
-        ? `?station_id=${encodeURIComponent(stationQuery.trim())}`
-        : '';
+      const qs =
+        stationQuery && /^stn_[0-9a-f]{24}$/.test(stationQuery.trim())
+          ? `?station_id=${encodeURIComponent(stationQuery.trim())}`
+          : '';
       const [covRes, myRes] = await Promise.all([
-        fetch('/api/v1/network/coverage').then((r) => (r.ok ? (r.json() as Promise<NetworkCoverageResponse>) : null)).catch(() => null),
-        fetch(`/api/v1/network/my-stations${qs}`).then((r) => (r.ok ? (r.json() as Promise<MyStationsResponse>) : null)).catch(() => null),
+        fetch('/api/v1/network/coverage')
+          .then((r) => (r.ok ? (r.json() as Promise<NetworkCoverageResponse>) : null))
+          .catch(() => null),
+        fetch(`/api/v1/network/my-stations${qs}`)
+          .then((r) => (r.ok ? (r.json() as Promise<MyStationsResponse>) : null))
+          .catch(() => null),
       ]);
       if (covRes?.ok) setCoverage(covRes);
       if (myRes?.ok) setMyStations(myRes);
@@ -300,9 +571,95 @@ export const CaelusNetworkPanel: React.FC = () => {
     }
   }, []);
 
+  const refreshSerialPorts = useCallback(async () => {
+    setPortsBusy(true);
+    try {
+      const res = await fetchDesktopSerialPorts();
+      setSerialPorts(res.ports);
+      setSelectedPort((prev) => {
+        if (prev && res.ports.some((p) => p.port_name === prev)) return prev;
+        return res.ports[0]?.port_name ?? '';
+      });
+    } finally {
+      setPortsBusy(false);
+    }
+  }, []);
+
+  const refreshDesktopStation = useCallback(async () => {
+    const [status] = await Promise.all([
+      fetchDesktopStationStatus(),
+      refreshHeardShipsFromDesktop(),
+    ]);
+    setStationStatus(status);
+    if (status.input_mode === 'udp' || status.input_mode === 'serial') {
+      setInputMode(status.input_mode);
+    }
+    if (status.udp_listen_addr) {
+      setUdpAddr(status.udp_listen_addr);
+    }
+    if (status.serial_port) {
+      setSelectedPort(status.serial_port);
+    }
+    if (typeof status.baud_rate === 'number' && status.baud_rate > 0) {
+      setBaudRate(status.baud_rate);
+    }
+  }, []);
+
   useEffect(() => {
     void loadNetwork();
   }, [loadNetwork]);
+
+  useEffect(() => {
+    if (!showDesktopStation) return;
+    void refreshDesktopStation();
+    void refreshSerialPorts();
+  }, [showDesktopStation, refreshDesktopStation, refreshSerialPorts]);
+
+  useEffect(() => {
+    if (!showDesktopStation || !stationStatus?.running) return;
+    const timer = window.setInterval(() => {
+      void refreshDesktopStation();
+    }, 5_000);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [showDesktopStation, stationStatus?.running, refreshDesktopStation]);
+
+  const handleToggleStation = async () => {
+    setStationBusy(true);
+    try {
+      const next = stationStatus?.running
+        ? await stopDesktopStation()
+        : await startDesktopStation({
+            mode: inputMode,
+            udp_listen_addr: inputMode === 'udp' ? udpAddr : undefined,
+            serial_port: inputMode === 'serial' ? selectedPort : undefined,
+            baud_rate: inputMode === 'serial' ? baudRate : undefined,
+            station_kind: 'desktop',
+          });
+      setStationStatus(next);
+      if (next.ok && next.running) {
+        await refreshHeardShipsFromDesktop();
+      }
+    } finally {
+      setStationBusy(false);
+    }
+  };
+
+  const handleLinkCompany = async () => {
+    setLinkingCompany(true);
+    try {
+      const res = await linkDesktopStationToCompany({
+        station_kind: 'desktop',
+      });
+      setLinkResult(res);
+      if (res.ok && res.station_id) {
+        void loadNetwork(res.station_id);
+      }
+    } finally {
+      setLinkingCompany(false);
+    }
+  };
 
   const cmdPlan = buildDesktopStationCommands();
   const cliSnippet = `AIS-catcher ${cmdPlan.aisCatcherArgs.join(' ')} &\ncaelus-station register --endpoint https://app.caelusmaritime.dev --kind shore --lat 38.3 --lon 26.3\ncaelus-station ${cmdPlan.stationForwarderArgs.join(' ')}`;
@@ -317,6 +674,10 @@ export const CaelusNetworkPanel: React.FC = () => {
       window.setTimeout(() => setCopied(false), 1800);
     }
   };
+
+  const isRunning = Boolean(stationStatus?.running);
+  const canToggleStation =
+    !stationBusy && (isRunning || inputMode === 'udp' || selectedPort.trim().length > 0);
 
   return (
     <div
@@ -365,7 +726,10 @@ export const CaelusNetworkPanel: React.FC = () => {
               cursor: 'pointer',
               border: '1px solid var(--caelus-border-subtle)',
               background: subTab === 'coverage' ? 'var(--caelus-ink-primary)' : 'transparent',
-              color: subTab === 'coverage' ? 'var(--caelus-surface-primary, #000000)' : 'var(--caelus-ink-primary)',
+              color:
+                subTab === 'coverage'
+                  ? 'var(--caelus-surface-primary, #000000)'
+                  : 'var(--caelus-ink-primary)',
             }}
           >
             {copy.tabCoverage}
@@ -382,14 +746,22 @@ export const CaelusNetworkPanel: React.FC = () => {
               cursor: 'pointer',
               border: '1px solid var(--caelus-border-subtle)',
               background: subTab === 'mystation' ? 'var(--caelus-ink-primary)' : 'transparent',
-              color: subTab === 'mystation' ? 'var(--caelus-surface-primary, #000000)' : 'var(--caelus-ink-primary)',
+              color:
+                subTab === 'mystation'
+                  ? 'var(--caelus-surface-primary, #000000)'
+                  : 'var(--caelus-ink-primary)',
             }}
           >
             {copy.tabMyStation}
           </button>
           <button
             type="button"
-            onClick={() => void loadNetwork(lookupId)}
+            onClick={() => {
+              void loadNetwork(lookupId);
+              if (showDesktopStation) {
+                void refreshDesktopStation();
+              }
+            }}
             disabled={loading}
             aria-label={copy.refreshBtn}
             style={{
@@ -525,6 +897,508 @@ export const CaelusNetworkPanel: React.FC = () => {
         </div>
       ) : (
         <div data-testid="caelus-my-station-view" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {showDesktopStation && (
+            <section
+              data-testid="my-station-panel"
+              aria-label={desktopCopy.title}
+              style={{
+                borderRadius: '0px',
+                border: '1px solid var(--caelus-ink-primary, #FFFFFF)',
+                background: 'var(--caelus-surface-primary, #000000)',
+                color: 'var(--caelus-ink-primary, #FFFFFF)',
+                padding: '18px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '16px',
+                fontSize: '14px',
+                lineHeight: 1.5,
+              }}
+            >
+              {/* Header & Live Status */}
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-start',
+                  gap: '12px',
+                  flexWrap: 'wrap',
+                  borderBottom: '1px solid var(--caelus-border-subtle)',
+                  paddingBottom: '12px',
+                }}
+              >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--caelus-ink-primary, #FFFFFF)' }}>
+                    {desktopCopy.title}
+                  </div>
+                  <div style={{ fontSize: '14px', color: 'var(--caelus-ink-primary, #FFFFFF)' }}>
+                    {desktopCopy.subtitle}
+                  </div>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                  <span
+                    data-testid="my-station-status"
+                    style={{
+                      borderRadius: '0px',
+                      border: '1px solid var(--caelus-ink-primary, #FFFFFF)',
+                      padding: '4px 10px',
+                      fontSize: '14px',
+                      fontWeight: 700,
+                      background: isRunning ? 'var(--caelus-ink-primary, #FFFFFF)' : 'transparent',
+                      color: isRunning
+                        ? 'var(--caelus-surface-primary, #000000)'
+                        : 'var(--caelus-ink-primary, #FFFFFF)',
+                    }}
+                  >
+                    {isRunning ? desktopCopy.statusRunning : desktopCopy.statusStopped}
+                  </span>
+                </div>
+              </div>
+
+              {/* Station Identity & Real Counters */}
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+                  gap: '10px',
+                }}
+              >
+                <div
+                  style={{
+                    borderRadius: '0px',
+                    border: '1px solid var(--caelus-border-subtle)',
+                    padding: '10px 12px',
+                  }}
+                >
+                  <div style={{ fontSize: '14px', fontWeight: 600 }}>{desktopCopy.stationIdLabel}</div>
+                  <div
+                    data-testid="my-station-id"
+                    className="caelus-telemetry-num"
+                    style={{ fontSize: '14px', fontWeight: 700, marginTop: '4px', wordBreak: 'break-all' }}
+                  >
+                    {stationStatus?.station_id ?? desktopCopy.unknownValue}
+                  </div>
+                </div>
+                <div
+                  style={{
+                    borderRadius: '0px',
+                    border: '1px solid var(--caelus-border-subtle)',
+                    padding: '10px 12px',
+                  }}
+                >
+                  <div style={{ fontSize: '14px', fontWeight: 600 }}>{desktopCopy.batchesSentLabel}</div>
+                  <div
+                    data-testid="my-station-batches-sent"
+                    className="caelus-telemetry-num"
+                    style={{ fontSize: '18px', fontWeight: 700, marginTop: '4px' }}
+                  >
+                    {stationStatus ? String(stationStatus.batches_sent) : '—'}
+                  </div>
+                </div>
+                <div
+                  style={{
+                    borderRadius: '0px',
+                    border: '1px solid var(--caelus-border-subtle)',
+                    padding: '10px 12px',
+                  }}
+                >
+                  <div style={{ fontSize: '14px', fontWeight: 600 }}>{desktopCopy.sentencesReceivedLabel}</div>
+                  <div
+                    data-testid="my-station-sentences-received"
+                    className="caelus-telemetry-num"
+                    style={{ fontSize: '18px', fontWeight: 700, marginTop: '4px' }}
+                  >
+                    {stationStatus ? String(stationStatus.sentences_received) : '—'}
+                  </div>
+                </div>
+                <div
+                  style={{
+                    borderRadius: '0px',
+                    border: '1px solid var(--caelus-border-subtle)',
+                    padding: '10px 12px',
+                  }}
+                >
+                  <div style={{ fontSize: '14px', fontWeight: 600 }}>{desktopCopy.lastFlushLabel}</div>
+                  <div
+                    data-testid="my-station-last-flush"
+                    className="caelus-telemetry-num"
+                    style={{ fontSize: '14px', fontWeight: 700, marginTop: '4px' }}
+                  >
+                    {stationStatus?.last_flush_utc
+                      ? fmtUtc(stationStatus.last_flush_utc)
+                      : desktopCopy.notFlushedYet}
+                  </div>
+                </div>
+              </div>
+
+              {stationStatus?.last_error && (
+                <div
+                  data-testid="my-station-last-error"
+                  role="alert"
+                  style={{
+                    borderRadius: '0px',
+                    border: '1px solid var(--caelus-ink-primary, #FFFFFF)',
+                    padding: '10px 12px',
+                    fontSize: '14px',
+                    fontWeight: 600,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                  }}
+                >
+                  <ShieldAlert size={16} />
+                  <span>{`${desktopCopy.lastErrorLabel}: ${stationStatus.last_error}`}</span>
+                </div>
+              )}
+
+              {/* Input Source Switcher (UDP vs USB Serial Port) */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <div style={{ fontSize: '14px', fontWeight: 700 }}>{desktopCopy.inputModeLabel}</div>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    data-testid="my-station-mode-udp"
+                    aria-pressed={inputMode === 'udp'}
+                    onClick={() => setInputMode('udp')}
+                    style={{
+                      borderRadius: '0px',
+                      padding: '8px 14px',
+                      fontSize: '14px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      border: '1px solid var(--caelus-ink-primary, #FFFFFF)',
+                      background:
+                        inputMode === 'udp' ? 'var(--caelus-ink-primary, #FFFFFF)' : 'transparent',
+                      color:
+                        inputMode === 'udp'
+                          ? 'var(--caelus-surface-primary, #000000)'
+                          : 'var(--caelus-ink-primary, #FFFFFF)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                    }}
+                  >
+                    <Wifi size={15} />
+                    <span>{desktopCopy.modeUdp}</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="my-station-mode-serial"
+                    aria-pressed={inputMode === 'serial'}
+                    onClick={() => {
+                      setInputMode('serial');
+                      void refreshSerialPorts();
+                    }}
+                    style={{
+                      borderRadius: '0px',
+                      padding: '8px 14px',
+                      fontSize: '14px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      border: '1px solid var(--caelus-ink-primary, #FFFFFF)',
+                      background:
+                        inputMode === 'serial'
+                          ? 'var(--caelus-ink-primary, #FFFFFF)'
+                          : 'transparent',
+                      color:
+                        inputMode === 'serial'
+                          ? 'var(--caelus-surface-primary, #000000)'
+                          : 'var(--caelus-ink-primary, #FFFFFF)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                    }}
+                  >
+                    <Usb size={15} />
+                    <span>{desktopCopy.modeSerial}</span>
+                  </button>
+                </div>
+
+                {inputMode === 'udp' ? (
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxWidth: '340px' }}>
+                    <span style={{ fontSize: '14px', fontWeight: 600 }}>{desktopCopy.udpAddressLabel}</span>
+                    <input
+                      type="text"
+                      data-testid="my-station-udp-input"
+                      aria-label={desktopCopy.udpAddressLabel}
+                      value={udpAddr}
+                      onChange={(e) => setUdpAddr(e.target.value)}
+                      style={{
+                        borderRadius: '0px',
+                        border: '1px solid var(--caelus-ink-primary, #FFFFFF)',
+                        padding: '8px 10px',
+                        fontSize: '14px',
+                        background: 'var(--caelus-surface-primary, #000000)',
+                        color: 'var(--caelus-ink-primary, #FFFFFF)',
+                      }}
+                    />
+                  </label>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: '14px', fontWeight: 600 }}>{desktopCopy.serialPortLabel}</span>
+                      <button
+                        type="button"
+                        data-testid="my-station-refresh-ports-btn"
+                        disabled={portsBusy}
+                        onClick={() => void refreshSerialPorts()}
+                        style={{
+                          borderRadius: '0px',
+                          border: '1px solid var(--caelus-ink-primary, #FFFFFF)',
+                          padding: '6px 12px',
+                          fontSize: '14px',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          background: 'transparent',
+                          color: 'var(--caelus-ink-primary, #FFFFFF)',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                        }}
+                      >
+                        <RefreshCw size={14} />
+                        <span>{desktopCopy.refreshPortsBtn}</span>
+                      </button>
+                    </div>
+
+                    {serialPorts.length === 0 ? (
+                      <div
+                        data-testid="my-station-serial-empty"
+                        style={{
+                          borderRadius: '0px',
+                          border: '1px solid var(--caelus-border-subtle)',
+                          padding: '10px 12px',
+                          fontSize: '14px',
+                        }}
+                      >
+                        {desktopCopy.serialEmpty}
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'flex-end' }}>
+                        <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: '240px' }}>
+                          <span style={{ fontSize: '14px', fontWeight: 600 }}>
+                            {desktopCopy.serialPortLabel}
+                          </span>
+                          <select
+                            data-testid="my-station-serial-select"
+                            aria-label={desktopCopy.serialPortLabel}
+                            value={selectedPort}
+                            onChange={(e) => setSelectedPort(e.target.value)}
+                            style={{
+                              borderRadius: '0px',
+                              border: '1px solid var(--caelus-ink-primary, #FFFFFF)',
+                              padding: '8px 10px',
+                              fontSize: '14px',
+                              background: 'var(--caelus-surface-primary, #000000)',
+                              color: 'var(--caelus-ink-primary, #FFFFFF)',
+                            }}
+                          >
+                            {serialPorts.map((port) => {
+                              const desc = [port.manufacturer, port.product].filter(Boolean).join(' ');
+                              return (
+                                <option key={port.port_name} value={port.port_name}>
+                                  {desc ? `${port.port_name} — ${desc}` : port.port_name}
+                                </option>
+                              );
+                            })}
+                          </select>
+                        </label>
+                        <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: '140px' }}>
+                          <span style={{ fontSize: '14px', fontWeight: 600 }}>
+                            {desktopCopy.baudRateLabel}
+                          </span>
+                          <select
+                            data-testid="my-station-baud-select"
+                            aria-label={desktopCopy.baudRateLabel}
+                            value={baudRate}
+                            onChange={(e) => setBaudRate(Number(e.target.value))}
+                            style={{
+                              borderRadius: '0px',
+                              border: '1px solid var(--caelus-ink-primary, #FFFFFF)',
+                              padding: '8px 10px',
+                              fontSize: '14px',
+                              background: 'var(--caelus-surface-primary, #000000)',
+                              color: 'var(--caelus-ink-primary, #FFFFFF)',
+                            }}
+                          >
+                            <option value={38400}>38400</option>
+                            <option value={4800}>4800</option>
+                          </select>
+                        </label>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Start / Stop & Link to Company Controls */}
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  data-testid="my-station-toggle-btn"
+                  disabled={!canToggleStation}
+                  onClick={() => void handleToggleStation()}
+                  style={{
+                    borderRadius: '0px',
+                    border: '1px solid var(--caelus-ink-primary, #FFFFFF)',
+                    padding: '10px 16px',
+                    fontSize: '14px',
+                    fontWeight: 700,
+                    cursor: canToggleStation ? 'pointer' : 'not-allowed',
+                    background: 'var(--caelus-ink-primary, #FFFFFF)',
+                    color: 'var(--caelus-surface-primary, #000000)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                  }}
+                >
+                  {isRunning ? <Square size={15} /> : <Play size={15} />}
+                  <span>
+                    {stationBusy
+                      ? desktopCopy.workingBtn
+                      : isRunning
+                        ? desktopCopy.stopBtn
+                        : desktopCopy.startBtn}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="my-station-link-company-btn"
+                  disabled={linkingCompany}
+                  onClick={() => void handleLinkCompany()}
+                  style={{
+                    borderRadius: '0px',
+                    border: '1px solid var(--caelus-ink-primary, #FFFFFF)',
+                    padding: '10px 16px',
+                    fontSize: '14px',
+                    fontWeight: 700,
+                    cursor: linkingCompany ? 'not-allowed' : 'pointer',
+                    background: 'transparent',
+                    color: 'var(--caelus-ink-primary, #FFFFFF)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                  }}
+                >
+                  <Link2 size={15} />
+                  <span>{linkingCompany ? desktopCopy.linkingBtn : desktopCopy.linkCompanyBtn}</span>
+                </button>
+              </div>
+
+              {linkResult && (
+                <div
+                  data-testid="my-station-link-feedback"
+                  role="status"
+                  style={{
+                    borderRadius: '0px',
+                    border: '1px solid var(--caelus-ink-primary, #FFFFFF)',
+                    padding: '10px 12px',
+                    fontSize: '14px',
+                    fontWeight: 600,
+                  }}
+                >
+                  {linkResult.ok
+                    ? linkResult.linked_company
+                      ? `${desktopCopy.linkSuccessCompany}${linkResult.station_id ? ` (${linkResult.station_id})` : ''}`
+                      : `${desktopCopy.linkSuccessAnon}${linkResult.station_id ? ` (${linkResult.station_id})` : ''}`
+                    : `${desktopCopy.linkFailedPrefix}: ${linkResult.error ?? desktopCopy.unknownValue}`}
+                </div>
+              )}
+
+              {/* Live Locally-Decoded Heard-Ships Table */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div style={{ fontSize: '15px', fontWeight: 700 }}>{desktopCopy.heardHeading}</div>
+                <div style={{ overflowX: 'auto' }}>
+                  <table
+                    data-testid="my-station-heard-table"
+                    style={{
+                      width: '100%',
+                      borderCollapse: 'collapse',
+                      fontSize: '14px',
+                      color: 'var(--caelus-ink-primary, #FFFFFF)',
+                    }}
+                  >
+                    <thead>
+                      <tr
+                        style={{
+                          borderBottom: '1px solid var(--caelus-ink-primary, #FFFFFF)',
+                          textAlign: 'left',
+                        }}
+                      >
+                        <th style={{ padding: '8px 6px' }}>{desktopCopy.colMmsi}</th>
+                        <th style={{ padding: '8px 6px' }}>{desktopCopy.colVesselName}</th>
+                        <th style={{ padding: '8px 6px' }}>{desktopCopy.colSog}</th>
+                        <th style={{ padding: '8px 6px' }}>{desktopCopy.colPosition}</th>
+                        <th style={{ padding: '8px 6px' }}>{desktopCopy.colHeardUtc}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {heardShips.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={5}
+                            data-testid="my-station-heard-empty"
+                            style={{
+                              padding: '12px 6px',
+                              borderBottom: '1px solid var(--caelus-border-subtle)',
+                              fontSize: '14px',
+                            }}
+                          >
+                            {desktopCopy.heardEmpty}
+                          </td>
+                        </tr>
+                      ) : (
+                        heardShips.map((ship) => (
+                          <tr
+                            key={ship.mmsi}
+                            data-testid={`my-station-heard-row-${ship.mmsi}`}
+                            style={{ borderBottom: '1px solid var(--caelus-border-subtle)' }}
+                          >
+                            <td className="caelus-telemetry-num" style={{ padding: '8px 6px', fontWeight: 700 }}>
+                              {ship.mmsi}
+                            </td>
+                            <td style={{ padding: '8px 6px' }}>
+                              {ship.name ?? desktopCopy.unknownValue}
+                            </td>
+                            <td className="caelus-telemetry-num" style={{ padding: '8px 6px' }}>
+                              {ship.sogKn !== null ? ship.sogKn.toFixed(1) : '—'}
+                            </td>
+                            <td className="caelus-telemetry-num" style={{ padding: '8px 6px' }}>
+                              {ship.lat !== null && ship.lon !== null
+                                ? `${ship.lat.toFixed(4)}, ${ship.lon.toFixed(4)}`
+                                : desktopCopy.unknownValue}
+                            </td>
+                            <td className="caelus-telemetry-num" style={{ padding: '8px 6px' }}>
+                              {fmtUtc(ship.heardAtUtc)}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* IACS UR E26/E27 Isolation Reminder & GPL-3.0 Separation Notice */}
+              <div
+                data-testid="my-station-isolation-note"
+                style={{
+                  borderRadius: '0px',
+                  border: '1px solid var(--caelus-border-subtle)',
+                  padding: '12px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '6px',
+                  fontSize: '14px',
+                }}
+              >
+                <div style={{ fontWeight: 700 }}>{desktopCopy.isolationTitle}</div>
+                <div>{desktopCopy.isolationBody}</div>
+                <div>{desktopCopy.gplSeparationBody}</div>
+              </div>
+            </section>
+          )}
+
           <div style={{ fontSize: '12px', color: 'var(--caelus-ink-primary)' }}>
             {copy.proRuleSummary}
           </div>
