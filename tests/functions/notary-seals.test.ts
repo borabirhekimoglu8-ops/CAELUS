@@ -1,6 +1,9 @@
 // @vitest-environment node
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { webcrypto } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import worker from '../../deploy/cloudflare/worker-app';
 import { handleCompanyApi } from '../../functions/api/v1/company/router';
@@ -177,16 +180,38 @@ describe('notary seals', () => {
   });
 
   it('the key generator makes a key the server can seal with, and shows only the public half', async () => {
-    const run = `node scripts/notary-new-key.mjs 2>"$OUT"; cat "$OUT" >&2`;
-    const out = `/tmp/notary-key-test-${process.pid}.json`;
-    const priv = execFileSync('sh', ['-c', run], { env: { ...process.env, OUT: out }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-    const pub = JSON.parse(execFileSync('sh', ['-c', `cat ${out}; rm ${out}`], { encoding: 'utf8' }));
-    expect(pub.key_id).toBe(notaryKeyId(pub.public_key_hex));
-    expect(JSON.stringify(pub)).not.toContain(priv);
-    const { env, owner, seals, setKeys } = await setup();
-    env.CAELUS_NOTARY_SIGNING_KEY = priv;
-    setKeys([{ ...pub, valid_from_utc: key.valid_from_utc, valid_until_utc: null, compromised: false }]);
-    expect((await owner('POST', seals, request())).status).toBe(201);
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'notary-key-test-'));
+    const out = path.join(tmpDir, `pub-${process.pid}.json`);
+    try {
+      const gen = spawnSync(process.execPath, ['scripts/notary-new-key.mjs'], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      expect(gen.error).toBeUndefined();
+      expect(gen.status).toBe(0);
+      const priv = gen.stdout;
+      expect(priv.trim().length).toBeGreaterThan(32);
+      fs.writeFileSync(out, gen.stderr, 'utf8');
+      const pub = JSON.parse(fs.readFileSync(out, 'utf8'));
+      expect(pub.key_id).toBe(notaryKeyId(pub.public_key_hex));
+      expect(JSON.stringify(pub)).not.toContain(priv);
+      const { env, owner, seals, setKeys } = await setup();
+      env.CAELUS_NOTARY_SIGNING_KEY = priv;
+      setKeys([{ ...pub, valid_from_utc: key.valid_from_utc, valid_until_utc: null, compromised: false }]);
+      expect((await owner('POST', seals, request())).status).toBe(201);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects mutation or deletion attempts on sealed records with 405', async () => {
+    const { owner, seals } = await setup();
+    const { id } = (await owner('POST', seals, request())).body.seal as { id: string };
+    for (const method of ['PUT', 'PATCH', 'DELETE'] as const) {
+      expect((await owner(method, seals, {})).status).toBe(405);
+      expect((await owner(method, `${seals}/${id}`, method === 'DELETE' ? undefined : {})).status).toBe(405);
+    }
+    expect((await owner('POST', '/api/v1/notary/keys', {})).status).toBe(405);
   });
 });
 

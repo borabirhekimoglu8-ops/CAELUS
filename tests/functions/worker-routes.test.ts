@@ -30,7 +30,19 @@ describe('deployed Worker routes', () => {
     expect(previewPaths).toContain('/api/v1/core/morning-brief');
   });
 
-  it.each([...previewPaths, '/api/v1/sea-layers/night-lights/3/2/4', '/api/v1/sea-layers/ground/3/2/4', '/api/tiles/earth', '/api/v1/fleet/imo/9778791/onboard', '/api/v1/fleet/imo/9778791/identity', '/api/v1/negotiation/rooms', '/api/v1/negotiation/invites/claim', '/api/v1/negotiation/rooms/nrm_testroom1'])(
+  it.each([
+    ...previewPaths,
+    '/api/v1/sea-layers/night-lights/3/2/4',
+    '/api/v1/sea-layers/ground/3/2/4',
+    '/api/tiles/earth',
+    '/api/v1/fleet/imo/9778791/onboard',
+    '/api/v1/fleet/imo/9778791/identity',
+    '/api/v1/notary/keys',
+    '/api/v1/wait-killer/companies/cmp_probe/ledger',
+    '/api/v1/negotiation/rooms',
+    '/api/v1/negotiation/invites/claim',
+    '/api/v1/negotiation/rooms/nrm_testroom1',
+  ])(
     'the Worker knows %s',
     async (pathname) => {
       expect((await answer(pathname)).error).not.toBe('API_ROUTE_NOT_FOUND');
