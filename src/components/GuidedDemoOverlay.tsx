@@ -47,17 +47,17 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
         background: 'rgba(15, 25, 45, 0.90)',
         backdropFilter: 'blur(12px)',
         border: '1px solid var(--caelus-border-strong)',
-        borderRadius: '6px',
-        padding: '10px 14px',
+        borderRadius: '0px',
+        padding: '12px 16px',
         color: '#F1F5F9',
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '7px', minWidth: 0 }}>
-          <Film size={14} color="#38BDF8" />
+          <Film size={16} color="#38BDF8" />
           <span
             style={{
-              fontSize: '12px',
+              fontSize: '14px',
               fontWeight: 700,
               color: '#F1F5F9',
               whiteSpace: 'nowrap',
@@ -69,12 +69,12 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
           </span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0, flexWrap: 'wrap' }}>
           <span
             className="caelus-mono-num"
             style={{
-              fontSize: '12px',
-              color: '#94A3B8',
+              fontSize: '14px',
+              color: '#CBD5E1',
               marginRight: '4px',
             }}
           >
@@ -87,18 +87,19 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '4px',
-              background: 'var(--caelus-accent-btn-gradient)',
-              color: '#F8FAFC',
-              border: '1px solid rgba(56, 189, 248, 0.4)',
-              borderRadius: '4px',
-              padding: '4px 8px',
-              fontSize: '12px',
+              gap: '6px',
+              minHeight: '44px',
+              background: '#e2c68e',
+              color: '#0a1f30',
+              border: '1px solid #e2c68e',
+              borderRadius: '0px',
+              padding: '0 14px',
+              fontSize: '14px',
               fontWeight: 600,
               cursor: 'pointer',
             }}
           >
-            {paused ? <Play size={11} /> : <Pause size={11} />}
+            {paused ? <Play size={14} /> : <Pause size={14} />}
             <span>{paused ? t('wave2.demoResume') : t('wave2.demoPause')}</span>
           </button>
           <button
@@ -108,18 +109,19 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '4px',
-              background: 'rgba(11, 20, 38, 0.84)',
+              gap: '6px',
+              minHeight: '44px',
+              background: 'rgba(11, 20, 38, 0.92)',
               color: '#F1F5F9',
               border: '1px solid var(--caelus-border-strong)',
-              borderRadius: '4px',
-              padding: '4px 8px',
-              fontSize: '12px',
+              borderRadius: '0px',
+              padding: '0 14px',
+              fontSize: '14px',
               fontWeight: 600,
               cursor: 'pointer',
             }}
           >
-            <SkipForward size={11} />
+            <SkipForward size={14} />
             <span>{t('wave2.demoNext')}</span>
           </button>
           <button
@@ -129,24 +131,25 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '4px',
+              gap: '6px',
+              minHeight: '44px',
               background: 'rgba(239, 68, 68, 0.22)',
               color: '#FCA5A5',
               border: '1px solid rgba(248, 113, 113, 0.5)',
-              borderRadius: '4px',
-              padding: '4px 8px',
-              fontSize: '12px',
+              borderRadius: '0px',
+              padding: '0 14px',
+              fontSize: '14px',
               fontWeight: 600,
               cursor: 'pointer',
             }}
           >
-            <Square size={10} />
+            <Square size={12} />
             <span>{t('wave2.demoStop')}</span>
           </button>
         </div>
       </div>
 
-      <div style={{ fontSize: '12px', color: '#CBD5E1', marginTop: '6px', lineHeight: 1.42 }}>
+      <div style={{ fontSize: '14px', color: '#E2E8F0', marginTop: '8px', lineHeight: 1.45 }}>
         {chapter.narrationByLocale[locale]}
       </div>
 
@@ -154,8 +157,8 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
         style={{
           marginTop: '8px',
           height: '4px',
-          borderRadius: '2px',
-          background: 'rgba(148, 179, 214, 0.16)',
+          borderRadius: '0px',
+          background: 'rgba(148, 179, 214, 0.2)',
           overflow: 'hidden',
         }}
       >

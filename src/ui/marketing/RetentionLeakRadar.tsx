@@ -265,7 +265,7 @@ export const RetentionLeakRadar: React.FC<{
         backdropFilter: 'blur(12px)',
         color: '#F1F5F9',
         border: '1px solid rgba(148, 179, 214, 0.16)',
-        borderRadius: '10px',
+        borderRadius: '0px',
         padding: '16px',
         fontVariantNumeric: 'tabular-nums',
         display: 'flex',
@@ -280,12 +280,12 @@ export const RetentionLeakRadar: React.FC<{
             <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
               {t('ui.retentionLeakTitle')}
             </h3>
-            <div style={{ fontSize: '12px', color: '#94A3B8' }}>
+            <div style={{ fontSize: '14px', color: '#94A3B8' }}>
               {t('ui.retentionLeakSubtitle')}
             </div>
           </div>
         </div>
-        <div style={{ textAlign: 'right', fontSize: '12px' }}>
+        <div style={{ textAlign: 'right', fontSize: '14px' }}>
           <div data-testid="retention-at-risk-total" style={{ color: '#FCA5A5', fontWeight: 700 }}>
             {t('ui.monthlyRevenueAtRisk')} {summary.totalMonthlyAtRiskEur.toLocaleString(intlLocale)} €
           </div>
@@ -320,11 +320,11 @@ export const RetentionLeakRadar: React.FC<{
             onClick={() => setFilter(tab.id)}
             style={{
               padding: '5px 9px',
-              borderRadius: '6px',
+              borderRadius: '0px',
               border: filter === tab.id ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid rgba(148, 179, 214, 0.22)',
               background: filter === tab.id ? 'var(--caelus-accent-btn-gradient)' : 'rgba(11, 20, 38, 0.84)',
               color: filter === tab.id ? '#F8FAFC' : '#CBD5E1',
-              fontSize: '12px',
+              fontSize: '14px',
               fontWeight: 600,
               cursor: 'pointer',
             }}
@@ -346,24 +346,24 @@ export const RetentionLeakRadar: React.FC<{
                 background: 'rgba(11, 20, 38, 0.84)',
                 border: '1px solid rgba(148, 179, 214, 0.16)',
                 borderLeft: `3px solid ${crit ? '#F87171' : '#38BDF8'}`,
-                borderRadius: '8px',
+                borderRadius: '0px',
                 padding: '10px 12px',
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#F1F5F9', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                <div style={{ fontSize: '14px', fontWeight: 700, color: '#F1F5F9', display: 'flex', alignItems: 'center', gap: '5px' }}>
                   <ShieldAlert size={13} color={crit ? '#F87171' : '#38BDF8'} />
                   <span>{sig.entityNameTr}</span>
                 </div>
-                <span style={{ fontSize: '12px', fontWeight: 700, color: '#FCA5A5' }}>
+                <span style={{ fontSize: '14px', fontWeight: 700, color: '#FCA5A5' }}>
                   -{sig.monthlyRevenueAtRiskEur.toLocaleString(intlLocale)} {t('ui.eurPerMonth')}
                 </span>
               </div>
-              <div style={{ fontSize: '12px', color: '#CBD5E1', marginTop: '3px' }}>
+              <div style={{ fontSize: '14px', color: '#CBD5E1', marginTop: '3px' }}>
                 <strong>{sig.categoryLabelTr}:</strong> {sig.metricDropTr} — {sig.rootCauseTr}
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '7px', gap: '8px' }}>
-                <span style={{ fontSize: '12px', color: '#94A3B8' }}>
+                <span style={{ fontSize: '14px', color: '#94A3B8' }}>
                   <strong style={{ color: '#38BDF8' }}>{t('ui.winbackLabel')}</strong> {sig.winBackActionTr}
                 </span>
                 <button
@@ -373,9 +373,9 @@ export const RetentionLeakRadar: React.FC<{
                     background: done ? 'rgba(16, 185, 129, 0.20)' : 'var(--caelus-accent-btn-gradient)',
                     color: done ? '#34D399' : '#F8FAFC',
                     border: done ? '1px solid rgba(52, 211, 153, 0.4)' : '1px solid rgba(56, 189, 248, 0.45)',
-                    borderRadius: '6px',
+                    borderRadius: '0px',
                     padding: '5px 9px',
-                    fontSize: '12px',
+                    fontSize: '14px',
                     fontWeight: 700,
                     cursor: 'pointer',
                     whiteSpace: 'nowrap',

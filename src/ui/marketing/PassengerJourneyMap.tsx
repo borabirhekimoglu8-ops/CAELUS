@@ -179,7 +179,7 @@ export const PassengerJourneyMap: React.FC<{
         backdropFilter: 'blur(12px)',
         color: '#F1F5F9',
         border: '1px solid rgba(148, 179, 214, 0.16)',
-        borderRadius: '10px',
+        borderRadius: '0px',
         padding: '16px',
         fontVariantNumeric: 'tabular-nums',
         display: 'flex',
@@ -194,12 +194,12 @@ export const PassengerJourneyMap: React.FC<{
             <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
               {t('ui.paxJourneyTitle')}
             </h3>
-            <div style={{ fontSize: '12px', color: '#94A3B8' }}>
+            <div style={{ fontSize: '14px', color: '#94A3B8' }}>
               {t('ui.paxJourneySubtitle')}
             </div>
           </div>
         </div>
-        <div style={{ textAlign: 'right', fontSize: '12px' }}>
+        <div style={{ textAlign: 'right', fontSize: '14px' }}>
           <div style={{ color: '#F1F5F9', fontWeight: 700 }}>
             {t('ui.totalWaitLabel')} {audit.totalWaitMinutes} {t('ui.minRecoverableOpen')}{audit.recoverableWaitMinutes} {t('ui.minCloseParen')}
           </div>
@@ -223,7 +223,7 @@ export const PassengerJourneyMap: React.FC<{
                 background: isSelected ? 'var(--caelus-accent-btn-gradient)' : 'rgba(11, 20, 38, 0.84)',
                 border: `1px solid ${isBottleneck ? '#F87171' : 'rgba(148, 179, 214, 0.20)'}`,
                 borderTop: `3px solid ${isBottleneck ? '#F87171' : '#38BDF8'}`,
-                borderRadius: '8px',
+                borderRadius: '0px',
                 padding: '9px 7px',
                 color: isSelected ? '#F8FAFC' : '#F1F5F9',
                 textAlign: 'left',
@@ -231,9 +231,9 @@ export const PassengerJourneyMap: React.FC<{
                 position: 'relative',
               }}
             >
-              <div style={{ fontSize: '12px', fontWeight: 700, color: isSelected ? '#F8FAFC' : '#CBD5E1' }}>{st.labelTr}</div>
+              <div style={{ fontSize: '14px', fontWeight: 700, color: isSelected ? '#F8FAFC' : '#CBD5E1' }}>{st.labelTr}</div>
               <div style={{ fontSize: '16px', fontWeight: 700, marginTop: '4px' }}>{st.avgWaitMinutes} {t('ui.unitDk')}</div>
-              <div style={{ fontSize: '12px', color: isSelected ? '#E2E8F0' : '#94A3B8' }}>{t('ui.satisfactionLabel')} {st.satisfactionScore}/100</div>
+              <div style={{ fontSize: '14px', color: isSelected ? '#E2E8F0' : '#94A3B8' }}>{t('ui.satisfactionLabel')} {st.satisfactionScore}/100</div>
               {idx < localizedStages.length - 1 && (
                 <ArrowRight size={10} color={isSelected ? '#F8FAFC' : '#38BDF8'} style={{ position: 'absolute', right: '4px', top: '8px' }} />
               )}
@@ -248,7 +248,7 @@ export const PassengerJourneyMap: React.FC<{
           background: 'rgba(11, 20, 38, 0.84)',
           border: '1px solid rgba(148, 179, 214, 0.16)',
           borderLeft: '3px solid #F87171',
-          borderRadius: '7px',
+          borderRadius: '0px',
           padding: '11px 12px',
           display: 'flex',
           justifyContent: 'space-between',
@@ -257,7 +257,7 @@ export const PassengerJourneyMap: React.FC<{
         }}
       >
         <div>
-          <div style={{ fontSize: '12px', fontWeight: 700, color: '#F1F5F9', display: 'flex', alignItems: 'center', gap: '5px' }}>
+          <div style={{ fontSize: '14px', fontWeight: 700, color: '#F1F5F9', display: 'flex', alignItems: 'center', gap: '5px' }}>
             <AlertCircle size={13} color="#F87171" />
             <span>
               {selected.labelTr}{' '}
@@ -274,7 +274,7 @@ export const PassengerJourneyMap: React.FC<{
                 : ''}
             </span>
           </div>
-          <div style={{ fontSize: '12px', color: '#CBD5E1', marginTop: '4px' }}>
+          <div style={{ fontSize: '14px', color: '#CBD5E1', marginTop: '4px' }}>
             {selected.improvementActionTr}
           </div>
         </div>
@@ -298,9 +298,9 @@ export const PassengerJourneyMap: React.FC<{
             background: 'var(--caelus-accent-btn-gradient)',
             color: '#F8FAFC',
             border: '1px solid rgba(56, 189, 248, 0.45)',
-            borderRadius: '6px',
+            borderRadius: '0px',
             padding: '7px 10px',
-            fontSize: '12px',
+            fontSize: '14px',
             fontWeight: 700,
             cursor: 'pointer',
             whiteSpace: 'nowrap',

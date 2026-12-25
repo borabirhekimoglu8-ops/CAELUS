@@ -4,6 +4,48 @@
  * Strict institutional prose: zero banned hype phrases, zero Turkish leaks in EN/EL/FR.
  */
 import type { CaelusLocale } from '../../i18n';
+import type { AutonomousMindStatusReport, ImmutableSafetyKernelLock } from '../../services/v7LivingMindClient';
+
+/**
+ * Hardcoded lock hashes emitted by `functions/api/v1/core/v7_edge.ts` (`KERNEL_LOCK`).
+ * These are fixed edge strings — NEVER backed by a live native Ada SPARK / Lean 4 daemon proof —
+ * and must always be displayed as unverified (`doğrulanmadı` / `unverified`).
+ */
+export const FIXED_EDGE_KERNEL_LOCK_HASHES: ReadonlySet<string> = new Set([
+  '4f8d2c7a91e30b6d55a1c8e4b70f32d198a6c4e2f01b7d39a5c8e1f4b2d6a903',
+  '7c3e9a1f5b80d42e6a19c7f3b508e2d4a91f6c38b0e5d7a24f8c1e39b6d0a457',
+  '9b1d4e7f2a60c83e5d17b9a4f620c8e3d15a7b92f4c6e08a3d5b1f79c2e4a608',
+  '2e6a8c1f4b90d35a7e12c8f4b609d3e5a17c9f24b8e0d6a35f1c7e92b4d8a061',
+  '6a4c8e2f1b70d95a3e18c6f2b407d9e1a53c8f62b0e4d7a91f3c5e82b6d0a249',
+  '8d2f6a4c9e10b75d3a18f6c2e409b7d1a53f8c62e0b4d9a71c3f5e82a6b0d491',
+]);
+
+const SHA256_HEX_RE = /^[a-f0-9]{64}$/i;
+
+export function isFixedEdgeKernelHash(hash: string | null | undefined): boolean {
+  if (!hash) return false;
+  return FIXED_EDGE_KERNEL_LOCK_HASHES.has(hash.trim().toLowerCase());
+}
+
+export function isKernelLockSetVerified(lock: ImmutableSafetyKernelLock | null | undefined): boolean {
+  if (!lock) return false;
+  const values = [
+    lock.spark_ads_sha256,
+    lock.spark_adb_sha256,
+    lock.lean4_invariants_sha256,
+    lock.lean4_kernel_gate_sha256,
+    lock.spark_proof_attestation_sha256,
+    lock.composite_kernel_lock_sha256,
+  ];
+  return values.every((v) => typeof v === 'string' && SHA256_HEX_RE.test(v.trim()) && !isFixedEdgeKernelHash(v));
+}
+
+export function isNativeDaemonKernelVerified(status: AutonomousMindStatusReport | null | undefined): boolean {
+  if (!status || !status.ok || !status.immutable_kernel_intact) return false;
+  if (/edge/i.test(status.architecture_version ?? '')) return false;
+  if (/^cloudflare_edge/i.test(status.onnx_world_model_slot?.active_predictor_backend ?? '')) return false;
+  return isKernelLockSetVerified(status.immutable_kernel_lock);
+}
 
 export interface V7LivingMindCopy {
   eyebrow: string;
@@ -23,6 +65,7 @@ export interface V7LivingMindCopy {
   metricKernelLock: string;
   metricKernelIntact: string;
   metricKernelUnverified: string;
+  metricKernelEdgeNotice: string;
   metricOnnxSlot: string;
   metricActiveSkill: string;
   sseTickerLabel: string;
@@ -153,6 +196,10 @@ export interface V7LivingMindCopy {
   p6Desc: string;
   p6IssueBtn: string;
   p6IssuingBtn: string;
+  p6VesselImoLabel: string;
+  p6PortUnlocodeLabel: string;
+  p6MissingIdentity: string;
+  unknownLabel: string;
   p6ExecCleanBtn: string;
   p6TamperSigBtn: string;
   p6TamperKemBtn: string;
@@ -212,7 +259,8 @@ export const V7_COPY: Record<CaelusLocale, V7LivingMindCopy> = {
     metricIgnitions: 'WORKSPACE IGNITIONS',
     metricKernelLock: 'IMMUTABLE SPARK+LEAN4 LOCK',
     metricKernelIntact: 'BYTE-LOCKED INTACT',
-    metricKernelUnverified: 'UNVERIFIED',
+    metricKernelUnverified: 'unverified',
+    metricKernelEdgeNotice: 'Fixed edge hash — no live native SPARK/Lean4 proof',
     metricOnnxSlot: 'WORLD MODEL PREDICTOR SLOT',
     metricActiveSkill: 'ACTIVE VERIFIED STRATEGY',
     sseTickerLabel: 'LIVE SSE COGNITIVE BUS',
@@ -341,8 +389,12 @@ export const V7_COPY: Record<CaelusLocale, V7LivingMindCopy> = {
     p6Title: 'Post-Quantum Certified Plan Envelopes, 1-Bit Tamper Gate & Research Catalog',
     p6Desc:
       'Issues dual-kernel certified operational plans sealed with NIST FIPS 203 ML-KEM-768 + X25519 + Ed25519 and proves fail-closed HTTP 403 PLAN_CERTIFICATION_FAILED rejection whenever even 1 bit is altered.',
-    p6IssueBtn: 'Issue Certified Plan (IMO 9217254)',
+    p6IssueBtn: 'Issue Certified Plan',
     p6IssuingBtn: 'Certifying & Sealing...',
+    p6VesselImoLabel: 'Vessel IMO (7 digits)',
+    p6PortUnlocodeLabel: 'Port UN/LOCODE (5 chars)',
+    p6MissingIdentity: 'Enter a 7-digit vessel IMO and a 5-character port UN/LOCODE before issuing a plan.',
+    unknownLabel: 'unknown',
     p6ExecCleanBtn: 'Execute Clean Plan (Expect 200)',
     p6TamperSigBtn: 'Flip 1 Bit: Ed25519 Sig (Expect 403)',
     p6TamperKemBtn: 'Flip 1 Bit: ML-KEM-768 (Expect 403)',
@@ -399,7 +451,8 @@ export const V7_COPY: Record<CaelusLocale, V7LivingMindCopy> = {
     metricIgnitions: 'ÇALIŞMA ALANI ATEŞLEME',
     metricKernelLock: 'DEĞİŞMEZ SPARK+LEAN4 KİLİDİ',
     metricKernelIntact: 'BAYT KİLİDİ SAĞLAM',
-    metricKernelUnverified: 'DOĞRULANMADI',
+    metricKernelUnverified: 'doğrulanmadı',
+    metricKernelEdgeNotice: 'Sabit kenar özeti — yerel SPARK/Lean4 kanıtı yok',
     metricOnnxSlot: 'DÜNYA MODELİ ÖNGÖRÜ YUVASI',
     metricActiveSkill: 'AKTİF DOĞRULANMIŞ STRATEJİ',
     sseTickerLabel: 'CANLI SSE BİLİŞSEL VERİ YOLU',
@@ -528,8 +581,12 @@ export const V7_COPY: Record<CaelusLocale, V7LivingMindCopy> = {
     p6Title: 'Kuantum Sonrası Sertifikalı Planlar, 1-Bit Kurcalama Kapısı ve Kaynak Kataloğu',
     p6Desc:
       'NIST FIPS 203 ML-KEM-768 + X25519 + Ed25519 ile mühürlü çift çekirdek onaylı operasyon planları düzenler ve tek 1 bit değişiminde bile HTTP 403 PLAN_CERTIFICATION_FAILED reddini kanıtlar.',
-    p6IssueBtn: 'Sertifikalı Plan Düzenle (IMO 9217254)',
+    p6IssueBtn: 'Sertifikalı Plan Düzenle',
     p6IssuingBtn: 'Sertifikalanıyor & Mühürleniyor...',
+    p6VesselImoLabel: 'Gemi IMO (7 hane)',
+    p6PortUnlocodeLabel: 'Liman UN/LOCODE (5 karakter)',
+    p6MissingIdentity: 'Plan düzenlemek için 7 haneli gemi IMO numarası ve 5 karakterli liman UN/LOCODE kodu girin.',
+    unknownLabel: 'bilinmiyor',
     p6ExecCleanBtn: 'Temiz Planı Yürüt (Beklenen 200)',
     p6TamperSigBtn: '1 Bit Değiştir: Ed25519 İmza (403)',
     p6TamperKemBtn: '1 Bit Değiştir: ML-KEM-768 (403)',
@@ -586,7 +643,8 @@ export const V7_COPY: Record<CaelusLocale, V7LivingMindCopy> = {
     metricIgnitions: 'ΕΝΑΥΣΕΙΣ ΧΩΡΟΥ ΕΡΓΑΣΙΑΣ',
     metricKernelLock: 'ΑΜΕΤΑΒΛΗΤΟ ΚΛΕΙΔΩΜΑ SPARK+LEAN4',
     metricKernelIntact: 'ΑΚΕΡΑΙΟ ΚΛΕΙΔΩΜΑ',
-    metricKernelUnverified: 'ΑΝΕΠΙΒΕΒΑΙΩΤΟ',
+    metricKernelUnverified: 'ανεπιβεβαίωτο',
+    metricKernelEdgeNotice: 'Σταθερή σύνοψη άκρου — χωρίς ζωντανή απόδειξη SPARK/Lean4',
     metricOnnxSlot: 'ΘΕΣΗ ΠΡΟΒΛΕΨΗΣ ONNX',
     metricActiveSkill: 'ΕΝΕΡΓΗ ΣΤΡΑΤΗΓΙΚΗ',
     sseTickerLabel: 'ΖΩΝΤΑΝΟΣ ΔΙΑΥΛΟΣ SSE',
@@ -715,8 +773,12 @@ export const V7_COPY: Record<CaelusLocale, V7LivingMindCopy> = {
     p6Title: 'Πιστοποιημένα Σχέδια, Πύλη Παραποίησης 1-Bit & Κατάλογος Πηγών',
     p6Desc:
       'Εκδίδει σχέδια σφραγισμένα με ML-KEM-768 + X25519 + Ed25519 και αποδεικνύει απόρριψη HTTP 403 PLAN_CERTIFICATION_FAILED με αλλαγή 1 bit.',
-    p6IssueBtn: 'Έκδοση Πιστοποιημένου Σχεδίου (IMO 9217254)',
+    p6IssueBtn: 'Έκδοση Πιστοποιημένου Σχεδίου',
     p6IssuingBtn: 'Πιστοποίηση & Σφράγιση...',
+    p6VesselImoLabel: 'IMO Πλοίου (7 ψηφία)',
+    p6PortUnlocodeLabel: 'Λιμένας UN/LOCODE (5 χαρακτήρες)',
+    p6MissingIdentity: 'Εισαγάγετε 7ψήφιο IMO πλοίου και κωδικό λιμένα UN/LOCODE 5 χαρακτήρων πριν από την έκδοση σχεδίου.',
+    unknownLabel: 'άγνωστο',
     p6ExecCleanBtn: 'Εκτέλεση Καθαρού Σχεδίου (200)',
     p6TamperSigBtn: 'Αλλαγή 1 Bit: Υπογραφή Ed25519 (403)',
     p6TamperKemBtn: 'Αλλαγή 1 Bit: ML-KEM-768 (403)',
@@ -773,7 +835,8 @@ export const V7_COPY: Record<CaelusLocale, V7LivingMindCopy> = {
     metricIgnitions: 'IGNITIONS ESPACE GLOBAL',
     metricKernelLock: 'VERROU IMMUABLE SPARK+LEAN4',
     metricKernelIntact: 'VERROU OCTET INTACT',
-    metricKernelUnverified: 'NON VÉRIFIÉ',
+    metricKernelUnverified: 'non vérifié',
+    metricKernelEdgeNotice: 'Empreinte fixe — aucune preuve native SPARK/Lean4',
     metricOnnxSlot: 'SLOT MODÈLE MONDE ONNX',
     metricActiveSkill: 'STRATÉGIE VÉRIFIÉE ACTIVE',
     sseTickerLabel: 'BUS COGNITIF SSE EN DIRECT',
@@ -902,8 +965,12 @@ export const V7_COPY: Record<CaelusLocale, V7LivingMindCopy> = {
     p6Title: 'Plans Certifiés Post-Quantiques, Porte 1-Bit & Catalogue de Sources',
     p6Desc:
       'Émet des plans scellés ML-KEM-768 + X25519 + Ed25519 et prouve le rejet HTTP 403 PLAN_CERTIFICATION_FAILED dès qu’un seul bit est altéré.',
-    p6IssueBtn: 'Émettre Plan Certifié (IMO 9217254)',
+    p6IssueBtn: 'Émettre Plan Certifié',
     p6IssuingBtn: 'Certification & Scellement...',
+    p6VesselImoLabel: 'IMO Navire (7 chiffres)',
+    p6PortUnlocodeLabel: 'Port UN/LOCODE (5 car.)',
+    p6MissingIdentity: 'Saisissez un IMO à 7 chiffres et un code port UN/LOCODE à 5 caractères avant d’émettre un plan.',
+    unknownLabel: 'inconnu',
     p6ExecCleanBtn: 'Exécuter Plan Intact (Attendu 200)',
     p6TamperSigBtn: 'Altérer 1 Bit : Sig Ed25519 (403)',
     p6TamperKemBtn: 'Altérer 1 Bit : ML-KEM-768 (403)',

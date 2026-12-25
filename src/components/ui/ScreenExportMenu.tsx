@@ -65,14 +65,15 @@ export const ScreenExportMenu: React.FC<ScreenExportMenuProps> = ({ handlers }) 
         style={{
           display: 'inline-flex',
           alignItems: 'center',
-          gap: '5px',
-          height: '32px',
-          padding: '0 10px',
-          fontSize: '12px',
+          gap: '6px',
+          minHeight: '44px',
+          padding: '0 12px',
+          fontSize: '14px',
+          borderRadius: '0px',
           flexShrink: 0,
         }}
       >
-        <Download size={13} />
+        <Download size={14} />
         <span className="caelus-topbar-desktop-only">{copy.exportLabel}</span>
       </button>
 
@@ -87,8 +88,9 @@ export const ScreenExportMenu: React.FC<ScreenExportMenuProps> = ({ handlers }) 
             position: 'fixed',
             top: '64px',
             right: '18px',
-            minWidth: '256px',
-            padding: '6px',
+            minWidth: '272px',
+            padding: '8px',
+            borderRadius: '0px',
             zIndex: 9650,
             display: 'flex',
             flexDirection: 'column',
@@ -100,10 +102,10 @@ export const ScreenExportMenu: React.FC<ScreenExportMenuProps> = ({ handlers }) 
             role="menuitem"
             data-testid="export-action-a4"
             className="caelus-primary-rail-item"
-            style={{ color: 'var(--caelus-ink-primary)' }}
+            style={{ color: 'var(--caelus-ink-primary)', minHeight: '44px', fontSize: '14px', borderRadius: '0px' }}
             onClick={() => runAndClose(handlers?.onPrintA4)}
           >
-            <Printer size={14} />
+            <Printer size={15} />
             <span>{copy.exportA4}</span>
           </button>
           <button
@@ -111,10 +113,10 @@ export const ScreenExportMenu: React.FC<ScreenExportMenuProps> = ({ handlers }) 
             role="menuitem"
             data-testid="export-action-authority"
             className="caelus-primary-rail-item"
-            style={{ color: 'var(--caelus-ink-primary)' }}
+            style={{ color: 'var(--caelus-ink-primary)', minHeight: '44px', fontSize: '14px', borderRadius: '0px' }}
             onClick={() => runAndClose(handlers?.onPrintAuthority)}
           >
-            <ShieldCheck size={14} />
+            <ShieldCheck size={15} />
             <span>{copy.exportAuthority}</span>
           </button>
           <button
@@ -122,10 +124,10 @@ export const ScreenExportMenu: React.FC<ScreenExportMenuProps> = ({ handlers }) 
             role="menuitem"
             data-testid="export-action-summary"
             className="caelus-primary-rail-item"
-            style={{ color: 'var(--caelus-ink-primary)' }}
+            style={{ color: 'var(--caelus-ink-primary)', minHeight: '44px', fontSize: '14px', borderRadius: '0px' }}
             onClick={() => runAndClose(handlers?.onCopySummary)}
           >
-            <Copy size={14} />
+            <Copy size={15} />
             <span>{copy.exportSummary}</span>
           </button>
           <button
@@ -133,10 +135,10 @@ export const ScreenExportMenu: React.FC<ScreenExportMenuProps> = ({ handlers }) 
             role="menuitem"
             data-testid="export-action-studio3d"
             className="caelus-primary-rail-item"
-            style={{ color: 'var(--caelus-ink-primary)' }}
+            style={{ color: 'var(--caelus-ink-primary)', minHeight: '44px', fontSize: '14px', borderRadius: '0px' }}
             onClick={() => runAndClose(handlers?.onOpenStudio3d)}
           >
-            <Box size={14} />
+            <Box size={15} />
             <span>{copy.exportStudio3d}</span>
           </button>
           <a
@@ -145,10 +147,10 @@ export const ScreenExportMenu: React.FC<ScreenExportMenuProps> = ({ handlers }) 
             href="/generated/sbom.cdx.json"
             download="caelus-sbom.cdx.json"
             className="caelus-primary-rail-item"
-            style={{ color: 'var(--caelus-ink-primary)', textDecoration: 'none' }}
+            style={{ color: 'var(--caelus-ink-primary)', textDecoration: 'none', minHeight: '44px', fontSize: '14px', borderRadius: '0px' }}
             onClick={() => setOpen(false)}
           >
-            <FileCheck2 size={14} />
+            <FileCheck2 size={15} />
             <span>{copy.exportSbom}</span>
           </a>
         </div>,

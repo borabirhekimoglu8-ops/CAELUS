@@ -209,7 +209,7 @@ export const FlashYieldEngine: React.FC = () => {
         backdropFilter: 'blur(12px)',
         color: '#F1F5F9',
         border: '1px solid rgba(148, 179, 214, 0.16)',
-        borderRadius: '10px',
+        borderRadius: '0px',
         padding: '16px',
         fontVariantNumeric: 'tabular-nums',
         display: 'flex',
@@ -224,7 +224,7 @@ export const FlashYieldEngine: React.FC = () => {
             <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
               {t('ui.flashYieldTitle')}
             </h3>
-            <div style={{ fontSize: '12px', color: '#94A3B8' }}>
+            <div style={{ fontSize: '14px', color: '#94A3B8' }}>
               {t('ui.flashYieldSubtitle')}
             </div>
           </div>
@@ -236,11 +236,11 @@ export const FlashYieldEngine: React.FC = () => {
             alignItems: 'center',
             gap: '5px',
             padding: '4px 9px',
-            borderRadius: '6px',
+            borderRadius: '0px',
             background: 'rgba(56, 189, 248, 0.14)',
             border: '1px solid rgba(56, 189, 248, 0.35)',
             color: '#7DD3FC',
-            fontSize: '12px',
+            fontSize: '14px',
             fontWeight: 700,
           }}
         >
@@ -248,7 +248,7 @@ export const FlashYieldEngine: React.FC = () => {
         </span>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px', fontSize: '12px', color: '#CBD5E1' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px', fontSize: '14px', color: '#CBD5E1' }}>
         <label>
           {t('ui.timeRemainingLabel')} <strong style={{ color: '#F1F5F9' }}>{hoursLeft} {t('ui.hoursLowerUnit')}</strong>
           <input type="range" min={4} max={30} value={hoursLeft} onChange={(e) => setHoursLeft(Number(e.target.value))} style={{ width: '100%', accentColor: '#38BDF8' }} />
@@ -268,26 +268,26 @@ export const FlashYieldEngine: React.FC = () => {
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
-        <div style={{ background: 'rgba(11, 20, 38, 0.84)', padding: '10px', borderRadius: '7px', borderTop: '3px solid #38BDF8' }}>
-          <div style={{ fontSize: '12px', color: '#94A3B8' }}>{t('ui.recommendedClosedPrice')}</div>
+        <div style={{ background: 'rgba(11, 20, 38, 0.84)', padding: '10px', borderRadius: '0px', borderTop: '3px solid #38BDF8' }}>
+          <div style={{ fontSize: '14px', color: '#94A3B8' }}>{t('ui.recommendedClosedPrice')}</div>
           <div data-testid="flash-proposed-fare" style={{ fontSize: '19px', fontWeight: 700, color: '#F1F5F9', marginTop: '3px' }}>
             {plan.proposedFlashFareEur.toFixed(2)} €
           </div>
-          <div style={{ fontSize: '12px', color: '#CBD5E1' }}>{t('ui.netContribPerSeat')}{plan.netContributionPerSeatEur.toFixed(2)} €</div>
+          <div style={{ fontSize: '14px', color: '#CBD5E1' }}>{t('ui.netContribPerSeat')}{plan.netContributionPerSeatEur.toFixed(2)} €</div>
         </div>
-        <div style={{ background: 'rgba(11, 20, 38, 0.84)', padding: '10px', borderRadius: '7px', borderTop: '3px solid #6366F1' }}>
-          <div style={{ fontSize: '12px', color: '#94A3B8' }}>{t('ui.b2bAllotmentToOpen')}</div>
+        <div style={{ background: 'rgba(11, 20, 38, 0.84)', padding: '10px', borderRadius: '0px', borderTop: '3px solid #6366F1' }}>
+          <div style={{ fontSize: '14px', color: '#94A3B8' }}>{t('ui.b2bAllotmentToOpen')}</div>
           <div style={{ fontSize: '19px', fontWeight: 700, color: '#38BDF8', marginTop: '3px' }}>
             {plan.recommendedFlashAllotmentSeats} {t('ui.seatsTitleUnit')}
           </div>
-          <div style={{ fontSize: '12px', color: '#CBD5E1' }}>{t('ui.currentOccupancyPct')}{plan.currentLoadPct}</div>
+          <div style={{ fontSize: '14px', color: '#CBD5E1' }}>{t('ui.currentOccupancyPct')}{plan.currentLoadPct}</div>
         </div>
-        <div style={{ background: 'rgba(11, 20, 38, 0.84)', padding: '10px', borderRadius: '7px', borderTop: '3px solid #34D399' }}>
-          <div style={{ fontSize: '12px', color: '#94A3B8' }}>{t('ui.recoverableRevenue')}</div>
+        <div style={{ background: 'rgba(11, 20, 38, 0.84)', padding: '10px', borderRadius: '0px', borderTop: '3px solid #34D399' }}>
+          <div style={{ fontSize: '14px', color: '#94A3B8' }}>{t('ui.recoverableRevenue')}</div>
           <div style={{ fontSize: '19px', fontWeight: 700, color: '#34D399', marginTop: '3px' }}>
             +{plan.expectedRecoveredRevenueEur.toLocaleString(intlLocale)} €
           </div>
-          <div style={{ fontSize: '12px', color: '#CBD5E1' }}>
+          <div style={{ fontSize: '14px', color: '#CBD5E1' }}>
             {plan.triggered
               ? pickLocaleText(
                   { tr: 'Kurtarma Penceresi Aktif', en: 'Recovery Window Active', el: 'Παράθυρο Ανάκτησης Ενεργό', fr: 'Fenêtre de récupération active' },
@@ -301,8 +301,8 @@ export const FlashYieldEngine: React.FC = () => {
         </div>
       </div>
 
-      <div style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid rgba(148, 179, 214, 0.16)', borderRadius: '8px', padding: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
-        <div data-testid="flash-whatsapp-copy" style={{ fontSize: '12px', color: '#CBD5E1', lineHeight: 1.45 }}>
+      <div style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid rgba(148, 179, 214, 0.16)', borderRadius: '0px', padding: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+        <div data-testid="flash-whatsapp-copy" style={{ fontSize: '14px', color: '#CBD5E1', lineHeight: 1.45 }}>
           {plan.whatsappOfferText}
         </div>
         <button
@@ -329,9 +329,9 @@ export const FlashYieldEngine: React.FC = () => {
             background: plan.triggered ? 'var(--caelus-accent-btn-gradient)' : 'rgba(30, 41, 59, 0.55)',
             color: plan.triggered ? '#F8FAFC' : '#94A3B8',
             border: plan.triggered ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid rgba(148, 179, 214, 0.16)',
-            borderRadius: '6px',
+            borderRadius: '0px',
             padding: '7px 11px',
-            fontSize: '12px',
+            fontSize: '14px',
             fontWeight: 700,
             cursor: plan.triggered ? 'pointer' : 'not-allowed',
             whiteSpace: 'nowrap',
@@ -340,7 +340,7 @@ export const FlashYieldEngine: React.FC = () => {
           <Send size={12} /> {t('ui.prepareOfferBtn')}
         </button>
       </div>
-      {sentNotice && <div style={{ fontSize: '12px', color: '#34D399' }}>{sentNotice}</div>}
+      {sentNotice && <div style={{ fontSize: '14px', color: '#34D399' }}>{sentNotice}</div>}
     </section>
   );
 };
