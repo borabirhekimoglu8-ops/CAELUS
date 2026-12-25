@@ -324,7 +324,7 @@ export const CampaignPosterBuilder: React.FC<CampaignPosterBuilderProps> = ({
         backdropFilter: 'blur(12px)',
         color: '#F1F5F9',
         border: '1px solid rgba(148, 179, 214, 0.16)',
-        borderRadius: '10px',
+        borderRadius: '0px',
         padding: '16px',
         fontVariantNumeric: 'tabular-nums',
         display: 'flex',
@@ -339,7 +339,7 @@ export const CampaignPosterBuilder: React.FC<CampaignPosterBuilderProps> = ({
             <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
               {t('ui.campaignPosterTitle')}
             </h3>
-            <div style={{ fontSize: '12px', color: '#94A3B8' }}>
+            <div style={{ fontSize: '14px', color: '#94A3B8' }}>
               {t('ui.campaignPosterSubtitle')}
             </div>
           </div>
@@ -349,7 +349,7 @@ export const CampaignPosterBuilder: React.FC<CampaignPosterBuilderProps> = ({
             type="button"
             data-testid="poster-export-svg-btn"
             onClick={handleDownloadSvg}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: 'var(--caelus-accent-btn-gradient)', color: '#F8FAFC', border: '1px solid rgba(56, 189, 248, 0.45)', borderRadius: '6px', padding: '7px 10px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: 'var(--caelus-accent-btn-gradient)', color: '#F8FAFC', border: '1px solid rgba(56, 189, 248, 0.45)', borderRadius: '0px', padding: '7px 10px', fontSize: '14px', fontWeight: 700, cursor: 'pointer' }}
           >
             <Download size={13} /> {t('ui.visualSvgBtn')}
           </button>
@@ -357,7 +357,7 @@ export const CampaignPosterBuilder: React.FC<CampaignPosterBuilderProps> = ({
             type="button"
             data-testid="poster-export-pdf-btn"
             onClick={handleDownloadPrintHtml}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: 'rgba(11, 20, 38, 0.84)', color: '#CBD5E1', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '7px 10px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: 'rgba(11, 20, 38, 0.84)', color: '#CBD5E1', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '0px', padding: '7px 10px', fontSize: '14px', fontWeight: 700, cursor: 'pointer' }}
           >
             <Printer size={13} /> {t('ui.printPdfBtn')}
           </button>
@@ -373,11 +373,11 @@ export const CampaignPosterBuilder: React.FC<CampaignPosterBuilderProps> = ({
             onClick={() => setFormat(f)}
             style={{
               padding: '5px 9px',
-              borderRadius: '6px',
+              borderRadius: '0px',
               border: format === f ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid rgba(148, 179, 214, 0.22)',
               background: format === f ? 'var(--caelus-accent-btn-gradient)' : 'rgba(11, 20, 38, 0.84)',
               color: format === f ? '#F8FAFC' : '#CBD5E1',
-              fontSize: '12px',
+              fontSize: '14px',
               fontWeight: 600,
               cursor: 'pointer',
             }}
@@ -393,38 +393,38 @@ export const CampaignPosterBuilder: React.FC<CampaignPosterBuilderProps> = ({
           value={headline}
           onChange={(e) => setCustomHeadline(e.target.value)}
           aria-label={t('ui.campaignTitleAria')}
-          style={{ background: 'rgba(7, 13, 25, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '6px 8px', fontSize: '12px' }}
+          style={{ background: 'rgba(7, 13, 25, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '0px', padding: '6px 8px', fontSize: '14px' }}
         />
         <input
           type="text"
           value={timesStr}
           onChange={(e) => setTimesStr(e.target.value)}
           aria-label={t('ui.departureTimesAria')}
-          style={{ background: 'rgba(7, 13, 25, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '6px 8px', fontSize: '12px' }}
+          style={{ background: 'rgba(7, 13, 25, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '0px', padding: '6px 8px', fontSize: '14px' }}
         />
         <input
           type="number"
           value={fare}
           onChange={(e) => setFare(Number(e.target.value) || 15)}
           aria-label={t('ui.oneWayEurAria')}
-          style={{ background: 'rgba(7, 13, 25, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '6px 8px', fontSize: '12px' }}
+          style={{ background: 'rgba(7, 13, 25, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '0px', padding: '6px 8px', fontSize: '14px' }}
         />
         <input
           type="number"
           value={returnFare}
           onChange={(e) => setReturnFare(Number(e.target.value) || 25)}
           aria-label={t('ui.sameDayReturnEurAria')}
-          style={{ background: 'rgba(7, 13, 25, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '6px 8px', fontSize: '12px' }}
+          style={{ background: 'rgba(7, 13, 25, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '0px', padding: '6px 8px', fontSize: '14px' }}
         />
       </div>
 
       <div
         data-testid="poster-preview-canvas"
-        style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid rgba(148, 179, 214, 0.16)', borderRadius: '8px', padding: '12px', textAlign: 'center', maxHeight: '320px', overflow: 'auto' }}
+        style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid rgba(148, 179, 214, 0.16)', borderRadius: '0px', padding: '12px', textAlign: 'center', maxHeight: '320px', overflow: 'auto' }}
         dangerouslySetInnerHTML={{ __html: svgMarkup }}
       />
 
-      {exportStatus && <div style={{ fontSize: '12px', color: '#34D399' }}>{exportStatus}</div>}
+      {exportStatus && <div style={{ fontSize: '14px', color: '#34D399' }}>{exportStatus}</div>}
     </section>
   );
 };

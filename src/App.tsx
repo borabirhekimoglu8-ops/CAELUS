@@ -321,6 +321,13 @@ const VoyageStartPageLazy = lazy(() => import('./screens/horizon/VoyageStartPage
 const CompanyPageLazy = lazy(() => import('./screens/horizon/CompanyPage').then((m) => ({ default: m.CompanyPage })));
 const MarketPageLazy = lazy(() => import('./screens/horizon/MarketPage').then((m) => ({ default: m.MarketPage })));
 const SettingsPageLazy = lazy(() => import('./screens/horizon/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+const DataStatusPageLazy = lazy(() => import('./screens/horizon/DataStatusPage').then((m) => ({ default: m.DataStatusPage })));
+const VerificationPageLazy = lazy(() => import('./screens/horizon/VerificationPage').then((m) => ({ default: m.VerificationPage })));
+const ExportsPageLazy = lazy(() => import('./screens/horizon/ExportsPage').then((m) => ({ default: m.ExportsPage })));
+const FieldModePageLazy = lazy(() => import('./screens/horizon/FieldModePage').then((m) => ({ default: m.FieldModePage })));
+const DemoPageLazy = lazy(() => import('./screens/horizon/DemoPage').then((m) => ({ default: m.DemoPage })));
+const HowItWorksPageLazy = lazy(() => import('./screens/horizon/HowItWorksPage').then((m) => ({ default: m.HowItWorksPage })));
+const DesignSystemPageLazy = lazy(() => import('./screens/horizon/DesignSystemPage').then((m) => ({ default: m.DesignSystemPage })));
 const GazettePageLazy = lazy(() => import('./screens/horizon/GazettePage').then((m) => ({ default: m.GazettePage })));
 const GaugesPageLazy = lazy(() =>
   import('./screens/horizon/GaugesPage').then((m) => ({ default: m.GaugesPage }))
@@ -2231,8 +2238,44 @@ const AppInner: React.FC = () => {
             <GazettePageLazy place={place} onOpenStraits={() => handleSelectPrimaryDomain('worldmonitor')} onBack={back} />
           ) : id === 'gauges' ? (
             <GaugesPageLazy ctx={visionModulesCtx} place={place} onChoose={() => handleSelectPrimaryDomain('globe')} onBack={back} />
+          ) : id === 'data_status' ? (
+            <DataStatusPageLazy place={place} offlineMode={offlineMode} onOpen={handleOpenWork} onBack={back} />
+          ) : id === 'verification' ? (
+            <VerificationPageLazy place={place} onBack={back} />
+          ) : id === 'exports' ? (
+            <ExportsPageLazy place={place} handlers={screenExportHandlers} onBack={back} />
+          ) : id === 'field_mode' ? (
+            <FieldModePageLazy place={place} onOpen={handleOpenWork} onBack={back} />
+          ) : id === 'guided_demo' ? (
+            <DemoPageLazy
+              place={place}
+              active={guidedDemoActive}
+              paused={guidedDemoPaused}
+              elapsedSec={guidedDemoElapsedSec}
+              onStart={() => {
+                setWorkPage(null);
+                startGuidedDemo();
+              }}
+              onStartAt={(startSec) => {
+                setWorkPage(null);
+                setGuidedDemoElapsedSec(startSec);
+                setGuidedDemoPaused(false);
+                setGuidedDemoActive(true);
+              }}
+              onTogglePause={() => setGuidedDemoPaused((p) => !p)}
+              onStop={() => {
+                setGuidedDemoActive(false);
+                setGuidedDemoPaused(false);
+                setGuidedDemoElapsedSec(0);
+              }}
+              onBack={back}
+            />
+          ) : id === 'how_it_works' ? (
+            <HowItWorksPageLazy place={place} onOpen={handleOpenWork} onBack={back} />
+          ) : id === 'design_system' ? (
+            <DesignSystemPageLazy place={place} onOpen={handleOpenWork} onBack={back} />
           ) : id === 'local_vault' ? (
-            <VaultPageLazy place={place} onVerify={() => handleSelectPrimaryDomain('local_vault')} onBack={back} />
+            <VaultPageLazy place={place} onVerify={() => handleOpenWork('verification')} onBack={back} />
           ) : id === 'autonomous_wave2' ? (
             <DayEndPageLazy
               place={place}
@@ -2444,6 +2487,8 @@ const AppInner: React.FC = () => {
             />
           </div>
           <V7LivingMindHubLazy
+            selectedVesselImo={selectedVessel?.imo ?? null}
+            selectedPortUnlocode={(destinationPort ?? originPort)?.unlocode ?? null}
             onJumpToConsole={() => {
               if (typeof document !== 'undefined') {
                 document
@@ -2633,7 +2678,10 @@ const AppInner: React.FC = () => {
     if (!featureFlags.route_alternatives && !featureFlags.scenario_simulator) off.push('route_alternatives');
     if (!featureFlags.fuel_emissions) off.push('fuel_emissions');
     if (!featureFlags.compare_mode) off.push('compare');
-    if (!featureFlags.horizon_next) off.push('port_agents');
+    if (!featureFlags.horizon_next) {
+      off.push('port_agents');
+      off.push('exports');
+    }
     return new Set(off);
   }, [featureFlags]);
 
@@ -2665,7 +2713,14 @@ const AppInner: React.FC = () => {
         setWorkPage('local_vault');
         return;
       case 'verification':
+        if (opensAsPage(id, featureFlags.horizon_next)) {
+          setWorkPage(id);
+          return;
+        }
         handleSelectPrimaryDomain('local_vault');
+        return;
+      case 'exports':
+        setWorkPage('exports');
         return;
       case 'voyage_start':
         if (opensAsPage(id, featureFlags.horizon_next)) {
@@ -2722,12 +2777,20 @@ const AppInner: React.FC = () => {
         setBridgeInspectorOpen(true);
         return;
       case 'guided_demo':
+        if (opensAsPage(id, featureFlags.horizon_next)) {
+          setWorkPage(id);
+          return;
+        }
         startGuidedDemo();
         return;
       case 'how_it_works':
       case 'data_status':
       case 'field_mode':
       case 'design_system':
+        if (opensAsPage(id, featureFlags.horizon_next)) {
+          setWorkPage(id);
+          return;
+        }
         handleSelectPrimaryDomain('globe');
         setHomePanel({ id });
         return;

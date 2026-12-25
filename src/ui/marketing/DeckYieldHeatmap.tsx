@@ -182,7 +182,7 @@ export const DeckYieldHeatmap: React.FC<{
         backdropFilter: 'blur(12px)',
         color: '#F1F5F9',
         border: '1px solid rgba(148, 179, 214, 0.16)',
-        borderRadius: '10px',
+        borderRadius: '0px',
         padding: '16px',
         fontVariantNumeric: 'tabular-nums',
         display: 'flex',
@@ -197,12 +197,12 @@ export const DeckYieldHeatmap: React.FC<{
             <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
               {t('ui.deckYieldTitle')}
             </h3>
-            <div style={{ fontSize: '12px', color: '#94A3B8' }}>
+            <div style={{ fontSize: '14px', color: '#94A3B8' }}>
               {t('ui.deckYieldSubtitle')}
             </div>
           </div>
         </div>
-        <div style={{ textAlign: 'right', fontSize: '12px' }}>
+        <div style={{ textAlign: 'right', fontSize: '14px' }}>
           <div data-testid="deck-upsell-total" style={{ color: '#34D399', fontWeight: 700 }}>
             {t('ui.upsellRevPrefix')}{summary.upsellRevenuePerSailingEur.toLocaleString(intlLocale)} {t('ui.eurPerSailing')}
           </div>
@@ -224,15 +224,15 @@ export const DeckYieldHeatmap: React.FC<{
                 background: 'rgba(11, 20, 38, 0.84)',
                 border: '1px solid rgba(148, 179, 214, 0.16)',
                 borderTop: `4px solid ${heatBorderColor(z.occupancyPct)}`,
-                borderRadius: '8px',
+                borderRadius: '0px',
                 padding: '10px',
               }}
             >
-              <div style={{ fontSize: '12px', color: '#94A3B8' }}>{z.deckNameTr}</div>
-              <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#F1F5F9', marginTop: '2px' }}>
+              <div style={{ fontSize: '14px', color: '#94A3B8' }}>{z.deckNameTr}</div>
+              <div style={{ fontSize: '14px', fontWeight: 700, color: '#F1F5F9', marginTop: '2px' }}>
                 {z.zoneNameTr}
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '6px', fontSize: '12px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '6px', fontSize: '14px' }}>
                 <span style={{ color: '#38BDF8', fontWeight: 700 }}>
                   {locale === 'tr' ? `%${z.occupancyPct}` : `${z.occupancyPct}%`}
                 </span>
@@ -240,7 +240,7 @@ export const DeckYieldHeatmap: React.FC<{
                   {occCount}/{z.capacityUnits} {z.unitLabel}
                 </span>
               </div>
-              <label style={{ display: 'block', marginTop: '8px', fontSize: '12px', color: '#94A3B8' }}>
+              <label style={{ display: 'block', marginTop: '8px', fontSize: '14px', color: '#94A3B8' }}>
                 {t('ui.upsellLabel')} <strong style={{ color: '#F1F5F9' }}>+{z.upsellFeeEur} €</strong> (+{upsellRev.toLocaleString(intlLocale)} €)
                 <input
                   type="range"

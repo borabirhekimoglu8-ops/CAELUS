@@ -71,7 +71,12 @@ import {
   type V7SkillsResponse,
   type VerifiedSourceCatalogEntry,
 } from '../../services/v7LivingMindClient';
-import { V7_COPY } from './v7Copy';
+import {
+  V7_COPY,
+  isFixedEdgeKernelHash,
+  isKernelLockSetVerified,
+  isNativeDaemonKernelVerified,
+} from './v7Copy';
 import { ContinualRmseChart, HjiTrajectoryChart } from './V7Charts';
 
 export type V7PanelId = 'perception' | 'learning' | 'shield' | 'fleet' | 'evolution' | 'plans';
@@ -87,6 +92,8 @@ interface PlanGateAuditEntry {
 export interface V7LivingMindHubProps {
   onJumpToConsole?: () => void;
   initialPanel?: V7PanelId;
+  selectedVesselImo?: string | null;
+  selectedPortUnlocode?: string | null;
 }
 
 const CARD_DARK: React.CSSProperties = {
@@ -101,8 +108,9 @@ const BTN_PRIMARY: React.CSSProperties = {
   color: '#000000',
   border: '1px solid #FFFFFF',
   borderRadius: '0px',
-  padding: '8px 14px',
-  fontSize: '12px',
+  minHeight: '44px',
+  padding: '10px 16px',
+  fontSize: '14px',
   fontWeight: 700,
   cursor: 'pointer',
   display: 'inline-flex',
@@ -115,8 +123,9 @@ const BTN_SECONDARY: React.CSSProperties = {
   color: '#FFFFFF',
   border: '1px solid #404040',
   borderRadius: '0px',
-  padding: '7px 12px',
-  fontSize: '12px',
+  minHeight: '44px',
+  padding: '9px 14px',
+  fontSize: '14px',
   fontWeight: 600,
   cursor: 'pointer',
   display: 'inline-flex',
@@ -129,8 +138,9 @@ const BTN_DANGER: React.CSSProperties = {
   color: '#FCA5A5',
   border: '1px solid #991B1B',
   borderRadius: '0px',
-  padding: '7px 12px',
-  fontSize: '12px',
+  minHeight: '44px',
+  padding: '9px 14px',
+  fontSize: '14px',
   fontWeight: 700,
   cursor: 'pointer',
   display: 'inline-flex',
@@ -143,9 +153,10 @@ const INPUT_DARK: React.CSSProperties = {
   color: '#FFFFFF',
   border: '1px solid #334155',
   borderRadius: '0px',
-  padding: '6px 9px',
-  fontSize: '12px',
-  fontFamily: 'JetBrains Mono, ui-monospace, monospace',
+  minHeight: '44px',
+  padding: '8px 10px',
+  fontSize: '14px',
+  fontFamily: 'var(--caelus-font-mono, monospace)',
   width: '100%',
 };
 
@@ -167,6 +178,8 @@ function fmtUsd(val: number | undefined | null): string {
 export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
   onJumpToConsole,
   initialPanel = 'perception',
+  selectedVesselImo = null,
+  selectedPortUnlocode = null,
 }) => {
   const { locale } = useI18n();
   const copy = V7_COPY[locale] ?? V7_COPY.en;
@@ -222,8 +235,27 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
   // Panel 6: Certified Plan & 1-Bit Tamper Gate + Sources Catalog
   const [planBusy, setPlanBusy] = useState(false);
   const [activePlan, setActivePlan] = useState<CertifiedAutonomousPlanEnvelope | null>(null);
+  const [planVesselImo, setPlanVesselImo] = useState<string>(() =>
+    selectedVesselImo ? selectedVesselImo.replace(/\D/g, '').slice(0, 7) : ''
+  );
+  const [planPortUnlocode, setPlanPortUnlocode] = useState<string>(() =>
+    selectedPortUnlocode ? selectedPortUnlocode.trim().toUpperCase().slice(0, 5) : ''
+  );
+  const [planIdentityError, setPlanIdentityError] = useState<string | null>(null);
   const [gateLog, setGateLog] = useState<PlanGateAuditEntry[]>([]);
   const [sourceFilter, setSourceFilter] = useState<'all' | 'production_ready' | 'reference_architecture' | 'future_gpu_phase'>('all');
+
+  useEffect(() => {
+    if (selectedVesselImo && !planVesselImo) {
+      setPlanVesselImo(selectedVesselImo.replace(/\D/g, '').slice(0, 7));
+    }
+  }, [selectedVesselImo, planVesselImo]);
+
+  useEffect(() => {
+    if (selectedPortUnlocode && !planPortUnlocode) {
+      setPlanPortUnlocode(selectedPortUnlocode.trim().toUpperCase().slice(0, 5));
+    }
+  }, [selectedPortUnlocode, planPortUnlocode]);
 
   const refreshLiveSnapshot = useCallback(async () => {
     setSyncing(true);
@@ -384,6 +416,9 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
       setShieldReport(res.data.report);
       if (res.data.certified_plan) {
         setActivePlan(res.data.certified_plan);
+        const p = res.data.certified_plan.payload;
+        if (!planVesselImo && p?.vessel_imo) setPlanVesselImo(String(p.vessel_imo));
+        if (!planPortUnlocode && p?.port_unlocode) setPlanPortUnlocode(String(p.port_unlocode).toUpperCase());
       }
     }
     setShieldBusy(false);
@@ -427,10 +462,17 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
   };
 
   const handleIssuePlan = async () => {
+    const cleanImo = planVesselImo.replace(/\D/g, '');
+    const cleanPort = planPortUnlocode.trim().toUpperCase();
+    if (!/^\d{7}$/.test(cleanImo) || !/^[A-Z0-9]{5}$/.test(cleanPort)) {
+      setPlanIdentityError(copy.p6MissingIdentity);
+      return;
+    }
+    setPlanIdentityError(null);
     setPlanBusy(true);
     const res = await postV7IssuePlan({
-      vessel_imo: 9217254,
-      port_unlocode: 'TRIST',
+      vessel_imo: Number(cleanImo),
+      port_unlocode: cleanPort,
       commanded_speed_knots: 13.8,
       commanded_heading_deg: 42.0,
     });
@@ -502,6 +544,9 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
   const onnxLabel = localizeV7OnnxSlotState(statusReport?.onnx_world_model_slot?.slot_state, locale);
   const localizedCoreName = localizeV7CoreName(statusReport?.core_name, locale);
   const latestSseEvent = sseEvents[0] ?? null;
+  const kernelLockVerified = isNativeDaemonKernelVerified(statusReport);
+  const skillsKernelVerified =
+    kernelLockVerified && isKernelLockSetVerified(skillsState?.kernel_lock);
 
   return (
     <section
@@ -536,7 +581,7 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
             <span
               className="caelus-telemetry-num"
               style={{
-                fontSize: '12px',
+                fontSize: '14px',
                 fontWeight: 700,
                 letterSpacing: '0.16em',
                 color: '#38BDF8',
@@ -548,7 +593,7 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
               data-testid="v7-sse-status-badge"
               className="caelus-telemetry-num"
               style={{
-                fontSize: '12px',
+                fontSize: '14px',
                 fontWeight: 700,
                 padding: '2px 8px',
                 border: `1px solid ${sseBadgeColor}`,
@@ -566,7 +611,7 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
           <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 700, color: '#FFFFFF', lineHeight: 1.25 }}>
             {`${localizedCoreName} · ${copy.title}`}
           </h2>
-          <p style={{ margin: 0, fontSize: '12.5px', color: '#9BA3B0', lineHeight: 1.55 }}>
+          <p style={{ margin: 0, fontSize: '14px', color: '#9BA3B0', lineHeight: 1.55 }}>
             {copy.subtitle}
           </p>
         </div>
@@ -615,10 +660,10 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', maxWidth: '820px' }}>
             <AlertTriangle size={18} color="#F87171" style={{ flexShrink: 0, marginTop: '2px' }} />
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <div style={{ fontSize: '13px', fontWeight: 700, color: '#FCA5A5' }}>
+              <div style={{ fontSize: '14px', fontWeight: 700, color: '#FCA5A5' }}>
                 {copy.offlineBannerTitle}
               </div>
-              <div style={{ fontSize: '12px', color: '#E2E8F0', lineHeight: 1.45 }}>
+              <div style={{ fontSize: '14px', color: '#E2E8F0', lineHeight: 1.45 }}>
                 {copy.offlineBannerBody}
               </div>
             </div>
@@ -645,41 +690,41 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
         }}
       >
         <div style={CARD_DARK}>
-          <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#94A3B8', letterSpacing: '0.1em' }}>
+          <div className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#94A3B8', letterSpacing: '0.1em' }}>
             {copy.metricHeartbeat}
           </div>
           <div data-testid="v7-metric-heartbeat" className="caelus-telemetry-num" style={{ fontSize: '20px', fontWeight: 700, marginTop: '6px' }}>
             {statusReport ? String(statusReport.autonomous_heartbeat_ticks) : '—'}
           </div>
-          <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#64748B', marginTop: '4px' }}>
+          <div className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#64748B', marginTop: '4px' }}>
             {statusReport ? statusReport.timestamp_utc.slice(0, 19) : copy.sseOffline}
           </div>
         </div>
 
         <div style={CARD_DARK}>
-          <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#94A3B8', letterSpacing: '0.1em' }}>
+          <div className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#94A3B8', letterSpacing: '0.1em' }}>
             {copy.metricFrames}
           </div>
           <div data-testid="v7-metric-frames" className="caelus-telemetry-num" style={{ fontSize: '20px', fontWeight: 700, marginTop: '6px' }}>
             {statusReport ? String(statusReport.total_frames_perceived) : '—'}
           </div>
-          <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#38BDF8', marginTop: '4px' }}>
+          <div className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#38BDF8', marginTop: '4px' }}>
             {statusReport ? `${copy.metricIgnitions}: ${statusReport.total_workspace_ignitions}` : '—'}
           </div>
         </div>
 
         <div style={CARD_DARK}>
-          <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#94A3B8', letterSpacing: '0.1em' }}>
+          <div className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#94A3B8', letterSpacing: '0.06em' }}>
             {copy.metricKernelLock}
           </div>
           <div
             data-testid="v7-metric-kernel-lock"
             className="caelus-telemetry-num"
             style={{
-              fontSize: '13px',
+              fontSize: '14px',
               fontWeight: 700,
               marginTop: '8px',
-              color: statusReport?.immutable_kernel_intact ? '#34D399' : '#F87171',
+              color: kernelLockVerified ? '#34D399' : '#F87171',
               display: 'flex',
               alignItems: 'center',
               gap: '6px',
@@ -687,24 +732,28 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
           >
             <Lock size={14} />
             <span>
-              {statusReport?.immutable_kernel_intact
+              {kernelLockVerified
                 ? copy.metricKernelIntact
                 : copy.metricKernelUnverified}
             </span>
           </div>
-          <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#94A3B8', marginTop: '5px' }}>
-            {`SHA-256: ${shortHash(statusReport?.immutable_kernel_lock?.composite_kernel_lock_sha256, 18)}`}
+          <div className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#94A3B8', marginTop: '5px' }}>
+            {kernelLockVerified
+              ? `SHA-256: ${shortHash(statusReport?.immutable_kernel_lock?.composite_kernel_lock_sha256, 18)}`
+              : statusReport?.immutable_kernel_lock?.composite_kernel_lock_sha256
+                ? copy.metricKernelEdgeNotice
+                : '—'}
           </div>
         </div>
 
         <div style={CARD_DARK}>
-          <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#94A3B8', letterSpacing: '0.1em' }}>
+          <div className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#94A3B8', letterSpacing: '0.1em' }}>
             {copy.metricOnnxSlot}
           </div>
           <div
             data-testid="v7-onnx-slot-status"
             style={{
-              fontSize: '12px',
+              fontSize: '14px',
               fontWeight: 600,
               marginTop: '6px',
               color: statusReport?.onnx_world_model_slot?.neural_weights_loaded ? '#34D399' : '#FCD34D',
@@ -716,17 +765,17 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
         </div>
 
         <div style={CARD_DARK}>
-          <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#94A3B8', letterSpacing: '0.1em' }}>
+          <div className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#94A3B8', letterSpacing: '0.1em' }}>
             {copy.metricActiveSkill}
           </div>
           <div
             data-testid="v7-active-strategy-id"
             className="caelus-telemetry-num"
-            style={{ fontSize: '12px', fontWeight: 700, marginTop: '6px', color: '#E2E8F0', wordBreak: 'break-word' }}
+            style={{ fontSize: '14px', fontWeight: 700, marginTop: '6px', color: '#E2E8F0', wordBreak: 'break-word' }}
           >
             {statusReport?.active_strategy_id ?? '—'}
           </div>
-          <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#94A3B8', marginTop: '4px' }}>
+          <div className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#94A3B8', marginTop: '4px' }}>
             {statusReport
               ? `${copy.p5PromotedCount}: ${statusReport.promoted_skills_count} · ${copy.p5RejectedCount}: ${statusReport.rejected_unsafe_or_inferior_skills}`
               : '—'}
@@ -746,7 +795,7 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: '10px',
-          fontSize: '12px',
+          fontSize: '14px',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -790,7 +839,7 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
                 border: `1px solid ${isActive ? '#FFFFFF' : '#262626'}`,
                 borderRadius: '0px',
                 padding: '8px 12px',
-                fontSize: '12px',
+                fontSize: '14px',
                 fontWeight: 700,
                 cursor: 'pointer',
               }}
@@ -809,7 +858,7 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
             <div style={{ maxWidth: '760px' }}>
               <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700 }}>{copy.p1Title}</h3>
-              <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#9BA3B0', lineHeight: 1.5 }}>{copy.p1Desc}</p>
+              <p style={{ margin: '4px 0 0', fontSize: '14px', color: '#9BA3B0', lineHeight: 1.5 }}>{copy.p1Desc}</p>
             </div>
             <button
               type="button"
@@ -824,7 +873,7 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
           </div>
 
           {!latestEpisode ? (
-            <div data-testid="v7-perception-empty" style={{ ...CARD_DARK, color: '#94A3B8', fontSize: '12.5px' }}>
+            <div data-testid="v7-perception-empty" style={{ ...CARD_DARK, color: '#94A3B8', fontSize: '14px' }}>
               {copy.p1Empty}
             </div>
           ) : (
@@ -842,7 +891,7 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
                 }}
               >
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
-                  <span className="caelus-telemetry-num" style={{ fontWeight: 700, fontSize: '12px', color: '#FFFFFF' }}>
+                  <span className="caelus-telemetry-num" style={{ fontWeight: 700, fontSize: '14px', color: '#FFFFFF' }}>
                     {`IMO ${latestEpisode.vessel_imo}`}
                   </span>
                   {latestEpisode.triggered_without_user_prompt && (
@@ -850,7 +899,7 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
                       data-testid="v7-zero-prompt-badge"
                       className="caelus-telemetry-num"
                       style={{
-                        fontSize: '12px',
+                        fontSize: '14px',
                         fontWeight: 700,
                         padding: '2px 7px',
                         background: '#052E16',
@@ -864,7 +913,7 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
                   <span
                     className="caelus-telemetry-num"
                     style={{
-                      fontSize: '12px',
+                      fontSize: '14px',
                       fontWeight: 700,
                       padding: '2px 7px',
                       background: latestEpisode.residuals.workspace_ignited ? '#451A03' : '#1E293B',
@@ -878,7 +927,7 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
                     data-testid="v7-sanction-hit-badge"
                     className="caelus-telemetry-num"
                     style={{
-                      fontSize: '12px',
+                      fontSize: '14px',
                       fontWeight: 700,
                       padding: '2px 7px',
                       background: latestEpisode.sanction_feed_hit ? '#450A0A' : '#052E16',
@@ -889,7 +938,7 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
                     {latestEpisode.sanction_feed_hit ? copy.p1SanctionHitLabel : copy.p1SanctionClearLabel}
                   </span>
                 </div>
-                <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#CBD5E1' }}>
+                <div className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#CBD5E1' }}>
                   {`${copy.p1SalienceLabel}: ${fmtNum(latestEpisode.residuals.normalized_salience, 3)} / ${copy.p1BaselineLabel}: ${fmtNum(latestEpisode.residuals.salience_baseline, 3)} · Jump ${fmtNum(latestEpisode.residuals.position_jump_nm, 2)} NM`}
                 </div>
               </div>
@@ -897,10 +946,10 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
               {/* Bayesian Competing Hypotheses */}
               <div style={CARD_DARK} data-testid="v7-bayesian-hypotheses-box">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', gap: '8px', flexWrap: 'wrap' }}>
-                  <div className="caelus-telemetry-num" style={{ fontSize: '12px', fontWeight: 700, color: '#E2E8F0' }}>
+                  <div className="caelus-telemetry-num" style={{ fontSize: '14px', fontWeight: 700, color: '#E2E8F0' }}>
                     {copy.p1HypothesesHeading}
                   </div>
-                  <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#34D399' }}>
+                  <div className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#34D399' }}>
                     {`${copy.p1SimplexSumLabel} = ${fmtNum(latestEpisode.hypothesis_probability_sum, 6)}`}
                   </div>
                 </div>
@@ -912,7 +961,7 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
                     const label = localizeV7HypothesisTitle(hyp.code, hyp.title_tr, locale);
                     return (
                       <div key={hyp.code} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', fontSize: '12px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', fontSize: '14px' }}>
                           <span style={{ color: '#F8FAFC', fontWeight: postPct >= 50 ? 700 : 500 }}>
                             {label}
                           </span>
@@ -938,7 +987,7 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
               {/* Autonomous Specialist Dispatch & Dialectical Red/Blue Critique */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '12px' }}>
                 <div style={CARD_DARK} data-testid="v7-autonomous-dispatch-box">
-                  <div className="caelus-telemetry-num" style={{ fontSize: '12px', fontWeight: 700, color: '#38BDF8', marginBottom: '10px' }}>
+                  <div className="caelus-telemetry-num" style={{ fontSize: '14px', fontWeight: 700, color: '#38BDF8', marginBottom: '10px' }}>
                     {copy.p1AgentsHeading}
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -955,14 +1004,14 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
                         }}
                       >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                          <span className="caelus-telemetry-num" style={{ fontSize: '12px', fontWeight: 700, color: '#FFFFFF' }}>
+                          <span className="caelus-telemetry-num" style={{ fontSize: '14px', fontWeight: 700, color: '#FFFFFF' }}>
                             {ag.agent_id}
                           </span>
-                          <span className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#34D399' }}>
+                          <span className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#34D399' }}>
                             {`${copy.p1InfoGainLabel}: ${fmtNum(ag.expected_info_gain_nats, 3)} nats`}
                           </span>
                         </div>
-                        <div style={{ fontSize: '12px', color: '#94A3B8' }}>
+                        <div style={{ fontSize: '14px', color: '#94A3B8' }}>
                           {localizeV7AgentPurpose(ag.agent_id, ag.epistemic_purpose_tr, locale)}
                         </div>
                       </div>
@@ -972,17 +1021,17 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
 
                 <div style={CARD_DARK} data-testid="v7-self-critique-box">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px' }}>
-                    <span className="caelus-telemetry-num" style={{ fontSize: '12px', fontWeight: 700, color: '#FCD34D' }}>
+                    <span className="caelus-telemetry-num" style={{ fontSize: '14px', fontWeight: 700, color: '#FCD34D' }}>
                       {copy.p1CritiqueHeading}
                     </span>
-                    <span className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#34D399' }}>
+                    <span className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#34D399' }}>
                       {`${copy.p1EntropyReductionLabel}: ${fmtNum(latestEpisode.self_critique.entropy_reduction_nats, 4)} nats`}
                     </span>
                   </div>
                   {(() => {
                     const locCrit = localizeV7SelfCritique(latestEpisode.self_critique, locale);
                     return (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12px', color: '#E2E8F0', lineHeight: 1.5 }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '14px', color: '#E2E8F0', lineHeight: 1.5 }}>
                         <div>{locCrit.summary}</div>
                         <div style={{ color: '#94A3B8', borderTop: '1px solid #1E293B', paddingTop: '8px' }}>
                           {locCrit.falsification}
@@ -991,10 +1040,10 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
                     );
                   })()}
                   <div style={{ borderTop: '1px solid #1E293B', marginTop: '10px', paddingTop: '8px' }}>
-                    <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#94A3B8' }}>
+                    <div className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#94A3B8' }}>
                       {copy.p1PqSealHeading}
                     </div>
-                    <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#34D399', marginTop: '3px', wordBreak: 'break-all' }}>
+                    <div className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#34D399', marginTop: '3px', wordBreak: 'break-all' }}>
                       {`Ed25519: ${shortHash(latestEpisode.pq_audit_seal?.ed25519SignatureHex, 32)} · SHA-256: ${shortHash(latestEpisode.audit_sha256, 20)}`}
                     </div>
                   </div>
@@ -1013,7 +1062,7 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
             <div style={{ maxWidth: '760px' }}>
               <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700 }}>{copy.p2Title}</h3>
-              <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#9BA3B0', lineHeight: 1.5 }}>{copy.p2Desc}</p>
+              <p style={{ margin: '4px 0 0', fontSize: '14px', color: '#9BA3B0', lineHeight: 1.5 }}>{copy.p2Desc}</p>
             </div>
             <button
               type="button"
@@ -1033,30 +1082,30 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
               style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '10px' }}
             >
               <div style={CARD_DARK}>
-                <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#94A3B8' }}>{copy.p2InitialRmse}</div>
+                <div className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#94A3B8' }}>{copy.p2InitialRmse}</div>
                 <div data-testid="v7-learn-init-rmse" className="caelus-telemetry-num" style={{ fontSize: '18px', fontWeight: 700, marginTop: '6px' }}>
                   {fmtNum(learnSummary.initial_20_rmse, 4)}
                 </div>
               </div>
               <div style={CARD_DARK}>
-                <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#94A3B8' }}>{copy.p2RecentRmse}</div>
+                <div className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#94A3B8' }}>{copy.p2RecentRmse}</div>
                 <div data-testid="v7-learn-recent-rmse" className="caelus-telemetry-num" style={{ fontSize: '18px', fontWeight: 700, color: '#34D399', marginTop: '6px' }}>
                   {fmtNum(learnSummary.recent_20_rmse, 4)}
                 </div>
               </div>
               <div style={CARD_DARK}>
-                <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#94A3B8' }}>{copy.p2RmseRatio}</div>
+                <div className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#94A3B8' }}>{copy.p2RmseRatio}</div>
                 <div data-testid="v7-learn-rmse-ratio" className="caelus-telemetry-num" style={{ fontSize: '18px', fontWeight: 700, color: learnSummary.rmse_ratio_recent_over_initial <= 0.4 ? '#34D399' : '#FCD34D', marginTop: '6px' }}>
                   {`${fmtNum(learnSummary.rmse_ratio_recent_over_initial, 3)}x`}
                 </div>
               </div>
               <div style={CARD_DARK}>
-                <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#94A3B8' }}>{copy.p2HullDrag}</div>
+                <div className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#94A3B8' }}>{copy.p2HullDrag}</div>
                 <div data-testid="v7-learn-hull-drag" className="caelus-telemetry-num" style={{ fontSize: '18px', fontWeight: 700, color: '#38BDF8', marginTop: '6px' }}>
                   {`${fmtNum(learnSummary.learned_hull_drag_multiplier, 3)}x`}
                 </div>
                 {learnPersisted && (
-                  <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#34D399', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <div className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#34D399', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
                     <Database size={11} />
                     <span>{copy.p2SqlitePersisted}</span>
                   </div>
@@ -1074,14 +1123,14 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
           />
 
           <div style={CARD_DARK}>
-            <div className="caelus-telemetry-num" style={{ fontSize: '12px', fontWeight: 700, color: '#E2E8F0', marginBottom: '10px' }}>
+            <div className="caelus-telemetry-num" style={{ fontSize: '14px', fontWeight: 700, color: '#E2E8F0', marginBottom: '10px' }}>
               {copy.p2TrackedVessels}
             </div>
             {learnedVessels.length === 0 ? (
-              <div style={{ fontSize: '12px', color: '#94A3B8' }}>{copy.p2Empty}</div>
+              <div style={{ fontSize: '14px', color: '#94A3B8' }}>{copy.p2Empty}</div>
             ) : (
               <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
                   <thead>
                     <tr style={{ borderBottom: '1px solid #262626', color: '#94A3B8', textAlign: 'left' }}>
                       <th style={{ padding: '7px 8px' }}>{copy.p2ColVessel}</th>
@@ -1127,7 +1176,7 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
             <div style={{ maxWidth: '760px' }}>
               <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700 }}>{copy.p3Title}</h3>
-              <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#9BA3B0', lineHeight: 1.5 }}>{copy.p3Desc}</p>
+              <p style={{ margin: '4px 0 0', fontSize: '14px', color: '#9BA3B0', lineHeight: 1.5 }}>{copy.p3Desc}</p>
             </div>
             <button
               type="button"
@@ -1142,7 +1191,7 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
           </div>
 
           <div style={{ ...CARD_DARK, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '12px', color: '#CBD5E1' }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '14px', color: '#CBD5E1' }}>
               <span>{copy.p3NominalSpeedLabel}</span>
               <input
                 type="number"
@@ -1154,7 +1203,7 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
                 style={INPUT_DARK}
               />
             </label>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '12px', color: '#CBD5E1' }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '14px', color: '#CBD5E1' }}>
               <span>{copy.p3ShoalDepthLabel}</span>
               <input
                 type="number"
@@ -1166,7 +1215,7 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
                 style={INPUT_DARK}
               />
             </label>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#E2E8F0', paddingTop: '18px' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', color: '#E2E8F0', paddingTop: '18px' }}>
               <input
                 type="checkbox"
                 checked={shieldPursuit}
@@ -1177,7 +1226,7 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
           </div>
 
           {!shieldReport ? (
-            <div style={{ ...CARD_DARK, color: '#94A3B8', fontSize: '12.5px' }}>{copy.p3Empty}</div>
+            <div style={{ ...CARD_DARK, color: '#94A3B8', fontSize: '14px' }}>{copy.p3Empty}</div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div
@@ -1185,42 +1234,54 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
                 style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))', gap: '10px' }}
               >
                 <div style={CARD_DARK}>
-                  <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#94A3B8' }}>{copy.p3Collisions}</div>
+                  <div className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#94A3B8' }}>{copy.p3Collisions}</div>
                   <div data-testid="v7-shield-collisions" className="caelus-telemetry-num" style={{ fontSize: '20px', fontWeight: 700, color: shieldReport.collision_count === 0 ? '#34D399' : '#EF4444', marginTop: '4px' }}>
                     {String(shieldReport.collision_count)}
                   </div>
                 </div>
                 <div style={CARD_DARK}>
-                  <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#94A3B8' }}>{copy.p3Groundings}</div>
+                  <div className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#94A3B8' }}>{copy.p3Groundings}</div>
                   <div data-testid="v7-shield-groundings" className="caelus-telemetry-num" style={{ fontSize: '20px', fontWeight: 700, color: shieldReport.grounding_count === 0 ? '#34D399' : '#EF4444', marginTop: '4px' }}>
                     {String(shieldReport.grounding_count)}
                   </div>
                 </div>
                 <div style={CARD_DARK}>
-                  <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#94A3B8' }}>{copy.p3MinSep}</div>
+                  <div className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#94A3B8' }}>{copy.p3MinSep}</div>
                   <div className="caelus-telemetry-num" style={{ fontSize: '16px', fontWeight: 700, color: '#38BDF8', marginTop: '6px' }}>
                     {`${fmtNum(shieldReport.min_observed_separation_nm, 3)} / ${fmtNum(shieldReport.required_min_separation_nm, 2)} NM`}
                   </div>
                 </div>
                 <div style={CARD_DARK}>
-                  <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#94A3B8' }}>{copy.p3MinUkc}</div>
+                  <div className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#94A3B8' }}>{copy.p3MinUkc}</div>
                   <div className="caelus-telemetry-num" style={{ fontSize: '16px', fontWeight: 700, color: '#34D399', marginTop: '6px' }}>
                     {`${fmtNum(shieldReport.min_observed_ukc_m, 2)} / ${fmtNum(shieldReport.required_min_ukc_m, 2)} m`}
                   </div>
                 </div>
                 <div style={CARD_DARK}>
-                  <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#94A3B8' }}>{copy.p3DualKernel}</div>
-                  <div className="caelus-telemetry-num" style={{ fontSize: '12px', fontWeight: 700, color: shieldReport.dual_kernel_report.approved ? '#34D399' : '#EF4444', marginTop: '6px' }}>
-                    {`${copy.p3SparkNative}: ${shieldReport.dual_kernel_report.spark_ada_native ? copy.passLabel : copy.failLabel}`}
-                  </div>
-                  <div className="caelus-telemetry-num" style={{ fontSize: '12px', fontWeight: 700, color: shieldReport.dual_kernel_report.lean4_verified ? '#34D399' : '#EF4444' }}>
-                    {`${copy.p3LeanVerified}: ${shieldReport.dual_kernel_report.lean4_verified ? copy.passLabel : copy.failLabel}`}
-                  </div>
+                  <div className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#94A3B8' }}>{copy.p3DualKernel}</div>
+                  {(() => {
+                    const sparkReal =
+                      shieldReport.dual_kernel_report.spark_ada_native &&
+                      !isFixedEdgeKernelHash(shieldReport.dual_kernel_report.spark_proof_sha256);
+                    const leanReal =
+                      shieldReport.dual_kernel_report.lean4_verified &&
+                      !isFixedEdgeKernelHash(shieldReport.dual_kernel_report.lean4_proof_sha256);
+                    return (
+                      <>
+                        <div className="caelus-telemetry-num" style={{ fontSize: '14px', fontWeight: 700, color: sparkReal ? '#34D399' : '#FBBF24', marginTop: '6px' }}>
+                          {`${copy.p3SparkNative}: ${sparkReal ? copy.passLabel : copy.metricKernelUnverified}`}
+                        </div>
+                        <div className="caelus-telemetry-num" style={{ fontSize: '14px', fontWeight: 700, color: leanReal ? '#34D399' : '#FBBF24' }}>
+                          {`${copy.p3LeanVerified}: ${leanReal ? copy.passLabel : copy.metricKernelUnverified}`}
+                        </div>
+                      </>
+                    );
+                  })()}
                 </div>
               </div>
 
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', ...CARD_DARK }}>
-                <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#CBD5E1' }}>
+                <div className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#CBD5E1' }}>
                   {`${copy.p3UnshieldedDanger}: ${shieldReport.unshielded_would_collide_or_ground ? copy.yesLabel : copy.noLabel} · ${copy.p3ShieldModified}: ${shieldReport.shield_modified_nominal ? `${copy.yesLabel} (${shieldReport.shield_intervention_steps}/${shieldReport.total_steps})` : copy.noLabel}`}
                 </div>
                 {activePlan && (
@@ -1260,7 +1321,7 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
             <div style={{ maxWidth: '760px' }}>
               <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700 }}>{copy.p4Title}</h3>
-              <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#9BA3B0', lineHeight: 1.5 }}>{copy.p4Desc}</p>
+              <p style={{ margin: '4px 0 0', fontSize: '14px', color: '#9BA3B0', lineHeight: 1.5 }}>{copy.p4Desc}</p>
             </div>
             <button
               type="button"
@@ -1275,26 +1336,26 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
           </div>
 
           <div style={{ ...CARD_DARK, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: '12px' }}>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: '#CBD5E1' }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '14px', color: '#CBD5E1' }}>
               <span>{copy.p4ClosureHoursLabel}</span>
               <input type="number" step="0.5" min="1" max="24" value={closureHours} onChange={(e) => setClosureHours(Number(e.target.value) || 6)} style={INPUT_DARK} />
             </label>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: '#CBD5E1' }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '14px', color: '#CBD5E1' }}>
               <span>{copy.p4WindFrontLabel}</span>
               <input type="number" step="1" min="10" max="60" value={windFrontKn} onChange={(e) => setWindFrontKn(Number(e.target.value) || 35)} style={INPUT_DARK} />
             </label>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: '#CBD5E1' }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '14px', color: '#CBD5E1' }}>
               <span>{copy.p4BerthsLabel}</span>
               <input type="number" step="1" min="1" max="8" value={availableBerths} onChange={(e) => setAvailableBerths(Number(e.target.value) || 2)} style={INPUT_DARK} />
             </label>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: '#CBD5E1' }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '14px', color: '#CBD5E1' }}>
               <span>{copy.p4RolloutsLabel}</span>
               <input type="number" step="250" min="1000" max="5000" value={rolloutCount} onChange={(e) => setRolloutCount(Math.max(1000, Number(e.target.value) || 1250))} style={INPUT_DARK} />
             </label>
           </div>
 
           {!fleetReport ? (
-            <div style={{ ...CARD_DARK, color: '#94A3B8', fontSize: '12.5px' }}>{copy.p4Empty}</div>
+            <div style={{ ...CARD_DARK, color: '#94A3B8', fontSize: '14px' }}>{copy.p4Empty}</div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div
@@ -1302,38 +1363,38 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
                 style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '10px' }}
               >
                 <div style={CARD_DARK}>
-                  <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#94A3B8' }}>{copy.p4SelectedPolicy}</div>
-                  <div style={{ fontSize: '13px', fontWeight: 700, color: '#34D399', marginTop: '6px' }}>
+                  <div className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#94A3B8' }}>{copy.p4SelectedPolicy}</div>
+                  <div style={{ fontSize: '14px', fontWeight: 700, color: '#34D399', marginTop: '6px' }}>
                     {localizeV7PolicyCode(fleetReport.selected_policy_code, locale)}
                   </div>
                 </div>
                 <div style={CARD_DARK}>
-                  <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#94A3B8' }}>{copy.p4SelectedCvar}</div>
+                  <div className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#94A3B8' }}>{copy.p4SelectedCvar}</div>
                   <div data-testid="v7-fleet-selected-cvar" className="caelus-telemetry-num" style={{ fontSize: '18px', fontWeight: 700, color: '#34D399', marginTop: '4px' }}>
                     {fmtUsd(fleetReport.selected_cvar_95_usd)}
                   </div>
                 </div>
                 <div style={CARD_DARK}>
-                  <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#94A3B8' }}>{copy.p4GreedyCvar}</div>
+                  <div className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#94A3B8' }}>{copy.p4GreedyCvar}</div>
                   <div data-testid="v7-fleet-greedy-cvar" className="caelus-telemetry-num" style={{ fontSize: '18px', fontWeight: 700, color: '#F87171', marginTop: '4px' }}>
                     {fmtUsd(fleetReport.naive_greedy_cvar_95_usd)}
                   </div>
                 </div>
                 <div style={CARD_DARK}>
-                  <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#94A3B8' }}>{copy.p4TailSaving}</div>
+                  <div className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#94A3B8' }}>{copy.p4TailSaving}</div>
                   <div className="caelus-telemetry-num" style={{ fontSize: '16px', fontWeight: 700, color: '#38BDF8', marginTop: '6px' }}>
                     {`${fmtUsd(fleetReport.cvar_95_tail_risk_saving_usd)} (${fmtNum(fleetReport.cvar_95_reduction_pct, 1)}%)`}
                   </div>
                 </div>
                 <div style={CARD_DARK}>
-                  <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#94A3B8' }}>{copy.p4ElapsedMs}</div>
+                  <div className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#94A3B8' }}>{copy.p4ElapsedMs}</div>
                   <div data-testid="v7-fleet-elapsed-ms" className="caelus-telemetry-num" style={{ fontSize: '16px', fontWeight: 700, color: fleetReport.elapsed_ms < 500 ? '#34D399' : '#FCD34D', marginTop: '6px' }}>
                     {`${fmtNum(fleetReport.elapsed_ms, 2)} ms · ${fleetReport.total_rollouts_executed}`}
                   </div>
                 </div>
               </div>
 
-              <div style={{ ...CARD_DARK, display: 'flex', flexWrap: 'wrap', gap: '16px', fontSize: '12px' }}>
+              <div style={{ ...CARD_DARK, display: 'flex', flexWrap: 'wrap', gap: '16px', fontSize: '14px' }}>
                 <span className="caelus-telemetry-num" style={{ color: fleetReport.monotonicity_verified ? '#34D399' : '#EF4444' }}>
                   {`${copy.p4Monotonicity}: ${fleetReport.monotonicity_verified ? copy.passLabel : copy.failLabel}`}
                 </span>
@@ -1348,11 +1409,11 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
               </div>
 
               <div style={CARD_DARK}>
-                <div className="caelus-telemetry-num" style={{ fontSize: '12px', fontWeight: 700, color: '#E2E8F0', marginBottom: '10px' }}>
+                <div className="caelus-telemetry-num" style={{ fontSize: '14px', fontWeight: 700, color: '#E2E8F0', marginBottom: '10px' }}>
                   {copy.p4PolicyTableTitle}
                 </div>
                 <div style={{ overflowX: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
                     <thead>
                       <tr style={{ borderBottom: '1px solid #262626', color: '#94A3B8', textAlign: 'left' }}>
                         <th style={{ padding: '7px 8px' }}>{copy.p4ColPolicy}</th>
@@ -1408,7 +1469,7 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
             <div style={{ maxWidth: '760px' }}>
               <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700 }}>{copy.p5Title}</h3>
-              <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#9BA3B0', lineHeight: 1.5 }}>{copy.p5Desc}</p>
+              <p style={{ margin: '4px 0 0', fontSize: '14px', color: '#9BA3B0', lineHeight: 1.5 }}>{copy.p5Desc}</p>
             </div>
             <button
               type="button"
@@ -1426,38 +1487,44 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
           {skillsState && (
             <div style={CARD_DARK} data-testid="v7-kernel-lock-matrix">
               <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px' }}>
-                <span className="caelus-telemetry-num" style={{ fontSize: '12px', fontWeight: 700, color: '#34D399', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                  <Lock size={13} />
-                  <span>{copy.p5KernelLockTitle}</span>
+                <span className="caelus-telemetry-num" style={{ fontSize: '14px', fontWeight: 700, color: skillsKernelVerified ? '#34D399' : '#F87171', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  <Lock size={14} />
+                  <span>{`${copy.p5KernelLockTitle} · ${skillsKernelVerified ? copy.metricKernelIntact : copy.metricKernelUnverified}`}</span>
                 </span>
-                <span className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#E2E8F0' }}>
+                <span className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#E2E8F0' }}>
                   {`${copy.p5ActiveIncumbent}: ${skillsState.active_incumbent.strategy_id}`}
                 </span>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '8px', fontSize: '12px' }}>
-                <div className="caelus-telemetry-num" style={{ background: '#000000', border: '1px solid #1E293B', padding: '7px 9px' }}>
-                  {`caelus_safety_gate.ads: ${shortHash(skillsState.kernel_lock.spark_ads_sha256, 22)}`}
+              {!skillsKernelVerified ? (
+                <div className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#FBBF24' }}>
+                  {`${copy.metricKernelUnverified} — ${copy.metricKernelEdgeNotice}`}
                 </div>
-                <div className="caelus-telemetry-num" style={{ background: '#000000', border: '1px solid #1E293B', padding: '7px 9px' }}>
-                  {`caelus_safety_gate.adb: ${shortHash(skillsState.kernel_lock.spark_adb_sha256, 22)}`}
+              ) : (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '8px', fontSize: '14px' }}>
+                  <div className="caelus-telemetry-num" style={{ background: '#000000', border: '1px solid #1E293B', padding: '7px 9px' }}>
+                    {`caelus_safety_gate.ads: ${shortHash(skillsState.kernel_lock.spark_ads_sha256, 22)}`}
+                  </div>
+                  <div className="caelus-telemetry-num" style={{ background: '#000000', border: '1px solid #1E293B', padding: '7px 9px' }}>
+                    {`caelus_safety_gate.adb: ${shortHash(skillsState.kernel_lock.spark_adb_sha256, 22)}`}
+                  </div>
+                  <div className="caelus-telemetry-num" style={{ background: '#000000', border: '1px solid #1E293B', padding: '7px 9px' }}>
+                    {`Invariants.lean: ${shortHash(skillsState.kernel_lock.lean4_invariants_sha256, 22)}`}
+                  </div>
+                  <div className="caelus-telemetry-num" style={{ background: '#000000', border: '1px solid #1E293B', padding: '7px 9px' }}>
+                    {`KernelGate.lean: ${shortHash(skillsState.kernel_lock.lean4_kernel_gate_sha256, 22)}`}
+                  </div>
                 </div>
-                <div className="caelus-telemetry-num" style={{ background: '#000000', border: '1px solid #1E293B', padding: '7px 9px' }}>
-                  {`Invariants.lean: ${shortHash(skillsState.kernel_lock.lean4_invariants_sha256, 22)}`}
-                </div>
-                <div className="caelus-telemetry-num" style={{ background: '#000000', border: '1px solid #1E293B', padding: '7px 9px' }}>
-                  {`KernelGate.lean: ${shortHash(skillsState.kernel_lock.lean4_kernel_gate_sha256, 22)}`}
-                </div>
-              </div>
+              )}
             </div>
           )}
 
           {/* Live Candidate Verdicts */}
           <div style={CARD_DARK}>
-            <div className="caelus-telemetry-num" style={{ fontSize: '12px', fontWeight: 700, color: '#E2E8F0', marginBottom: '10px' }}>
+            <div className="caelus-telemetry-num" style={{ fontSize: '14px', fontWeight: 700, color: '#E2E8F0', marginBottom: '10px' }}>
               {copy.p5VerdictsTitle}
             </div>
             {verdicts.length === 0 ? (
-              <div style={{ fontSize: '12px', color: '#94A3B8' }}>{copy.p5NoVerdictsYet}</div>
+              <div style={{ fontSize: '14px', color: '#94A3B8' }}>{copy.p5NoVerdictsYet}</div>
             ) : (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '12px' }}>
                 {verdicts.map((v) => (
@@ -1474,11 +1541,11 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                      <span className="caelus-telemetry-num" style={{ fontSize: '12px', fontWeight: 700 }}>{v.strategy_id}</span>
+                      <span className="caelus-telemetry-num" style={{ fontSize: '14px', fontWeight: 700 }}>{v.strategy_id}</span>
                       <span
                         className="caelus-telemetry-num"
                         style={{
-                          fontSize: '12px',
+                          fontSize: '14px',
                           fontWeight: 700,
                           padding: '2px 7px',
                           background: v.accepted ? '#052E16' : '#450A0A',
@@ -1489,10 +1556,10 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
                         {v.accepted ? copy.p5PromotedBadge : copy.p5RejectedBadge}
                       </span>
                     </div>
-                    <div style={{ fontSize: '12px', color: '#CBD5E1' }}>
+                    <div style={{ fontSize: '14px', color: '#CBD5E1' }}>
                       {localizeV7StrategyTitle(v.strategy_id, v.strategy_id, locale)}
                     </div>
-                    <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#E2E8F0', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <div className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#E2E8F0', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                       <div>{`${copy.p5RawProfit}: ${fmtUsd(v.raw_unconstrained_profit_usd)}`}</div>
                       <div>{`${copy.p5BlindUtility}: ${fmtUsd(v.blind_risk_adjusted_utility_usd)}`}</div>
                       <div style={{ color: v.safety_violation_count === 0 ? '#34D399' : '#FCA5A5' }}>
@@ -1517,7 +1584,7 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
 
           {skillsState && skillsState.promoted_skills.length > 0 && (
             <div style={CARD_DARK}>
-              <div className="caelus-telemetry-num" style={{ fontSize: '12px', fontWeight: 700, color: '#34D399', marginBottom: '8px' }}>
+              <div className="caelus-telemetry-num" style={{ fontSize: '14px', fontWeight: 700, color: '#34D399', marginBottom: '8px' }}>
                 {copy.p5PromotedSkillsTitle}
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -1529,7 +1596,7 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
                       background: '#05070A',
                       border: '1px solid #1E293B',
                       padding: '8px 10px',
-                      fontSize: '12px',
+                      fontSize: '14px',
                       display: 'flex',
                       flexWrap: 'wrap',
                       justifyContent: 'space-between',
@@ -1554,7 +1621,7 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
             <div style={{ maxWidth: '760px' }}>
               <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700 }}>{copy.p6Title}</h3>
-              <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#9BA3B0', lineHeight: 1.5 }}>{copy.p6Desc}</p>
+              <p style={{ margin: '4px 0 0', fontSize: '14px', color: '#9BA3B0', lineHeight: 1.5 }}>{copy.p6Desc}</p>
             </div>
             <button
               type="button"
@@ -1563,46 +1630,102 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
               disabled={planBusy}
               style={BTN_PRIMARY}
             >
-              <Lock size={13} />
+              <Lock size={14} />
               <span>{planBusy ? copy.p6IssuingBtn : copy.p6IssueBtn}</span>
             </button>
           </div>
 
+          <div style={{ ...CARD_DARK, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '14px', color: '#CBD5E1' }}>
+              <span>{copy.p6VesselImoLabel}</span>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={7}
+                data-testid="v7-plan-imo-input"
+                placeholder={copy.unknownLabel}
+                value={planVesselImo}
+                onChange={(e) => {
+                  setPlanVesselImo(e.target.value.replace(/\D/g, '').slice(0, 7));
+                  setPlanIdentityError(null);
+                }}
+                style={INPUT_DARK}
+              />
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '14px', color: '#CBD5E1' }}>
+              <span>{copy.p6PortUnlocodeLabel}</span>
+              <input
+                type="text"
+                maxLength={5}
+                data-testid="v7-plan-port-input"
+                placeholder={copy.unknownLabel}
+                value={planPortUnlocode}
+                onChange={(e) => {
+                  setPlanPortUnlocode(e.target.value.trim().toUpperCase().slice(0, 5));
+                  setPlanIdentityError(null);
+                }}
+                style={INPUT_DARK}
+              />
+            </label>
+            <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '4px', fontSize: '14px', color: '#CBD5E1' }}>
+              <span className="caelus-telemetry-num" style={{ color: '#94A3B8' }}>{copy.p6VesselPort}</span>
+              <span data-testid="v7-plan-identity-display" className="caelus-telemetry-num" style={{ fontWeight: 700, color: '#FFFFFF' }}>
+                {`${planVesselImo || copy.unknownLabel} · ${planPortUnlocode || copy.unknownLabel}`}
+              </span>
+            </div>
+          </div>
+
+          {planIdentityError && (
+            <div
+              role="alert"
+              data-testid="v7-plan-missing-identity"
+              style={{
+                background: '#160B0B',
+                border: '1px solid #991B1B',
+                padding: '10px 14px',
+                fontSize: '14px',
+                color: '#FCA5A5',
+              }}
+            >
+              {planIdentityError}
+            </div>
+          )}
+
           {!activePlan ? (
-            <div style={{ ...CARD_DARK, color: '#94A3B8', fontSize: '12.5px' }}>{copy.p6NoPlanYet}</div>
+            <div style={{ ...CARD_DARK, color: '#94A3B8', fontSize: '14px' }}>{copy.p6NoPlanYet}</div>
           ) : (
             <div style={{ ...CARD_DARK, display: 'flex', flexDirection: 'column', gap: '12px' }} data-testid="v7-active-plan-card">
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px', fontSize: '12px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px', fontSize: '14px' }}>
                 <div>
-                  <div className="caelus-telemetry-num" style={{ color: '#94A3B8', fontSize: '12px' }}>{copy.p6PlanId}</div>
+                  <div className="caelus-telemetry-num" style={{ color: '#94A3B8', fontSize: '14px' }}>{copy.p6PlanId}</div>
                   <div className="caelus-telemetry-num" style={{ fontWeight: 700, marginTop: '3px' }}>{activePlan.payload.plan_id}</div>
                 </div>
                 <div>
-                  <div className="caelus-telemetry-num" style={{ color: '#94A3B8', fontSize: '12px' }}>{copy.p6VesselPort}</div>
+                  <div className="caelus-telemetry-num" style={{ color: '#94A3B8', fontSize: '14px' }}>{copy.p6VesselPort}</div>
                   <div className="caelus-telemetry-num" style={{ fontWeight: 700, marginTop: '3px' }}>
                     {`IMO ${activePlan.payload.vessel_imo} · ${activePlan.payload.port_unlocode}`}
                   </div>
                 </div>
                 <div>
-                  <div className="caelus-telemetry-num" style={{ color: '#94A3B8', fontSize: '12px' }}>{copy.p6SpeedHeading}</div>
+                  <div className="caelus-telemetry-num" style={{ color: '#94A3B8', fontSize: '14px' }}>{copy.p6SpeedHeading}</div>
                   <div className="caelus-telemetry-num" style={{ fontWeight: 700, marginTop: '3px' }}>
                     {`${fmtNum(activePlan.payload.commanded_speed_knots, 1)} kn · ${fmtNum(activePlan.payload.commanded_heading_deg, 1)}°`}
                   </div>
                 </div>
                 <div>
-                  <div className="caelus-telemetry-num" style={{ color: '#94A3B8', fontSize: '12px' }}>{copy.p6EffectiveUkc}</div>
+                  <div className="caelus-telemetry-num" style={{ color: '#94A3B8', fontSize: '14px' }}>{copy.p6EffectiveUkc}</div>
                   <div className="caelus-telemetry-num" style={{ fontWeight: 700, color: '#34D399', marginTop: '3px' }}>
                     {`${activePlan.payload.effective_ukc_mm} mm`}
                   </div>
                 </div>
                 <div>
-                  <div className="caelus-telemetry-num" style={{ color: '#94A3B8', fontSize: '12px' }}>{copy.p6PqSignature}</div>
+                  <div className="caelus-telemetry-num" style={{ color: '#94A3B8', fontSize: '14px' }}>{copy.p6PqSignature}</div>
                   <div className="caelus-telemetry-num" style={{ color: '#38BDF8', marginTop: '3px' }}>
                     {shortHash(activePlan.pq_seal.ed25519SignatureHex, 24)}
                   </div>
                 </div>
                 <div>
-                  <div className="caelus-telemetry-num" style={{ color: '#94A3B8', fontSize: '12px' }}>{copy.p6MlKemCapsule}</div>
+                  <div className="caelus-telemetry-num" style={{ color: '#94A3B8', fontSize: '14px' }}>{copy.p6MlKemCapsule}</div>
                   <div className="caelus-telemetry-num" style={{ color: '#38BDF8', marginTop: '3px' }}>
                     {shortHash(activePlan.pq_seal.mlkem768CiphertextHex, 24)}
                   </div>
@@ -1656,7 +1779,7 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
 
           {gateLog.length > 0 && (
             <div style={CARD_DARK} data-testid="v7-tamper-gate-log">
-              <div className="caelus-telemetry-num" style={{ fontSize: '12px', fontWeight: 700, color: '#E2E8F0', marginBottom: '10px' }}>
+              <div className="caelus-telemetry-num" style={{ fontSize: '14px', fontWeight: 700, color: '#E2E8F0', marginBottom: '10px' }}>
                 {copy.p6GateResultsTitle}
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -1676,7 +1799,7 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
                         justifyContent: 'space-between',
                         alignItems: 'center',
                         gap: '8px',
-                        fontSize: '12px',
+                        fontSize: '14px',
                       }}
                     >
                       <span style={{ fontWeight: 600 }}>{entry.label}</span>
@@ -1716,7 +1839,7 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
                 <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: '#0B1220' }}>
                   {copy.p6SourcesTitle}
                 </h4>
-                <p style={{ margin: '3px 0 0', fontSize: '12px', color: '#475569' }}>
+                <p style={{ margin: '3px 0 0', fontSize: '14px', color: '#475569' }}>
                   {copy.p6SourcesSubtitle}
                 </p>
               </div>
@@ -1742,7 +1865,7 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
                         border: `1px solid ${active ? '#00205B' : '#CBD5E1'}`,
                         borderRadius: '0px',
                         padding: '5px 10px',
-                        fontSize: '12px',
+                        fontSize: '14px',
                         fontWeight: 700,
                         cursor: 'pointer',
                       }}
@@ -1755,7 +1878,7 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
             </div>
 
             <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
                 <thead>
                   <tr style={{ borderBottom: '2px solid #0B1220', textAlign: 'left', color: '#334155' }}>
                     <th style={{ padding: '7px 8px' }}>{copy.p6ColSource}</th>
@@ -1804,7 +1927,7 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
                           <span
                             className="caelus-telemetry-num"
                             style={{
-                              fontSize: '12px',
+                              fontSize: '14px',
                               fontWeight: 700,
                               padding: '2px 6px',
                               background: matBg,

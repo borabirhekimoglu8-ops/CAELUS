@@ -56,13 +56,15 @@ export function SeaCanvas({ state, letter, keel = null, bed = null, thinking = f
     let sea: ReturnType<typeof createSea> = null;
     let free: (() => void) | null = null;
     const software = drawsOnProcessor();
-    const still = calmMotion() || software;
+    const reduced = calmMotion();
+    const still = reduced;
     const look = { turn: 0, tilt: 0 };
     const goal = { turn: 0, tilt: 0 };
     let quality = software ? 0.5 : Math.min(2, window.devicePixelRatio || 1);
     let slow = 0;
     let last = 0;
     let frame = 0;
+    let slowTimer: number | null = null;
 
     const paint = (seconds: number, dt: number) => {
       if (!el || !sea) return;
@@ -94,9 +96,13 @@ export function SeaCanvas({ state, letter, keel = null, bed = null, thinking = f
       paint(t / 1000, Math.min(dt, 100) / 1000);
     };
     const hold = () => paint(8, SETTLED);
-    if (still) redraw.current = hold;
+    if (still || software) redraw.current = hold;
     const stop = () => {
       cancelAnimationFrame(frame);
+      if (slowTimer !== null) {
+        window.clearInterval(slowTimer);
+        slowTimer = null;
+      }
       sea?.dispose();
       el?.remove();
       free?.();
@@ -109,8 +115,16 @@ export function SeaCanvas({ state, letter, keel = null, bed = null, thinking = f
       sea = createSea(el, PAPER);
       if (!sea) return stop();
       box.prepend(el);
-      if (still) hold();
-      else frame = requestAnimationFrame(tick);
+      if (still) {
+        hold();
+      } else if (software) {
+        // Software rasterizer (no GPU): draw immediately at half resolution and step gently so the
+        // page never freezes while the speaking sea stays alive (e.g. SwiftShader / headless CI).
+        hold();
+        slowTimer = window.setInterval(() => paint(performance.now() / 1000, 0.25), 400);
+      } else {
+        frame = requestAnimationFrame(tick);
+      }
     };
     const seen = new IntersectionObserver(
       (all) => {

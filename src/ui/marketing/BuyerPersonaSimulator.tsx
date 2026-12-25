@@ -321,7 +321,7 @@ export const BuyerPersonaSimulator: React.FC = () => {
         backdropFilter: 'blur(12px)',
         color: '#F1F5F9',
         border: '1px solid rgba(148, 179, 214, 0.16)',
-        borderRadius: '10px',
+        borderRadius: '0px',
         padding: '16px',
         fontVariantNumeric: 'tabular-nums',
         display: 'flex',
@@ -336,12 +336,12 @@ export const BuyerPersonaSimulator: React.FC = () => {
             <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
               {t('ui.buyerPersonaTitle')}
             </h3>
-            <div style={{ fontSize: '12px', color: '#94A3B8' }}>
+            <div style={{ fontSize: '14px', color: '#94A3B8' }}>
               {t('ui.buyerPersonaSubtitle')}
             </div>
           </div>
         </div>
-        <div style={{ textAlign: 'right', fontSize: '12px' }}>
+        <div style={{ textAlign: 'right', fontSize: '14px' }}>
           <div data-testid="persona-revenue-total" style={{ color: '#34D399', fontWeight: 700 }}>
             {t('ui.expectedRevenueLabel')} {sim.totalExpectedRevenueEur.toLocaleString(intlLocale)} €
           </div>
@@ -351,7 +351,7 @@ export const BuyerPersonaSimulator: React.FC = () => {
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px', fontSize: '12px', color: '#CBD5E1' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px', fontSize: '14px', color: '#CBD5E1' }}>
         <label>
           {t('ui.newTicketLabel')} <strong style={{ color: '#F1F5F9' }}>{fare} €</strong>
           <input type="range" min={24} max={58} value={fare} onChange={(e) => setFare(Number(e.target.value))} style={{ width: '100%', accentColor: '#38BDF8' }} />
@@ -379,23 +379,23 @@ export const BuyerPersonaSimulator: React.FC = () => {
               background: 'rgba(11, 20, 38, 0.84)',
               border: '1px solid rgba(148, 179, 214, 0.16)',
               borderLeft: `3px solid ${p.purchaseProbabilityPct >= 62 ? '#38BDF8' : '#F87171'}`,
-              borderRadius: '8px',
+              borderRadius: '0px',
               padding: '10px',
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 700 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px', fontWeight: 700 }}>
               <span style={{ color: '#F1F5F9' }}>{p.nameTr}</span>
               <span style={{ color: p.purchaseProbabilityPct >= 62 ? '#34D399' : '#FCA5A5' }}>{t('ui.purchasePctLabel')}{p.purchaseProbabilityPct}</span>
             </div>
-            <div style={{ fontSize: '12px', color: '#94A3B8', marginTop: '4px' }}>
+            <div style={{ fontSize: '14px', color: '#94A3B8', marginTop: '4px' }}>
               {t('ui.dropoffPctLabel')}{p.abandonmentRatePct} {t('ui.estBullet')} {p.expectedPassengers} {t('ui.paxBulletSuffix')} {p.expectedRevenueEur.toLocaleString(intlLocale)} €
             </div>
-            <div style={{ fontSize: '12px', color: '#CBD5E1', marginTop: '5px' }}>{p.reactionSummaryTr}</div>
+            <div style={{ fontSize: '14px', color: '#CBD5E1', marginTop: '5px' }}>{p.reactionSummaryTr}</div>
           </div>
         ))}
       </div>
 
-      <div style={{ background: 'rgba(11, 20, 38, 0.84)', borderLeft: '3px solid #38BDF8', padding: '9px 11px', borderRadius: '6px', fontSize: '12px', color: '#CBD5E1' }}>
+      <div style={{ background: 'rgba(11, 20, 38, 0.84)', borderLeft: '3px solid #38BDF8', padding: '9px 11px', borderRadius: '0px', fontSize: '14px', color: '#CBD5E1' }}>
         {sim.verdictTr}
       </div>
     </section>
