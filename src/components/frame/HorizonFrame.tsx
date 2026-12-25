@@ -5,7 +5,6 @@
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import './frame.css';
-import { useI18n } from '../../i18n';
 import {
   computeMenuBadges,
   type MenuBadgeCountsInput,
@@ -27,7 +26,7 @@ import { CompanyCoBrandBadge } from '../brand/CompanyCoBrandBadge';
 import { PortholeEmblem } from '../brand/PortholeEmblem';
 import { FrameSheet } from './FrameSheet';
 import { HorizonMenu, type HorizonMenuProps } from './HorizonMenu';
-import { FRAME_COPY } from './frameCopy';
+import { useFrameCopy } from './frameCopy';
 
 interface HorizonFrameProps
   extends Omit<HorizonMenuProps, 'pins' | 'visited' | 'onTogglePin' | 'onSettings' | 'onClose'> {
@@ -83,8 +82,7 @@ export function HorizonFrame({
   onEmergency,
   ...menu
 }: HorizonFrameProps) {
-  const { locale } = useI18n();
-  const copy = FRAME_COPY[locale] ?? FRAME_COPY.en;
+  const copy = useFrameCopy();
   const [open, setOpen] = useState(false);
   const [pins, setPins] = useState(readPins);
   const [visited, setVisited] = useState(readVisited);
