@@ -26,6 +26,48 @@ export type PrimaryDomainId =
 export type MenuHeadingId = 'filo' | 'sefer' | 'sirket';
 export type MenuPersonaId = 'fleet_manager' | 'captain' | 'finance' | 'agent';
 
+/** K7 product surfaces wired into existing Voyage (`sefer`) and Company (`sirket`) menu groups (Paket J). */
+export type K7SurfaceId = 'notary' | 'notary_verify' | 'wait_killer' | 'negotiation_room';
+
+export interface K7MenuSurface {
+  readonly id: K7SurfaceId;
+  readonly heading: Extract<MenuHeadingId, 'sefer' | 'sirket'>;
+  readonly hash: string;
+  /** Cross-language search keywords for Ctrl+K and menu search (never rendered as module codes). */
+  readonly keywords: string;
+}
+
+export const K7_MENU_SURFACES: readonly K7MenuSurface[] = [
+  {
+    id: 'notary',
+    heading: 'sefer',
+    hash: '#/notary',
+    keywords: 'notary deniz noteri port-call laytime sof seal muhur ed25519',
+  },
+  {
+    id: 'notary_verify',
+    heading: 'sirket',
+    hash: '#/notary/verify',
+    keywords: 'notary verify muhur dogrula seal verification sha256 ed25519 offline',
+  },
+  {
+    id: 'wait_killer',
+    heading: 'sefer',
+    hash: '#/wait-killer',
+    keywords: 'wait-killer wait killer bekleme katili anchorage speed fuel slow steam',
+  },
+  {
+    id: 'negotiation_room',
+    heading: 'sefer',
+    hash: '#/agencies?tab=negotiation',
+    keywords: 'negotiation room iki taraf tek oda two sides one room bilateral offer agencies',
+  },
+];
+
+export function k7SurfaceHash(id: string): string | null {
+  return K7_MENU_SURFACES.find((s) => s.id === id)?.hash ?? null;
+}
+
 export const MENU_PERSONA_STORAGE_KEY = 'caelus_menu_persona_v1';
 export const NAV_FAVOURITES_STORAGE_KEY = 'caelus_nav_favourites_v1';
 export const NAV_RECENTS_STORAGE_KEY = 'caelus_nav_recents_v1';
@@ -477,4 +519,8 @@ export const MENU_PARITY_MAP: readonly FunctionParityRecord[] = [
   { id: 'mobile-bottom-tabs', legacySurface: 'Mobil Gezinme (Filo / Sefer / Çekirdek / Şirket)', legacyRouteOrTestId: 'mobile-bottom-tab-bar · mobile-heading-subbar', newLocation: 'Alt Sekme Çubuğu (Filo / Sefer / Çekirdek / Şirket) + 2-Dokunuş Alt Şeridi', maxClicks: 2, quickJumpAvailable: true },
   { id: 'bridge-night-mode', legacySurface: 'Köprüüstü Gece Görüşü (Kırmızı Işık / Otomatik Karartma / Tam Ekran)', legacyRouteOrTestId: 'settings-bridge-night-btn · bridge-night-mode-overlay', newLocation: 'Ayarlar › Köprü Gece + Hızlı git (Ctrl+K) — ECDIS/OT bağlantısız ortak bileşen', maxClicks: 2, quickJumpAvailable: true },
   { id: 'regional-user-prefs', legacySurface: 'Dil, Birimler, Saat Dilimi & Para Birimi Tercihleri', legacyRouteOrTestId: 'settings-regional-prefs · port-units', newLocation: 'Ayarlar › Bölge & Birimler (Tüm ekranlarda senkronize, sahte kur yok)', maxClicks: 2, quickJumpAvailable: true },
+  { id: 'k7-notary', legacySurface: 'K7 Faz 6 › Deniz Noteri (Liman Uğrağı Zaman Çizelgesi & Mühür)', legacyRouteOrTestId: '#/notary · primary-rail-notary', newLocation: 'Sefer › Deniz Noteri + Hızlı git (Ctrl+K)', maxClicks: 2, quickJumpAvailable: true },
+  { id: 'k7-notary-verify', legacySurface: 'K7 Faz 6 › Hesapsız Mühür Doğrulama (Çevrimdışı Ed25519)', legacyRouteOrTestId: '#/notary/verify · primary-rail-notary_verify', newLocation: 'Şirket › Mühür Doğrulama + Hızlı git (Ctrl+K)', maxClicks: 2, quickJumpAvailable: true },
+  { id: 'k7-wait-killer', legacySurface: 'K7 Faz 7 › Bekleme Katili (Demirde Bekleme & Hız Penceresi)', legacyRouteOrTestId: '#/wait-killer · primary-rail-wait_killer', newLocation: 'Sefer › Bekleme Katili + Hızlı git (Ctrl+K)', maxClicks: 2, quickJumpAvailable: true },
+  { id: 'k7-negotiation-room', legacySurface: 'K7 Faz 9 › İki Taraf, Tek Oda (İkili Müzakere Odası)', legacyRouteOrTestId: '#/agencies?tab=negotiation · primary-rail-negotiation_room', newLocation: 'Sefer › İki Taraf, Tek Oda + Hızlı git (Ctrl+K)', maxClicks: 2, quickJumpAvailable: true },
 ];

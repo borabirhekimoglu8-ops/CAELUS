@@ -3,7 +3,7 @@
  * The menu, the search and the pinned and last-visited lists all read it, so a screen cannot be
  * in one and missing from another. Words live in `components/frame/frameCopy.ts`.
  */
-import type { PrimaryDomainId } from './menuModel';
+import { K7_MENU_SURFACES, type K7SurfaceId, type PrimaryDomainId } from './menuModel';
 import type { ModuleId } from '../../platform/types';
 
 export type FramePlace = 'filo' | 'sefer' | 'cekirdek' | 'sirket';
@@ -15,6 +15,7 @@ export type WorkScreenId =
   | PrimaryDomainId
   | ModuleId
   | ExtraDrawerId
+  | K7SurfaceId
   | 'world'
   | 'voyage_start'
   | 'port_agents'
@@ -76,6 +77,7 @@ export const WORK_GROUPS: readonly WorkGroup[] = [
       { id: 'suppliers_legal', code: 'M07' },
       { id: 'port_dossier', code: 'M05' },
       { id: 'season_calendar', code: 'M10' },
+      ...K7_MENU_SURFACES.filter((s) => s.heading === 'sefer').map((s) => ({ id: s.id, code: s.keywords })),
     ],
   },
   {
@@ -92,6 +94,7 @@ export const WORK_GROUPS: readonly WorkGroup[] = [
       { id: 'autonomous_wave2' },
       { id: 'local_vault' },
       { id: 'notebook', code: 'M14' },
+      ...K7_MENU_SURFACES.filter((s) => s.heading === 'sirket').map((s) => ({ id: s.id, code: s.keywords })),
     ],
   },
   {

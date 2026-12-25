@@ -40,6 +40,7 @@ import {
   type AccessibilityPrefs,
 } from './theme/accessibilityPrefs';
 import {
+  k7SurfaceHash,
   readNavRecents,
   readStoredMenuPersona,
   recordNavRecent,
@@ -739,6 +740,7 @@ const AppInner: React.FC = () => {
   useEffect(() => {
     if (typeof window === 'undefined' || !/^https?:$/i.test(window.location.protocol)) return;
     const currentHash = window.location.hash || '';
+    if (/^#\/(notary(\/verify)?|wait-killer)($|[/?])/.test(currentHash)) return;
     const isInitialDefaultHome =
       !hasNavigatedRef.current &&
       !currentHash &&
@@ -770,7 +772,11 @@ const AppInner: React.FC = () => {
       targetHash = '#/dossier';
     } else {
       const tabPath = HOME_TAB_TO_PATH[homeTab] ?? '/';
-      targetHash = tabPath === '/' ? '#/passage' : `#${tabPath}`;
+      const base = tabPath === '/' ? '#/passage' : `#${tabPath}`;
+      targetHash =
+        base === '#/agencies' && currentHash.split('?')[0].replace(/\/+$/, '') === '#/agencies'
+          ? currentHash
+          : base;
     }
 
     if (currentHash !== targetHash) {
@@ -808,8 +814,9 @@ const AppInner: React.FC = () => {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const syncFromLocation = () => {
-      // Back to the world is the stage's to load; reading it here would push a route over its address.
+      // Back to the world or a K7 standalone page is the host's to load; reading it here would push a route over its address.
       if (/^#\/world($|[/?])/.test(window.location.hash) && readBrowserFeatureFlags().world_stage) return;
+      if (/^#\/(notary(\/verify)?|wait-killer)($|[/?])/.test(window.location.hash)) return;
       const page = readWorkPage(window.location.hash, featureFlags.horizon_next);
       setWorkPage(page);
       const next = readInitialUrlBootState();
@@ -2838,6 +2845,22 @@ const AppInner: React.FC = () => {
         handleSelectPrimaryDomain('globe');
         setHomePanel({ id });
         return;
+      case 'notary':
+      case 'notary_verify':
+      case 'wait_killer': {
+        const hash = k7SurfaceHash(id);
+        if (hash) window.location.hash = hash;
+        return;
+      }
+      case 'negotiation_room': {
+        const hash = k7SurfaceHash(id);
+        if (hash) window.location.hash = hash;
+        setWorkPage(null);
+        setScreen('home');
+        setHomeTab('agencies');
+        revealWhenMounted('[data-testid="port-call-marketplace-hub"]');
+        return;
+      }
       case 'autonomous_wave2':
         setWave2Tab('eod_variance');
         ensureRouteAndEnterPassage(id);
