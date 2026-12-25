@@ -38,11 +38,39 @@ export default function CoreSea({
   onClose,
 }: Props) {
   const close = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     close.current?.focus();
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+        return;
+      }
+      if (e.key !== 'Tab' || !dialogRef.current) return;
+      const focusable = Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((el) => el.offsetParent !== null);
+      if (focusable.length === 0) return;
+      const first = focusable[0]!;
+      const last = focusable[focusable.length - 1]!;
+      if (e.shiftKey) {
+        if (document.activeElement === first || !dialogRef.current.contains(document.activeElement)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (document.activeElement === last || !dialogRef.current.contains(document.activeElement)) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
     window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
+    return () => {
+      window.removeEventListener('keydown', key);
+      previous?.focus();
+    };
   }, [onClose]);
 
   const dispatchers: AssistantActionDispatchers = {
@@ -61,7 +89,7 @@ export default function CoreSea({
   };
 
   return (
-    <div className="ws-sea" role="dialog" aria-modal="true" aria-label="CAELUS" data-testid="world-sea">
+    <div ref={dialogRef} className="ws-sea" role="dialog" aria-modal="true" aria-label="CAELUS" data-testid="world-sea">
       <button ref={close} type="button" className="ws-sea-close" data-testid="world-sea-close" onClick={onClose}>
         {pickLocaleText({ tr: 'Dünyaya dön', en: 'Back to the world' })}
       </button>

@@ -27,7 +27,7 @@ export function heightText(m: number): string {
 }
 
 /** Keeps the words readable over a bright photo of land or sea. */
-const SHADE: React.CSSProperties = { background: 'color-mix(in srgb, var(--sea-bg) 72%, transparent)', padding: '0 4px' };
+const SHADE: React.CSSProperties = { background: 'color-mix(in srgb, var(--sea-bg) 90%, transparent)', padding: '0 4px' };
 
 export interface HeightScaleProps {
   readonly map: maplibregl.Map | null;

@@ -1,6 +1,14 @@
 /* The world stage's words sit on the sea itself: no boxes, a soft shade behind them for reading. */
+html[data-lighting='day'] main[data-testid='world-stage'] {
+  --sea-quiet: #2a3e4d;
+  --sea-live: #00554f;
+}
+html[data-lighting='bridge'] main[data-testid='world-stage'] {
+  --sea-quiet: #e86246;
+}
 .ws-panel { position: absolute; left: 16px; top: 68px; z-index: 2; max-width: min(360px, calc(100vw - 32px)); max-height: calc(100vh - 116px); overflow-y: auto; padding: 8px 12px 8px 4px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: var(--sea-text); text-shadow: 0 0 6px var(--sea-bg); }
-.ws-scrim { position: absolute; top: 0; bottom: 0; left: 0; z-index: 1; width: min(520px, 100%); pointer-events: none; background: linear-gradient(90deg, color-mix(in srgb, var(--sea-bg) 92%, transparent) 0, color-mix(in srgb, var(--sea-bg) 80%, transparent) 62%, transparent 100%); }
+.ws-scrim { position: absolute; top: 0; bottom: 0; left: 0; z-index: 1; width: min(520px, 100%); pointer-events: none; background: linear-gradient(90deg, color-mix(in srgb, var(--sea-bg) 94%, transparent) 0, color-mix(in srgb, var(--sea-bg) 86%, transparent) 64%, transparent 100%); }
+main[data-testid='world-stage'] :is(a, button, input, select, summary):focus-visible { outline: 2px solid var(--sea-live); outline-offset: 2px; border-radius: 0; }
 .ws-surface-sea { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
 .ws-surface-sea[data-settled='true'] { pointer-events: auto; }
 html[data-lighting='bridge'] .ws-surface-sea { filter: grayscale(1) sepia(1) hue-rotate(-50deg) saturate(6) brightness(0.6); }
@@ -31,8 +39,11 @@ main[data-surface-sea='true']:is([data-surface-light='dusk'], [data-surface-ligh
 .ws-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .ws-actions > :is(button, a) { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
 .ws-credit { z-index: 2; font-size: 14px; }
-.ws-find { position: fixed; inset: 0; z-index: 4; overflow-y: auto; display: flex; justify-content: center; align-items: flex-start; padding: max(12vh, env(safe-area-inset-top)) 16px 24px; /* The question is asked on a dark sea in every lighting. */
+.ws-find { position: fixed; inset: 0; z-index: 4; overflow-y: auto; display: flex; justify-content: center; align-items: flex-start; padding: max(12vh, env(safe-area-inset-top)) 16px 24px; /* The question is asked on a dark sea in every lighting, except bridge night keeps red-on-black. */
   --sea-bg: #040b14; --sea-text: #eef3f7; --sea-quiet: #a9bccb; --sea-live: #57e0d2; --sea-line: rgba(169, 188, 203, 0.24); background: var(--sea-bg); color: var(--sea-text); text-shadow: none; }
+html[data-lighting='bridge'] .ws-find {
+  --sea-bg: #060000; --sea-text: #ff6a4d; --sea-quiet: #e86246; --sea-live: #ff6a4d; --sea-line: rgba(232, 98, 70, 0.38);
+}
 .ws-find > div { width: min(520px, 100%); display: flex; flex-direction: column; gap: 12px; }
 .ws-find h2 { margin: 0; font-size: 32px; line-height: 1.2; font-weight: 300; }
 .ws-find input { color-scheme: dark; min-height: 52px; padding: 0 4px; background: transparent; color: inherit; border: 0; border-bottom: 1px solid var(--sea-live); border-radius: 0; font: inherit; font-size: 18px; }
@@ -46,6 +57,11 @@ main[data-surface-sea='true']:is([data-surface-light='dusk'], [data-surface-ligh
 .ws-actions > .ws-ask { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); min-height: 52px; min-width: 220px; z-index: 2; background: var(--sea-raised) !important; font-size: 17px !important; }
 .ws-sea { position: fixed; inset: 0; z-index: 4; overflow-y: auto; background: #040b14; text-shadow: none; }
 .ws-sea-close { position: sticky; top: 0; z-index: 1; display: block; margin-left: auto; min-height: 44px; padding: max(8px, env(safe-area-inset-top)) 16px 8px; background: #040b14; color: #eef3f7; border: 0; border-radius: 0; font: inherit; cursor: pointer; }
+html[data-lighting='bridge'] .ws-sea,
+html[data-lighting='bridge'] .ws-sea-close { background: #060000; color: #ff6a4d; }
+.ws-ghost-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; background: var(--sea-raised); color: var(--sea-text); border: 1px solid var(--sea-line); border-radius: 0; }
+.ws-ghost-table th, .ws-ghost-table td { padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--sea-line); vertical-align: top; }
+.ws-ghost-table th { color: var(--sea-quiet); font-weight: 600; }
 .ws-actions > .ws-more-toggle { display: none; }
 .ws-menu { position: absolute; left: 0; right: 0; top: 0; z-index: 3; display: flex; align-items: center; gap: 4px; padding: max(8px, env(safe-area-inset-top)) 12px 8px; color: var(--sea-text); font-size: 14px; background: linear-gradient(180deg, color-mix(in srgb, var(--sea-bg) 90%, transparent), color-mix(in srgb, var(--sea-bg) 78%, transparent) 72%, transparent); }
 .ws-emblem { display: grid; place-items: center; min-width: 44px; min-height: 44px; }
@@ -67,14 +83,14 @@ main[data-surface-sea='true']:is([data-surface-light='dusk'], [data-surface-ligh
 .ws-panel input::placeholder { color: var(--sea-quiet); opacity: 0.9; }
 
 @media (max-width: 759px) {
-  .ws-credit { font-size: 11px; line-height: 1.3; }
-  .ws-panel { left: 0; right: 0; top: auto; bottom: 38px; max-width: none; max-height: 48vh; padding: 8px 12px; }
-  .ws-scrim { top: auto; right: 0; width: auto; height: 56vh; background: linear-gradient(0deg, color-mix(in srgb, var(--sea-bg) 95%, transparent) 0, color-mix(in srgb, var(--sea-bg) 82%, transparent) 70%, transparent 100%); }
+  .ws-credit { font-size: 14px; line-height: 1.3; }
+  .ws-panel { left: 0; right: 0; top: auto; bottom: 44px; max-width: none; max-height: min(67vh, calc(100vh - 116px)); padding: 8px 12px; gap: 6px; }
+  .ws-scrim { top: auto; right: 0; width: auto; height: 68vh; background: linear-gradient(0deg, color-mix(in srgb, var(--sea-bg) 95%, transparent) 0, color-mix(in srgb, var(--sea-bg) 82%, transparent) 72%, transparent 100%); }
   main[data-surface-sea='true']:not([data-surface-light='bridge']) .ws-scrim { width: auto; height: 44vh; -webkit-mask-image: none; mask-image: none; background: linear-gradient(0deg, rgba(4, 11, 20, 0.84) 0, rgba(4, 11, 20, 0.46) 62%, transparent 100%); }
-  .ws-headline { font-size: 20px; }
+  .ws-headline { font-size: 18px; }
   .ws-headline > span:first-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-  .ws-actions { flex-wrap: nowrap; overflow-x: auto; }
-  .ws-actions > * { flex: 0 0 auto; }
+  .ws-actions { flex-wrap: wrap; overflow-x: visible; gap: 6px; }
+  .ws-actions > * { flex: 0 1 auto; max-width: 100%; }
   .ws-actions > .ws-more-toggle { display: inline-flex; }
   /* A thumb needs 44 px, whatever a control's own style says. */
   .ws-panel :is(button, select, input, summary) { min-height: 44px !important; }
