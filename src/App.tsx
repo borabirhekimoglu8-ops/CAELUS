@@ -11,6 +11,7 @@ import { type BaseContext, type RoleId } from './platform/types';
 import { HomeHubScreen, type HomePanelRequest } from './components/HomeHubScreen';
 import { revealWhenMounted } from './lib/revealWhenMounted';
 import { HolographicCaelusBackdrop } from './components/HolographicCaelusBackdrop';
+import { PassageSimulatorShell } from './components/PassageSimulatorShell';
 import { TopTelemetryBar } from './components/hud/TopTelemetryBar';
 import { CommandPaletteOS, type CommandQuickActionId } from './components/command/CommandPaletteOS';
 import { PrimaryNavigationRail, type PrimaryDomainId } from './components/layout/PrimaryNavigationRail';
@@ -156,9 +157,6 @@ const FleetStudioView = lazy(() =>
 );
 const CarbonAppShell = lazy(() =>
   import('./ui/layout/AppShell').then((m) => ({ default: m.AppShell }))
-);
-const PassageSimulatorShellLazy = lazy(() =>
-  import('./components/PassageSimulatorShell').then((m) => ({ default: m.PassageSimulatorShell }))
 );
 const MaritimeMapSceneLazy = lazy(() =>
   import('./map/MaritimeMapScene').then((m) => ({ default: m.MaritimeMapScene }))
@@ -3098,9 +3096,8 @@ const AppInner: React.FC = () => {
                     </div>
                   </Suspense>
                 ) : (
-                  <Suspense fallback={<SuspenseFallback oceanEnabled={featureFlags.ocean_intro} />}>
-                    <PassageSimulatorShellLazy
-                      route={activeRoute}
+                <PassageSimulatorShell
+                  route={activeRoute}
                   selectedVessel={selectedVessel}
                   bridgeLighting={bridgeLighting}
                   windSpeedKnots={chosenWindKnots}
@@ -3158,10 +3155,9 @@ const AppInner: React.FC = () => {
                   visionCtx={visionModulesCtx}
                   bridgeInspectorOpen={bridgeInspectorOpen}
                   onToggleBridgeInspector={() => setBridgeInspectorOpen((v) => !v)}
-                      onToggleCommandShell={() => setCommandShellMode(true)}
-                      onOpenKahin={() => openKahinOnSea(true)}
-                    />
-                  </Suspense>
+                  onToggleCommandShell={() => setCommandShellMode(true)}
+                  onOpenKahin={() => openKahinOnSea(true)}
+                />
                 )}
               </CaelusErrorBoundary>
             ) : (

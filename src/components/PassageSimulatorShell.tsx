@@ -39,11 +39,9 @@ import { CaelusBrandMark } from './CaelusBrandMark';
 import { BathymetryUkcProfileStrip } from './BathymetryUkcProfileStrip';
 import { PanelTransition } from './motion/PanelTransition';
 import type { Wave2MapLayerFlags } from './TacticalPhysicsOverlaysDrawer';
-import {
-  enrichSpatialIntentWithDaemon,
-  evaluateNaturalLanguageSpatialQuery,
-  type EphemeralSpatialLayerRecord,
-  type ParsedSpatialIntentOutcome,
+import type {
+  EphemeralSpatialLayerRecord,
+  ParsedSpatialIntentOutcome,
 } from '../assistant/spatialIntentEngine';
 import { CaelusErrorBoundary } from './ui/CaelusErrorBoundary';
 import { RouteResultPanel } from './route/RouteResultPanel';
@@ -263,48 +261,52 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
     const activeUtcMs =
       Date.UTC(2026, 6, 15, 8, 0, 0) +
       Math.round(voyageProgress * (route.totalDistanceNm / Math.max(8, selectedVessel?.serviceSpeedKnots ?? 18)) * 3_600_000);
-    const outcome = evaluateNaturalLanguageSpatialQuery({
-      query,
-      route,
-      vessel: selectedVessel,
-      contextLock: {
-        locked: contextLocked,
-        corridorCode: `${route.origin.unlocode}-${route.destination.unlocode}`,
-        vesselImo: selectedVessel?.imo ?? null,
-        vesselName: selectedVessel?.name ?? null,
-        lockedEntity,
-        viewport: viewportCtx,
-        activeUtcMs,
-        voyageProgress,
-      },
-    });
-    setLastSpatialOutcome(outcome);
-    void enrichSpatialIntentWithDaemon(outcome, {
-      query,
-      corridorCode: `${route.origin.unlocode}-${route.destination.unlocode}`,
-      vesselImo: selectedVessel?.imo ?? null,
-    }).then((enriched) => {
-      if (enriched !== outcome) {
-        setLastSpatialOutcome(enriched);
+    void import('../assistant/spatialIntentEngine').then(
+      ({ evaluateNaturalLanguageSpatialQuery, enrichSpatialIntentWithDaemon }) => {
+        const outcome = evaluateNaturalLanguageSpatialQuery({
+          query,
+          route,
+          vessel: selectedVessel,
+          contextLock: {
+            locked: contextLocked,
+            corridorCode: `${route.origin.unlocode}-${route.destination.unlocode}`,
+            vesselImo: selectedVessel?.imo ?? null,
+            vesselName: selectedVessel?.name ?? null,
+            lockedEntity,
+            viewport: viewportCtx,
+            activeUtcMs,
+            voyageProgress,
+          },
+        });
+        setLastSpatialOutcome(outcome);
+        void enrichSpatialIntentWithDaemon(outcome, {
+          query,
+          corridorCode: `${route.origin.unlocode}-${route.destination.unlocode}`,
+          vesselImo: selectedVessel?.imo ?? null,
+        }).then((enriched) => {
+          if (enriched !== outcome) {
+            setLastSpatialOutcome(enriched);
+          }
+        });
+        if (typeof outcome.nextVoyageProgress === 'number') {
+          setVoyageProgress(outcome.nextVoyageProgress);
+        }
+        if (outcome.ephemeralLayer) {
+          setActiveEphemeralLayer(outcome.ephemeralLayer);
+        }
+        if (outcome.activateCpaVectors) {
+          setWave2Layers((prev) => ({ ...prev, colregsCpa: true }));
+        }
+        if (outcome.toggleCrisisMode) {
+          setCrisisMode(true);
+          setActiveDrawer(null);
+          setTacticalLayersDrawerOpen(false);
+        }
+        if (outcome.triggerBriefingExport) {
+          void handleExportExecutiveBriefing();
+        }
       }
-    });
-    if (typeof outcome.nextVoyageProgress === 'number') {
-      setVoyageProgress(outcome.nextVoyageProgress);
-    }
-    if (outcome.ephemeralLayer) {
-      setActiveEphemeralLayer(outcome.ephemeralLayer);
-    }
-    if (outcome.activateCpaVectors) {
-      setWave2Layers((prev) => ({ ...prev, colregsCpa: true }));
-    }
-    if (outcome.toggleCrisisMode) {
-      setCrisisMode(true);
-      setActiveDrawer(null);
-      setTacticalLayersDrawerOpen(false);
-    }
-    if (outcome.triggerBriefingExport) {
-      void handleExportExecutiveBriefing();
-    }
+    );
   };
 
   const activeDrawer = controlledDrawer !== undefined ? controlledDrawer : internalDrawer;
