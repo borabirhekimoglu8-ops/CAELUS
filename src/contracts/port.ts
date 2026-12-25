@@ -13,11 +13,11 @@ export const GlobalPortSchema = z.object({
   regionLabel: z.string().min(2),
   lat: z.number().min(-90).max(90),
   lon: z.number().min(-180).max(180),
-  maxDepthMeters: z.number().positive(),
-  maxLoaMeters: z.number().positive(),
+  maxDepthMeters: z.number().positive().nullable(),
+  maxLoaMeters: z.number().positive().nullable(),
   schengenGate: z.boolean(),
-  customs24h: z.boolean(),
-  ecaZone: z.boolean(),
+  customs24h: z.boolean().nullable(),
+  ecaZone: z.boolean().nullable(),
   breakwaterExit: LonLatTupleSchema,
 });
 

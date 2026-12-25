@@ -32,6 +32,7 @@ import {
   localizeFitReason,
   localizeFitVerdict,
 } from '../screenLocale';
+import { unknownWord } from '../../domain/ports/portLimits';
 
 const nf = (n: number, d = 0) =>
   n.toLocaleString(getActiveIntlLocale(), { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -259,10 +260,10 @@ export function fitBoardSection(ctx: BaseContext): BoardSection {
             const n = i + 2;
             return [
               r.port.name,
-              r.port.maxLoaMeters,
+              r.port.maxLoaMeters ?? unknownWord(),
               ship.loaMeters,
-              { formula: `ROUND(B${n}-C${n},2)`, result: r.loaMarginMeters },
-              r.depthMarginMeters,
+              r.verdict === 'unverified' ? '—' : { formula: `ROUND(B${n}-C${n},2)`, result: r.loaMarginMeters },
+              r.verdict === 'unverified' ? '—' : r.depthMarginMeters,
               localizeFitVerdict(r.verdict),
             ];
           }),

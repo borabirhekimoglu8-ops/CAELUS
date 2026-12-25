@@ -47,6 +47,7 @@ import { emitCoreFaceEvent, getCoreFaceState } from '../domain/oceanIntro/coreFa
 import { isTauriRuntime } from '../platform/dataAccess';
 import { answerPortEntryOffline, rememberPortEntrySituation, type AnswerMode } from '../core/offlineCore';
 import { answerWithLocalModel } from '../core/localModel';
+import { metresOrUnknown } from '../domain/ports/portLimits';
 
 let dualBrainIdleTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -925,7 +926,17 @@ export function build90SecondExecutiveBriefing(
   const comm = ctx.commercial;
   const sourceCount = ctx.checkedSources.length;
 
-  const ukc = safety ? safety.effectiveUkcMeters : Number((route.minChannelDepthMeters - 2.65).toFixed(2));
+  const depth = route.minChannelDepthMeters;
+  const depthMissing = pickLocaleText(
+    {
+      tr: `Birinci bölüm, seyir ve derinlik emniyeti: Toplam deniz mesafesi ${route.totalDistanceNm} deniz mili. Limanlardan en az birinin derinliği bilinmiyor; ${vesselLabel} için karina altı açıklık hesaplanmadı, liman otoritesine sorulmalı. `,
+      en: `First, corridor geometry and safety: the sea passage covers ${route.totalDistanceNm} nautical miles. The depth of at least one port is unknown, so under-keel clearance was not calculated for ${vesselLabel}; ask the port authority. `,
+      el: `Πρώτον, ασφάλεια ναυσιπλοΐας: η απόσταση είναι ${route.totalDistanceNm} ναυτικά μίλια. Το βάθος τουλάχιστον ενός λιμένα είναι άγνωστο, οπότε η απόσταση τρόπιδας δεν υπολογίστηκε για ${vesselLabel}. `,
+      fr: `Premièrement, géométrie du chenal et sécurité : la traversée couvre ${route.totalDistanceNm} milles nautiques. La profondeur d'au moins un port est inconnue ; le pied de pilote n'a pas été calculé pour ${vesselLabel}. `,
+    },
+    language
+  );
+  const ukc = safety ? safety.effectiveUkcMeters : Number(((depth ?? 0) - 2.65).toFixed(2));
   const verdictTr = safety ? safety.verdictBadgeTr : 'Tam Emniyetli';
   const speed = opt ? opt.recommendedSpeedKnots : ctx.speedOverrideKnots ?? 28.5;
   const oneWayMin = opt ? opt.oneWayDurationMinutes : Math.round((route.totalDistanceNm / speed) * 60);
@@ -944,8 +955,10 @@ export function build90SecondExecutiveBriefing(
   if (language === 'en') {
     const text =
       `Executive 90-second maritime command briefing for ${route.origin.name} to ${route.destination.name}. ` +
-      `First, corridor geometry and safety verification: the sea passage covers ${route.totalDistanceNm} nautical miles with a minimum channel depth of ${route.minChannelDepthMeters} meters. ` +
-      `For ${vesselLabel}, the deterministic safety verifier confirms net under-keel clearance of ${ukc} meters after squat and wave allowances, with all berth length limits satisfied. ` +
+      (depth === null
+        ? depthMissing
+        : `First, corridor geometry and safety verification: the sea passage covers ${route.totalDistanceNm} nautical miles with a minimum channel depth of ${depth} meters. ` +
+          `For ${vesselLabel}, the deterministic safety verifier confirms net under-keel clearance of ${ukc} meters after squat and wave allowances, with all berth length limits satisfied. `) +
       `Second, speed and schedule optimization: cruising at ${speed} knots delivers a ${oneWayMin}-minute one-way crossing and supports ${trips} daily round trips, consuming ${fuelKg} kilograms of fuel per round trip with ${etsEur} Euros in daily maritime emissions allowance. ` +
       `Third, commercial feasibility and classification budget: projected daily net operating margin is ${dailyMargin.toLocaleString('en-US')} Euros with a breakeven load factor of ${breakevenPct} percent, or ${breakevenPax} passengers per leg. ` +
       `Across six sales channels, annual net revenue reaches ${annualRev.toLocaleString('en-US')} Euros against an annual ${className} classification and maintenance budget of ${annualMaint.toLocaleString('en-US')} Euros. ` +
@@ -960,7 +973,9 @@ export function build90SecondExecutiveBriefing(
   if (language === 'el') {
     const text =
       `Επιτελική ενημέρωση ενενήντα δευτερολέπτων για τη θαλάσσια γραμμή ${route.origin.name} προς ${route.destination.name}. ` +
-      `Πρώτον, ασφάλεια ναυσιπλοΐας: η απόσταση είναι ${route.totalDistanceNm} ναυτικά μίλια με ελάχιστο βάθος διαύλου ${route.minChannelDepthMeters} μέτρα και καθαρό βάθος κάτω από την τρόπιδα ${ukc} μέτρα για το ${vesselLabel}. ` +
+      (depth === null
+        ? depthMissing
+        : `Πρώτον, ασφάλεια ναυσιπλοΐας: η απόσταση είναι ${route.totalDistanceNm} ναυτικά μίλια με ελάχιστο βάθος διαύλου ${depth} μέτρα και καθαρό βάθος κάτω από την τρόπιδα ${ukc} μέτρα για το ${vesselLabel}. `) +
       `Δεύτερον, ταχύτητα και δρομολόγια: στους ${speed} κόμβους η διάρκεια διαδρομής είναι ${oneWayMin} λεπτά με ${trips} ημερήσια δρομολόγια μετ' επιστροφής και κατανάλωση ${fuelKg} κιλά καυσίμου ανά κύκλο. ` +
       `Τρίτον, οικονομική βιωσιμότητα: το ημερήσιο καθαρό περιθώριο ανέρχεται σε ${dailyMargin} ευρώ με σημείο νεκρού ${breakevenPct} τοις εκατό (${breakevenPax} επιβάτες ανά διαδρομή). ` +
       `Τα ετήσια καθαρά έσοδα έξι καναλιών φτάνουν τα ${annualRev} ευρώ, ενώ ο ετήσιος προϋπολογισμός κλάσης ${className} και συντήρησης είναι ${annualMaint} ευρώ. ` +
@@ -975,7 +990,9 @@ export function build90SecondExecutiveBriefing(
   if (language === 'fr') {
     const text =
       `Briefing exécutif maritime de 90 secondes pour la liaison ${route.origin.name} vers ${route.destination.name}. ` +
-      `Premièrement, géométrie du chenal et sécurité : la traversée couvre ${route.totalDistanceNm} milles nautiques avec une profondeur minimale de ${route.minChannelDepthMeters} mètres et un pied de pilote net de ${ukc} mètres pour ${vesselLabel}. ` +
+      (depth === null
+        ? depthMissing
+        : `Premièrement, géométrie du chenal et sécurité : la traversée couvre ${route.totalDistanceNm} milles nautiques avec une profondeur minimale de ${depth} mètres et un pied de pilote net de ${ukc} mètres pour ${vesselLabel}. `) +
       `Deuxièmement, vitesse et planification : à ${speed} nœuds, la traversée dure ${oneWayMin} minutes avec ${trips} rotations quotidiennes et ${fuelKg} kg de carburant par rotation (${etsEur} EUR de quota carbone quotidien). ` +
       `Troisièmement, rentabilité commerciale et classe : marge nette quotidienne estimée à ${dailyMargin.toLocaleString('fr-FR')} EUR, seuil de rentabilité ${breakevenPct}% (${breakevenPax} passagers par trajet), revenus annuels ${annualRev.toLocaleString('fr-FR')} EUR face à un budget annuel de classe ${className} de ${annualMaint.toLocaleString('fr-FR')} EUR. ` +
       `Enfin, ${sourceCount} documents réglementaires vérifiés sont actifs dans le carnet local avec ${ctx.watchlistAlertCount} alertes de corridor suivies.`;
@@ -988,8 +1005,10 @@ export function build90SecondExecutiveBriefing(
 
   const text =
     `Sayın Yönetici, ${route.origin.name} ile ${route.destination.name} hattı için 90 saniyelik karar brifingi başlıyor. ` +
-    `Birinci bölüm, seyir ve derinlik emniyeti: Toplam deniz mesafesi ${route.totalDistanceNm} deniz mili, en düşük kanal derinliği ${route.minChannelDepthMeters} metredir. ` +
-    `${vesselLabel} için deterministik emniyet doğrulaması "${verdictTr}" sonucunu vermiş, çökme ve dalga payı sonrası net karina altı açıklık ${ukc} metre olarak doğrulanmıştır. ` +
+    (depth === null
+      ? depthMissing
+      : `Birinci bölüm, seyir ve derinlik emniyeti: Toplam deniz mesafesi ${route.totalDistanceNm} deniz mili, en düşük kanal derinliği ${depth} metredir. ` +
+        `${vesselLabel} için deterministik emniyet doğrulaması "${verdictTr}" sonucunu vermiş, çökme ve dalga payı sonrası net karina altı açıklık ${ukc} metre olarak doğrulanmıştır. `) +
     `İkinci bölüm, hız ve sefer planı: ${speed} knot seyir hızında tek yön geçiş ${oneWayMin} dakika sürmekte, günde ${trips} gidiş-dönüş sefer planlanmaktadır. Tur başına yakıt tüketimi ${fuelKg} kilogram, günlük karbon karşılığı ${etsEur} Avrodur. ` +
     `Üçüncü bölüm, ticari fizibilite ve klas bütçesi: Günlük net işletme katkısı ${dailyMargin.toLocaleString(getActiveIntlLocale('tr'))} Avro, başabaş doluluk oranı yüzde ${breakevenPct} yani sefer başına ${breakevenPax} yolcudur. ` +
     `Altı satış kanalı üzerinden yıllık net gelir ${annualRev.toLocaleString(getActiveIntlLocale('tr'))} Avro, ${className} yıllık klas sörvey ve bakım bütçesi ise ${annualMaint.toLocaleString(getActiveIntlLocale('tr'))} Avro olarak hesaplanmıştır. ` +
@@ -1139,10 +1158,10 @@ async function executeDualBrainCommandInner(params: {
     dispatchers?.onOpenRoute?.(orig, dest);
 
     const answerMap: Record<AssistantLocale, string> = {
-      tr: `${orig.name} (${orig.unlocode}) → ${dest.name} (${dest.unlocode}) rotası 3B haritada açıldı. Güvenli deniz mesafesi ${computed.totalDistanceNm} deniz mili, en düşük kanal derinliği ${computed.minChannelDepthMeters} m olarak doğrulandı.`,
-      en: `Opened sea corridor ${orig.name} (${orig.unlocode}) → ${dest.name} (${dest.unlocode}) on the 3D chart. Verified distance is ${computed.totalDistanceNm} NM with minimum channel depth ${computed.minChannelDepthMeters} m.`,
-      el: `Η γραμμή ${orig.name} (${orig.unlocode}) → ${dest.name} (${dest.unlocode}) άνοιξε στον 3D χάρτη. Απόσταση ${computed.totalDistanceNm} ναυτικά μίλια, ελάχιστο βάθος ${computed.minChannelDepthMeters} m.`,
-      fr: `Corridor ${orig.name} (${orig.unlocode}) → ${dest.name} (${dest.unlocode}) ouvert sur la carte 3D. Distance vérifiée : ${computed.totalDistanceNm} NM, profondeur minimale : ${computed.minChannelDepthMeters} m.`,
+      tr: `${orig.name} (${orig.unlocode}) → ${dest.name} (${dest.unlocode}) rotası 3B haritada açıldı. Güvenli deniz mesafesi ${computed.totalDistanceNm} deniz mili, en düşük kanal derinliği ${metresOrUnknown(computed.minChannelDepthMeters, 'm', language)}.`,
+      en: `Opened sea corridor ${orig.name} (${orig.unlocode}) → ${dest.name} (${dest.unlocode}) on the 3D chart. Verified distance is ${computed.totalDistanceNm} NM with minimum channel depth ${metresOrUnknown(computed.minChannelDepthMeters, 'm', language)}.`,
+      el: `Η γραμμή ${orig.name} (${orig.unlocode}) → ${dest.name} (${dest.unlocode}) άνοιξε στον 3D χάρτη. Απόσταση ${computed.totalDistanceNm} ναυτικά μίλια, ελάχιστο βάθος ${metresOrUnknown(computed.minChannelDepthMeters, 'm', language)}.`,
+      fr: `Corridor ${orig.name} (${orig.unlocode}) → ${dest.name} (${dest.unlocode}) ouvert sur la carte 3D. Distance vérifiée : ${computed.totalDistanceNm} NM, profondeur minimale : ${metresOrUnknown(computed.minChannelDepthMeters, 'm', language)}.`,
     };
     return {
       language,
@@ -1827,15 +1846,17 @@ async function executeDualBrainCommandInner(params: {
   if (toolCall.toolName === 'query_safety_ukc' && context.evalBundle && context.route) {
     const s = context.evalBundle.safety;
     const textMap: Record<AssistantLocale, string> = {
-      tr: `${routeName} hattında ${vesselName} için emniyet durumu "${s.verdictBadgeTr}". En düşük kanal derinliği ${context.route.minChannelDepthMeters} m, çökme payı ${s.squatMeters} m ve net karina altı açıklık ${s.effectiveUkcMeters} m olarak doğrulanmıştır.`,
-      en: `Safety proof for ${vesselName} on ${routeName}: net under-keel clearance is ${s.effectiveUkcMeters} m (minimum channel depth ${context.route.minChannelDepthMeters} m, squat ${s.squatMeters} m).`,
-      el: `Έλεγχος ασφαλείας στη γραμμή ${routeName}: καθαρό βάθος ${s.effectiveUkcMeters} m (ελάχιστο βάθος ${context.route.minChannelDepthMeters} m).`,
-      fr: `Preuve de sécurité pour ${vesselName} sur ${routeName} : pied de pilote net de ${s.effectiveUkcMeters} m (profondeur min. ${context.route.minChannelDepthMeters} m, surenfoncement ${s.squatMeters} m).`,
+      tr: `${routeName} hattında ${vesselName} için emniyet durumu "${s.verdictBadgeTr}". En düşük kanal derinliği ${metresOrUnknown(context.route.minChannelDepthMeters, 'm', language)}, çökme payı ${s.squatMeters} m ve net karina altı açıklık ${s.effectiveUkcMeters} m olarak doğrulanmıştır.`,
+      en: `Safety proof for ${vesselName} on ${routeName}: net under-keel clearance is ${s.effectiveUkcMeters} m (minimum channel depth ${metresOrUnknown(context.route.minChannelDepthMeters, 'm', language)}, squat ${s.squatMeters} m).`,
+      el: `Έλεγχος ασφαλείας στη γραμμή ${routeName}: καθαρό βάθος ${s.effectiveUkcMeters} m (ελάχιστο βάθος ${metresOrUnknown(context.route.minChannelDepthMeters, 'm', language)}).`,
+      fr: `Preuve de sécurité pour ${vesselName} sur ${routeName} : pied de pilote net de ${s.effectiveUkcMeters} m (profondeur min. ${metresOrUnknown(context.route.minChannelDepthMeters, 'm', language)}, surenfoncement ${s.squatMeters} m).`,
     };
+    // Without the ship's or the ports' figures nothing was calculated, so no clearance is quoted.
+    const answerText = s.status === 'BLOCKED_MISSING_DATA' ? s.executiveSummaryTr : textMap[language];
     return {
       language,
-      answerText: textMap[language],
-      spokenText: textMap[language],
+      answerText,
+      spokenText: answerText,
       citations: baseCitations.length
         ? baseCitations
         : [

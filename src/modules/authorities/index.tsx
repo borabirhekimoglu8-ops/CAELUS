@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useI18n } from "../../i18n";
+import { tightestLimit, unknownWord } from "../../domain/ports/portLimits";
 import { useCarbonDaemonStore } from "../carbonDaemonStore";
 import { offlineInboxStore, useOfflineInboxStore } from "../offlineInboxStore";
 import { useRapidsLakehouseStore } from "../../data/rapidsLakehouseStore";
@@ -389,7 +390,7 @@ export const ModuleM39AuthLang: React.FC<VisionModuleComponentProps> = ({ ctx })
 export const ModuleM40AuthSupply: React.FC<VisionModuleComponentProps> = ({ ctx }) => {
   const { tf } = useI18n();
   const { route } = ctx;
-  const minDepth = route ? Math.min(route.origin.maxDepthMeters, route.destination.maxDepthMeters) : null;
+  const minDepth = route ? tightestLimit(route.origin.maxDepthMeters, route.destination.maxDepthMeters) : null;
   return (
     <VisionModuleCard
       onShowProvenance={ctx.onShowProvenance}
@@ -404,9 +405,9 @@ export const ModuleM40AuthSupply: React.FC<VisionModuleComponentProps> = ({ ctx 
         detailLine: route
           ? tf("mod-m40-detail", {
               origin: route.origin.unlocode,
-              d1: route.origin.maxDepthMeters,
+              d1: route.origin.maxDepthMeters ?? unknownWord(),
               dest: route.destination.unlocode,
-              d2: route.destination.maxDepthMeters,
+              d2: route.destination.maxDepthMeters ?? unknownWord(),
             })
           : tf("mod-m40-wait"),
         lineage: ["Formula: min(origin.maxDepthMeters, destination.maxDepthMeters)"],

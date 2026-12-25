@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ChevronUp, ChevronDown } from 'lucide-react';
 import type { ComputedSeaRoute } from '../../routing/maritimeSeaRouter';
 import { useI18n } from '../../i18n';
+import { unknownWord } from '../../domain/ports/portLimits';
 import { summarizeRoute } from './routeSummary';
 
 interface RouteResultPanelProps {
@@ -50,7 +51,8 @@ export const RouteResultPanel: React.FC<RouteResultPanelProps> = ({ route, vesse
 
   const margin = summary.lowestMargin;
   const ukcReliable = vesselSelected && draftKnown;
-  const needText = vesselSelected ? tf('route-panel-need-draft') : tf('route-panel-need-vessel');
+  const depthKnown = margin !== null;
+  const needText = ukcReliable ? unknownWord() : vesselSelected ? tf('route-panel-need-draft') : tf('route-panel-need-vessel');
   const hasWarnings = summary.criticalZones + summary.cautionZones > 0;
 
   return (
@@ -113,9 +115,9 @@ export const RouteResultPanel: React.FC<RouteResultPanelProps> = ({ route, vesse
           <ResultRow
             testId="route-result-warnings"
             label={tf('route-panel-warnings')}
-            tone={!ukcReliable ? 'muted' : summary.criticalZones > 0 ? 'warn' : 'normal'}
+            tone={!ukcReliable || !depthKnown ? 'muted' : summary.criticalZones > 0 ? 'warn' : 'normal'}
             value={
-              !ukcReliable
+              !ukcReliable || !depthKnown
                 ? needText
                 : hasWarnings
                   ? tf('route-panel-warnings-value', {

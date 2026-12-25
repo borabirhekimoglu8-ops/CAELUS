@@ -1,7 +1,8 @@
 import type { Passage } from 'searoute-ts';
-import type { GlobalPort } from '../contracts';
+import type { BathymetrySample, GlobalPort } from '../contracts';
 import type { ComputedSeaRoute } from './maritimeSeaRouter';
 import { getActiveLocale } from '../i18n/activeLocale';
+import { tightestLimit } from '../domain/ports/portLimits';
 import { computePortTurningBasinAndDrift } from './sweptPathTurningBasin';
 
 export interface SeaRouteComputeOptions {
@@ -27,6 +28,25 @@ function quickHaversineNm(a: [number, number], b: [number, number]): number {
   const sinLon = Math.sin(dLon / 2);
   const h = sinLat * sinLat + Math.cos(lat1) * Math.cos(lat2) * sinLon * sinLon;
   return (EARTH_RADIUS_M * 2 * Math.asin(Math.min(1, Math.sqrt(Math.max(0, h))))) / METERS_PER_NM;
+}
+
+function portEndSample(
+  distanceNmFromOrigin: number,
+  progressRatio: number,
+  coord: [number, number],
+  depthMeters: number,
+  draftMeters: number
+): BathymetrySample {
+  const netUkcMeters = Number((depthMeters - draftMeters - 0.25).toFixed(2));
+  return {
+    distanceNmFromOrigin,
+    progressRatio,
+    coord,
+    seabedDepthMeters: depthMeters,
+    dynamicDraftWithSquatMeters: Number((draftMeters + 0.25).toFixed(2)),
+    netUkcMeters,
+    shoalingRisk: netUkcMeters < 1.2 ? 'critical' : 'safe',
+  };
 }
 
 /**
@@ -57,7 +77,7 @@ export function buildPreliminaryRouteSnapshot(
   const distNm = Number(Math.max(0.5, totalNm).toFixed(2));
   const havNm = Number(Math.max(0.5, quickHaversineNm([origin.lon, origin.lat], [destination.lon, destination.lat])).toFixed(2));
   const estHours = Number((distNm / safeSpeed).toFixed(2));
-  const minDepth = Math.min(origin.maxDepthMeters, destination.maxDepthMeters);
+  const minDepth = tightestLimit(origin.maxDepthMeters, destination.maxDepthMeters);
   const originTurningBasin = computePortTurningBasinAndDrift({
     port: origin,
     vesselLoaMeters: vesselLoa,
@@ -80,26 +100,13 @@ export function buildPreliminaryRouteSnapshot(
     estimatedHours: estHours,
     minChannelDepthMeters: minDepth,
     chokepointsTransited: [],
-    bathymetryProfile: [
-      {
-        distanceNmFromOrigin: 0,
-        progressRatio: 0,
-        coord: coords[0],
-        seabedDepthMeters: origin.maxDepthMeters,
-        dynamicDraftWithSquatMeters: Number((vesselDraft + 0.25).toFixed(2)),
-        netUkcMeters: Number((origin.maxDepthMeters - vesselDraft - 0.25).toFixed(2)),
-        shoalingRisk: origin.maxDepthMeters - vesselDraft - 0.25 < 1.2 ? 'critical' : 'safe',
-      },
-      {
-        distanceNmFromOrigin: distNm,
-        progressRatio: 1,
-        coord: coords[coords.length - 1],
-        seabedDepthMeters: destination.maxDepthMeters,
-        dynamicDraftWithSquatMeters: Number((vesselDraft + 0.25).toFixed(2)),
-        netUkcMeters: Number((destination.maxDepthMeters - vesselDraft - 0.25).toFixed(2)),
-        shoalingRisk: destination.maxDepthMeters - vesselDraft - 0.25 < 1.2 ? 'critical' : 'safe',
-      },
-    ],
+    bathymetryProfile:
+      origin.maxDepthMeters === null || destination.maxDepthMeters === null
+        ? []
+        : [
+            portEndSample(0, 0, coords[0], origin.maxDepthMeters, vesselDraft),
+            portEndSample(distNm, 1, coords[coords.length - 1], destination.maxDepthMeters, vesselDraft),
+          ],
     originTurningBasin,
     destinationTurningBasin,
     routingEngine: 'marnet-coastal-hybrid',

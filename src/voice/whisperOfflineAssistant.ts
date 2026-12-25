@@ -6,6 +6,7 @@ import type { KnowledgeSourceDocument } from '../notebook/knowledgeNotebook';
 import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
 import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
 import { getActiveIntlLocale } from '../i18n/activeLocale';
+import { metresOrUnknown } from '../domain/ports/portLimits';
 
 export type AssistantLocale = 'tr' | 'en' | 'el' | 'fr';
 
@@ -81,14 +82,14 @@ export async function answerExecutiveQueryDeterministic(params: {
     if (evalBundle && route) {
       const s = evalBundle.safety;
       const textMap: Record<AssistantLocale, string> = {
-        tr: `${routeName} hattında ${vesselName} için emniyet durumu "${s.verdictBadgeTr}". En düşük kanal derinliği ${route.minChannelDepthMeters} m, çökme payı sonrası net karina altı açıklık ${s.effectiveUkcMeters} m olarak doğrulanmıştır.`,
-        en: `Safety verification for ${vesselName} on ${routeName}: net under-keel clearance is ${s.effectiveUkcMeters} m (minimum channel depth ${route.minChannelDepthMeters} m, squat ${s.squatMeters} m).`,
-        el: `Έλεγχος ασφαλείας στη γραμμή ${routeName}: καθαρό βάθος κάτω από την τρόπιδα ${s.effectiveUkcMeters} m (ελάχιστο βάθος διαύλου ${route.minChannelDepthMeters} m).`,
-        fr: `Vérification de sécurité pour ${vesselName} sur ${routeName} : pied de pilote net de ${s.effectiveUkcMeters} m (profondeur minimale du chenal ${route.minChannelDepthMeters} m, surenfoncement ${s.squatMeters} m).`,
+        tr: `${routeName} hattında ${vesselName} için emniyet durumu "${s.verdictBadgeTr}". En düşük kanal derinliği ${metresOrUnknown(route.minChannelDepthMeters)}, çökme payı sonrası net karina altı açıklık ${s.effectiveUkcMeters} m olarak doğrulanmıştır.`,
+        en: `Safety verification for ${vesselName} on ${routeName}: net under-keel clearance is ${s.effectiveUkcMeters} m (minimum channel depth ${metresOrUnknown(route.minChannelDepthMeters)}, squat ${s.squatMeters} m).`,
+        el: `Έλεγχος ασφαλείας στη γραμμή ${routeName}: καθαρό βάθος κάτω από την τρόπιδα ${s.effectiveUkcMeters} m (ελάχιστο βάθος διαύλου ${metresOrUnknown(route.minChannelDepthMeters)}).`,
+        fr: `Vérification de sécurité pour ${vesselName} sur ${routeName} : pied de pilote net de ${s.effectiveUkcMeters} m (profondeur minimale du chenal ${metresOrUnknown(route.minChannelDepthMeters)}, surenfoncement ${s.squatMeters} m).`,
       };
       return {
         language,
-        answerText: textMap[language],
+        answerText: s.status === 'BLOCKED_MISSING_DATA' ? s.executiveSummaryTr : textMap[language],
         citations,
         intentMatched: 'safety_depth',
       };

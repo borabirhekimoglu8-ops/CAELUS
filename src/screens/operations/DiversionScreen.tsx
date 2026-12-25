@@ -109,7 +109,9 @@ export function candidateEvidence(
       },
       {
         labelTr: pickLocaleText({ tr: 'Gümrük puanı', en: 'Customs score' }, locale),
-        expression: c.port.customs24h
+        expression: c.port.customs24h === null
+          ? pickLocaleText({ tr: 'Gümrük saatleri bilinmiyor', en: 'Customs hours unknown' }, locale)
+          : c.port.customs24h
           ? pickLocaleText({ tr: '24 saat hizmet var', en: '24h customs available' }, locale)
           : pickLocaleText({ tr: '24 saat hizmet yok', en: 'No 24h customs' }, locale),
         value: n1(s.customs, locale),

@@ -249,7 +249,9 @@ export function PassagePage({
     routed && route
       ? draftKnown && shoalSample
         ? copy.leadWithUkc(straitsText, n(shoalSample.netUkcMeters, 2), weather.statusText)
-        : copy.leadNoDraft(straitsText, weather.statusText)
+        : draftKnown && route.bathymetryProfile.length === 0
+          ? copy.leadNoDepth(straitsText, weather.statusText)
+          : copy.leadNoDraft(straitsText, weather.statusText)
       : copy.askLead;
 
   const handlePortPick = (which: 'origin' | 'dest', code: string) => {
@@ -474,7 +476,11 @@ export function PassagePage({
                 },
                 {
                   name: copy.atPointDepth,
-                  value: scrubbedBathy ? `${n(scrubbedBathy.seabedDepthMeters, 1)} ${copy.units.m}` : '—',
+                  value: scrubbedBathy
+                    ? `${n(scrubbedBathy.seabedDepthMeters, 1)} ${copy.units.m}`
+                    : routed
+                      ? copy.depthUnknownUkc
+                      : '—',
                 },
                 {
                   name: copy.atPointUkc,
@@ -484,7 +490,7 @@ export function PassagePage({
                         {`${n(scrubbedBathy.netUkcMeters, 2)} ${copy.units.m}`}
                       </span>
                     ) : (
-                      copy.draftUnknownUkc
+                      draftKnown && routed ? copy.depthUnknownUkc : copy.draftUnknownUkc
                     ),
                 },
                 { name: copy.atPointWave, value: pointWaveText },

@@ -8,9 +8,10 @@ export interface BathymetryUkcAudit {
   staticDraftMeters: number;
   maxSquatMeters: number;
   requiredMinUkcMeters: number;
-  minNetUkcMeters: number;
+  /** Null when the route carries no depth curve because a port's depth is unknown. */
+  minNetUkcMeters: number | null;
   breachCount: number;
-  overallStatus: 'safe' | 'caution' | 'critical';
+  overallStatus: 'safe' | 'caution' | 'critical' | 'unknown';
   summaryTr: string;
 }
 
@@ -64,16 +65,23 @@ export function evaluateBathymetryUkcCrossSection(params: {
     };
   });
 
-  const cleanMinUkc = Number.isFinite(minNetUkcMeters) ? minNetUkcMeters : 10;
+  const cleanMinUkc = samples.length > 0 ? minNetUkcMeters : null;
   const overallStatus: BathymetryUkcAudit['overallStatus'] =
-    breachCount > 0
+    cleanMinUkc === null
+      ? 'unknown'
+      : breachCount > 0
       ? 'critical'
       : samples.some((s) => s.shoalingRisk === 'caution')
         ? 'caution'
         : 'safe';
 
   const summaryTr =
-    overallStatus === 'critical'
+    overallStatus === 'unknown'
+      ? pickLocaleText({
+          tr: 'Limanlardan birinin derinliği bilinmiyor; omurga altı açıklık hesaplanmadı.',
+          en: 'The depth of one of the ports is unknown; under-keel clearance was not calculated.',
+        })
+      : overallStatus === 'critical'
       ? pickLocaleText({
           tr: `Sığ Su Uyarısı: En düşük omurga altı açıklık ${cleanMinUkc} m (asgari sınır ${requiredMinUkcMeters} m). Hız düşürme veya gelgit penceresi gerekli.`,
           en: `Shallow Water Warning: Minimum under-keel clearance ${cleanMinUkc} m (required minimum ${requiredMinUkcMeters} m). Speed reduction or tidal window required.`,

@@ -171,8 +171,16 @@ export function scanWhiteSpaceCorridors(input: WhiteSpaceScanInput): WhiteSpaceS
     const roughNm = haversineNm([origin.lon, origin.lat], [dest.lon, dest.lat]);
     if (roughNm > maxRangeNm) return null;
 
-    const sized = [origin, dest].filter((p) => hasVerifiedPortSize(p.unlocode));
-    if (sized.some((p) => p.maxDepthMeters < vessel.draftMeters + 0.9 || p.maxLoaMeters < vessel.loaMeters)) return null;
+    const sized = [origin, dest].filter(
+      (p) => hasVerifiedPortSize(p.unlocode) && p.maxDepthMeters !== null && p.maxLoaMeters !== null
+    );
+    if (
+      sized.some(
+        (p) => (p.maxDepthMeters ?? 0) < vessel.draftMeters + 0.9 || (p.maxLoaMeters ?? 0) < vessel.loaMeters
+      )
+    ) {
+      return null;
+    }
     const shipMeasured = vessel.draftMeters > 0 && vessel.loaMeters > 0;
     const portFit: PortFit = sized.length === 2 && shipMeasured ? 'verified' : 'unknown';
 
@@ -183,7 +191,7 @@ export function scanWhiteSpaceCorridors(input: WhiteSpaceScanInput): WhiteSpaceS
     if (!listed && (seaRoute.networkGapNm ?? 0) > MAX_NETWORK_GAP_NM) return null;
     const nm = seaRoute.totalDistanceNm;
     if (nm < minRangeNm || nm > maxRangeNm) return null;
-    if (portFit === 'verified' && seaRoute.minChannelDepthMeters < vessel.draftMeters + 1.0) return null;
+    if (portFit === 'verified' && (seaRoute.minChannelDepthMeters ?? 0) < vessel.draftMeters + 1.0) return null;
 
     const mid = seaRoute.pathCoords[Math.floor(seaRoute.pathCoords.length / 2)];
     const hours = nm / vessel.serviceSpeedKnots;

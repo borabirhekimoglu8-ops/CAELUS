@@ -75,6 +75,7 @@ import {
 } from './ColregsCpaLayer';
 import { evaluateIso15016WaveWindLoss } from './Iso15016WaveLoss';
 import { evaluateBathymetryUkcCrossSection } from './BathymetryUKCLayer';
+import { metresOrUnknown } from '../domain/ports/portLimits';
 import { evaluateAnchorageCongestionZones } from './AnchorageHeatLayer';
 import { GLOBAL_GREEN_CORRIDOR_PORTS } from './GreenCorridorLayer';
 import {
@@ -1367,7 +1368,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             un_locode: p.unlocode,
             canonical_name: p.name,
             h3_res9: 617700169958293503n,
-            max_draft_m: Math.max(4, p.maxDepthMeters || 10),
+            max_draft_m: p.maxDepthMeters ?? 0,
             dem_elevation_m: 2.6,
           },
           {
@@ -1377,7 +1378,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             un_locode: `${p.unlocode}-TERM`,
             canonical_name: `${p.name} Terminal`,
             h3_res9: 617700169958293504n,
-            max_draft_m: Math.max(4, p.maxDepthMeters || 10),
+            max_draft_m: p.maxDepthMeters ?? 0,
             dem_elevation_m: 2.6,
           },
           {
@@ -1388,7 +1389,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             // No live source assigns a berth yet, so the node says so instead of naming one.
             canonical_name: `${p.name} · ${BERTH_PENDING_LABEL[locale] ?? BERTH_PENDING_LABEL.en}`,
             h3_res9: 617700169958293505n,
-            max_draft_m: Math.max(4, p.maxDepthMeters || 10),
+            max_draft_m: p.maxDepthMeters ?? 0,
             dem_elevation_m: 2.6,
           },
         ];
@@ -1923,7 +1924,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           { x: 28, y: 560, size: 13, font: fontBold, color: rgb(0.06, 0.09, 0.16) }
         );
         page.drawText(
-          `DIST: ${routeRef.current.totalDistanceNm.toFixed(1)} NM | UTC: ${new Date().toISOString().slice(0, 19)}Z | MIN DEPTH: ${routeRef.current.minChannelDepthMeters} m`,
+          `DIST: ${routeRef.current.totalDistanceNm.toFixed(1)} NM | UTC: ${new Date().toISOString().slice(0, 19)}Z | MIN DEPTH: ${metresOrUnknown(routeRef.current.minChannelDepthMeters)}`,
           { x: 28, y: 544, size: 9.5, font: fontMono, color: rgb(0.28, 0.33, 0.41) }
         );
         const dims = pngImg.scaleToFit(786, 496);
@@ -2788,7 +2789,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           loaMeters: subj?.loa || 120,
           beamMeters: subj?.beam || 20,
           draftMeters: subj?.draft || 5.4,
-          channelDepthMeters: route.minChannelDepthMeters,
+          channelDepthMeters: route.minChannelDepthMeters ?? undefined,
           flipBowZ: vaultedRec?.flipBowZ ?? false,
         });
         grp.rotation.z = ((-pose.headingDeg + 90) * Math.PI) / 180;

@@ -140,6 +140,18 @@ export function evaluatePortFit(
       }),
     };
   }
+  if (port.maxLoaMeters === null || port.maxDepthMeters === null) {
+    return {
+      port,
+      loaMarginMeters: 0,
+      depthMarginMeters: 0,
+      verdict: 'unverified',
+      reasonTr: pickLocaleText({
+        tr: 'Limanın derinliği veya boy sınırı bilinmediğinden uyum değerlendirilemez.',
+        en: 'Port depth or length limit is unknown; compatibility cannot be evaluated.',
+      }),
+    };
+  }
   const loaMarginMeters = round2(port.maxLoaMeters - ship.loaMeters);
   const depthMarginMeters = round2(port.maxDepthMeters - ship.draftMeters - ship.requiredUkcMeters);
   const verdict = classifyFit(loaMarginMeters, depthMarginMeters);

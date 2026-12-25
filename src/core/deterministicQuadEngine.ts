@@ -6,6 +6,7 @@ import { getActiveIntlLocale, pickLocaleText } from '../i18n/activeLocale';
 import { solveRouteSafetyWithZ3, type RouteZ3Verdict } from './z3RouteSolver';
 import { computeEuEtsScopeRatio } from '../engines/commercial/whatif';
 import { emscriptenWasmOptions, fetchWasmBytes } from '../platform/workerWasmAsset';
+import { tightestLimit } from '../domain/ports/portLimits';
 
 export interface SafetyClauseResult {
   id: string;
@@ -26,7 +27,9 @@ export interface SafetyProofReport {
     | 'Hız Düşümü Önerilir'
     | 'Emniyet Sınırı Aşıldı'
     | 'Vessel Data Missing'
-    | 'Gemi Verisi Eksik';
+    | 'Gemi Verisi Eksik'
+    | 'Port Data Missing'
+    | 'Liman Verisi Eksik';
   squatMeters: number;
   effectiveUkcMeters: number;
   requiredMinUkcMeters: number;
@@ -169,6 +172,50 @@ async function getHighsInstance(): Promise<any | null> {
   return cachedHighsPromise;
 }
 
+/** Without the depth and length limit of both ports there is nothing to prove: no figure, and never "safe". */
+function portLimitsUnknownReport(portNames: readonly string[]): SafetyProofReport {
+  const names = portNames.join(', ');
+  return {
+    status: 'BLOCKED_MISSING_DATA',
+    overallSafe: false,
+    verdictBadgeTr: pickLocaleText({ tr: 'Liman Verisi Eksik', en: 'Port Data Missing' } as const),
+    squatMeters: 0,
+    effectiveUkcMeters: 0,
+    requiredMinUkcMeters: 0,
+    maxWaveLimitMeters: 0,
+    clauses: [
+      {
+        id: 'port_limits_missing',
+        titleTr: pickLocaleText({
+          tr: 'Liman Derinliği ve Boy Sınırı',
+          en: 'Port Depth and Length Limit',
+          el: 'Βάθος και Όριο Μήκους Λιμένα',
+          fr: 'Profondeur et Longueur Limite du Port',
+        }),
+        passed: false,
+        measuredTextTr: pickLocaleText({
+          tr: `Bilinmiyor: ${names}`,
+          en: `Unknown: ${names}`,
+          el: `Άγνωστο: ${names}`,
+          fr: `Inconnu : ${names}`,
+        }),
+        thresholdTextTr: pickLocaleText({
+          tr: 'Hesap için liman otoritesinin verisi gerekli',
+          en: 'Figures from the port authority are required for the calculation',
+          el: 'Απαιτούνται στοιχεία της λιμενικής αρχής για τον υπολογισμό',
+          fr: "Données de l'autorité portuaire requises pour le calcul",
+        }),
+      },
+    ],
+    executiveSummaryTr: pickLocaleText({
+      tr: `Derinliği ve boy sınırı bilinmeyen liman: ${names}. Karina altı açıklık ve iskele uygunluğu bu yüzden hesaplanmadı; liman otoritesine sorun.`,
+      en: `Port with unknown depth and length limit: ${names}. Under-keel clearance and berth fit were therefore not calculated; ask the port authority.`,
+      el: `Λιμένας με άγνωστο βάθος και όριο μήκους: ${names}. Η απόσταση τρόπιδας και η καταλληλότητα προβλήτας δεν υπολογίστηκαν· ρωτήστε τη λιμενική αρχή.`,
+      fr: `Port dont la profondeur et la longueur limite sont inconnues : ${names}. Le pied de pilote et la compatibilité du poste n'ont donc pas été calculés ; demandez à l'autorité portuaire.`,
+    }),
+  };
+}
+
 /**
  * 1. Motor: Biçimsel Emniyet ve Kural Doğrulaması (z3-solver uyumlu doğrusal aritmetik ispatı)
  */
@@ -271,13 +318,21 @@ export async function proveMaritimeSafetyRules(
       }),
     };
   }
+  const { origin, destination } = route;
+  const channelDepthMeters = route.minChannelDepthMeters;
+  const berthLoaMeters = tightestLimit(origin.maxLoaMeters, destination.maxLoaMeters);
+  if (channelDepthMeters === null || berthLoaMeters === null || origin.maxLoaMeters === null || destination.maxLoaMeters === null) {
+    return portLimitsUnknownReport(
+      [origin, destination].filter((p) => p.maxDepthMeters === null || p.maxLoaMeters === null).map((p) => p.name)
+    );
+  }
   const blockCoeff = vessel.hullType === 'catamaran_hsc' ? 0.44 : 0.62;
 
   // Barrass sığ su çökme (squat) hesabı: (Cb * V^2) / 100
   const squatMeters = Number(((blockCoeff * Math.pow(speed, 2)) / 1000).toFixed(2));
   const waveAllowance = Number((waveHeightMeters * 0.35).toFixed(2));
   const effectiveUkcMeters = Number(
-    (route.minChannelDepthMeters - (draft + squatMeters + waveAllowance)).toFixed(2)
+    (channelDepthMeters - (draft + squatMeters + waveAllowance)).toFixed(2)
   );
   const requiredMinUkcMeters = vessel?.hullType === 'catamaran_hsc' ? 1.2 : 1.6;
 
@@ -289,15 +344,15 @@ export async function proveMaritimeSafetyRules(
       : 4.2;
 
   const z3Proof = await solveRouteSafetyWithZ3({
-    minChannelDepthMeters: route.minChannelDepthMeters,
+    minChannelDepthMeters: channelDepthMeters,
     draftMeters: draft,
     blockCoeff,
     speedKnots: speed,
     waveHeightMeters,
     requiredMinUkcMeters,
     loaMeters: loa,
-    originMaxLoaMeters: route.origin.maxLoaMeters,
-    destMaxLoaMeters: route.destination.maxLoaMeters,
+    originMaxLoaMeters: origin.maxLoaMeters,
+    destMaxLoaMeters: destination.maxLoaMeters,
     maxWaveLimitMeters,
     originCustoms24h: Boolean(route.origin.customs24h),
     destCustoms24h: Boolean(route.destination.customs24h),
@@ -352,7 +407,8 @@ export async function proveMaritimeSafetyRules(
   const customsOk = !z3Proof.advisoryUnsatCore.includes('border_customs_gate');
   const ukcBufferOk = !z3Proof.advisoryUnsatCore.includes('ukc_advisory_buffer');
 
-  const minBerthLoa = Math.min(route.origin.maxLoaMeters, route.destination.maxLoaMeters).toFixed(0);
+  const minBerthLoa = berthLoaMeters.toFixed(0);
+  const customsKnown = origin.customs24h !== null && destination.customs24h !== null;
   const clauses: SafetyClauseResult[] = [
     {
       id: 'ukc_clearance',
@@ -414,6 +470,8 @@ export async function proveMaritimeSafetyRules(
             tr: 'Her iki limanda 24 saat gümrük aktif',
             en: '24h customs active at both ports',
           })
+        : !customsKnown
+        ? pickLocaleText({ tr: 'Gümrük saatleri bilinmiyor', en: 'Customs hours unknown' })
         : pickLocaleText({
             tr: 'Gündüz kısıtlı hudut kapısı',
             en: 'Daylight-restricted border gate',

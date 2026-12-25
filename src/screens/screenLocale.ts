@@ -673,6 +673,9 @@ export function localizeFitVerdict(v: FitVerdict, locale?: ActiveLocaleCode): st
 export function localizeFitReason(row: FitRow, locale?: ActiveLocaleCode): string {
   const loc = locale ?? getActiveLocale();
   if (loc === 'tr') return row.reasonTr;
+  if (row.verdict === 'unverified' && (row.port.maxLoaMeters === null || row.port.maxDepthMeters === null)) {
+    return 'Port depth or length limit is unknown; compatibility cannot be evaluated.';
+  }
   if (row.verdict === 'unverified') {
     return 'Port compatibility cannot be evaluated because vessel LOA or draft is missing.';
   }
@@ -1052,7 +1055,9 @@ export function localizeEliminatedReasons(
   if (input.affectedUnlocode && port.unlocode === input.affectedUnlocode) {
     reasons.push(`Affected port (${localizeCrisisLabel(input.crisis, loc)})`);
   }
-  if (port.maxDepthMeters < res.requiredDepthM) {
+  if (port.maxDepthMeters === null) {
+    reasons.push('Port depth unknown');
+  } else if (port.maxDepthMeters < res.requiredDepthM) {
     reasons.push(
       `Insufficient depth: ${fmtLocaleNum(port.maxDepthMeters, 1, loc)} m < required ${fmtLocaleNum(
         res.requiredDepthM,
@@ -1065,7 +1070,9 @@ export function localizeEliminatedReasons(
       )})`
     );
   }
-  if (port.maxLoaMeters < input.vessel.loaMeters) {
+  if (port.maxLoaMeters === null) {
+    reasons.push('Port length limit unknown');
+  } else if (port.maxLoaMeters < input.vessel.loaMeters) {
     reasons.push(
       `Insufficient max LOA: ${fmtLocaleNum(port.maxLoaMeters, 1, loc)} m < ${fmtLocaleNum(
         input.vessel.loaMeters,
@@ -1075,7 +1082,7 @@ export function localizeEliminatedReasons(
     );
   }
   if (input.requireCustoms24h && !port.customs24h) {
-    reasons.push('No 24-hour customs service');
+    reasons.push(port.customs24h === null ? 'Customs hours unknown' : 'No 24-hour customs service');
   }
   if (input.requireSchengenGate && !port.schengenGate) {
     reasons.push('Not a Schengen border gate');
