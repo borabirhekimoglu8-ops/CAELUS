@@ -9,6 +9,7 @@ import type { SeaPlace } from '../../sea/useSeaHere';
 import { HorizonPage, PageField, PageRows, PageSection } from './HorizonPage';
 import { MARKET_COPY, MARKET_TABS, type MarketCopy, type MarketTab } from './marketCopy';
 import { PortField } from './PortField';
+import { useHorizonWords } from './words';
 
 const CURRENCIES = ['EUR', 'USD', 'GBP', 'TRY'] as const;
 type Currency = (typeof CURRENCIES)[number];
@@ -24,16 +25,16 @@ interface Words {
 }
 
 function useWords(): Words {
-  const { locale } = useI18n();
-  const copy = MARKET_COPY[locale] ?? MARKET_COPY.en;
+  const { intlLocale } = useI18n();
+  const copy = useHorizonWords('market', MARKET_COPY);
   const when = (iso: string, shape: Intl.DateTimeFormatOptions) =>
-    Number.isFinite(Date.parse(iso)) ? new Date(iso).toLocaleString(locale, { ...shape, timeZone: 'UTC' }) : copy.unknown;
+    Number.isFinite(Date.parse(iso)) ? new Date(iso).toLocaleString(intlLocale, { ...shape, timeZone: 'UTC' }) : copy.unknown;
   return {
     copy,
-    money: (amount, currency) => `${amount.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`,
+    money: (amount, currency) => `${amount.toLocaleString(intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`,
     day: (iso) => when(iso, { day: 'numeric', month: 'long', year: 'numeric' }),
     time: (iso) => `${when(iso, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })} UTC`,
-    count: (n) => (typeof n === 'number' && Number.isFinite(n) ? n.toLocaleString(locale) : copy.unknown),
+    count: (n) => (typeof n === 'number' && Number.isFinite(n) ? n.toLocaleString(intlLocale) : copy.unknown),
   };
 }
 

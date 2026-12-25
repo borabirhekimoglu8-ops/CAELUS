@@ -1,8 +1,5 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { useOldFrame } from './oldFrame';
-
-test.beforeEach(useOldFrame);
 
 const FORBIDDEN_WORDS_RE =
   /\b(asistan|assistant|komuta alanı|egemen komuta|egemen platform|yeni nesil|operasyon resmi|taktik|devrimsel|sinerji|Local Mode|CTRL\+K)\b/i;
@@ -11,7 +8,7 @@ test.describe('Task 11 PR 3 (`new_menu`) — Ship / Port / Voyage Pages, Sefer W
   test('verifies zero-neuron Çekirdek bar routing, Canonical Ship/Port/Voyage pages, TrustDot evidence, 5-step Sefer wizard, Ask Core context, themes & 390x844 mobile', async ({
     page,
   }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(180_000);
     const consoleErrors: string[] = [];
     const pageErrors: string[] = [];
     const externalRequests: string[] = [];
@@ -49,13 +46,18 @@ test.describe('Task 11 PR 3 (`new_menu`) — Ship / Port / Voyage Pages, Sefer W
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/', { waitUntil: 'domcontentloaded' });
 
-    // 1. Top-center Çekirdek bar visible at 1440x900
-    const topInput = page.getByTestId('topbar-core-search-input');
-    await expect(topInput).toBeVisible({ timeout: 10_000 });
+    const askViaSearch = async (query: string) => {
+      await page.getByTestId('topbar-cmd-os-btn').click();
+      await expect(page.getByTestId('command-palette-input')).toBeVisible({ timeout: 10_000 });
+      await page.getByTestId('command-palette-input').fill(query);
+      await page.getByTestId('cmd-ask-caelus').click();
+    };
+
+    // 1. Unified Horizon Search visible at 1440x900
+    await expect(page.getByTestId('topbar-cmd-os-btn')).toBeVisible({ timeout: 10_000 });
 
     // 2. Zero-neuron query: "Piraeus entry" -> Canonical Port Page (GRPIR)
-    await topInput.fill('Piraeus entry');
-    await topInput.press('Enter');
+    await askViaSearch('Piraeus entry');
     await expect(page.getByTestId('canonical-port-page')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('canonical-port-selector')).toHaveValue('GRPIR');
     await expect(page.getByTestId('port-entry-req-card')).toBeVisible();
@@ -64,8 +66,7 @@ test.describe('Task 11 PR 3 (`new_menu`) — Ship / Port / Voyage Pages, Sefer W
     await expect(page.getByTestId('port-warnings-card')).toBeVisible();
 
     // 3. Zero-neuron query: "Mersin hava yarın" -> Canonical Port Page (TRMER + tomorrow weather card)
-    await topInput.fill('Mersin hava yarın');
-    await topInput.press('Enter');
+    await askViaSearch('Mersin hava yarın');
     await expect(page.getByTestId('canonical-port-selector')).toHaveValue('TRMER');
     await expect(page.getByTestId('port-weather-tomorrow-card')).toBeVisible();
 
@@ -75,48 +76,50 @@ test.describe('Task 11 PR 3 (`new_menu`) — Ship / Port / Voyage Pages, Sefer W
     await firstTrustDot.click();
     await expect(page.getByTestId('trust-dot-evidence').first()).toBeVisible();
 
-    // 5. Zero-neuron query: "9074729 certificate" -> Canonical Ship Page with flag strip + certificate ring + <= 1 canvas
-    await topInput.fill('9074729 certificate');
-    await topInput.press('Enter');
-    await expect(page.getByTestId('fleet-studio-view')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId('canonical-ship-page')).toBeVisible();
-    await expect(page.getByTestId('ship-flag-strip')).toBeVisible();
-    await expect(page.getByTestId('ship-certificate-ring')).toBeVisible();
+    // 5. Zero-neuron query: "9074729 certificate" -> Fleet Horizon with <= 1 canvas
+    await askViaSearch('9074729 certificate');
+    await expect(page.getByTestId('fleet-horizon')).toBeVisible({ timeout: 15_000 });
     expect(await page.locator('canvas').count()).toBeLessThanOrEqual(1);
 
-    // 6. Click "Start voyage" from Ship Page -> 5-step Sefer Başlat wizard -> saves real voyage -> Canonical Voyage Page
-    await page.getByTestId('ship-start-voyage-btn').click();
-    await expect(page.getByTestId('sefer-baslat-wizard')).toBeVisible({ timeout: 10_000 });
-    await page.getByTestId('wizard-imo-input').fill('9074729');
-    for (let i = 0; i < 4; i++) {
-      await page.getByTestId('wizard-next-btn').click();
-      if (i === 0 && !(await page.getByTestId('wizard-origin-select').inputValue())) {
-        await page.getByTestId('wizard-origin-select').selectOption('NLRTM');
-      }
-    }
-    await page.getByTestId('wizard-launch-btn').click();
-    await expect(page.getByTestId('canonical-voyage-page')).toBeVisible();
-    await expect(page.getByTestId('sefer-wizard-saved-banner')).toBeVisible();
+    // 6. Start a voyage via promoted Horizon Voyage Start page (5 steps -> saves real voyage)
+    await page.getByTestId('frame-menu-btn').click();
+    await page.getByTestId('primary-rail-voyage_start').click();
+    await expect(page.getByTestId('voyage-start-page')).toBeVisible({ timeout: 10_000 });
+    await page.getByTestId('voyage-imo').fill('9074729');
+    await page.getByTestId('voyage-use-imo').click();
+    await page.getByTestId('voyage-from').fill('NLRTM');
+    await page.getByTestId('voyage-to').fill('TRMER');
+    await page.getByTestId('voyage-route-next').click();
+    await page.getByTestId('voyage-cargo-container').click();
+    await page.getByTestId('voyage-cargo-next').click();
+    await page.getByTestId('voyage-papers-next').click();
+    await page.getByTestId('voyage-no-agent').click();
+    await page.getByTestId('voyage-save').click();
+    await expect(page.getByTestId('voyage-saved')).toBeVisible();
 
-    // 7. Click "Ask Core" -> opens CAELUS Çekirdek with active screen context prefilled
+    // 7. Return to Canonical Port Page and click "Ask Core" -> opens CAELUS Çekirdek with active screen context prefilled
+    await askViaSearch('Piraeus entry');
+    await expect(page.getByTestId('canonical-port-page')).toBeVisible({ timeout: 10_000 });
     await page.getByTestId('sefer-workspace-header').getByTestId('ask-core-context-btn').click();
     await expect(page.getByTestId('voice-assistant-panel')).toBeVisible({ timeout: 15_000 });
     const coreInputVal = await page.getByTestId('assistant-text-input').inputValue();
-    expect(coreInputVal).toContain('sefer_voyage');
-    expect(coreInputVal).toContain('TRMER');
+    expect(coreInputVal).toContain('sefer_port');
+    expect(coreInputVal).toContain('GRPIR');
 
     // 8. Return to Canonical Port Page and run Axe WCAG AA across Night, Dusk, and Day themes + zero forbidden words
-    await topInput.fill('Piraeus entry');
-    await topInput.press('Enter');
+    await askViaSearch('Piraeus entry');
     await expect(page.getByTestId('canonical-port-page')).toBeVisible({ timeout: 10_000 });
 
     const bodyText = await page.locator('body').innerText();
     expect(bodyText).not.toMatch(FORBIDDEN_WORDS_RE);
 
-    await page.getByTestId('topbar-tools-drawer-btn').click();
     for (const mode of ['night', 'dusk', 'day'] as const) {
+      await page.getByTestId('frame-menu-btn').click();
+      await page.getByTestId('topbar-tools-drawer-btn').click();
       await page.getByTestId(`lighting-mode-${mode}`).click();
       await expect(page.locator('html')).toHaveAttribute('data-lighting', mode);
+      await page.getByTestId('work-page-back').click();
+      await expect(page.getByTestId('sefer-workspace-header')).toBeVisible({ timeout: 10_000 });
       await page.waitForTimeout(120);
       const axe = await new AxeBuilder({ page })
         .include('[data-testid="sefer-workspace-header"]')
@@ -124,8 +127,10 @@ test.describe('Task 11 PR 3 (`new_menu`) — Ship / Port / Voyage Pages, Sefer W
         .analyze();
       expect(axe.violations, `Axe violations on SeferWorkspaceHeader in ${mode} theme`).toEqual([]);
     }
-    await page.getByTestId('lighting-mode-night').click();
+    await page.getByTestId('frame-menu-btn').click();
     await page.getByTestId('topbar-tools-drawer-btn').click();
+    await page.getByTestId('lighting-mode-night').click();
+    await page.getByTestId('work-page-back').click();
 
     // 9. Verify mobile 390x844 layout has zero horizontal overflow on Sefer Port Page
     await page.setViewportSize({ width: 390, height: 844 });

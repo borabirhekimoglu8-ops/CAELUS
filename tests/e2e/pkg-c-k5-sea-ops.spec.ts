@@ -203,7 +203,7 @@ test('Paket C Horizon pages (worldmonitor, world, globe, port_agents tools, note
     await page.setViewportSize({ width, height });
 
     // 1. K5.04 StraitsPage (gecit / worldmonitor)
-    await page.goto('/?flags=horizon_next,-ocean_intro#/work/worldmonitor', {
+    await page.goto('/?flags=-ocean_intro#/work/worldmonitor', {
       waitUntil: 'domcontentloaded',
     });
     await expect(page.getByTestId('straits-page')).toBeVisible();
@@ -252,7 +252,7 @@ test('Paket C Horizon pages (worldmonitor, world, globe, port_agents tools, note
     await page.evaluate(() => {
       window.location.hash = '#/work/notebook';
     });
-    await expect(page.getByTestId('screen-notebook')).toBeVisible();
+    await expect(page.getByTestId('screen-notebook')).toBeVisible({ timeout: 15_000 });
     await page.getByTestId('defter-tab-logbook').click();
     await expect(page.getByTestId('defter-logbook-half')).toBeVisible();
     if (width === 1440) {

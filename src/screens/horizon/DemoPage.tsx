@@ -9,6 +9,7 @@ import { useI18n } from '../../i18n';
 import type { SeaPlace } from '../../sea/useSeaHere';
 import { DEMO_COPY } from './demoCopy';
 import { HorizonPage, PageSection } from './HorizonPage';
+import { useHorizonWords } from './words';
 
 export function DemoPage({
   place,
@@ -32,7 +33,7 @@ export function DemoPage({
   readonly onBack: () => void;
 }) {
   const { locale } = useI18n();
-  const copy = DEMO_COPY[locale] ?? DEMO_COPY.en;
+  const copy = useHorizonWords('demo', DEMO_COPY);
   const current = getDemoChapterAtSecond(elapsedSec);
 
   return (

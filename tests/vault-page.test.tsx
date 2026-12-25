@@ -92,11 +92,11 @@ describe('the vault page', () => {
     expect(onVerify).toHaveBeenCalledOnce();
   });
 
-  it('opens from the menu of the frame, and the verification stays where it was', async () => {
-    window.history.replaceState({}, '', '/?flags=horizon_frame,-ocean_intro#/work/local_vault');
+  it('opens from the menu of the frame, and leads directly to the promoted verification page', async () => {
+    window.history.replaceState({}, '', '/?flags=-ocean_intro#/work/local_vault');
     render(<I18nProvider initialLocale="tr"><App /></I18nProvider>);
     fireEvent.click(await screen.findByTestId('vault-verify', undefined, { timeout: 8000 }));
-    expect(await screen.findByTestId('gbrain-corporate-tab', undefined, { timeout: 8000 })).toBeInTheDocument();
+    expect(await screen.findByTestId('verification-page', undefined, { timeout: 8000 })).toBeInTheDocument();
     expect(screen.queryByTestId('vault-page')).toBeNull();
   }, 20000);
 });

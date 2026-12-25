@@ -52,7 +52,7 @@ test('PR #360 pages work without and with a route, and never report Clear withou
 
   // 1. Without a route: diversion asks for a route; Legal Desk says Not screened even with IMO entered.
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/?flags=horizon_next,-ocean_intro#/work/operations_ports', {
+  await page.goto('/?flags=-ocean_intro#/work/operations_ports', {
     waitUntil: 'domcontentloaded',
   });
   await page.getByTestId('screen-tab-diversion').click();
@@ -60,7 +60,7 @@ test('PR #360 pages work without and with a route, and never report Clear withou
   await expect(page.getByTestId('screen-diversion')).toHaveCount(0);
   expect(await misfits(page)).toEqual([]);
 
-  await page.goto('/?flags=horizon_next,-ocean_intro#/work/suppliers_legal', {
+  await page.goto('/?flags=-ocean_intro#/work/suppliers_legal', {
     waitUntil: 'domcontentloaded',
   });
   await page.getByTestId('screen-tab-desk').click();
@@ -76,7 +76,7 @@ test('PR #360 pages work without and with a route, and never report Clear withou
   expect(await misfits(page)).toEqual([]);
 
   // 2. Choose a route (GRPIR -> GRSMI) via voyage_start, then open all 4 pages with route active.
-  await page.goto('/?flags=horizon_next,-ocean_intro#/work/voyage_start', {
+  await page.goto('/?flags=-ocean_intro#/work/voyage_start', {
     waitUntil: 'domcontentloaded',
   });
   await page.getByTestId('voyage-imo').fill('9074729');
@@ -129,7 +129,7 @@ test('PR #360 pages work without and with a route, and never report Clear withou
   }
 });
 
-test('old drawer without horizon_next also says Not screened when no sanctions list is loaded', async ({
+test('opening suppliers_legal from an active passage route also says Not screened when no sanctions list is loaded', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

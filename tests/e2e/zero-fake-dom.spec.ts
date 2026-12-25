@@ -2,9 +2,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { useOldFrame } from "./oldFrame";
-
-test.beforeEach(useOldFrame);
 
 const BANNED_STRINGS = [
   "Örnek kayıt",
@@ -79,13 +76,12 @@ test.describe("CAELUS NEON — Phase A (CARBON-Independent Zero-Fake, Air-Gap & 
     expect(await page.locator('[data-testid="topbar-vision-50-btn"]').count()).toBe(0);
     expect(await page.locator('[data-testid="vision-modules-hub"]').count()).toBe(0);
 
-    // Slot A (global_chrome) lives in the tools tray, which starts closed in a real browser: open it first
-    await page.getByTestId("topbar-tools-drawer-btn").click();
-    await page.waitForSelector('[data-testid="module-slot-global_chrome"]');
+    // Unified Horizon bar emblem visible
+    await page.waitForSelector('[data-testid="horizon-frame"]');
     await page.waitForSelector('[data-testid="header-caelus-logo"]');
-    await page.waitForSelector('[data-testid="header-hierarchy-breadcrumb"]');
 
     // Verify Slot C (Ports & Authorities) & Slot E (Executive Finance) render fail-closed with zero fake strings & WCAG AA
+    await page.getByTestId("frame-menu-btn").click();
     await page.getByTestId("primary-rail-ports_authorities").click();
     await page.waitForSelector('[data-testid="module-slot-ports_authorities"]');
     const portsText = await page.locator("body").innerText();
@@ -94,6 +90,7 @@ test.describe("CAELUS NEON — Phase A (CARBON-Independent Zero-Fake, Air-Gap & 
     }
     expect(portsText).toMatch(/VERİ YOK|NO DATA/);
 
+    await page.getByTestId("frame-menu-btn").click();
     await page.getByTestId("primary-rail-executive_finance").click();
     await page.waitForSelector('[data-testid="module-slot-executive_finance"]');
     await page.waitForSelector('[data-testid="vision-module-CHART-TORNADO"]');
@@ -102,10 +99,12 @@ test.describe("CAELUS NEON — Phase A (CARBON-Independent Zero-Fake, Air-Gap & 
     const slotAxe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
     expect(slotAxe.violations).toEqual([]);
 
-    // Verify Shift+P Redaction Curtain toggles data-redacted="true"
+    // Verify Redaction Curtain toggles data-redacted="true" from Horizon Menu
+    await page.getByTestId("frame-menu-btn").click();
     await page.getByTestId("topbar-redaction-btn").click();
     expect(await page.locator('[data-redacted="true"]').count()).toBe(1);
-    await page.getByTestId("topbar-redaction-btn").click();
+    await page.getByTestId("frame-modes-off").click();
+    expect(await page.locator('[data-redacted="true"]').count()).toBe(0);
 
     // Verify Ctrl+K CommandPaletteOS opens cleanly
     await page.getByTestId("topbar-cmd-os-btn").click();
@@ -163,11 +162,11 @@ test.describe("CAELUS NEON — Phase B (Live CARBON 127.0.0.1:8787 Handshake)", 
     expect(Array.isArray(mcpJson?.result?.tools)).toBeTruthy();
     expect(mcpJson.result.tools.length).toBeGreaterThanOrEqual(3);
 
-    // Live browser handshake: verify TopTelemetryBar shows 127.0.0.1:8787 & WebSocket /api/stream opens
-    await page.goto("/", { waitUntil: "domcontentloaded" });
-    await page.waitForTimeout(500);
-    const statusText = await page.getByTestId("topbar-daemon-status-btn").innerText();
-    expect(statusText).toContain("127.0.0.1:8787");
+    // Live browser handshake: verify Data Status page reports live local engine & WebSocket /api/stream opens
+    await page.goto("/?flags=-ocean_intro#/work/data_status", { waitUntil: "domcontentloaded" });
+    await expect(page.getByTestId("data-status-row-local-engine")).toHaveAttribute("data-state", "live", {
+      timeout: 8_000,
+    });
 
     const wsUrl = sessionToken
       ? `ws://127.0.0.1:8787/api/stream?token=${encodeURIComponent(sessionToken)}`

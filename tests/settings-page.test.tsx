@@ -75,19 +75,14 @@ describe('settings page', () => {
     expect(screen.queryByText(/Z3/)).toBeNull();
   });
 
-  it('opens from the menu for whoever previews it, and as the old sheet for everyone else', async () => {
-    const open = async (address: string) => {
-      window.history.replaceState({}, '', address);
-      render(<App />);
-      fireEvent.click(await screen.findByTestId('frame-menu-btn', undefined, { timeout: 8000 }));
-      fireEvent.click(screen.getByTestId('topbar-tools-drawer-btn'));
-    };
-    await open('/?flags=horizon_next,-ocean_intro');
+  it('opens directly from the menu by default without needing horizon_next', async () => {
+    window.history.replaceState({}, '', '/?flags=-ocean_intro');
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('frame-menu-btn', undefined, { timeout: 8000 }));
+    fireEvent.click(screen.getByTestId('topbar-tools-drawer-btn'));
+    expect(await screen.findByTestId('settings-page', undefined, { timeout: 8000 })).toBeInTheDocument();
     fireEvent.click(await screen.findByTestId('lighting-mode-day', undefined, { timeout: 4000 }));
     expect(screen.getByTestId('work-page-title')).toHaveTextContent('Daylight');
-    cleanup();
-    await open('/?flags=-ocean_intro');
-    expect(screen.getByTestId('frame-settings')).toBeInTheDocument();
-    expect(screen.queryByTestId('settings-page')).toBeNull();
+    expect(screen.queryByTestId('frame-settings')).toBeNull();
   }, 20_000);
 });

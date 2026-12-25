@@ -18,6 +18,7 @@ import {
   type MemberEvaluation,
 } from '../../engines/financeCrewSeason/stcw';
 import { CREW_COPY } from './crewCopy';
+import { useHorizonWords } from './words';
 import { HorizonPage, PageField, PageRows, PageSection } from './HorizonPage';
 
 const HOURS = Array.from({ length: 25 }, (_, h) => h);
@@ -75,8 +76,7 @@ function Post({ evaluation: e, open, onOpen, onChange, onRemove }: {
   readonly onChange: (next: CrewMemberRecord) => void;
   readonly onRemove: () => void;
 }) {
-  const { locale } = useI18n();
-  const copy = CREW_COPY[locale] ?? CREW_COPY.en;
+  const copy = useHorizonWords('crew', CREW_COPY);
   const { member, seaTime, nearest } = e;
   const missing = e.docs.filter((d) => d.status.band === 'missing').length;
   const urgent = e.worstBand === 'expired' || e.worstBand === 'd30';
@@ -137,7 +137,7 @@ function Post({ evaluation: e, open, onOpen, onChange, onRemove }: {
 
 export function CrewPage({ place, onBack }: { readonly place: SeaPlace | null; readonly onBack: () => void }) {
   const { locale } = useI18n();
-  const copy = CREW_COPY[locale] ?? CREW_COPY.en;
+  const copy = useHorizonWords('crew', CREW_COPY);
   const today = localDayNumber(useNow()());
   const [plan, setPlan] = useState<readonly boolean[]>(() => planFromTemplate('on6off6'));
   const [pattern, setPattern] = useState<RestTemplateId | null>('on6off6');

@@ -14,6 +14,7 @@ import { FleetDraftsForCompany } from '../../views/FleetStudio/CompanyWorkspace'
 import { useCompanyWorkspace } from '../../views/FleetStudio/useCompanyWorkspace';
 import { COMPANY_COPY, PROFILE_KEYS, type CompanyCopy, type ProfileKey } from './companyCopy';
 import { HorizonPage, PageField, PageRows, PageSection } from './HorizonPage';
+import { useHorizonWords } from './words';
 
 type Workspace = ReturnType<typeof useCompanyWorkspace>;
 const FIELD_TYPES: Partial<Record<ProfileKey, string>> = { website: 'url', email: 'email', phone: 'tel' };
@@ -44,8 +45,7 @@ export function CompanyPage({ place, flags, onBack }: {
   readonly flags: CaelusFeatureFlagMap;
   readonly onBack: () => void;
 }) {
-  const { locale } = useI18n();
-  const copy = COMPANY_COPY[locale] ?? COMPANY_COPY.en;
+  const copy = useHorizonWords('company', COMPANY_COPY);
   const ws = useCompanyWorkspace({ onActiveCompanyChange: nobody });
   const [adding, setAdding] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(null);

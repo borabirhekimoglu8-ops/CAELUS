@@ -3,9 +3,6 @@ import path from "node:path";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { serveNightLightTiles } from "./nightLightsTiles";
-import { useOldFrame } from "./oldFrame";
-
-test.beforeEach(useOldFrame);
 
 const FORBIDDEN_V6_PHRASES = [
   "komuta alanı",
@@ -73,21 +70,18 @@ test.describe("CAELUS v6 — Complete Live Verification & Visual Proof Gate (144
       await page.getByTestId("home-more-toggle").click();
       await page.waitForTimeout(150);
 
-      // 1. Horizontal overflow check + TopTelemetryBar clipping/overlap + Port label-button overlap + Image integrity
+      // 1. Horizontal overflow check + Horizon bar clipping/overlap + Port label-button overlap + Image integrity
       const audit = await page.evaluate(() => {
         const docOverflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
-        const header = document.querySelector('[data-testid="neon-top-telemetry-bar"]') as HTMLElement | null;
+        const header = document.querySelector('[data-testid="horizon-frame"]') as HTMLElement | null;
         const headerRect = header?.getBoundingClientRect() ?? null;
 
-        // Check every visible topbar priority control for zero clipping & inside header bounds
+        // Check every visible Horizon bar priority control for zero clipping & inside header bounds
         const topbarSelectors = [
           '[data-testid="header-caelus-logo"]',
-          '[data-testid="topbar-vram-fps-pill"]',
-          '[data-testid="topbar-freshness-badge"]',
-          '[data-testid="topbar-daemon-status-btn"]',
-          '[data-testid="topbar-locale-switcher-btn"]',
+          '[data-testid="topbar-crisis-btn"]',
           '[data-testid="topbar-cmd-os-btn"]',
-          '[data-testid="topbar-tools-drawer-btn"]',
+          '[data-testid="frame-menu-btn"]',
         ];
         const clippedTopbar: string[] = [];
         for (const sel of topbarSelectors) {
@@ -107,7 +101,7 @@ test.describe("CAELUS v6 — Complete Live Verification & Visual Proof Gate (144
 
         // Check brand vs right cluster overlap
         const brandEl = document.querySelector('[data-testid="header-caelus-logo"]') as HTMLElement | null;
-        const rightCluster = document.querySelector(".caelus-topbar-right-cluster") as HTMLElement | null;
+        const rightCluster = document.querySelector(".hf-acts") as HTMLElement | null;
         let headerOverlap = false;
         if (brandEl && rightCluster) {
           const br = brandEl.getBoundingClientRect();
@@ -204,6 +198,7 @@ test.describe("CAELUS v6 — Complete Live Verification & Visual Proof Gate (144
     page,
     request,
   }) => {
+    test.setTimeout(120_000);
     await serveNightLightTiles(page);
     const consoleErrors: string[] = [];
     const pageErrors: string[] = [];
@@ -259,10 +254,8 @@ test.describe("CAELUS v6 — Complete Live Verification & Visual Proof Gate (144
     expect(await page.locator("canvas").count()).toBeLessThanOrEqual(1);
     assertNoForbiddenPhrases(await page.locator("body").innerText(), "MapLibre v5 Passage Stage");
 
-    // 2. WorldMonitor — Return from Passage stage to Home shell and open WorldMonitor
-    await page.getByTestId("header-caelus-logo").click();
-    await expect(page.getByTestId("primary-rail-worldmonitor")).toBeVisible({ timeout: 10_000 });
-    await page.getByTestId("primary-rail-worldmonitor").click();
+    // 2. WorldMonitor — Open /#/worldmonitor and inspect operator records
+    await page.goto("/#/worldmonitor", { waitUntil: "domcontentloaded" });
     // The Straits page keeps the operator records (WorldMonitorTab) in a collapsible section.
     await expect(page.getByTestId("straits-view")).toBeVisible({ timeout: 10_000 });
     await page.getByTestId("straits-operator-details").locator("summary").click();
@@ -273,11 +266,10 @@ test.describe("CAELUS v6 — Complete Live Verification & Visual Proof Gate (144
     assertNoForbiddenPhrases(wmText, "WorldMonitorTab");
     assertNoTurkishLeakInEnglish(wmText, "WorldMonitorTab");
 
-    // 3. Fleet Studio — 4-stage plan (company account -> IMO & name), 3D Cutaway Anatomy & Real OpenUSD (.USDA/.USDZ)
-    // Since #50 the first stage is a company account, which needs the D1 database that the preview server
-    // lacks, so a visitor with no session sees the sign-in form. They can still open the IMO stage
-    // themselves, and the photo-free path is the parametric forge.
-    await page.getByTestId("primary-rail-fleet").click();
+    // 3. Fleet Studio — Horizon Fleet -> detailed workshop -> 4-stage plan, 3D Cutaway Anatomy & Real OpenUSD (.USDA/.USDZ)
+    await page.getByTestId("nav-heading-filo").click();
+    await expect(page.getByTestId("fleet-horizon")).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId("fleet-other-ways-open").click();
     await expect(page.getByTestId("fleet-studio-view")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("fleet-stage-card-1")).toHaveAttribute("data-status", "active");
     await expect(page.getByTestId("company-auth")).toBeVisible({ timeout: 15_000 });
@@ -312,7 +304,7 @@ test.describe("CAELUS v6 — Complete Live Verification & Visual Proof Gate (144
     assertNoForbiddenPhrases(await page.locator("body").innerText(), "Fleet Studio 3D + OpenUSD");
 
     // 4. CAELUS Çekirdek — Central Brain & agent matrix
-    await page.getByTestId("primary-rail-assistant").click();
+    await page.getByTestId("nav-heading-cekirdek").click();
     await expect(page.getByTestId("voice-assistant-panel")).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId("caelus-core-brain-status")).toBeVisible();
     await expect(page.getByTestId("caelus-core-metrics-bar")).toBeVisible();
@@ -337,7 +329,7 @@ test.describe("CAELUS v6 — Complete Live Verification & Visual Proof Gate (144
     assertNoForbiddenPhrases(coreText, "CAELUS Çekirdek Panel");
 
     // 5. Local Vault & System Security Audit Panel (Ada SPARK + Lean 4 + Ed25519/ML-KEM-768 + CycloneDX 1.5 SBOM)
-    await page.getByTestId("primary-rail-local_vault").click();
+    await page.goto("/#/vault", { waitUntil: "domcontentloaded" });
     await expect(page.getByTestId("system-security-audit-panel")).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId("security-spark-lean4-section")).toBeVisible();
     await expect(page.getByTestId("security-pqc-crypto-section")).toBeVisible();

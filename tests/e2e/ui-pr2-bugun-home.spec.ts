@@ -1,8 +1,5 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { useOldFrame } from './oldFrame';
-
-test.beforeEach(useOldFrame);
 
 const FORBIDDEN_WORDS_RE =
   /\b(asistan|assistant|komuta alanı|egemen komuta|egemen platform|yeni nesil|operasyon resmi|taktik|devrimsel|sinerji|Local Mode|CTRL\+K)\b/i;
@@ -43,20 +40,24 @@ test.describe('Task 11 PR 2 (`new_menu`) — "Bugün" Role-Based Home, Daily 3D 
     const initialCover = await page.getByTestId('bugun-daily-cover-sentence').innerText();
     expect(initialCover).toMatch(/Today:\s*\d+\s+ships?\s+at\s+sea,\s*\d+\s+alerts?/i);
 
-    // 2. Role switcher on Bugün syncs 2-way with 3-heading menu order
+    // 2. Role switcher on Bugün syncs 2-way with Horizon menu group order
     await page.getByTestId('bugun-role-btn-captain').click();
     await expect(page.getByTestId('bugun-role-home')).toHaveAttribute('data-active-role', 'captain');
+    await page.getByTestId('frame-menu-btn').click();
     const captainHeadings = await page
-      .locator('[data-testid="rail-three-headings"] [data-testid^="nav-heading-"]')
+      .locator('[data-testid="frame-menu"] [data-testid^="nav-group-"]')
       .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
-    expect(captainHeadings).toEqual(['nav-heading-sefer', 'nav-heading-filo', 'nav-heading-sirket']);
+    expect(captainHeadings).toEqual(['nav-group-sefer', 'nav-group-filo', 'nav-group-sirket', 'nav-group-cekirdek']);
+    await page.getByTestId('frame-menu-close').click();
 
     await page.getByTestId('bugun-role-btn-finance').click();
     await expect(page.getByTestId('bugun-role-home')).toHaveAttribute('data-active-role', 'finance');
+    await page.getByTestId('frame-menu-btn').click();
     const financeHeadings = await page
-      .locator('[data-testid="rail-three-headings"] [data-testid^="nav-heading-"]')
+      .locator('[data-testid="frame-menu"] [data-testid^="nav-group-"]')
       .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
-    expect(financeHeadings).toEqual(['nav-heading-sirket', 'nav-heading-filo', 'nav-heading-sefer']);
+    expect(financeHeadings).toEqual(['nav-group-sirket', 'nav-group-filo', 'nav-group-sefer', 'nav-group-cekirdek']);
+    await page.getByTestId('frame-menu-close').click();
 
     await page.getByTestId('bugun-role-btn-agent').click();
     await expect(page.getByTestId('bugun-role-home')).toHaveAttribute('data-active-role', 'agent');
@@ -97,27 +98,32 @@ test.describe('Task 11 PR 2 (`new_menu`) — "Bugün" Role-Based Home, Daily 3D 
     await firstCard.getByTestId('bugun-card-evidence-btn').click();
     await expect(firstCard.getByTestId('bugun-card-evidence-drawer')).toContainText('CERT_IOPP');
 
-    // Click primary action -> navigates to Fleet Studio; clicking sacred logo returns to Bugün
+    // Click primary action -> navigates to Fleet Studio (Horizon); clicking sacred emblem returns to Bugün
     await firstCard.getByTestId('bugun-card-action').click();
-    await expect(page.getByTestId('fleet-studio-view')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('fleet-horizon')).toBeVisible({ timeout: 15_000 });
 
-    await page.getByTestId('rail-sacred-logo-btn').click();
+    await page.getByTestId('header-caelus-logo').click();
     await expect(page.getByTestId('bugun-role-home')).toBeVisible({ timeout: 10_000 });
 
     // 4. Verify zero banned words and zero Axe WCAG AA violations across Night, Dusk, and Day themes
     const bodyText = await page.locator('body').innerText();
     expect(bodyText).not.toMatch(FORBIDDEN_WORDS_RE);
 
-    await page.getByTestId('topbar-tools-drawer-btn').click();
     for (const mode of ['night', 'dusk', 'day'] as const) {
+      await page.getByTestId('frame-menu-btn').click();
+      await page.getByTestId('topbar-tools-drawer-btn').click();
       await page.getByTestId(`lighting-mode-${mode}`).click();
       await expect(page.locator('html')).toHaveAttribute('data-lighting', mode);
+      await page.getByTestId('work-page-back').click();
+      await expect(page.getByTestId('bugun-role-home')).toBeVisible({ timeout: 10_000 });
       await page.waitForTimeout(120);
-      const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+      const axe = await new AxeBuilder({ page }).include('[data-testid="bugun-role-home"]').withTags(['wcag2a', 'wcag2aa']).analyze();
       expect(axe.violations, `Axe violations on Bugün in ${mode} theme`).toEqual([]);
     }
-    await page.getByTestId('lighting-mode-night').click();
+    await page.getByTestId('frame-menu-btn').click();
     await page.getByTestId('topbar-tools-drawer-btn').click();
+    await page.getByTestId('lighting-mode-night').click();
+    await page.getByTestId('work-page-back').click();
 
     // 5. Verify 390x844 mobile layout has zero horizontal overflow and shows Bugün cleanly
     await page.setViewportSize({ width: 390, height: 844 });

@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from '../src/App';
 import { I18nProvider, setActiveLocale } from '../src/i18n';
-import { PrimaryNavigationRail } from '../src/components/layout/PrimaryNavigationRail';
+import { HorizonFrame } from '../src/components/frame/HorizonFrame';
+import type { WorkScreenId } from '../src/domain/navigation/workScreens';
 import {
   computeMenuBadges,
   computeMenuHeadingOrder,
@@ -129,43 +130,61 @@ describe('Task 11 PR 1 (`new_menu`) — Sacred Logo, Filo/Sefer/Şirket Menu, Ro
     }
   });
 
-  it('renders selected-ship context block (Sertifikalar / Rota / İkiz) and role-ordered headings in PrimaryNavigationRail', () => {
+  it('renders selected-ship context block (Belgeleri / Rotası / Gemi sayfası) and role-ordered groups in HorizonFrame', () => {
     const onCerts = vi.fn();
     const onRoute = vi.fn();
-    const onTwin = vi.fn();
+    const onOpen = vi.fn();
+    const mode = () => ({ on: false, toggle: vi.fn() });
     render(
       <I18nProvider initialLocale="tr">
-        <PrimaryNavigationRail
+        <HorizonFrame
           activeDomain="globe"
-          expanded={true}
-          onToggleExpanded={vi.fn()}
-          onSelectDomain={vi.fn()}
-          newMenuEnabled={true}
-          menuPersona="captain"
+          inPassage={false}
+          page={null}
           badgeCounts={{ fleetCount: 2, activeVoyageCount: 3, openIngestCount: 0, warningCount: 1 }}
-          selectedShip={{ imo: '9357597', name: 'CORONA SEA' }}
-          onShipShortcutCerts={onCerts}
-          onShipShortcutRoute={onRoute}
-          onShipShortcutTwin={onTwin}
+          companyBrand={null}
+          current={null}
+          persona="captain"
+          ship={{ imo: '9357597', name: 'CORONA SEA' }}
+          voyage="TRSEF → GRSMI"
+          recents={[]}
+          hidden={new Set<WorkScreenId>()}
+          redaction={mode()}
+          board={mode()}
+          bridgeNight={mode()}
+          exportHandlers={{ onPrintA4: vi.fn(), onPrintAuthority: vi.fn(), onCopySummary: vi.fn(), onOpenStudio3d: vi.fn() }}
+          onOpen={onOpen}
+          onRecent={vi.fn()}
+          onShipPapers={onCerts}
+          onShipRoute={onRoute}
+          onSearch={vi.fn()}
+          onAsk={vi.fn()}
+          onHome={vi.fn()}
+          onPlace={vi.fn()}
+          onEmergency={vi.fn()}
         />
       </I18nProvider>
     );
 
-    const headings = Array.from(screen.getByTestId('rail-three-headings').querySelectorAll('[data-testid^="nav-heading-"]')).map((el) =>
-      el.getAttribute('data-testid')
-    );
-    expect(headings).toEqual(['nav-heading-sefer', 'nav-heading-filo', 'nav-heading-sirket']);
     expect(screen.getByTestId('nav-badge-sefer').textContent).toBe('3');
     expect(screen.getByTestId('nav-badge-sirket').textContent).toBe('⚠1');
     expect(screen.getByTestId('rail-sacred-logo').getAttribute('src')).toBe('/brand/caelus-logo.svg');
 
+    fireEvent.click(screen.getByTestId('frame-menu-btn'));
+    const groups = Array.from(screen.getByTestId('frame-menu').querySelectorAll('[data-testid^="nav-group-"]')).map((el) =>
+      el.getAttribute('data-testid')
+    );
+    expect(groups).toEqual(['nav-group-sefer', 'nav-group-filo', 'nav-group-sirket', 'nav-group-cekirdek']);
+
     expect(screen.getByTestId('rail-selected-ship-context').textContent).toContain('CORONA SEA');
     fireEvent.click(screen.getByTestId('rail-ship-shortcut-certs'));
+    fireEvent.click(screen.getByTestId('frame-menu-btn'));
     fireEvent.click(screen.getByTestId('rail-ship-shortcut-route'));
+    fireEvent.click(screen.getByTestId('frame-menu-btn'));
     fireEvent.click(screen.getByTestId('rail-ship-shortcut-twin'));
     expect(onCerts).toHaveBeenCalledTimes(1);
     expect(onRoute).toHaveBeenCalledTimes(1);
-    expect(onTwin).toHaveBeenCalledTimes(1);
+    expect(onOpen).toHaveBeenCalledWith('fleet');
   });
 
   it('boots App with new_menu=true, zero developer words, 4-continent world ports with licence credit, Export menu & Quick jump', async () => {

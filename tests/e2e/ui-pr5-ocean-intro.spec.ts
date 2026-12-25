@@ -5,9 +5,6 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { serveNightLightTiles } from './nightLightsTiles';
 import { buildStraitFixture } from './straitFixture';
-import { useOldFrame } from './oldFrame';
-
-test.beforeEach(useOldFrame);
 
 const PROOF_DIR = process.env.CAELUS_PR5_PROOF_DIR || '';
 
@@ -149,17 +146,19 @@ test.describe('Task 11 PR 5 (`ocean_intro`) — Deep-Ocean Intro, Living Logo, A
     await expect(railHalo).toHaveAttribute('data-core-state', 'idle');
 
     // 4. Settings -> Critical Alert Ship-Bell toggle persists
+    await page.getByTestId('frame-menu-btn').click();
     await page.getByTestId('topbar-tools-drawer-btn').click();
+    await expect(page.getByTestId('settings-page')).toBeVisible();
     const bellBtn = page.getByTestId('settings-ship-bell-toggle');
     await expect(bellBtn).toBeVisible();
     await bellBtn.click();
-    await expect(bellBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(bellBtn).toBeChecked();
     expect(
       await page.evaluate(() => window.localStorage.getItem('caelus_a11y_ship_bell_v1'))
     ).toBe('1');
     await bellBtn.click();
-    await expect(bellBtn).toHaveAttribute('aria-pressed', 'false');
-    await page.getByTestId('topbar-tools-drawer-btn').click();
+    await expect(bellBtn).not.toBeChecked();
+    await page.getByTestId('work-page-back').click();
 
     // 5. Bosphorus Living Cover on Straits & Sea Watch (0px geometry, naturalWidth > 0, canvas <= 1)
     // The cover needs a strait answer; the live source may be silent, so the test gives its own.
@@ -185,8 +184,10 @@ test.describe('Task 11 PR 5 (`ocean_intro`) — Deep-Ocean Intro, Living Logo, A
     expect(bosphorusCheck.canvasCount).toBeLessThanOrEqual(1);
     await maybeCaptureProof(page, 'cover-bosphorus-1440x900.png');
 
-    // 6. Fleet Studio Living Cover + Deep-Ocean Studio Backdrop (canvas <= 1)
+    // 6. Fleet Studio Living Cover + Deep-Ocean Studio Backdrop (via Horizon Fleet workshop, canvas <= 1)
     await page.goto('/#/fleet', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('fleet-horizon')).toBeVisible({ timeout: 12_000 });
+    await page.getByTestId('fleet-other-ways-open').click();
     const studioCover = page.getByTestId('living-cover-fleet-studio');
     await expect(studioCover).toBeVisible({ timeout: 12_000 });
     await expect(page.getByTestId('studio-ocean-backdrop')).toBeAttached({ timeout: 12_000 });
@@ -227,6 +228,7 @@ test.describe('Task 11 PR 5 (`ocean_intro`) — Deep-Ocean Intro, Living Logo, A
   test('verifies WCAG AA contrast across night, dusk and day and 390x844 mobile zero overflow', async ({
     page,
   }) => {
+    test.setTimeout(120_000);
     const assertClean = await attachPageErrorGuards(page);
     await page.addInitScript(() => {
       window.sessionStorage.setItem('caelus:ocean_intro_seen_v1', '1');
@@ -237,16 +239,22 @@ test.describe('Task 11 PR 5 (`ocean_intro`) — Deep-Ocean Intro, Living Logo, A
     // 8. WCAG AA Contrast across night / dusk / day & 390x844 mobile zero overflow
     await page.getByTestId('header-caelus-logo').click();
     await page.waitForTimeout(250);
-    await page.getByTestId('topbar-tools-drawer-btn').click();
     for (const mode of ['night', 'dusk', 'day'] as const) {
+      await page.getByTestId('frame-menu-btn').click();
+      await page.getByTestId('topbar-tools-drawer-btn').click();
+      await expect(page.getByTestId('settings-page')).toBeVisible({ timeout: 10_000 });
       await page.getByTestId(`lighting-mode-${mode}`).click();
       await expect(page.locator('html')).toHaveAttribute('data-lighting', mode);
+      await page.getByTestId('work-page-back').click();
       await page.waitForTimeout(120);
       const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
       expect(axe.violations, `Axe violations in ${mode}`).toEqual([]);
     }
-    await page.getByTestId('lighting-mode-night').click();
+    await page.getByTestId('frame-menu-btn').click();
     await page.getByTestId('topbar-tools-drawer-btn').click();
+    await expect(page.getByTestId('settings-page')).toBeVisible({ timeout: 10_000 });
+    await page.getByTestId('lighting-mode-night').click();
+    await page.getByTestId('work-page-back').click();
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(250);

@@ -90,13 +90,13 @@ describe('the gauges page', () => {
     expect(screen.getByTestId('gauges-page')).toBeInTheDocument();
   }, 20000);
 
-  it('is not shown to anyone until the owner has seen it', async () => {
+  it('opens gauges and gazette directly by default without needing horizon_next', async () => {
     window.history.replaceState({}, '', '/?flags=-ocean_intro#/work/gauges');
     render(<I18nProvider initialLocale="tr"><App /></I18nProvider>);
+    expect(await screen.findByTestId('gauges-page', undefined, { timeout: 8000 })).toBeInTheDocument();
     fireEvent.click(await screen.findByTestId('frame-menu-btn', undefined, { timeout: 8000 }));
-    expect(screen.queryByTestId('gauges-page')).toBeNull();
     fireEvent.click(screen.getByTestId('primary-rail-market_watch'));
-    expect(await screen.findByTestId('market-watch-view', undefined, { timeout: 4000 })).toBeInTheDocument();
-    expect(screen.queryByTestId('gazette-page')).toBeNull();
+    expect(await screen.findByTestId('gazette-page', undefined, { timeout: 8000 })).toBeInTheDocument();
+    expect(screen.queryByTestId('gauges-page')).toBeNull();
   }, 20000);
 });

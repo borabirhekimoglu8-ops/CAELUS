@@ -11,7 +11,17 @@
 import type { CaelusLocale } from '../../i18n';
 import type { CompanyRole } from '../company/shipFields';
 import type { RoleId } from '../../platform/types';
-import type { PrimaryDomainId } from '../../components/layout/PrimaryNavigationRail';
+
+export type PrimaryDomainId =
+  | 'globe'
+  | 'fleet'
+  | 'ports_authorities'
+  | 'manifests_commercial'
+  | 'executive_finance'
+  | 'worldmonitor'
+  | 'market_watch'
+  | 'local_vault'
+  | 'assistant';
 
 export type MenuHeadingId = 'filo' | 'sefer' | 'sirket';
 export type MenuPersonaId = 'fleet_manager' | 'captain' | 'finance' | 'agent';

@@ -1,4 +1,5 @@
 import type { HorizonWords } from '../words';
+import { pages } from './nbPages';
 
 const days = (n: number) => `${n} ${n === 1 ? 'dag' : 'dager'}`;
 
@@ -188,4 +189,5 @@ export const words: HorizonWords = {
     routesNote: 'Havner innenfor skipets rekkevidde fra havnen du valgte.',
     findRoutes: 'Finn ruter',
   },
+  ...pages,
 };

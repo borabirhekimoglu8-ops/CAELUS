@@ -21,6 +21,7 @@ import {
 import { fetchV7Status, type AutonomousMindStatusReport } from '../../services/v7LivingMindClient';
 import { HorizonPage, PageField, PageRows, PageSection } from './HorizonPage';
 import { VERIFICATION_COPY } from './verificationCopy';
+import { useHorizonWords } from './words';
 
 const ECOSYSTEMS = ['all', 'npm', 'cargo', 'ada-spark', 'lean4'] as const;
 
@@ -29,7 +30,7 @@ export function VerificationPage({ place, onBack }: {
   readonly onBack: () => void;
 }) {
   const { locale } = useI18n();
-  const copy = VERIFICATION_COPY[locale] ?? VERIFICATION_COPY.en;
+  const copy = useHorizonWords('verification', VERIFICATION_COPY);
   const daemon = useCarbonDaemonStore();
 
   const [invariants, setInvariants] = useState<LiveInvariantsPayload | null>(null);

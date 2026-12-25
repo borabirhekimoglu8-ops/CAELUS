@@ -3,10 +3,9 @@
  * emblem is the app's own file, drawn as it is.
  */
 import { useEffect, useRef, useState } from 'react';
-import { MENU_COPY_BY_LOCALE } from '../../domain/navigation/menuModel';
+import { MENU_COPY_BY_LOCALE, type PrimaryDomainId } from '../../domain/navigation/menuModel';
 import { useI18n } from '../../i18n';
 import { pickLocaleText } from '../../i18n/activeLocale';
-import type { PrimaryDomainId } from '../../components/layout/PrimaryNavigationRail';
 import type { Port } from '../data/ports';
 import { searchWorld } from '../data/search';
 import type { StageShip } from '../data/ships';

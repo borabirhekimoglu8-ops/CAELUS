@@ -1,6 +1,6 @@
 /** Settings: how the app looks, speaks and counts, what it shares, and the figures support asks for. Every change takes effect at once. */
 import { useEffect, useState } from 'react';
-import { FRAME_COPY } from '../../components/frame/frameCopy';
+import { useFrameCopy } from '../../components/frame/frameCopy';
 import { TOPBAR_V6_COPY } from '../../components/hud/topbarCopy';
 import { useStation } from '../../components/hud/useStation';
 import { ProvenancePopover } from '../../components/ui/ProvenancePopover';
@@ -16,6 +16,7 @@ import { getLightingThemeLabel, type LightingThemePreference } from '../../theme
 import { getLatestVramTelemetry, subscribeVramTelemetry } from '../../webgl/vramTelemetryBus';
 import { HorizonPage, PageField, PageRows, PageSection } from './HorizonPage';
 import { SETTINGS_COPY } from './settingsCopy';
+import { useHorizonWords } from './words';
 
 export interface Switch {
   readonly on: boolean;
@@ -68,9 +69,9 @@ export function SettingsPage({ place, light, onLight, theme, onTheme, access, on
   readonly onBack: () => void;
 }) {
   const { locale, uiLocale, setLocale } = useI18n();
-  const copy = SETTINGS_COPY[locale] ?? SETTINGS_COPY.en;
+  const copy = useHorizonWords('settings', SETTINGS_COPY);
   const choices = TOPBAR_V6_COPY[locale] ?? TOPBAR_V6_COPY.en;
-  const frame = FRAME_COPY[locale] ?? FRAME_COPY.en;
+  const frame = useFrameCopy();
   const personas = (MENU_COPY_BY_LOCALE[locale] ?? MENU_COPY_BY_LOCALE.en).personaLabels;
   const { prefs, updatePrefs } = useUserRegionalPrefs();
   const station = useStation();
@@ -90,7 +91,7 @@ export function SettingsPage({ place, light, onLight, theme, onTheme, access, on
   return (
     <HorizonPage testId="settings-page" screen="settings" title={copy.titles[bridgeNight.on ? 'red' : light]} place={place} onBack={onBack} lead={<p>{copy.lead}</p>}>
       <PageSection title={copy.look} testId="settings-look">
-        <Choice name={copy.light} testId="lighting-mode" options={['auto', 'day', 'dusk', 'night'] as const} value={light} label={(o) => (o === 'auto' ? copy.withSun : getLightingThemeLabel(o, locale))} onChange={onLight} />
+        <Choice name={copy.light} testId="lighting-mode" options={['auto', 'day', 'dusk', 'night'] as const} value={light} label={(o) => (o === 'auto' ? copy.withSun : getLightingThemeLabel(o, uiLocale))} onChange={onLight} />
         <Choice name={copy.colours} testId="theme-mode" options={['color', 'mono-light', 'mono-dark'] as const} value={theme} label={(o) => copy.themes[o]} onChange={onTheme} />
         <Toggle name={frame.bridgeNight} testId="settings-bridge-night-btn" {...bridgeNight} />
         <Toggle name={copy.largeText} testId="settings-large-text-toggle" on={access.largeText} toggle={() => onAccess({ ...access, largeText: !access.largeText })} />

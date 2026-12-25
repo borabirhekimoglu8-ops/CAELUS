@@ -92,13 +92,10 @@ export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   // Kâhin (Rattle): the smallest upset that breaks a port call, on the port-entry step. On by the owner's
   // choice of 23 Dec 2026; KV `flags:v1` with `"kahin":false` turns it off again without a deploy.
   kahin: true,
-  // Horizon design, K1b (2): emblem, Emergency, Search and Menu above the sea, four places, no side rail.
-  // On by the owner's choice of 24 Dec 2026; KV `flags:v1` with `"horizon_frame":false` brings the old
-  // frame back without a deploy, and `?flags=-horizon_frame` on one device.
+  // Horizon design, K1b (2): unified frame around every screen (legacy top bar, side rail and phone tab bar retired in Paket E).
   horizon_frame: true,
-  // Redrawn work screens the owner has not seen yet: `?flags=horizon_next` shows them on one device; everyone
-  // else gets the old screen until a page is approved and leaves `UNSEEN_PAGES`.
-  horizon_next: false,
+  // Promoted Horizon work pages (K1b step 4 + K5): default-on for all approved pages (Paket E).
+  horizon_next: true,
 };
 
 export function isCaelusFeatureFlag(name: string): name is CaelusFeatureFlag {

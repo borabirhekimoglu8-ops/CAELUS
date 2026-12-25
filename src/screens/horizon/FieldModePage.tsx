@@ -5,7 +5,6 @@
 import { useMemo, useState } from 'react';
 import { getPortByUnlocode } from '../../data/portsRegistry';
 import type { WorkScreenId } from '../../domain/navigation/workScreens';
-import { useI18n } from '../../i18n';
 import { useCarbonDaemonStore } from '../../modules/carbonDaemonStore';
 import { useSeaHere, type SeaPlace } from '../../sea/useSeaHere';
 import {
@@ -19,6 +18,7 @@ import {
 } from '../../voyage/voyageStore';
 import { FIELD_MODE_COPY } from './fieldModeCopy';
 import { HorizonPage, PageField, PageRows, PageSection } from './HorizonPage';
+import { useHorizonWords } from './words';
 
 const GLOVE_BTN_STYLE = {
   minHeight: '56px',
@@ -45,8 +45,7 @@ export function FieldModePage({ place, onOpen, onBack }: {
   readonly onOpen: (screen: WorkScreenId) => void;
   readonly onBack: () => void;
 }) {
-  const { locale } = useI18n();
-  const copy = FIELD_MODE_COPY[locale] ?? FIELD_MODE_COPY.en;
+  const copy = useHorizonWords('fieldMode', FIELD_MODE_COPY);
   const here = useSeaHere(place);
   const daemon = useCarbonDaemonStore();
 

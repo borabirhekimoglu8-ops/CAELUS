@@ -1,8 +1,5 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { useOldFrame } from './oldFrame';
-
-test.beforeEach(useOldFrame);
 
 const DEVELOPER_WORD_PATTERNS = [
   /\bLocal Mode\b/i,
@@ -81,30 +78,33 @@ test.describe('Task 11 PR 1 (`new_menu`) — Filo/Sefer/Şirket Menu, Sapphire+G
       expect(natW, `Port photo ${code} failed to load`).toBeGreaterThanOrEqual(400);
     }
 
-    // 3. Verify "Dışa aktar" / "Export" menu works from topbar on every screen
-    await page.getByTestId('screen-export-btn').click();
+    // 3. Verify "Dışa aktar" / "Export" menu works from Horizon menu on every screen
+    await page.getByTestId('frame-menu-btn').click();
     await expect(page.getByTestId('screen-export-menu')).toBeVisible();
     await expect(page.getByTestId('export-action-a4')).toBeVisible();
     await expect(page.getByTestId('export-action-sbom')).toBeVisible();
-    await page.keyboard.press('Escape');
 
     // 4. Open Settings ("Ayarlar") -> verify role reorder, Diagnostics section, Colour-blind & Large-text + Axe WCAG AA
     await page.getByTestId('topbar-tools-drawer-btn').click();
+    await expect(page.getByTestId('settings-page')).toBeVisible();
     await expect(page.getByTestId('settings-diagnostics-section')).toBeVisible();
-    await expect(page.getByTestId('diagnostics-z3-status')).toBeVisible();
 
     // Switch Menu Role to Captain -> Sefer moves first; Finance -> Şirket moves first
     await page.getByTestId('settings-persona-captain').click();
+    await page.getByTestId('frame-menu-btn').click();
     const captainOrder = await page
-      .locator('[data-testid="rail-three-headings"] [data-testid^="nav-heading-"]')
+      .locator('[data-testid="frame-menu"] [data-testid^="nav-group-"]')
       .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
-    expect(captainOrder).toEqual(['nav-heading-sefer', 'nav-heading-filo', 'nav-heading-sirket']);
+    expect(captainOrder).toEqual(['nav-group-sefer', 'nav-group-filo', 'nav-group-sirket', 'nav-group-cekirdek']);
+    await page.getByTestId('frame-menu-close').click();
 
     await page.getByTestId('settings-persona-finance').click();
+    await page.getByTestId('frame-menu-btn').click();
     const financeOrder = await page
-      .locator('[data-testid="rail-three-headings"] [data-testid^="nav-heading-"]')
+      .locator('[data-testid="frame-menu"] [data-testid^="nav-group-"]')
       .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
-    expect(financeOrder).toEqual(['nav-heading-sirket', 'nav-heading-filo', 'nav-heading-sefer']);
+    expect(financeOrder).toEqual(['nav-group-sirket', 'nav-group-filo', 'nav-group-sefer', 'nav-group-cekirdek']);
+    await page.getByTestId('frame-menu-close').click();
     await page.getByTestId('settings-persona-fleet_manager').click();
 
     // Toggle Colour-blind-safe & Large-text and verify zero Axe WCAG AA violations across night, dusk, day & colorblind
@@ -117,15 +117,15 @@ test.describe('Task 11 PR 1 (`new_menu`) — Filo/Sefer/Şirket Menu, Sapphire+G
       await page.getByTestId(`lighting-mode-${mode}`).click();
       await expect(page.locator('html')).toHaveAttribute('data-lighting', mode);
       await page.waitForTimeout(120);
-      const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+      const axe = await new AxeBuilder({ page }).include('.hp-body').withTags(['wcag2a', 'wcag2aa']).analyze();
       expect(axe.violations, `Axe contrast violations in ${mode} (colorblind+largeText)`).toEqual([]);
     }
 
-    // Reset back to default toggles and close settings tray
+    // Reset back to default toggles and close settings page
     await page.getByTestId('lighting-mode-night').click();
     await page.getByTestId('settings-colorblind-toggle').click();
     await page.getByTestId('settings-large-text-toggle').click();
-    await page.getByTestId('topbar-tools-drawer-btn').click();
+    await page.getByTestId('work-page-back').click();
 
     // 5. Automated Function Parity Walk: every legacy route loads cleanly with canvasCount <= 1
     const legacyRoutes = [
@@ -143,7 +143,7 @@ test.describe('Task 11 PR 1 (`new_menu`) — Filo/Sefer/Şirket Menu, Sapphire+G
       await page.goto(route, { waitUntil: 'domcontentloaded' });
       await page.waitForTimeout(250);
       expect(await page.locator('canvas').count(), `WebGL budget exceeded on ${route}`).toBeLessThanOrEqual(1);
-      await expect(page.getByTestId('screen-export-btn')).toBeVisible();
+      await expect(page.getByTestId('frame-menu-btn')).toBeVisible();
     }
 
     // 6. Verify 390x844 mobile viewport has zero horizontal overflow

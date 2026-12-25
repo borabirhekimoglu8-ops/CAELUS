@@ -147,7 +147,7 @@ for (const size of SIZES) {
 for (const size of SIZES) {
   test(`gauges: fifty questions and their answers at ${size.width}`, async ({ page }) => {
     await page.setViewportSize(size);
-    await page.goto('/?flags=horizon_next,-ocean_intro#/work/gauges', { waitUntil: 'domcontentloaded' });
+    await page.goto('/?flags=-ocean_intro#/work/gauges', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('gauges-page')).toBeVisible();
     for (const reader of ['passenger', 'captain', 'finance', 'port', 'team']) {
       await page.getByTestId(`gauges-${reader}`).click();
@@ -171,7 +171,7 @@ for (const size of SIZES) {
     await page.route('**/api/v1/market/gazette*', (route) => route.fulfill({ json: buildGazetteFixture() }));
     await page.route('**/api/v1/traffic/strait-watch*', (route) => route.fulfill({ json: buildStraitFixture(62, 4) }));
     await page.setViewportSize(size);
-    await page.goto('/?flags=horizon_next,-ocean_intro#/work/market_watch', { waitUntil: 'domcontentloaded' });
+    await page.goto('/?flags=-ocean_intro#/work/market_watch', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('gazette-stories')).toBeVisible();
     await expect(page.getByTestId('gazette-straits')).toBeVisible();
     expect(await misfits(page)).toEqual([]);
@@ -187,7 +187,7 @@ for (const size of SIZES) {
 for (const size of SIZES) {
   test(`settings: every choice fits and takes effect at ${size.width}`, async ({ page }) => {
     await page.setViewportSize(size);
-    await page.goto('/?flags=horizon_next,-ocean_intro#/work/settings', { waitUntil: 'domcontentloaded' });
+    await page.goto('/?flags=-ocean_intro#/work/settings', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('settings-page')).toBeVisible();
     expect(await misfits(page)).toEqual([]);
     const axe = await new AxeBuilder({ page }).include('.hp-body').withTags(['wcag2a', 'wcag2aa']).analyze();
@@ -209,7 +209,7 @@ for (const size of SIZES) {
       await route.fulfill(answer ? { json: answer } : { status: 404, json: { ok: false } });
     });
     await page.setViewportSize(size);
-    await page.goto('/?flags=horizon_next,-ocean_intro#/work/marketplace', { waitUntil: 'domcontentloaded' });
+    await page.goto('/?flags=-ocean_intro#/work/marketplace', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('market-ship')).toBeVisible();
     await page.getByTestId('market-port').fill('NLRTM');
     for (const tab of ['ask', 'requests', 'costs', 'coverage', 'mail']) {
@@ -245,7 +245,7 @@ for (const size of SIZES) {
       expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
       await shot(page, `company-${size.width}-${name}-body`, true);
     };
-    await page.goto('/?flags=horizon_next,-ocean_intro#/work/company_team', { waitUntil: 'domcontentloaded' });
+    await page.goto('/?flags=-ocean_intro#/work/company_team', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('company-auth')).toBeVisible();
     await page.getByTestId('company-auth-tab-register').click();
     await fits('account');
@@ -273,7 +273,7 @@ for (const size of SIZES) {
       expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
       await shot(page, `voyage-${size.width}-${name}-body`, true);
     };
-    await page.goto('/?flags=horizon_next,-ocean_intro#/work/voyage_start', { waitUntil: 'domcontentloaded' });
+    await page.goto('/?flags=-ocean_intro#/work/voyage_start', { waitUntil: 'domcontentloaded' });
     await page.getByTestId('voyage-imo').fill('9074729');
     await fits('ship');
     await page.locator('.hp-root').evaluate((el) => el.scrollTo(0, 0));
@@ -302,7 +302,7 @@ for (const size of SIZES) {
 for (const size of SIZES) {
   test(`crew: watches, rest rules and documents at ${size.width}`, async ({ page }) => {
     await page.setViewportSize(size);
-    await page.goto('/?flags=horizon_next,-ocean_intro#/work/crew_stcw', { waitUntil: 'domcontentloaded' });
+    await page.goto('/?flags=-ocean_intro#/work/crew_stcw', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('crew-week')).toBeVisible();
     const title = page.getByTestId('work-page-title');
     const before = await title.textContent();
@@ -355,7 +355,7 @@ for (const size of SIZES) {
     test(`${id}: every screen says its answer and fits at ${size.width}`, async ({ page }) => {
       test.slow();
       await page.setViewportSize(size);
-      await page.goto(`/?flags=horizon_next,-ocean_intro#/work/${id}`, { waitUntil: 'domcontentloaded' });
+      await page.goto(`/?flags=-ocean_intro#/work/${id}`, { waitUntil: 'domcontentloaded' });
       for (const screen of screens) {
         if (screens.length > 1) await page.getByTestId(`screen-tab-${screen}`).click();
         await expect(page.locator(`[data-testid="module-body"][data-screen="${screen}"] .cx`).first()).toBeVisible();
@@ -379,7 +379,7 @@ for (const size of SIZES) {
       const ship = { imo: '9074729', name: 'TEST SHIP', loaMeters: 145, beamMeters: 22, draftMeters: 5.6, grossTonnage: 11500, yearBuilt: 2008 };
       await page.route(/\/api\/vessels\?|\/data\/vessels_index\.json/, (route) => route.fulfill({ json: { vessels: [ship] } }));
       await page.setViewportSize(size);
-      await page.goto(`/?flags=horizon_next,-ocean_intro#/work/${id}?origin=GRPIR&dest=GRSMI&imo=${ship.imo}`, { waitUntil: 'domcontentloaded' });
+      await page.goto(`/?flags=-ocean_intro#/work/${id}?origin=GRPIR&dest=GRSMI&imo=${ship.imo}`, { waitUntil: 'domcontentloaded' });
       await page.getByTestId(`screen-tab-${screens[0]}`).click();
       // Only the rivals page works without knowing the ship.
       if (id !== 'agents_competitors') {
@@ -433,14 +433,14 @@ for (const size of SIZES) {
     };
     const title = page.getByTestId('work-page-title');
 
-    await page.goto('/?flags=horizon_next,-ocean_intro#/work/fuel_emissions', { waitUntil: 'domcontentloaded' });
+    await page.goto('/?flags=-ocean_intro#/work/fuel_emissions', { waitUntil: 'domcontentloaded' });
     const typed = { 'tonnes-0': '320', year: '2026', distance: '3295', capacity: '50000' };
     for (const [field, value] of Object.entries(typed)) await page.getByTestId(`fuel-emissions-${field}`).fill(value);
     await page.getByTestId('fuel-emissions-ship-type').selectOption('container');
     await expect(page.getByTestId('fuel-grades')).toBeVisible();
     await fits('fuel');
 
-    await page.goto('/?flags=horizon_next,-ocean_intro#/work/route_alternatives?origin=NLRTM&dest=SGSIN', { waitUntil: 'domcontentloaded' });
+    await page.goto('/?flags=-ocean_intro#/work/route_alternatives?origin=NLRTM&dest=SGSIN', { waitUntil: 'domcontentloaded' });
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('route-alternative-avoid-suez')).toBeVisible({ timeout: 40_000 });
     await page.getByTestId('route-alternatives-speed').fill('14');
@@ -449,7 +449,7 @@ for (const size of SIZES) {
     await expect(page.getByTestId('closure-scenario-better')).toBeVisible({ timeout: 40_000 });
     await fits('route-options');
 
-    await page.goto('/?flags=horizon_next,-ocean_intro#/work/compare', { waitUntil: 'domcontentloaded' });
+    await page.goto('/?flags=-ocean_intro#/work/compare', { waitUntil: 'domcontentloaded' });
     await page.getByTestId('compare-tab-ports').click();
     const before = await title.textContent();
     await page.getByTestId('compare-port-input-left').fill('NLRTM');
@@ -475,7 +475,7 @@ for (const size of SIZES) {
       await shot(page, `agents-${name}-${size.width}`);
       await shot(page, `agents-${name}-${size.width}-body`, true);
     };
-    await page.goto('/?flags=horizon_next,-ocean_intro#/work/port_agents', { waitUntil: 'domcontentloaded' });
+    await page.goto('/?flags=-ocean_intro#/work/port_agents', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('agents-page')).toBeVisible();
     await page.getByTestId('agents-narrow').click();
     await fits('who');

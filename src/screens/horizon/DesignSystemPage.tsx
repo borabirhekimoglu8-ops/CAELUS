@@ -4,10 +4,10 @@
  */
 import { useState } from 'react';
 import type { WorkScreenId } from '../../domain/navigation/workScreens';
-import { useI18n } from '../../i18n';
 import type { SeaPlace } from '../../sea/useSeaHere';
 import { DESIGN_SYSTEM_COPY } from './designSystemCopy';
 import { HorizonPage, PageRows, PageSection } from './HorizonPage';
+import { useHorizonWords } from './words';
 
 const COLOR_TOKENS: readonly string[] = [
   '--caelus-canvas',
@@ -40,8 +40,7 @@ export function DesignSystemPage({ place, onOpen, onBack }: {
   readonly onOpen: (screen: WorkScreenId) => void;
   readonly onBack: () => void;
 }) {
-  const { locale } = useI18n();
-  const copy = DESIGN_SYSTEM_COPY[locale] ?? DESIGN_SYSTEM_COPY.en;
+  const copy = useHorizonWords('designSystem', DESIGN_SYSTEM_COPY);
   const [tokens] = useState(readComputedTokens);
   const [fontStack] = useState(readComputedFontSans);
   const [demoSwitch, setDemoSwitch] = useState(true);

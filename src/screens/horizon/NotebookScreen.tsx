@@ -6,7 +6,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { isOptimizationUnconfigured } from '../../core/deterministicQuadEngine';
 import { persistDeckLogbookRecord } from '../../corporate/gbrainPgliteStore';
-import { useI18n, type CaelusLocale } from '../../i18n';
+import { useI18n } from '../../i18n';
 import { isReadyNote } from '../../notebook/knowledgeNotebook';
 import { useNotebook, type NotebookSources } from '../../notebook/useNotebook';
 import { useBaseCaelus } from '../../platform/CaelusContext';
@@ -19,66 +19,10 @@ import { REPORT_FINDINGS } from '../reportFindings';
 import { DECK_LOG_COPY } from './deckLogCopy';
 import { DeckLogBody, formatDeckLogUtc, isDeckLogUtcToday } from './DeckLogPage';
 import { PageField } from './HorizonPage';
+import { MODULE_SCREENS_COPY } from './moduleCopy';
 import { useHorizonWords } from './words';
 
 type DefterHalf = 'notebook' | 'logbook';
-
-const DEFTER_HALF_COPY: Record<
-  CaelusLocale,
-  {
-    tabsAria: string;
-    notebookTab: string;
-    logbookTab: (count: number) => string;
-    openStandaloneLog: string;
-    logMatchesHeading: string;
-    switchLogHint: (count: number) => string;
-  }
-> = {
-  tr: {
-    tabsAria: 'Bilgi defteri ve güverte jurnali',
-    notebookTab: 'Bilgi defteri',
-    logbookTab: (n) => (n > 0 ? `Güverte jurnali (${n})` : 'Güverte jurnali'),
-    openStandaloneLog: 'Seyir defteri tam ekranını aç',
-    logMatchesHeading: 'İmzalı güverte jurnalinde eşleşen kayıtlar',
-    switchLogHint: (n) =>
-      n === 0
-        ? 'Bu cihazda henüz imzalı güverte jurnali kaydı yok.'
-        : `Bu cihazda Ed25519 imzalı ${n} güverte jurnali kaydı saklanıyor.`,
-  },
-  en: {
-    tabsAria: 'Knowledge notebook and deck logbook',
-    notebookTab: 'Knowledge notebook',
-    logbookTab: (n) => (n > 0 ? `Deck logbook (${n})` : 'Deck logbook'),
-    openStandaloneLog: 'Open full deck logbook page',
-    logMatchesHeading: 'Matching signed deck logbook entries',
-    switchLogHint: (n) =>
-      n === 0
-        ? 'No signed deck logbook entries on this device yet.'
-        : `${n} Ed25519-signed deck logbook entries are kept on this device.`,
-  },
-  el: {
-    tabsAria: 'Σημειωματάριο γνώσης και ημερολόγιο γέφυρας',
-    notebookTab: 'Σημειωματάριο γνώσης',
-    logbookTab: (n) => (n > 0 ? `Ημερολόγιο γέφυρας (${n})` : 'Ημερολόγιο γέφυρας'),
-    openStandaloneLog: 'Άνοιγμα πλήρους σελίδας ημερολογίου',
-    logMatchesHeading: 'Εγγραφές ημερολογίου γέφυρας που ταιριάζουν',
-    switchLogHint: (n) =>
-      n === 0
-        ? 'Δεν υπάρχουν ακόμη υπογεγραμμένες εγγραφές ημερολογίου σε αυτή τη συσκευή.'
-        : `Φυλάσσονται ${n} εγγραφές ημερολογίου με υπογραφή Ed25519 σε αυτή τη συσκευή.`,
-  },
-  fr: {
-    tabsAria: 'Carnet de connaissances et journal de bord',
-    notebookTab: 'Carnet de connaissances',
-    logbookTab: (n) => (n > 0 ? `Journal de bord (${n})` : 'Journal de bord'),
-    openStandaloneLog: 'Ouvrir la page complète du journal de bord',
-    logMatchesHeading: 'Entrées signées correspondantes du journal de bord',
-    switchLogHint: (n) =>
-      n === 0
-        ? 'Aucune entrée signée du journal de bord sur cet appareil pour l’instant.'
-        : `${n} entrées du journal de bord signées Ed25519 sont gardées sur cet appareil.`,
-  },
-};
 
 export interface NotebookScreenProps extends NotebookSources {
   readonly deckEntries?: Ed25519DeckLogEntry[];
@@ -101,7 +45,7 @@ export function NotebookScreen({
   const worked = evalBundle && !isOptimizationUnconfigured(evalBundle.optimization) ? evalBundle : null;
   const book = useNotebook({ sources, onAddSource, route, vessel, evalBundle: worked });
   const say = REPORT_FINDINGS[locale].notebook;
-  const halfCopy = DEFTER_HALF_COPY[locale] ?? DEFTER_HALF_COPY.en;
+  const halfCopy = useHorizonWords('modules', MODULE_SCREENS_COPY).defterHalf;
   const logCopy = useHorizonWords('deckLog', DECK_LOG_COPY);
 
   const [half, setHalf] = useState<DefterHalf>(initialHalf);

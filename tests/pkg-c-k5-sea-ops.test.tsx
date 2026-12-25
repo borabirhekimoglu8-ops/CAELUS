@@ -365,16 +365,16 @@ describe('Paket C — Remaining weather-formula cleanup (#353 follow-up)', () =>
     expect(onOpenHorizonRoute).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByTestId('rail-btn-tactical_layers'));
-    expect(await screen.findByTestId('passage-weather-unknown')).toHaveTextContent('Hava verisi yok');
+    expect(await screen.findByTestId('passage-weather-unknown', {}, { timeout: 5000 })).toHaveTextContent('Hava verisi yok');
   });
 });
 
 describe('Paket C — K5.04 StraitsPage, K5.05 SeaMapPage, K5.12 PassagePage', () => {
-  it('registers worldmonitor, world, and globe behind horizon_next in workPage', () => {
+  it('registers worldmonitor, world, and globe default-on in workPage', () => {
     for (const id of ['worldmonitor', 'world', 'globe'] as const) {
-      expect(opensAsPage(id, false)).toBe(false);
-      expect(opensAsPage(id, true)).toBe(true);
-      expect(readWorkPage(`#/work/${id}`, true)).toBe(id);
+      expect(opensAsPage(id)).toBe(true);
+      expect(opensAsPage(id, false)).toBe(true);
+      expect(readWorkPage(`#/work/${id}`)).toBe(id);
     }
   });
 

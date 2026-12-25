@@ -3,7 +3,9 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { I18nProvider, setActiveLocale } from '../src/i18n';
-import { TopTelemetryBar } from '../src/components/hud/TopTelemetryBar';
+import { SettingsPage } from '../src/screens/horizon/SettingsPage';
+import { DEFAULT_CAELUS_FLAGS } from '../src/domain/flags/featureFlags';
+import { getLatestVramTelemetry, publishVramTelemetry } from '../src/webgl/vramTelemetryBus';
 import { HolographicCaelusBackdrop } from '../src/components/HolographicCaelusBackdrop';
 import { ForensicAuditHud } from '../src/components/hud/ForensicAuditHud';
 import { SpatialAssistantOverlay } from '../src/components/hud/SpatialAssistantOverlay';
@@ -17,73 +19,55 @@ describe('CAELUS NEON — Corporate Frosted Paper HUD, VRAM Pill & Section C Spa
     setActiveLocale('en');
   });
 
-  it('TopTelemetryBar renders VRAM/FPS <371 MiB pill & freshness badge with zero forbidden jargon', () => {
+  it('SettingsPage reports real measured VRAM/FPS telemetry and toggles ForensicAuditHud with zero forbidden jargon', () => {
+    const startSnap = getLatestVramTelemetry();
     const onToggleForensicHud = vi.fn();
-    const { container, rerender } = render(
-      <I18nProvider initialLocale="tr">
-        <TopTelemetryBar
-          corridorCode="TRIZM-GRJKH"
-          distanceNm={44.2}
-          vesselImo="8607933"
-          vesselName="EGE EXPRESS"
-          daemonHealth={null}
-          wsConnected={false}
-          redacted={false}
-          boardMode={false}
-          forensicOpen={false}
-          visionHubActive={false}
-          themeMode="color"
-          onToggleRedaction={vi.fn()}
-          onToggleBoardMode={vi.fn()}
-          onToggleForensicHud={onToggleForensicHud}
-          onOpenVisionHub={vi.fn()}
-          onOpenCommandOS={vi.fn()}
-        />
-      </I18nProvider>
-    );
+    const off = () => ({ on: false, toggle: vi.fn() });
 
-    const vramPill = screen.getByTestId('topbar-vram-fps-pill');
-    expect(vramPill.textContent).toContain('371 MiB');
-    expect(vramPill.textContent).toContain('FPS');
-    fireEvent.click(vramPill);
-    expect(onToggleForensicHud).toHaveBeenCalledTimes(1);
+    try {
+      publishVramTelemetry({
+        ...startSnap,
+        estimatedGpuMiB: 124,
+        fps: 58,
+        drawCalls: 42,
+        triangles: 18500,
+      });
 
-    const freshnessBadge = screen.getByTestId('topbar-freshness-badge');
-    expect(freshnessBadge.getAttribute('data-freshness')).toBe('4d');
-    expect(findForbiddenJargon(container.textContent || '')).toEqual([]);
+      const { container } = render(
+        <I18nProvider initialLocale="tr">
+          <SettingsPage
+            place={null}
+            light="auto"
+            onLight={vi.fn()}
+            theme="color"
+            onTheme={vi.fn()}
+            access={{ colorBlindSafe: false, largeText: false }}
+            onAccess={vi.fn()}
+            persona="fleet_manager"
+            onPersona={vi.fn()}
+            bridgeNight={off()}
+            offline={off()}
+            redaction={off()}
+            board={off()}
+            meter={{ on: false, toggle: onToggleForensicHud }}
+            flags={DEFAULT_CAELUS_FLAGS}
+            onOpen={vi.fn()}
+            onBack={vi.fn()}
+          />
+        </I18nProvider>
+      );
 
-    // Verify stale state with age badge (Item 19)
-    rerender(
-      <I18nProvider initialLocale="tr">
-        <TopTelemetryBar
-          corridorCode="TRIZM-GRJKH"
-          distanceNm={44.2}
-          vesselImo="8607933"
-          vesselName="EGE EXPRESS"
-          daemonHealth={{
-            status: 'OK',
-            version: '4.0.0',
-            airgap_strict: true,
-            verified_records: 12,
-            inbox_dir: './inbox',
-            timestamp_utc: new Date(Date.now() - 600_000).toISOString(),
-          }}
-          wsConnected={true}
-          redacted={false}
-          boardMode={false}
-          forensicOpen={false}
-          visionHubActive={false}
-          themeMode="color"
-          onToggleRedaction={vi.fn()}
-          onToggleBoardMode={vi.fn()}
-          onToggleForensicHud={onToggleForensicHud}
-          onOpenVisionHub={vi.fn()}
-          onOpenCommandOS={vi.fn()}
-        />
-      </I18nProvider>
-    );
-    expect(screen.getByTestId('topbar-freshness-badge').getAttribute('data-freshness')).toBe('stale');
-    expect(screen.getByTestId('topbar-freshness-badge').textContent).toContain('dk');
+      const diag = screen.getByTestId('settings-diagnostics-section');
+      expect(diag.textContent).toContain('124 MiB');
+      expect(diag.textContent).toContain('58');
+      fireEvent.click(screen.getByTestId('topbar-forensic-hud-btn'));
+      expect(onToggleForensicHud).toHaveBeenCalledTimes(1);
+      fireEvent.click(screen.getByTestId('topbar-daemon-status-btn'));
+      expect(screen.getByTestId('provenance-popover')).toBeInTheDocument();
+      expect(findForbiddenJargon(container.textContent || '')).toEqual([]);
+    } finally {
+      publishVramTelemetry(startSnap);
+    }
   });
 
   it('ForensicAuditHud renders white Frosted Paper panel with WDDM VRAM budget and zero jargon', () => {
@@ -198,7 +182,7 @@ describe('CAELUS NEON — Corporate Frosted Paper HUD, VRAM Pill & Section C Spa
     expect(findForbiddenJargon(container.textContent || '')).toEqual([]);
   });
 
-  it('Cloudflare Pages _headers, TopTelemetryBar high-contrast role pills & HolographicCaelusBackdrop verify cleanly', () => {
+  it('Cloudflare Pages _headers, SettingsPage high-contrast role selector & HolographicCaelusBackdrop verify cleanly', () => {
     const headersPath = path.resolve(__dirname, '..', 'public', '_headers');
     expect(fs.existsSync(headersPath)).toBe(true);
     const headersText = fs.readFileSync(headersPath, 'utf8');
@@ -208,51 +192,29 @@ describe('CAELUS NEON — Corporate Frosted Paper HUD, VRAM Pill & Section C Spa
     expect(headersText).not.toContain("'unsafe-eval'");
     expect(headersText).not.toContain('[http://');
 
-    const onChangeRole = vi.fn();
+    const onPersona = vi.fn();
+    const off = () => ({ on: false, toggle: vi.fn() });
     render(
       <I18nProvider initialLocale="tr">
         <HolographicCaelusBackdrop />
-        <TopTelemetryBar
-          corridorCode={null}
-          distanceNm={null}
-          vesselImo={null}
-          vesselName={null}
-          daemonHealth={null}
-          wsConnected={false}
-          redacted={false}
-          boardMode={false}
-          forensicOpen={false}
-          themeMode="color"
-          visionCtx={{
-            route: null,
-            vessel: null,
-            allVessels: [],
-            evalBundle: null,
-            commercial: null,
-            maintenance: null,
-            avgTicketFareEur: 38,
-            expectedLoadFactorPct: 68,
-            fuelPriceEurPerTon: 815,
-            windSpeedKnots: 14,
-            waveHeightMeters: 1.1,
-            visibilityNm: 8.5,
-            planLocked: false,
-            onTogglePlanLock: vi.fn(),
-            scenarioName: 'TEST',
-            onChangeScenarioName: vi.fn(),
-            decisionNotes: [],
-            onAddDecisionNote: vi.fn(),
-            activeRole: 'executive',
-            onChangeRole,
-            onOpenVoiceLog: vi.fn(),
-            onShowProvenance: vi.fn(),
-            onNotifySuccess: vi.fn(),
-            calmNotice: null,
-          }}
-          onToggleRedaction={vi.fn()}
-          onToggleBoardMode={vi.fn()}
-          onToggleForensicHud={vi.fn()}
-          onOpenCommandOS={vi.fn()}
+        <SettingsPage
+          place={null}
+          light="auto"
+          onLight={vi.fn()}
+          theme="color"
+          onTheme={vi.fn()}
+          access={{ colorBlindSafe: false, largeText: false }}
+          onAccess={vi.fn()}
+          persona="fleet_manager"
+          onPersona={onPersona}
+          bridgeNight={off()}
+          offline={off()}
+          redaction={off()}
+          board={off()}
+          meter={off()}
+          flags={DEFAULT_CAELUS_FLAGS}
+          onOpen={vi.fn()}
+          onBack={vi.fn()}
         />
       </I18nProvider>
     );
@@ -260,14 +222,9 @@ describe('CAELUS NEON — Corporate Frosted Paper HUD, VRAM Pill & Section C Spa
     const backdrop = screen.getByTestId('holographic-caelus-backdrop');
     expect(backdrop).toHaveClass('caelus-no-print');
 
-    const bridgeBtn = screen.getByTestId('topbar-role-btn-bridge');
-    const complianceBtn = screen.getByTestId('topbar-role-btn-compliance');
-    expect(bridgeBtn.textContent).toBe('Operasyon / Kaptan');
-    expect(complianceBtn.textContent).toBe('Uyum / Klas');
-
-    fireEvent.click(bridgeBtn);
-    expect(onChangeRole).toHaveBeenCalledWith('bridge');
-    fireEvent.click(complianceBtn);
-    expect(onChangeRole).toHaveBeenCalledWith('compliance');
+    fireEvent.click(screen.getByTestId('settings-persona-captain'));
+    fireEvent.click(screen.getByTestId('settings-persona-finance'));
+    expect(onPersona).toHaveBeenCalledWith('captain');
+    expect(onPersona).toHaveBeenCalledWith('finance');
   });
 });

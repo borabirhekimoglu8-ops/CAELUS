@@ -17,7 +17,8 @@ import { EXTRA_LOCALES, loadExtraWords } from '../src/i18n/extraLocales';
 import { addFluentLocale, formatFluent } from '../src/i18n/fluentEngine';
 import enFtl from '../src/i18n/locales/en-US.ftl?raw';
 import { KAHIN_TEXT, spokenDuration, whatToSay, type Lang } from '../src/views/PortEntry/kahin/words';
-import { TopTelemetryBar } from '../src/components/hud/TopTelemetryBar';
+import { HorizonFrame } from '../src/components/frame/HorizonFrame';
+import type { WorkScreenId } from '../src/domain/navigation/workScreens';
 
 afterEach(() => {
   cleanup();
@@ -153,38 +154,52 @@ describe('the languages added after the first four', () => {
     expect(document.documentElement.dir).toBe('ltr');
   });
 
-  it('shows the chosen extra locale code on TopTelemetryBar and offers all 14 languages in the selector', async () => {
+  it('offers all 14 languages in the Horizon menu selector and switches cleanly between LTR and RTL', async () => {
+    const mode = () => ({ on: false, toggle: () => {} });
     render(
       <I18nProvider initialLocale="en">
-        <TopTelemetryBar
-          corridorCode={null}
-          distanceNm={null}
-          vesselImo={null}
-          vesselName={null}
-          redacted={false}
-          boardMode={false}
-          forensicOpen={false}
-          onToggleRedaction={() => {}}
-          onToggleBoardMode={() => {}}
-          onToggleForensicHud={() => {}}
-          onOpenCommandOS={() => {}}
+        <HorizonFrame
+          activeDomain="globe"
+          inPassage={false}
+          page={null}
+          badgeCounts={{ fleetCount: 0, activeVoyageCount: 0, openIngestCount: 0, warningCount: 0 }}
+          companyBrand={null}
+          current={null}
+          persona="fleet_manager"
+          ship={null}
+          voyage={null}
+          recents={[]}
+          hidden={new Set<WorkScreenId>()}
+          redaction={mode()}
+          board={mode()}
+          bridgeNight={mode()}
+          exportHandlers={{ onPrintA4: () => {}, onPrintAuthority: () => {}, onCopySummary: () => {}, onOpenStudio3d: () => {} }}
+          onOpen={() => {}}
+          onRecent={() => {}}
+          onShipPapers={() => {}}
+          onShipRoute={() => {}}
+          onSearch={() => {}}
+          onAsk={() => {}}
+          onHome={() => {}}
+          onPlace={() => {}}
+          onEmergency={() => {}}
         />
       </I18nProvider>
     );
-    expect(screen.getByTestId('topbar-locale-switcher-btn')).toHaveTextContent('EN');
-    const select = screen.getByTestId('settings-language-select') as HTMLSelectElement;
+    fireEvent.click(screen.getByTestId('frame-menu-btn'));
+    const select = screen.getByTestId('frame-language-select') as HTMLSelectElement;
     expect(select.options).toHaveLength(14);
 
     await act(async () => {
       fireEvent.change(select, { target: { value: 'de' } });
     });
-    await waitFor(() => expect(screen.getByTestId('topbar-locale-switcher-btn')).toHaveTextContent('DE'));
+    await waitFor(() => expect(screen.getByTestId('nav-heading-filo')).toHaveTextContent('Flotte'));
     expect(select.value).toBe('de');
 
     await act(async () => {
       fireEvent.change(select, { target: { value: 'ar' } });
     });
-    await waitFor(() => expect(screen.getByTestId('topbar-locale-switcher-btn')).toHaveTextContent('AR'));
+    await waitFor(() => expect(screen.getByTestId('nav-heading-filo')).toHaveTextContent('الأسطول'));
     expect(document.documentElement.dir).toBe('rtl');
     expect(LOCALE_METADATA.ar.nativeLabel).toBe('العربية');
   });

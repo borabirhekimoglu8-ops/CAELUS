@@ -4,9 +4,9 @@
  */
 import { lazy, Suspense, useState } from 'react';
 import type { ScreenExportHandlers } from '../../components/ui/ScreenExportMenu';
-import { useI18n } from '../../i18n';
 import type { SeaPlace } from '../../sea/useSeaHere';
 import { EXPORTS_COPY, type MarketingToolId } from './exportsCopy';
+import { useHorizonWords } from './words';
 import { HorizonPage, PageSection } from './HorizonPage';
 
 const NatoQuadChartPdfLazy = lazy(() =>
@@ -80,8 +80,7 @@ export function ExportsPage({ place, handlers, onBack }: {
   readonly handlers: ScreenExportHandlers;
   readonly onBack: () => void;
 }) {
-  const { locale } = useI18n();
-  const copy = EXPORTS_COPY[locale] ?? EXPORTS_COPY.en;
+  const copy = useHorizonWords('exports', EXPORTS_COPY);
   const [activeTool, setActiveTool] = useState<MarketingToolId>('poster');
   const [copied, setCopied] = useState(false);
 

@@ -4,7 +4,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { I18nProvider, readStoredUserLocale, USER_LOCALE_STORAGE_KEY } from '../src/i18n';
-import { MobileBottomTabBar } from '../src/components/navigation/MobileBottomTabBar';
+import { HorizonFrame } from '../src/components/frame/HorizonFrame';
+import type { WorkScreenId } from '../src/domain/navigation/workScreens';
 import { SwipeableSituationCard } from '../src/components/mobile/SwipeableSituationCard';
 import {
   BridgeNightModeView,
@@ -102,58 +103,86 @@ describe('Task 11 PR 6 — Copy Integrity & Function Parity', () => {
   });
 });
 
-describe('Task 11 PR 6 — Mobile Bottom Tab Bar (`Filo / Sefer / Çekirdek / Şirket`)', () => {
-  it('renders 4 Turkish tabs with real-data badges and supports 2-tap sub-domain navigation', () => {
-    const onSelect = vi.fn();
+describe('Task 11 PR 6 — Unified Horizon Places (`Filo / Sefer / Çekirdek / Şirket`)', () => {
+  const mode = () => ({ on: false, toggle: vi.fn() });
+  const baseFrame = {
+    activeDomain: 'globe' as const,
+    inPassage: false,
+    page: null,
+    companyBrand: null,
+    current: null,
+    persona: 'fleet_manager' as const,
+    ship: null,
+    voyage: null,
+    recents: [],
+    hidden: new Set<WorkScreenId>(),
+    redaction: mode(),
+    board: mode(),
+    bridgeNight: mode(),
+    exportHandlers: { onPrintA4: vi.fn(), onPrintAuthority: vi.fn(), onCopySummary: vi.fn(), onOpenStudio3d: vi.fn() },
+    onRecent: vi.fn(),
+    onShipPapers: vi.fn(),
+    onShipRoute: vi.fn(),
+    onSearch: vi.fn(),
+    onAsk: vi.fn(),
+    onHome: vi.fn(),
+    onEmergency: vi.fn(),
+  };
+
+  it('renders 4 Turkish places with real-data badges and supports 2-tap sub-domain navigation', () => {
+    const onPlace = vi.fn();
+    const onOpen = vi.fn();
     render(
       <I18nProvider initialLocale="tr">
-        <MobileBottomTabBar
-          activeDomain="globe"
+        <HorizonFrame
+          {...baseFrame}
           badgeCounts={{ fleetCount: 4, activeVoyageCount: 2, openIngestCount: 1, warningCount: 3 }}
-          onSelectDomain={onSelect}
+          onPlace={onPlace}
+          onOpen={onOpen}
         />
       </I18nProvider>
     );
 
-    expect(screen.getByTestId('mobile-tab-filo').textContent).toContain('Filo');
-    expect(screen.getByTestId('mobile-tab-sefer').textContent).toContain('Sefer');
-    expect(screen.getByTestId('mobile-tab-cekirdek').textContent).toContain('Çekirdek');
-    expect(screen.getByTestId('mobile-tab-sirket').textContent).toContain('Şirket');
+    expect(screen.getByTestId('nav-heading-filo').textContent).toContain('Filo');
+    expect(screen.getByTestId('nav-heading-sefer').textContent).toContain('Sefer');
+    expect(screen.getByTestId('nav-heading-cekirdek').textContent).toContain('Çekirdek');
+    expect(screen.getByTestId('nav-heading-sirket').textContent).toContain('Şirket');
 
-    expect(screen.getByTestId('mobile-tab-badge-filo').textContent).toBe('4');
-    expect(screen.getByTestId('mobile-tab-badge-sefer').textContent).toBe('3');
-    expect(screen.getByTestId('mobile-tab-badge-sirket').textContent).toBe('⚠3');
+    expect(screen.getByTestId('nav-badge-filo').textContent).toBe('4');
+    expect(screen.getByTestId('nav-badge-sefer').textContent).toBe('3');
+    expect(screen.getByTestId('nav-badge-sirket').textContent).toBe('⚠3');
 
-    // Tap 1 on Sefer selects ports_authorities and opens the Sefer 2-tap sub-bar
-    fireEvent.click(screen.getByTestId('mobile-tab-sefer'));
-    expect(onSelect).toHaveBeenCalledWith('ports_authorities');
-    expect(screen.getByTestId('mobile-heading-subbar')).toBeTruthy();
+    // Tap 1 on Sefer triggers the Sefer place
+    fireEvent.click(screen.getByTestId('nav-heading-sefer'));
+    expect(onPlace).toHaveBeenCalledWith('sefer');
 
-    // Tap 2 reaches Manifests & Commercial cleanly in <= 2 taps
-    fireEvent.click(screen.getByTestId('mobile-subtab-manifests_commercial'));
-    expect(onSelect).toHaveBeenCalledWith('manifests_commercial');
+    // 2-tap navigation via Menu reaches Manifests & Commercial cleanly
+    fireEvent.click(screen.getByTestId('frame-menu-btn'));
+    fireEvent.click(screen.getByTestId('primary-rail-manifests_commercial'));
+    expect(onOpen).toHaveBeenCalledWith('manifests_commercial');
 
     // Tapping Çekirdek goes directly to CAELUS Çekirdek
-    fireEvent.click(screen.getByTestId('mobile-tab-cekirdek'));
-    expect(onSelect).toHaveBeenCalledWith('assistant');
+    fireEvent.click(screen.getByTestId('nav-heading-cekirdek'));
+    expect(onPlace).toHaveBeenCalledWith('cekirdek');
   });
 
-  it('omits zero-count badges (zero invented numbers) and keeps English tabs leak-free', () => {
+  it('omits zero-count badges (zero invented numbers) and keeps English places leak-free', () => {
     render(
       <I18nProvider initialLocale="en">
-        <MobileBottomTabBar
-          activeDomain="globe"
+        <HorizonFrame
+          {...baseFrame}
           badgeCounts={{ fleetCount: 0, activeVoyageCount: 0, openIngestCount: 0, warningCount: 0 }}
-          onSelectDomain={() => {}}
+          onPlace={vi.fn()}
+          onOpen={vi.fn()}
         />
       </I18nProvider>
     );
 
-    expect(screen.queryByTestId('mobile-tab-badge-filo')).toBeNull();
-    expect(screen.queryByTestId('mobile-tab-badge-sefer')).toBeNull();
-    expect(screen.queryByTestId('mobile-tab-badge-sirket')).toBeNull();
+    expect(screen.queryByTestId('nav-badge-filo')).toBeNull();
+    expect(screen.queryByTestId('nav-badge-sefer')).toBeNull();
+    expect(screen.queryByTestId('nav-badge-sirket')).toBeNull();
 
-    const barText = screen.getByTestId('mobile-bottom-tab-bar').textContent ?? '';
+    const barText = screen.getByTestId('frame-places').textContent ?? '';
     expect(TURKISH_ONLY_CHAR_RE.test(barText)).toBe(false);
     expect(barText).toContain('Fleet');
     expect(barText).toContain('Voyage');

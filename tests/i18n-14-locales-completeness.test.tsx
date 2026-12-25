@@ -15,6 +15,35 @@ import {
 } from '../src/i18n/portEntryCopy';
 import type { ShipCategory } from '../src/domain/portEntry/requirementsEngine';
 import { PortEntryPanel } from '../src/views/PortEntry/PortEntryPanel';
+import { loadHorizonWords, type HorizonWords } from '../src/screens/horizon/words';
+import { PAGE_COPY } from '../src/screens/horizon/pageCopy';
+import { VAULT_COPY } from '../src/screens/horizon/vaultCopy';
+import { LETTERS_COPY } from '../src/screens/horizon/lettersCopy';
+import { DECK_LOG_COPY } from '../src/screens/horizon/deckLogCopy';
+import { DAY_END_COPY } from '../src/screens/horizon/dayEndCopy';
+import { GAUGES_COPY } from '../src/screens/horizon/gaugesCopy';
+import { GAZETTE_COPY } from '../src/screens/horizon/gazetteCopy';
+import { SETTINGS_COPY } from '../src/screens/horizon/settingsCopy';
+import { MARKET_COPY } from '../src/screens/horizon/marketCopy';
+import { COMPANY_COPY } from '../src/screens/horizon/companyCopy';
+import { VOYAGE_START_COPY } from '../src/screens/horizon/voyageStartCopy';
+import { CREW_COPY } from '../src/screens/horizon/crewCopy';
+import { VOYAGE_TOOL_COPY } from '../src/screens/horizon/voyageToolCopy';
+import { AGENTS_COPY } from '../src/screens/horizon/agentsCopy';
+import { DATA_STATUS_COPY } from '../src/screens/horizon/dataStatusCopy';
+import { VERIFICATION_COPY } from '../src/screens/horizon/verificationCopy';
+import { EXPORTS_COPY } from '../src/screens/horizon/exportsCopy';
+import { FIELD_MODE_COPY } from '../src/screens/horizon/fieldModeCopy';
+import { DEMO_COPY } from '../src/screens/horizon/demoCopy';
+import { HOW_IT_WORKS_COPY } from '../src/screens/horizon/howItWorksCopy';
+import { DESIGN_SYSTEM_COPY } from '../src/screens/horizon/designSystemCopy';
+import { STRAITS_PAGE_COPY } from '../src/screens/horizon/straitsPageCopy';
+import { SEA_MAP_COPY } from '../src/screens/horizon/seaMapCopy';
+import { PASSAGE_COPY } from '../src/screens/horizon/passageCopy';
+import { MODULE_SCREENS_COPY } from '../src/screens/horizon/moduleCopy';
+import { SettingsPage } from '../src/screens/horizon/SettingsPage';
+import { DataStatusPage } from '../src/screens/horizon/DataStatusPage';
+import { DEFAULT_CAELUS_FLAGS } from '../src/domain/flags/featureFlags';
 import enFtl from '../src/i18n/locales/en-US.ftl?raw';
 import trFtl from '../src/i18n/locales/tr-TR.ftl?raw';
 import elFtl from '../src/i18n/locales/el-GR.ftl?raw';
@@ -340,7 +369,6 @@ describe('Strict 14-language completeness gate', () => {
       page: null,
       badgeCounts: { fleetCount: 0, activeVoyageCount: 0, openIngestCount: 0, warningCount: 0 },
       companyBrand: null,
-      settings: <p>settings</p>,
       current: 'fleet' as const,
       persona: 'fleet_manager' as const,
       ship: { imo: '9074729', name: 'Test ship' },
@@ -352,8 +380,6 @@ describe('Strict 14-language completeness gate', () => {
       bridgeNight: mode(),
       exportHandlers: { onPrintA4: vi.fn(), onPrintAuthority: vi.fn(), onCopySummary: vi.fn(), onOpenStudio3d: vi.fn() },
       onOpen: vi.fn(),
-      settingsOpen: false,
-      onCloseSettings: vi.fn(),
       onRecent: vi.fn(),
       onShipPapers: vi.fn(),
       onShipRoute: vi.fn(),
@@ -427,5 +453,227 @@ describe('Strict 14-language completeness gate', () => {
       'placeholder',
       'Liman adı veya UN/LOCODE (ör. Rotterdam, NLRTM)'
     );
+  });
+
+  it('audits all 25 Horizon work-page copy domains across all 10 extra languages: 100% key parity, zero empty/banned strings, zero untranslated English, and valid plural rules', async () => {
+    const enWords: HorizonWords = {
+      page: PAGE_COPY.en,
+      vault: VAULT_COPY.en,
+      letters: LETTERS_COPY.en,
+      deckLog: DECK_LOG_COPY.en,
+      dayEnd: DAY_END_COPY.en,
+      gauges: GAUGES_COPY.en,
+      gazette: GAZETTE_COPY.en,
+      settings: SETTINGS_COPY.en,
+      market: MARKET_COPY.en,
+      company: COMPANY_COPY.en,
+      voyageStart: VOYAGE_START_COPY.en,
+      crew: CREW_COPY.en,
+      voyageTool: VOYAGE_TOOL_COPY.en,
+      agents: AGENTS_COPY.en,
+      dataStatus: DATA_STATUS_COPY.en,
+      verification: VERIFICATION_COPY.en,
+      exports: EXPORTS_COPY.en,
+      fieldMode: FIELD_MODE_COPY.en,
+      demo: DEMO_COPY.en,
+      howItWorks: HOW_IT_WORKS_COPY.en,
+      designSystem: DESIGN_SYSTEM_COPY.en,
+      straitsPage: STRAITS_PAGE_COPY.en,
+      seaMap: SEA_MAP_COPY.en,
+      passage: PASSAGE_COPY.en,
+      modules: MODULE_SCREENS_COPY.en,
+    };
+
+    /** Universal maritime codes, proper nouns, units, filenames, and exact European cognates. */
+    const ALLOWED_SAME_AS_EN_VALUE = new Set([
+      'P&I',
+      'IACS',
+      'IMO',
+      'UTC',
+      'kn',
+      'm',
+      'NM',
+      's',
+      'h',
+      'min',
+      'TR',
+      'TRIST',
+      'https://',
+      '4 / 8',
+      '6 / 6',
+      '12 / 12',
+      'PDA / FDA',
+      'NMEA & AIS',
+      'RevPAX',
+      'NPV / IRR',
+      'What-If',
+      'Normal',
+      'Logo',
+      'Email',
+      'Password',
+      'Route',
+      'administrator',
+      'Administrator',
+      'blue card',
+      'pasted-correspondence.eml',
+      'pasted-tariff.txt',
+      '08:30 One way 35 EUR, return 55 EUR',
+      'Ayşe: Prepare the class quotation by Friday.',
+      'e.g. libcrux, maplibre, MIT',
+      'navtex://TR-2026-041 or https://…',
+      '0 px (sharp)',
+      '>= 14 px',
+      '>= 4.5 : 1 (WCAG AA)',
+      '>= 44 px',
+      '>= 48 px',
+      'Cesme → Chios · 9 NM · 14 kn · 00:39',
+      'ML-KEM-768 (FIPS 203)',
+      'Lean 4 KernelGate',
+      'P&I Blue Card',
+      'P&I blue card',
+    ]);
+
+    const loaded = await Promise.all(
+      EXTRA_LOCALES.map(async (code) => ({ code, words: await loadHorizonWords(code) }))
+    );
+
+    const walk = (code: string, path: string, actual: unknown, ref: unknown) => {
+      expect(actual, `${code}:${path} defined`).toBeDefined();
+      if (typeof ref === 'string') {
+        expect(typeof actual, `${code}:${path} string`).toBe('string');
+        const val = (actual as string).trim();
+        expect(val.length, `${code}:${path} non-empty`).toBeGreaterThan(0);
+        expect(val, `${code}:${path} banned word`).not.toMatch(BANNED_UI_WORD_RE);
+        expect(val, `${code}:${path} module code`).not.toMatch(/\bM\d\d\b/);
+        if (ref.trim().length >= 8 && !ALLOWED_SAME_AS_EN_VALUE.has(ref.trim())) {
+          expect(val, `${code}:${path} must be translated, not English`).not.toBe(ref.trim());
+        }
+        return;
+      }
+      if (typeof ref === 'function') {
+        expect(typeof actual, `${code}:${path} function`).toBe('function');
+        return;
+      }
+      if (Array.isArray(ref)) {
+        expect(Array.isArray(actual), `${code}:${path} array`).toBe(true);
+        const arr = actual as unknown[];
+        expect(arr.length, `${code}:${path} length`).toBe(ref.length);
+        for (let i = 0; i < ref.length; i += 1) {
+          walk(code, `${path}[${i}]`, arr[i], ref[i]);
+        }
+        return;
+      }
+      if (ref && typeof ref === 'object') {
+        expect(typeof actual, `${code}:${path} object`).toBe('object');
+        const aObj = actual as Record<string, unknown>;
+        const rObj = ref as Record<string, unknown>;
+        expect(Object.keys(aObj).sort(), `${code}:${path} keys`).toEqual(Object.keys(rObj).sort());
+        for (const k of Object.keys(rObj)) {
+          walk(code, `${path}.${k}`, aObj[k], rObj[k]);
+        }
+      }
+    };
+
+    const SLAVIC_AND_ARABIC = new Set(['pl', 'hr', 'ru', 'uk', 'ar']);
+
+    for (const { code, words } of loaded) {
+      walk(code, 'words', words, enWords);
+
+      // Verify key pluralized functions across 0, 1, 2, 3, 5, 11, 21, 22, 100
+      const counts = [0, 1, 2, 3, 5, 11, 21, 22, 100];
+      for (const n of counts) {
+        const samples = [
+          words.gauges.waiting(Math.max(1, n), 10),
+          words.agents.tools.waiting(Math.max(1, n), 10),
+          words.company.certificates(Math.max(1, n)),
+          words.company.shipData(Math.max(1, n)),
+          words.crew.expired(Math.max(1, n)),
+          words.crew.hours(Math.max(1, n)),
+          words.crew.left(n),
+          words.crew.past(Math.max(1, n)),
+          words.crew.missing(Math.max(1, n)),
+          words.crew.dayLine(10, Math.max(1, n)),
+          words.market.yours(Math.max(1, n)),
+          words.market.agents('Rotterdam', Math.max(1, n)),
+          words.market.waiting(Math.max(1, n)),
+          words.market.offers(n),
+          words.voyageStart.papers(Math.max(1, n)),
+          words.dataStatus.details.feedCount(n),
+          words.dataStatus.details.voyageCount(n),
+          words.dataStatus.details.sbomComponents(n),
+          words.seaMap.warningsHeadline(Math.max(1, n), n > 0 ? n : null),
+          words.seaMap.activeCount(n),
+          words.straitsPage.chokepoints.lead(n, 24),
+          words.straitsPage.operator.leadLive(Math.max(1, n)),
+          words.modules.defterHalf.switchLogHint(n),
+        ];
+        for (const s of samples) {
+          expect(s.trim().length, `${code} plural(${n}) non-empty`).toBeGreaterThan(0);
+          expect(s, `${code} plural(${n}) banned word`).not.toMatch(BANNED_UI_WORD_RE);
+        }
+      }
+
+      // Slavic (pl/hr/ru/uk) and Arabic (ar) MUST distinguish plural noun forms across 1 vs 2 vs 5 (or 3 vs 11 for ar)
+      if (SLAVIC_AND_ARABIC.has(code)) {
+        const stripDigits = (s: string) => s.replace(/\d+/g, '#');
+        const forms = new Set([
+          stripDigits(words.crew.hours(1)),
+          stripDigits(words.crew.hours(2)),
+          stripDigits(words.crew.hours(5)),
+          stripDigits(words.crew.hours(11)),
+        ]);
+        expect(forms.size, `${code} crew.hours should distinguish CLDR plural forms`).toBeGreaterThanOrEqual(2);
+
+        const dayForms = new Set([
+          stripDigits(words.crew.left(1)),
+          stripDigits(words.crew.left(2)),
+          stripDigits(words.crew.left(5)),
+          stripDigits(words.crew.left(11)),
+        ]);
+        expect(dayForms.size, `${code} crew.left should distinguish CLDR plural forms`).toBeGreaterThanOrEqual(2);
+      }
+    }
+  });
+
+  it('renders promoted Horizon pages lazily in German and Arabic (RTL) with translated copy', async () => {
+    const off = () => ({ on: false, toggle: vi.fn() });
+    render(
+      <I18nProvider initialLocale="de">
+        <SettingsPage
+          place={null}
+          light="day"
+          onLight={vi.fn()}
+          theme="color"
+          onTheme={vi.fn()}
+          access={{ colorBlindSafe: false, largeText: false }}
+          onAccess={vi.fn()}
+          persona="fleet_manager"
+          onPersona={vi.fn()}
+          bridgeNight={off()}
+          offline={off()}
+          redaction={off()}
+          board={off()}
+          meter={off()}
+          flags={DEFAULT_CAELUS_FLAGS}
+          onOpen={vi.fn()}
+          onBack={vi.fn()}
+        />
+      </I18nProvider>
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('work-page-title')).not.toHaveTextContent('Daylight')
+    );
+    expect(screen.getByTestId('settings-page')).toBeInTheDocument();
+
+    cleanup();
+    render(
+      <I18nProvider initialLocale="ar">
+        <DataStatusPage place={null} offlineMode={true} onOpen={vi.fn()} onBack={vi.fn()} />
+      </I18nProvider>
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('data-status-offline-note')).not.toHaveTextContent('Offline mode is on')
+    );
+    expect(document.documentElement.dir).toBe('rtl');
   });
 });

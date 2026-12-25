@@ -3,13 +3,19 @@
  * and Menu on top, and four main places, which sit in the top bar on a desk and along the bottom on
  * a phone. Everything the old top bar, rail and tab bar did is in the menu or one press behind it.
  */
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import './frame.css';
 import {
   computeMenuBadges,
   type MenuBadgeCountsInput,
   type MenuBadgeDisplay,
+  type PrimaryDomainId,
 } from '../../domain/navigation/menuModel';
+import {
+  getCoreFaceState,
+  subscribeCoreFaceState,
+  type CoreFaceState,
+} from '../../domain/oceanIntro/coreFaceEvents';
 import {
   placeForDomain,
   placeOfScreen,
@@ -21,10 +27,8 @@ import {
 } from '../../domain/navigation/workScreens';
 import type { WorkPageId } from '../../domain/navigation/workPage';
 import type { CompanyWhiteLabelBrand } from '../../domain/company/whiteLabelTheme';
-import type { PrimaryDomainId } from '../layout/PrimaryNavigationRail';
 import { CompanyCoBrandBadge } from '../brand/CompanyCoBrandBadge';
 import { PortholeEmblem } from '../brand/PortholeEmblem';
-import { FrameSheet } from './FrameSheet';
 import { HorizonMenu, type HorizonMenuProps } from './HorizonMenu';
 import { useFrameCopy } from './frameCopy';
 
@@ -37,10 +41,8 @@ interface HorizonFrameProps
   readonly page: WorkPageId | null;
   readonly badgeCounts: MenuBadgeCountsInput;
   readonly companyBrand: CompanyWhiteLabelBrand | null;
-  /** The old settings strip with all its switches; shown in a sheet until the settings screen is redrawn. */
-  readonly settings: ReactNode;
-  readonly settingsOpen: boolean;
-  readonly onCloseSettings: () => void;
+  /** Feature flag `ocean_intro`: drives the living emblem halo (`core:thinking` / `core:answering`). */
+  readonly oceanIntroEnabled?: boolean;
   readonly onHome: () => void;
   readonly onPlace: (place: FramePlace) => void;
   readonly onEmergency: () => void;
@@ -74,9 +76,7 @@ export function HorizonFrame({
   page,
   badgeCounts,
   companyBrand,
-  settings,
-  settingsOpen,
-  onCloseSettings,
+  oceanIntroEnabled = true,
   onHome,
   onPlace,
   onEmergency,
@@ -86,10 +86,20 @@ export function HorizonFrame({
   const [open, setOpen] = useState(false);
   const [pins, setPins] = useState(readPins);
   const [visited, setVisited] = useState(readVisited);
+  const [coreFaceState, setCoreFaceState] = useState<CoreFaceState>(() => getCoreFaceState());
   const onHomeSea = activeDomain === 'globe' && !inPassage && !page;
   const scrolled = useScrolled(`${activeDomain}|${inPassage}|${page}`);
   const badges = useMemo(() => computeMenuBadges(badgeCounts), [badgeCounts]);
   const place = page ? placeOfScreen(page) : placeForDomain(activeDomain, inPassage);
+
+  useEffect(() => {
+    if (!oceanIntroEnabled) {
+      setCoreFaceState('idle');
+      return;
+    }
+    setCoreFaceState(getCoreFaceState());
+    return subscribeCoreFaceState(setCoreFaceState);
+  }, [oceanIntroEnabled]);
 
   const { current } = menu;
   useEffect(() => {
@@ -118,7 +128,14 @@ export function HorizonFrame({
     <>
       <header className="hf-bar caelus-no-print" data-testid="horizon-frame" data-over-sea={(onHomeSea || page || activeDomain === 'fleet') && !scrolled ? 'true' : undefined}>
         <button type="button" className="hf-emblem" data-testid="header-caelus-logo" aria-label={copy.home} aria-current={onHomeSea ? 'page' : undefined} onClick={onHome}>
-          <PortholeEmblem size={44} alt="" imgTestId="rail-sacred-logo" testId="header-porthole-emblem" />
+          <span
+            className="caelus-rail-logo-halo"
+            data-testid="rail-sacred-logo-halo"
+            data-core-state={oceanIntroEnabled ? coreFaceState : 'idle'}
+            style={{ display: 'inline-flex', width: '44px', height: '44px' }}
+          >
+            <PortholeEmblem size={44} alt="" imgTestId="rail-sacred-logo" testId="header-porthole-emblem" />
+          </span>
         </button>
         {companyBrand && <CompanyCoBrandBadge brand={companyBrand} />}
         <nav className="hf-places" data-testid="frame-places" aria-label={copy.placesAria}>
@@ -154,11 +171,6 @@ export function HorizonFrame({
           onSettings={() => menu.onOpen('settings')}
           onClose={() => setOpen(false)}
         />
-      )}
-      {settingsOpen && (
-        <FrameSheet title={copy.screens.settings[0]} closeLabel={copy.close} testId="frame-settings" wide onClose={onCloseSettings}>
-          {settings}
-        </FrameSheet>
       )}
     </>
   );

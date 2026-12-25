@@ -3,7 +3,7 @@
  * The menu, the search and the pinned and last-visited lists all read it, so a screen cannot be
  * in one and missing from another. Words live in `components/frame/frameCopy.ts`.
  */
-import type { PrimaryDomainId } from '../../components/layout/PrimaryNavigationRail';
+import type { PrimaryDomainId } from './menuModel';
 import type { ModuleId } from '../../platform/types';
 
 export type FramePlace = 'filo' | 'sefer' | 'cekirdek' | 'sirket';

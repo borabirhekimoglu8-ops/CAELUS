@@ -32,7 +32,8 @@ import {
 } from '../src/components/ocean/OceanIntroOverlay';
 import { DelayedOceanLoadFallback } from '../src/components/ocean/DelayedOceanLoadFallback';
 import { LivingMaritimeCover } from '../src/components/ocean/LivingMaritimeCover';
-import { PrimaryNavigationRail } from '../src/components/layout/PrimaryNavigationRail';
+import { HorizonFrame } from '../src/components/frame/HorizonFrame';
+import type { WorkScreenId } from '../src/domain/navigation/workScreens';
 import {
   buildFading24hShipTrailsGeoJson,
   buildPreArrivalDocumentCountdowns,
@@ -185,18 +186,39 @@ describe('Task 11 PR 5 (`ocean_intro`) — Sacred Emblem, Intro, Covers, Core Fa
     expect(resolveInitialOceanPerfTier(true)).toBe('static');
   });
 
-  it('wires core:thinking, core:answering, and core:idle events onto the sacred rail logo halo', () => {
+  it('wires core:thinking, core:answering, and core:idle events onto the sacred HorizonFrame logo halo', () => {
     const seen: string[] = [];
     const unsub = subscribeCoreFaceState((s) => seen.push(s));
+    const mode = () => ({ on: false, toggle: () => {} });
 
     render(
       <I18nProvider initialLocale="en">
-        <PrimaryNavigationRail
+        <HorizonFrame
           activeDomain="globe"
-          expanded={true}
-          onToggleExpanded={() => {}}
-          onSelectDomain={() => {}}
+          inPassage={false}
+          page={null}
+          badgeCounts={{ fleetCount: 0, activeVoyageCount: 0, openIngestCount: 0, warningCount: 0 }}
+          companyBrand={null}
           oceanIntroEnabled={true}
+          current={null}
+          persona="fleet_manager"
+          ship={null}
+          voyage={null}
+          recents={[]}
+          hidden={new Set<WorkScreenId>()}
+          redaction={mode()}
+          board={mode()}
+          bridgeNight={mode()}
+          exportHandlers={{ onPrintA4: () => {}, onPrintAuthority: () => {}, onCopySummary: () => {}, onOpenStudio3d: () => {} }}
+          onOpen={() => {}}
+          onRecent={() => {}}
+          onShipPapers={() => {}}
+          onShipRoute={() => {}}
+          onSearch={() => {}}
+          onAsk={() => {}}
+          onHome={() => {}}
+          onPlace={() => {}}
+          onEmergency={() => {}}
         />
       </I18nProvider>
     );

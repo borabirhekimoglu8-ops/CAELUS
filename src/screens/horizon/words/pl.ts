@@ -1,5 +1,6 @@
 import type { HorizonWords } from '../words';
 import { counted } from './count';
+import { pages } from './plPages';
 
 const days = counted('pl-PL', { one: 'dzień', few: 'dni', other: 'dni' });
 const entries = counted('pl-PL', { one: 'wpis', few: 'wpisy', many: 'wpisów', other: 'wpisu' });
@@ -7,6 +8,7 @@ const jobs = counted('pl-PL', { one: 'zadanie', few: 'zadania', many: 'zadań', 
 const decisions = counted('pl-PL', { one: 'decyzja', few: 'decyzje', many: 'decyzji', other: 'decyzji' });
 
 export const words: HorizonWords = {
+  ...pages,
   page: {
     locale: 'pl-PL',
     back: 'Wróć',

@@ -4,12 +4,11 @@
  */
 import { useId, useMemo, type ReactNode } from 'react';
 import './page.css';
-import { useI18n } from '../../i18n';
 import { HorizonSea } from '../../sea/HorizonSea';
 import { seaInputs, UNKNOWN_SEA } from '../../sea/forecast';
 import { isDay } from '../../sea/sky';
 import { positionLabel, useSeaHere, type SeaPlace } from '../../sea/useSeaHere';
-import { FRAME_COPY } from '../../components/frame/frameCopy';
+import { useFrameCopy } from '../../components/frame/frameCopy';
 import type { WorkPageId } from '../../domain/navigation/workPage';
 import { PAGE_COPY } from './pageCopy';
 import { useHorizonWords } from './words';
@@ -25,8 +24,8 @@ export function HorizonPage({ testId, screen, title, lead, place, onBack, childr
   readonly onBack: () => void;
   readonly children: ReactNode;
 }) {
-  const { locale } = useI18n();
   const copy = useHorizonWords('page', PAGE_COPY);
+  const frameCopy = useFrameCopy();
   const here = useSeaHere(place);
   const heading = useId();
   const { waveM, atMs } = here;
@@ -46,7 +45,7 @@ export function HorizonPage({ testId, screen, title, lead, place, onBack, childr
         <div className="hp-sky">
           <p>
             <button type="button" className="hp-word" data-testid="work-page-back" onClick={onBack}>{copy.back}</button>
-            <span>{(FRAME_COPY[locale] ?? FRAME_COPY.en).screens[screen][0]}</span>
+            <span>{frameCopy.screens[screen][0]}</span>
           </p>
           <h1 id={heading} data-testid="work-page-title" aria-live="polite">{title}</h1>
         </div>
