@@ -8,6 +8,11 @@ import {
   GHOST_LIGHTS_HALO_LAYER,
   ghostLightPalette,
 } from './layers/ghostLights';
+import {
+  GNSS_SAFETY_FILL_LAYER,
+  GNSS_SAFETY_OUTLINE_LAYER,
+  gnssSafetyPalette,
+} from './layers/gnssSafety';
 
 export type Light = 'day' | 'dusk' | 'night' | 'bridge';
 export type LightChoice = Light | 'auto';
@@ -89,6 +94,10 @@ export function paintMapLight(map: maplibregl.Map, light: Light): void {
   paint(GHOST_LIGHTS_CORE_LAYER, 'circle-opacity', ghost.coreOpacity);
   paint(GHOST_LIGHTS_CORE_LAYER, 'circle-stroke-color', ghost.strokeColor);
   paint(GHOST_LIGHTS_CORE_LAYER, 'circle-stroke-opacity', ghost.strokeOpacity);
+  const gnss = gnssSafetyPalette(light);
+  paint(GNSS_SAFETY_FILL_LAYER, 'fill-color', gnss.fillColor);
+  paint(GNSS_SAFETY_FILL_LAYER, 'fill-opacity', gnss.fillOpacity);
+  paint(GNSS_SAFETY_OUTLINE_LAYER, 'line-color', gnss.strokeColor);
   // Satellite pictures are bright and in every colour, which the bridge's red light cannot be.
   if (map.getLayer('world-ground')) {
     const groundVis = light === 'bridge' ? 'none' : 'visible';

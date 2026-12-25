@@ -2,7 +2,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { DataSourceRow, DataSourceState } from '../../components/home/DataStatus';
 import { useStation } from '../../components/hud/useStation';
+import { readBrowserFeatureFlags } from '../../domain/flags/featureFlags';
+import {
+  formatGnssUtc,
+  formatGnssWindowUtc,
+  getGnssSafetyCopy,
+} from '../../domain/gnss';
 import type { WorkScreenId } from '../../domain/navigation/workScreens';
+import { fetchGnssSafetyFeed, type GnssSafetyFeedState } from '../../world/data/gnssSafety';
 import { useI18n } from '../../i18n';
 import { useCarbonDaemonStore } from '../../modules/carbonDaemonStore';
 import { useSeaHere, type SeaPlace } from '../../sea/useSeaHere';
@@ -36,6 +43,18 @@ export function DataStatusPage({ place, offlineMode, onOpen, onBack }: {
   const [loading, setLoading] = useState(false);
   const browserStorage = typeof window === 'undefined' ? null : window.localStorage;
   const [voyageCount, setVoyageCount] = useState(() => loadVoyages(browserStorage).length);
+  const gnssSafetyEnabled = useMemo(() => readBrowserFeatureFlags().gnss_safety_warning, []);
+  const [gnssFeed, setGnssFeed] = useState<GnssSafetyFeedState | null>(null);
+  const gnssCopy = useMemo(() => getGnssSafetyCopy(locale), [locale]);
+
+  useEffect(() => {
+    if (!gnssSafetyEnabled) return;
+    const abort = new AbortController();
+    void fetchGnssSafetyFeed(abort.signal).then((next) => {
+      if (!abort.signal.aborted) setGnssFeed(next);
+    });
+    return () => abort.abort();
+  }, [gnssSafetyEnabled, offlineMode]);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -210,6 +229,49 @@ export function DataStatusPage({ place, offlineMode, onOpen, onBack }: {
           />
         )}
       </PageSection>
+
+      {gnssSafetyEnabled && (
+        <PageSection
+          title={gnssCopy.sectionTitle}
+          note={
+            gnssFeed?.stale
+              ? gnssCopy.offlineCacheBadge(formatGnssUtc(gnssFeed.windowEndUtc ?? gnssFeed.fetchedAtUtc))
+              : formatGnssWindowUtc(gnssFeed?.windowStartUtc ?? null, gnssFeed?.windowEndUtc ?? null)
+          }
+          testId="data-status-gnss-safety"
+        >
+          {gnssFeed === null ? (
+            <p>{gnssCopy.loadingStatus}</p>
+          ) : (
+            <div
+              data-testid="data-status-gnss-summary"
+              style={
+                !gnssFeed.stale && gnssFeed.verifiedCells.length > 0
+                  ? { borderInlineStart: '3px solid #b8452f', paddingInlineStart: 14 }
+                  : undefined
+              }
+            >
+              <p>
+                {!gnssFeed.stale && gnssFeed.verifiedCells.length > 0
+                  ? gnssCopy.warningHeadline
+                  : gnssFeed.status === 'unknown'
+                    ? gnssCopy.unknownStatus
+                    : gnssFeed.status === 'candidate'
+                      ? gnssCopy.candidateStatus
+                      : gnssCopy.normalStatus}
+              </p>
+              <small>
+                {[
+                  gnssFeed.sources.map((s) => `${s.label} (${s.licence})`).join(' · ') || null,
+                  gnssFeed.sha256 ? `SHA-256:${gnssFeed.sha256.slice(0, 12)}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </small>
+            </div>
+          )}
+        </PageSection>
+      )}
 
       <PageSection title={copy.ruleHeading} testId="data-status-rule">
         <p>{copy.rule}</p>

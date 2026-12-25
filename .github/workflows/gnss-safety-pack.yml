@@ -1,0 +1,120 @@
+name: CAELUS World Data — Civilian GNSS Safety Cells (Hourly)
+
+# Compares two keyless AIS snapshots taken 3 minutes apart every hour (`docs/research/gnss-interference.md`
+# and `docs/roadmap/k8-gnss-civilian-design.md`) and publishes `world-data-latest/gnss_safety_cells.json`
+# (plus Cloudflare KV mirror) whenever at least one open AIS feed succeeds. Failed runs publish nothing
+# so any previous pack stays live and ages honestly into `stale: true`.
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/gnss-safety-pack.yml"
+      - "scripts/build-gnss-safety-pack.ts"
+      - "src/domain/gnss/**"
+      - "functions/api/v1/world/gnss-safety.ts"
+  pull_request:
+    paths:
+      - ".github/workflows/gnss-safety-pack.yml"
+      - "scripts/build-gnss-safety-pack.ts"
+      - "src/domain/gnss/**"
+      - "functions/api/v1/world/gnss-safety.ts"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gnss-safety-pack
+  cancel-in-progress: false
+
+jobs:
+  gnss-safety-pack:
+    name: Civilian AIS GNSS safety probe & hourly pack (keyless)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+
+      - name: Download previous pack for consecutive-window persistence
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p /tmp/world-data
+          gh release download world-data-latest \
+            --pattern "gnss_safety_cells.json" \
+            --dir /tmp/world-data/prev >/dev/null 2>&1 || true
+
+      - name: Probe keyless AIS feeds & build civilian GNSS safety pack
+        shell: bash
+        run: |
+          set -o pipefail
+          EXTRA_ARGS=""
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            EXTRA_ARGS="--probe-only --interval-ms 15000"
+          fi
+          PREV_ARG=""
+          if [ -f /tmp/world-data/prev/gnss_safety_cells.json ]; then
+            PREV_ARG="--prev /tmp/world-data/prev/gnss_safety_cells.json"
+          fi
+          npx tsx scripts/build-gnss-safety-pack.ts $EXTRA_ARGS $PREV_ARG \
+            --out /tmp/world-data/gnss_safety_cells.json | tee -a "$GITHUB_STEP_SUMMARY"
+          ls -lh /tmp/world-data || true
+
+      - name: Publish pack (world-data-latest)
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ ! -f /tmp/world-data/gnss_safety_cells.json ]; then
+            echo "No gnss_safety_cells.json built this run; previous world-data-latest/gnss_safety_cells.json stays untouched."
+            exit 0
+          fi
+          if ! gh release view world-data-latest >/dev/null 2>&1; then
+            gh release create world-data-latest --title "CAELUS world data packs" \
+              --notes "Scheduled world-data JSON packs. Failed runs publish nothing so previous packs stay live and age into stale."
+          fi
+          gh release upload world-data-latest /tmp/world-data/gnss_safety_cells.json --clobber
+
+      - name: Mirror pack to Cloudflare KV
+        if: github.event_name != 'pull_request'
+        continue-on-error: true
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          KV_NAMESPACE_ID: ${{ vars.CAELUS_KV_NAMESPACE_ID || 'c9aaa113b9934433885fa848c2d7bbe8' }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::notice::Cloudflare secrets not set; KV mirror skipped (Release asset still published)."
+            exit 0
+          fi
+          if [ ! -f /tmp/world-data/gnss_safety_cells.json ]; then
+            exit 0
+          fi
+          key="files%3Aworld-data-latest%2Fgnss_safety_cells.json"
+          curl -fsS -X PUT \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces/$KV_NAMESPACE_ID/values/$key" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/octet-stream" \
+            --data-binary @/tmp/world-data/gnss_safety_cells.json > /dev/null
+          echo "mirrored gnss_safety_cells.json"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gnss-safety-pack
+          path: /tmp/world-data/
+          if-no-files-found: ignore

@@ -30,6 +30,7 @@ CAELUS reads its flags at the edge from KV and the app picks them up on the next
 | `horizon_next` | on | Promoted Horizon work pages (`UNSEEN_PAGES` emptied in `src/domain/navigation/workPage.ts`, default-on since Paket E) |
 | `horizon_frame` | on | Unified Horizon frame around every screen (legacy top bar, side rail and phone tab bar retired in Paket E) |
 | `sentinel1_ghost_lights` | off | Phase 10 ("Second eye from space") on the world screen (`#/world`): draws unmatched Sentinel-1 IW GRD CA-CFAR detections as faint ghost lights at the exact satellite acquisition UTC timestamp, labelled `"denizde parlak cisim"` / `"bright object at sea"` (not live tracking; never accusatory). Stays off until the owner reviews the human-checked sample and false-alarm rate table (`docs/research/sentinel1-dark-vessels.md`) |
+| `gnss_safety_warning` | off | K8 civilian AIS GNSS position anomaly navigation safety warning (`#/world`, `#/work/worldmonitor`, `#/work/data_status`): evaluates deterministic multi-vessel AIS physics anomalies (`S1` hull-envelope jump, `S2` offshore stacking/ring/grid, `S3` synchronized vector drift, `N >= 3` commercial ships within `25 nm` / `15 min`) and displays a strictly civilian visual/radar cross-check advisory with UTC window and feed attribution (`docs/roadmap/k8-gnss-civilian-design.md`). Stays off until 7-day false-alarm measurement and owner visual review |
 
 ## Flip a flag without a deploy
 
