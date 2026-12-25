@@ -17,6 +17,7 @@ import { exportNotaryJson, exportNotaryPdf } from '../../domain/notary/exportNot
 import { NOTARY_PUBLISHED_KEYS } from '../../domain/notary/publishedKeys';
 import { checkSealedFile, type NotaryPublicKey, type SealCheck } from '../../domain/notary/seal';
 import { useI18n } from '../../i18n';
+import { useK7DomainCopy } from '../../i18n/extra/k7/loader';
 import { downloadLocalBytes } from './downloadBlob';
 
 export interface NotaryVerifyPageProps {
@@ -25,8 +26,8 @@ export interface NotaryVerifyPageProps {
 }
 
 export function NotaryVerifyPage({ keysOverride }: NotaryVerifyPageProps = {}) {
-  const { locale } = useI18n();
-  const copy = NOTARY_COPY[locale] ?? NOTARY_COPY.en;
+  const { locale, uiLocale } = useI18n();
+  const copy = useK7DomainCopy('notary', NOTARY_COPY, uiLocale);
   const vCopy = copy.verifyPage;
 
   const [keys, setKeys] = useState<readonly NotaryPublicKey[]>(keysOverride ?? NOTARY_PUBLISHED_KEYS);

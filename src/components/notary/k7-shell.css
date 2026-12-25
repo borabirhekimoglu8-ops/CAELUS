@@ -349,7 +349,8 @@ html[data-lighting='bridge'] .k7-root {
 
 .k7-table th,
 .k7-table td {
-  padding: 10px 12px 10px 0;
+  padding-block: 10px;
+  padding-inline: 0 12px;
   text-align: start;
   vertical-align: top;
   border-bottom: 1px solid var(--k7-line);

@@ -45,6 +45,7 @@ import {
 } from '../../domain/waitKiller/shipFiguresStore';
 import type { ConsumptionPoint, SpeedOption } from '../../domain/waitKiller/speedOptions';
 import { useI18n } from '../../i18n';
+import { useK7DomainCopy } from '../../i18n/extra/k7/loader';
 
 function readInitialWaitParams(): { area: SeaTwinAreaId; ship: string; imo: string; speed: string } {
   if (typeof window === 'undefined') return { area: 'gibraltar', ship: '', imo: '', speed: '' };
@@ -91,8 +92,8 @@ export function WaitKillerPage({
   nowUtcOverride,
   initialLedgerOverride = null,
 }: WaitKillerPageProps = {}) {
-  const { locale } = useI18n();
-  const copy = WAIT_KILLER_COPY[locale] ?? WAIT_KILLER_COPY.en;
+  const { uiLocale } = useI18n();
+  const copy = useK7DomainCopy('waitKiller', WAIT_KILLER_COPY, uiLocale);
   const init = useMemo(readInitialWaitParams, []);
 
   const [area, setArea] = useState<SeaTwinAreaId>(init.area);
@@ -831,7 +832,7 @@ export function WaitKillerPage({
             {spottedClauses.length > 0 && (
               <div style={{ margin: '8px 0' }} data-testid="wk-spotted-clauses">
                 <strong style={{ display: 'block', fontSize: 15 }}>{copy.clauseDetectedHeading}</strong>
-                <ul style={{ margin: '4px 0 0', paddingLeft: 20, fontSize: 14 }}>
+                <ul style={{ margin: '4px 0 0', paddingInlineStart: 20, fontSize: 14 }}>
                   {spottedClauses.map((f, idx) => (
                     <li key={`${f.kind}-${f.clauseNumber}-${idx}`}>
                       {copy.clauseSpottedLine(f.clauseNumber, f.kind, f.excluded, f.excerpt)}

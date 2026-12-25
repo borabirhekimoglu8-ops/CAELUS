@@ -7,6 +7,8 @@
 import { useId, useMemo, type ReactNode } from 'react';
 import { PortholeEmblem } from '../brand/PortholeEmblem';
 import { useI18n, type CaelusLocale } from '../../i18n';
+import { useK7DomainCopy } from '../../i18n/extra/k7/loader';
+import type { K7ShellNavCopy } from '../../i18n/extra/k7/types';
 import { HorizonSea } from '../../sea/HorizonSea';
 import { seaInputs, UNKNOWN_SEA } from '../../sea/forecast';
 import { isDay } from '../../sea/sky';
@@ -15,19 +17,7 @@ import './k7-shell.css';
 
 export type K7RouteId = 'notary' | 'notary-verify' | 'wait-killer';
 
-const SHELL_NAV: Record<
-  CaelusLocale,
-  {
-    readonly brandName: string;
-    readonly homeAriaLabel: string;
-    readonly navAriaLabel: string;
-    readonly world: string;
-    readonly notary: string;
-    readonly verify: string;
-    readonly waitKiller: string;
-    readonly seaNote: (where: string, wave: string, roughest: boolean, source: string | null) => string;
-  }
-> = {
+export const K7_SHELL_NAV_COPY: Readonly<Record<CaelusLocale, K7ShellNavCopy>> = {
   tr: {
     brandName: 'CAELUS',
     homeAriaLabel: 'CAELUS Dünya ekranı',
@@ -93,8 +83,8 @@ export function K7HorizonShell({
   place = null,
   children,
 }: K7HorizonShellProps) {
-  const { locale } = useI18n();
-  const nav = SHELL_NAV[locale] ?? SHELL_NAV.en;
+  const { uiLocale } = useI18n();
+  const nav = useK7DomainCopy('notaryShell', K7_SHELL_NAV_COPY, uiLocale);
   const headingId = useId();
   const here = useSeaHere(place);
   const { waveM, atMs } = here;

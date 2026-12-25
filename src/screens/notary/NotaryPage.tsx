@@ -38,6 +38,7 @@ import {
 import { checkSealedFile, type NotaryPublicKey } from '../../domain/notary/seal';
 import { formatUtcOffsetLabel } from '../../domain/notary/splitTimeline';
 import { useI18n } from '../../i18n';
+import { useK7DomainCopy } from '../../i18n/extra/k7/loader';
 import { downloadLocalBytes } from './downloadBlob';
 
 function readInitialNotaryParams(): { port: string; unlocode: string; imo: string } {
@@ -81,8 +82,8 @@ export interface NotaryPageProps {
 }
 
 export function NotaryPage({ initialTarget = null }: NotaryPageProps = {}) {
-  const { locale } = useI18n();
-  const copy = NOTARY_COPY[locale] ?? NOTARY_COPY.en;
+  const { locale, uiLocale } = useI18n();
+  const copy = useK7DomainCopy('notary', NOTARY_COPY, uiLocale);
   const init = useMemo(readInitialNotaryParams, []);
 
   const [companies, setCompanies] = useState<MyCompany[]>([]);
@@ -601,7 +602,7 @@ export function NotaryPage({ initialTarget = null }: NotaryPageProps = {}) {
 
       {(questions.length > 0 || problems.length > 0) && (
         <K7Section title={copy.openQuestionsHeading} testId="notary-open-questions">
-          <ul style={{ margin: 0, paddingLeft: 20 }}>
+          <ul style={{ margin: 0, paddingInlineStart: 20 }}>
             {questions.map((q, idx) => (
               <li key={`${q.party}-${q.about}-${idx}`} style={{ marginBottom: 6 }}>
                 <strong>{q.party === 'owner' ? copy.ownerLabel : copy.chartererLabel}</strong> · {q.about}
