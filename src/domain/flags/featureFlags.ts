@@ -47,7 +47,11 @@ export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   // Prompt 13: sea twin (+48 h future view, CPA/TCPA risk cards). On by the owner's choice of 21 Dec 2026;
   // KV `flags:v1` with `"sea_twin_beta":false` turns it off again without a deploy.
   sea_twin_beta: true,
-  sea_layers: false,
+  // Prompt 13 (Track D): keyless sea layers (NOAA GFS-Wave, ECMWF wind, GDACS cyclones, EMODnet wrecks,
+  // Sentinel-2 true colour, CAELUS Network stations) + 3 km 3D vessel transition + Wikidata/Commons ship photo.
+  // On by the owner's choice of 25 Dec 2026 (Paket O); KV `flags:v1` with `"sea_layers":false` or
+  // `?flags=-sea_layers` turns it off again without a deploy.
+  sea_layers: true,
   // Prompt 19: gpt-oss-120b as Çekirdek's main model (Gemma 4 as fallback). On since the live answer
   // check of 19 Dec 2026 (gpt-oss 24/26, Gemma 4 25/26, Llama 3.3 failed every question).
   core_model_next: true,
@@ -77,7 +81,9 @@ export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   // Prompt 27 (Part A.10): port page fills the marketplace agency request form; the user publishes it.
   agency_one_click: true,
   // Prompt 27 (Part A.8): damage or rust note under a ship photo; Gemma 4 drafts, a member confirms.
-  photo_damage_note: false,
+  // On by the owner's choice of 25 Dec 2026 (Paket O); KV `flags:v1` with `"photo_damage_note":false`
+  // or `?flags=-photo_damage_note` turns it off again without a deploy.
+  photo_damage_note: true,
   // Prompt 27 (Part B.4, 24.6): hands-free voice questions on the bridge night screen (Web Speech API).
   captain_voice: true,
   // Prompt 27 (Part B.7, 24.9): the ship's studio GLB on a table with WebXR; 3D view where AR is missing.

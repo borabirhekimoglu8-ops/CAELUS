@@ -4,44 +4,58 @@ import { onRequestGet, SEA_LAYERS_RELEASE } from '../../functions/api/v1/sea-lay
 import wrecksFixture from '../fixtures/seaLayers/emodnet-wwshipwrecks-bosphorus.json';
 
 const NOW = Date.parse('2026-12-16T12:00:00Z');
-const ctx = (path: string) => ({ request: new Request(`https://x.test${path}`), env: {} }) as unknown as PagesContext;
-const on = (path: string) => ctx(`${path}${path.includes('?') ? '&' : '?'}flags=sea_layers`);
+const ctx = (path: string, env: Record<string, unknown> = {}) =>
+  ({ request: new Request(`https://x.test${path}`), env }) as unknown as PagesContext;
+const off = (path: string) => ctx(`${path}${path.includes('?') ? '&' : '?'}flags=-sea_layers`);
 const fail = async (): Promise<Response> => {
   throw new Error('network down');
 };
 
 describe('GET /api/v1/sea-layers/:layer', () => {
-  it('stays off unless sea_layers is on', async () => {
-    const res = await onRequestGet(ctx('/api/v1/sea-layers/waves'), 'waves', { fetchFn: fail });
-    expect(res.status).toBe(404);
-    expect(await res.json()).toMatchObject({ error: 'FEATURE_OFF', flag: 'sea_layers' });
+  it('is on by default and turns off cleanly via ?flags=-sea_layers or KV kill-switch', async () => {
+    const defRes = await onRequestGet(ctx('/api/v1/sea-layers/waves'), 'waves', { fetchFn: fail, nowMs: NOW });
+    expect(defRes.status).toBe(200);
+    expect(await defRes.json()).toMatchObject({ layer: 'waves', status: 'bilinmiyor', data: null });
+
+    const queryOff = await onRequestGet(off('/api/v1/sea-layers/waves'), 'waves', { fetchFn: fail });
+    expect(queryOff.status).toBe(404);
+    expect(await queryOff.json()).toMatchObject({ error: 'FEATURE_OFF', flag: 'sea_layers' });
+
+    const kv = {
+      get: async (key: string) =>
+        key === 'flags:v1' ? new TextEncoder().encode('{"sea_layers":false}').buffer : null,
+    };
+    const kvOff = await onRequestGet(ctx('/api/v1/sea-layers/waves', { CAELUS_FLAGS: kv }), 'waves', { fetchFn: fail });
+    expect(kvOff.status).toBe(404);
+    expect(await kvOff.json()).toMatchObject({ error: 'FEATURE_OFF', flag: 'sea_layers' });
   });
 
-  it.each(['waves', 'wind', 'cyclones'])('serves %s to the world stage while the old map layers stay off', async (layer) => {
-    const res = await onRequestGet(ctx(`/api/v1/sea-layers/${layer}?view=world`), layer, { fetchFn: fail, nowMs: NOW });
+  it.each(['waves', 'wind', 'cyclones'])('still serves %s to the world stage when sea_layers is killed', async (layer) => {
+    const res = await onRequestGet(off(`/api/v1/sea-layers/${layer}?view=world`), layer, { fetchFn: fail, nowMs: NOW });
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ layer });
   });
 
-  it.each(['wrecks', 'sentinel2', 'stations'])('keeps %s off for the world view', async (layer) => {
-    const res = await onRequestGet(ctx(`/api/v1/sea-layers/${layer}?view=world`), layer, { fetchFn: fail });
+  it.each(['wrecks', 'sentinel2', 'stations'])('keeps %s off for the world view when sea_layers is killed', async (layer) => {
+    const res = await onRequestGet(off(`/api/v1/sea-layers/${layer}?view=world`), layer, { fetchFn: fail });
     expect(res.status).toBe(404);
+    expect(await res.json()).toMatchObject({ error: 'FEATURE_OFF', flag: 'sea_layers' });
   });
 
   it('rejects unknown layers and wreck requests without a small bbox', async () => {
-    expect((await onRequestGet(on('/api/v1/sea-layers/opensky'), 'opensky', { fetchFn: fail })).status).toBe(400);
-    const res = await onRequestGet(on('/api/v1/sea-layers/wrecks?bbox=30,10,50,40'), 'wrecks', { fetchFn: fail });
+    expect((await onRequestGet(ctx('/api/v1/sea-layers/opensky'), 'opensky', { fetchFn: fail })).status).toBe(400);
+    const res = await onRequestGet(ctx('/api/v1/sea-layers/wrecks?bbox=30,10,50,40'), 'wrecks', { fetchFn: fail });
     expect(res.status).toBe(400);
   });
 
   it.each(['waves', 'wind', 'cyclones'])('degrades %s to bilinmiyor when the pack cannot be reached', async (layer) => {
-    const res = await onRequestGet(on(`/api/v1/sea-layers/${layer}`), layer, { fetchFn: fail, nowMs: NOW });
+    const res = await onRequestGet(ctx(`/api/v1/sea-layers/${layer}`), layer, { fetchFn: fail, nowMs: NOW });
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ layer, status: 'bilinmiyor', data: null, stale: true });
   });
 
   it('says the grid was never built yet when the release has no meta', async () => {
-    const res = await onRequestGet(on('/api/v1/sea-layers/waves'), 'waves', {
+    const res = await onRequestGet(ctx('/api/v1/sea-layers/waves'), 'waves', {
       fetchFn: async () => new Response('', { status: 404 }),
       nowMs: NOW,
     });
@@ -51,7 +65,7 @@ describe('GET /api/v1/sea-layers/:layer', () => {
   it('streams the grid file through with source, time and stale flag', async () => {
     const asked: string[] = [];
     const grid = { version: 1, model: 'ncep_gfswave025', nlat: 1, nlon: 2, steps: [{ valid_utc: '2026-12-16T09:00:00Z', wave_height_m: [1.2, null] }] };
-    const res = await onRequestGet(on('/api/v1/sea-layers/waves'), 'waves', {
+    const res = await onRequestGet(ctx('/api/v1/sea-layers/waves'), 'waves', {
       nowMs: NOW,
       fetchFn: async (u) => {
         asked.push(String(u));
@@ -70,7 +84,7 @@ describe('GET /api/v1/sea-layers/:layer', () => {
   });
 
   it('marks a 10-hour-old grid as stale', async () => {
-    const res = await onRequestGet(on('/api/v1/sea-layers/wind'), 'wind', {
+    const res = await onRequestGet(ctx('/api/v1/sea-layers/wind'), 'wind', {
       nowMs: NOW,
       fetchFn: async (u) =>
         String(u).endsWith('meta.json')
@@ -82,7 +96,7 @@ describe('GET /api/v1/sea-layers/:layer', () => {
 
   it('serves wrecks from EMODnet for the box with the EMODnet credit', async () => {
     let asked = '';
-    const res = await onRequestGet(on('/api/v1/sea-layers/wrecks?bbox=40.7,28.4,41.6,29.6'), 'wrecks', {
+    const res = await onRequestGet(ctx('/api/v1/sea-layers/wrecks?bbox=40.7,28.4,41.6,29.6'), 'wrecks', {
       nowMs: NOW,
       fetchFn: async (u) => {
         asked = String(u);
@@ -97,7 +111,7 @@ describe('GET /api/v1/sea-layers/:layer', () => {
   });
 
   it('says plainly when no clear Sentinel-2 scene exists', async () => {
-    const res = await onRequestGet(on('/api/v1/sea-layers/sentinel2?bbox=51.8,3.9,52.1,4.4'), 'sentinel2', {
+    const res = await onRequestGet(ctx('/api/v1/sea-layers/sentinel2?bbox=51.8,3.9,52.1,4.4'), 'sentinel2', {
       nowMs: NOW,
       fetchFn: async () => new Response(JSON.stringify({ type: 'FeatureCollection', features: [] })),
     });
@@ -105,7 +119,7 @@ describe('GET /api/v1/sea-layers/:layer', () => {
   });
 
   it('builds the station layer from coverage without identities', async () => {
-    const res = await onRequestGet(on('/api/v1/sea-layers/stations'), 'stations', {
+    const res = await onRequestGet(ctx('/api/v1/sea-layers/stations'), 'stations', {
       nowMs: NOW,
       fetchFn: fail,
       coverageFn: async () =>

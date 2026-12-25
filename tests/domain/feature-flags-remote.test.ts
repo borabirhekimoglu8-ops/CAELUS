@@ -31,7 +31,8 @@ describe('Prompt 18.1: feature flags from KV', () => {
     expect(defaults.fuel_emissions).toBe(true);
     expect(defaults.ship_collab).toBe(true);
     expect(defaults.agency_one_click).toBe(true);
-    expect(defaults.photo_damage_note).toBe(false);
+    expect(defaults.sea_layers).toBe(true);
+    expect(defaults.photo_damage_note).toBe(true);
     expect(defaults.sentinel1_ghost_lights).toBe(true);
     expect(defaults.gnss_safety_warning).toBe(true);
     expect(defaults.world_stage).toBe(true);
@@ -40,22 +41,31 @@ describe('Prompt 18.1: feature flags from KV', () => {
     expect(defaults.night_city_lights).toBe(true);
     expect(defaults.company_white_label).toBe(true);
 
-    // Kill-switch overrides cleanly disable all three rollout flags without a deploy.
+    // Kill-switch overrides cleanly disable rollout flags without a deploy.
     const disabled = readBrowserFeatureFlags(
-      '?flags=-world_stage,-sentinel1_ghost_lights,-gnss_safety_warning',
+      '?flags=-world_stage,-sentinel1_ghost_lights,-gnss_safety_warning,-sea_layers,-photo_damage_note',
       memoryStorage()
     );
     expect(disabled.world_stage).toBe(false);
     expect(disabled.sentinel1_ghost_lights).toBe(false);
     expect(disabled.gnss_safety_warning).toBe(false);
+    expect(disabled.sea_layers).toBe(false);
+    expect(disabled.photo_damage_note).toBe(false);
   });
 
-  it('reads flags from the CAELUS_FLAGS KV key without a deploy', async () => {
-    const kv = { get: async (key: string) => (key === 'flags:v1' ? new TextEncoder().encode('{"sea_twin_beta":true}').buffer : null) };
+  it('reads flags from the CAELUS_FLAGS KV key without a deploy (including kill-switch false)', async () => {
+    const kv = {
+      get: async (key: string) =>
+        key === 'flags:v1'
+          ? new TextEncoder().encode('{"sea_twin_beta":true,"sea_layers":false,"photo_damage_note":false}').buffer
+          : null,
+    };
     const res = await flagsGet({ request: new Request('https://app.caelusmaritime.dev/api/v1/flags'), env: { CAELUS_FLAGS: kv }, params: {} } as never);
     const body = (await res.json()) as { flags: Record<string, boolean>; source: string };
     expect(body.source).toBe('kv');
     expect(body.flags.sea_twin_beta).toBe(true);
+    expect(body.flags.sea_layers).toBe(false);
+    expect(body.flags.photo_damage_note).toBe(false);
   });
 
   it('keeps the server flags for the next visit, under local and URL overrides', async () => {

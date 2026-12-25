@@ -57,6 +57,8 @@ const COPY: Record<Lang, {
   wrecksCount: (n: number, more: boolean) => string;
   stationsCount: (n: number) => string;
   sceneLine: (date: string, cloud: string) => string;
+  serverError: (status: number) => string;
+  unreachable: string;
 }> = {
   tr: {
     btn: 'Deniz Katmanları',
@@ -73,6 +75,8 @@ const COPY: Record<Lang, {
     wrecksCount: (n, more) => `${n} batık${more ? ' (ilk 500)' : ''}`,
     stationsCount: (n) => `${n} istasyon (konumlar 0,1° yuvarlanmış)`,
     sceneLine: (d, c) => `Sahne ${d}, bulut %${c}`,
+    serverError: (status) => `Sunucu ${status} döndü.`,
+    unreachable: 'Sunucuya ulaşılamadı.',
   },
   en: {
     btn: 'Sea Layers',
@@ -89,6 +93,8 @@ const COPY: Record<Lang, {
     wrecksCount: (n, more) => `${n} wrecks${more ? ' (first 500)' : ''}`,
     stationsCount: (n) => `${n} stations (positions rounded to 0.1°)`,
     sceneLine: (d, c) => `Scene ${d}, cloud ${c}%`,
+    serverError: (status) => `Server returned ${status}.`,
+    unreachable: 'Server unreachable.',
   },
   el: {
     btn: 'Θαλάσσια επίπεδα',
@@ -105,6 +111,8 @@ const COPY: Record<Lang, {
     wrecksCount: (n, more) => `${n} ναυάγια${more ? ' (πρώτα 500)' : ''}`,
     stationsCount: (n) => `${n} σταθμοί (θέσεις στρογγυλεμένες στις 0,1°)`,
     sceneLine: (d, c) => `Σκηνή ${d}, νέφωση ${c}%`,
+    serverError: (status) => `Ο διακομιστής επέστρεψε ${status}.`,
+    unreachable: 'Ο διακομιστής δεν είναι προσβάσιμος.',
   },
   fr: {
     btn: 'Couches marines',
@@ -121,6 +129,8 @@ const COPY: Record<Lang, {
     wrecksCount: (n, more) => `${n} épaves${more ? ' (500 premières)' : ''}`,
     stationsCount: (n) => `${n} stations (positions arrondies à 0,1°)`,
     sceneLine: (d, c) => `Scène ${d}, nuages ${c} %`,
+    serverError: (status) => `Le serveur a répondu ${status}.`,
+    unreachable: 'Serveur inaccessible.',
   },
 };
 
@@ -261,14 +271,14 @@ export function SeaLayersMapControl(props: { map: maplibregl.Map | null; styleVe
       let env: SeaLayerEnvelope<unknown>;
       try {
         const r = await fetch(`/api/v1/sea-layers/${layer}${query}`, { headers: { Accept: 'application/json' } });
-        env = r.ok ? ((await r.json()) as SeaLayerEnvelope<unknown>) : clientUnknown(layer, `Sunucu ${r.status} döndü.`);
+        env = r.ok ? ((await r.json()) as SeaLayerEnvelope<unknown>) : clientUnknown(layer, c.serverError(r.status));
       } catch {
-        env = clientUnknown(layer, 'Sunucuya ulaşılamadı.');
+        env = clientUnknown(layer, c.unreachable);
       }
       if (reqSeq.current[layer] !== seq) return;
       setState((s) => ({ ...s, [layer]: { loading: false, env, needsZoom: false } }));
     },
-    [map]
+    [map, c]
   );
 
   // Fetch a layer when it is switched on.
@@ -351,7 +361,7 @@ export function SeaLayersMapControl(props: { map: maplibregl.Map | null; styleVe
   return (
     <div
       data-testid="sea-layers-control"
-      style={{ position: 'absolute', right: 12, bottom: 92, zIndex: 12, display: 'flex', flexDirection: 'column-reverse', alignItems: 'flex-end', gap: 6 }}
+      style={{ position: 'absolute', right: 12, bottom: 92, zIndex: open ? 18 : 12, display: 'flex', flexDirection: 'column-reverse', alignItems: 'flex-end', gap: 6 }}
     >
       <button
         type="button"
@@ -359,12 +369,13 @@ export function SeaLayersMapControl(props: { map: maplibregl.Map | null; styleVe
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         style={{
-          background: open ? '#38BDF8' : 'rgba(0, 0, 0, 0.86)',
+          background: open ? '#38BDF8' : 'rgba(0, 0, 0, 0.90)',
           color: open ? '#00131F' : '#BAE6FD',
           border: '1px solid #38BDF8',
           borderRadius: '0px',
           padding: '6px 10px',
-          fontSize: '12px',
+          fontSize: '14px',
+          lineHeight: 1.2,
           fontWeight: 700,
           cursor: 'pointer',
         }}
@@ -376,26 +387,28 @@ export function SeaLayersMapControl(props: { map: maplibregl.Map | null; styleVe
           data-testid="sea-layers-drawer"
           aria-label={c.title}
           style={{
-            width: 340,
-            maxHeight: 'min(460px, 60vh)',
+            width: 360,
+            maxWidth: 'calc(100vw - 24px)',
+            maxHeight: 'min(480px, 60vh)',
             overflowY: 'auto',
-            background: 'rgba(6, 12, 20, 0.95)',
+            background: '#060C14',
             border: '1px solid #38BDF8',
             borderRadius: '0px',
-            padding: '10px',
-            color: '#E9F0F5',
-            fontSize: '12px',
+            padding: '12px',
+            color: '#F1F5F9',
+            fontSize: '14px',
+            lineHeight: 1.35,
             display: 'flex',
             flexDirection: 'column',
             gap: 10,
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-            <strong style={{ color: '#BAE6FD' }}>{c.title}</strong>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <strong style={{ color: '#BAE6FD', fontSize: '14px' }}>{c.title}</strong>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              style={{ background: 'transparent', color: '#CBD5E1', border: '1px solid #334155', borderRadius: '0px', padding: '2px 6px', fontSize: '11px', cursor: 'pointer' }}
+              style={{ background: '#0F172A', color: '#F1F5F9', border: '1px solid #475569', borderRadius: '0px', padding: '3px 8px', fontSize: '14px', lineHeight: 1.2, cursor: 'pointer', flexShrink: 0 }}
             >
               {c.close}
             </button>
@@ -406,19 +419,22 @@ export function SeaLayersMapControl(props: { map: maplibregl.Map | null; styleVe
             const src = SEA_LAYER_SOURCES[id];
             const unknown = env?.status === 'bilinmiyor';
             return (
-              <div key={id} data-testid={`sea-layer-row-${id}`} data-layer-status={env?.status ?? (st.needsZoom ? 'zoom' : 'off')} style={{ borderLeft: `2px solid ${on[id] ? '#38BDF8' : '#334155'}`, paddingLeft: 8, display: 'flex', flexDirection: 'column', gap: 3 }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontWeight: 700 }}>
-                  <input
-                    type="checkbox"
-                    data-testid={`sea-layer-toggle-${id}`}
-                    checked={on[id]}
-                    onChange={(e) => {
-                      const v = e.target.checked;
-                      setOn((o) => ({ ...o, [id]: v }));
-                      if (v) setState((s) => ({ ...s, [id]: INITIAL }));
-                    }}
-                  />
-                  <span>{c.names[id]}</span>
+              <div key={id} data-testid={`sea-layer-row-${id}`} data-layer-status={env?.status ?? (st.needsZoom ? 'zoom' : 'off')} style={{ borderLeft: `2px solid ${on[id] ? '#38BDF8' : '#475569'}`, paddingLeft: 8, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontWeight: 700, fontSize: '14px', color: '#F1F5F9' }}>
+                    <input
+                      type="checkbox"
+                      data-testid={`sea-layer-toggle-${id}`}
+                      checked={on[id]}
+                      style={{ width: 16, height: 16, accentColor: '#38BDF8', borderRadius: '0px', flexShrink: 0 }}
+                      onChange={(e) => {
+                        const v = e.target.checked;
+                        setOn((o) => ({ ...o, [id]: v }));
+                        if (v) setState((s) => ({ ...s, [id]: INITIAL }));
+                      }}
+                    />
+                    <span>{c.names[id]}</span>
+                  </label>
                   {on[id] && env && (
                     <TrustDot
                       evidence={{
@@ -433,18 +449,18 @@ export function SeaLayersMapControl(props: { map: maplibregl.Map | null; styleVe
                       }}
                     />
                   )}
-                </label>
-                {on[id] && st.loading && <span style={{ color: '#94A3B8' }}>{c.loading}</span>}
-                {on[id] && st.needsZoom && <span style={{ color: '#94A3B8' }}>{c.zoomIn}</span>}
+                </div>
+                {on[id] && st.loading && <span style={{ color: '#CBD5E1', fontSize: '14px' }}>{c.loading}</span>}
+                {on[id] && st.needsZoom && <span style={{ color: '#CBD5E1', fontSize: '14px' }}>{c.zoomIn}</span>}
                 {on[id] && unknown && (
-                  <span data-testid={`sea-layer-unknown-${id}`} style={{ color: '#FCD34D', fontWeight: 600 }}>
+                  <span data-testid={`sea-layer-unknown-${id}`} style={{ color: '#FCD34D', fontWeight: 600, fontSize: '14px' }}>
                     {`${c.unknown}${env?.reason ? ` · ${env.reason}` : ''}`}
                   </span>
                 )}
                 {on[id] && env?.status === 'ok' && (
                   <>
-                    {detail(id) && <span style={{ color: '#CBD5E1' }}>{detail(id)}</span>}
-                    <span data-testid={`sea-layer-source-${id}`} style={{ color: '#94A3B8', fontSize: '11px' }}>
+                    {detail(id) && <span style={{ color: '#E2E8F0', fontSize: '14px' }}>{detail(id)}</span>}
+                    <span data-testid={`sea-layer-source-${id}`} style={{ color: '#CBD5E1', fontSize: '14px' }}>
                       {`${c.source}: ${env.attribution} · ${fmtTime(env.observed_utc)}`}
                     </span>
                   </>
