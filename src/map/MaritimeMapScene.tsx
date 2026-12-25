@@ -3361,19 +3361,20 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         }}
       />
 
-      {/* MapLibre v5 Projection, Layers, Camera Presets & Live AIS Source Strip (0px v6 Geometry, Zero Overlap with Spatial Bar) */}
+      {/* MapLibre v5 Projection, Layers, Camera Presets & Live AIS Source Strip (0px v6 Geometry, Zero Overlap with Spatial Bar & CPA/SeaTwin Drawers) */}
       <div
         data-testid="map-v5-controls-bar"
         style={{
           position: 'absolute',
           top: '128px',
           left: '14px',
-          zIndex: 20,
+          zIndex: 10,
           display: 'flex',
           flexDirection: 'column',
+          alignItems: 'flex-start',
           gap: '4px',
-          maxWidth: 'min(640px, calc(100% - 456px))',
-          pointerEvents: 'auto',
+          maxWidth: 'min(540px, calc(100% - 456px))',
+          pointerEvents: 'none',
         }}
       >
         <div
@@ -3386,6 +3387,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             border: '1px solid #222222',
             padding: '4px 6px',
             borderRadius: '0px',
+            pointerEvents: 'auto',
           }}
         >
           <button
@@ -3576,6 +3578,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             border: '1px solid #222222',
             padding: '3px 6px',
             borderRadius: '0px',
+            pointerEvents: 'auto',
           }}
         >
           {MARITIME_CAMERA_PRESETS.map((preset) => (
