@@ -6,6 +6,7 @@ import { installTauriDataAccess, isTauriRuntime } from './platform/dataAccess';
 import { readBrowserFeatureFlags, syncRemoteFeatureFlags } from './domain/flags/featureFlags';
 import { I18nProvider, readStoredUserLocale } from './i18n';
 import { readShowcaseSlugFromHash } from './domain/company/publicShowcase';
+import { resolveK7Route, tryRenderK7Route } from './screens/notary/routes';
 import { readyVoiceOnFirstTap } from './voice/deviceVoice';
 import './styles/tokens.css';
 import './styles/caelus.css';
@@ -65,13 +66,21 @@ function renderWorldStage(): void {
 readyVoiceOnFirstTap();
 
 function renderApp(): void {
+  if (tryRenderK7Route()) {
+    return;
+  }
   if (isWorldHash(window.location.hash) && readBrowserFeatureFlags().world_stage) {
     renderWorldStage();
     return;
   }
-  // Coming back to the world from a screen of the app (Back, or its address) loads the stage.
+  // Coming back to the world or a K7 standalone page from a screen of the app loads its stage.
   window.addEventListener('hashchange', () => {
-    if (isWorldHash(window.location.hash) && readBrowserFeatureFlags().world_stage) window.location.reload();
+    if (
+      resolveK7Route(window.location.pathname, window.location.hash) !== null ||
+      (isWorldHash(window.location.hash) && readBrowserFeatureFlags().world_stage)
+    ) {
+      window.location.reload();
+    }
   });
   const showcaseSlug = typeof window !== 'undefined' ? readShowcaseSlugFromHash(window.location.hash) : null;
   if (showcaseSlug) {
