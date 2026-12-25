@@ -143,8 +143,9 @@ interface MaritimeMapSceneProps {
   bridgeLighting: BridgeLightingMode;
   voyageProgress: number; // 0..1
   playing4d?: boolean;
-  windSpeedKnots: number;
-  windDirectionDeg: number;
+  windSpeedKnots?: number | null;
+  windDirectionDeg?: number | null;
+  weatherStatusLabel?: string | null;
   wave2Layers?: Wave2MapLayerFlags;
   ephemeralLayerGeoJson?: GeoJSON.FeatureCollection | null;
   cpaVectorsGeoJson?: GeoJSON.FeatureCollection | null;
@@ -1044,8 +1045,9 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
   bridgeLighting,
   voyageProgress,
   playing4d = false,
-  windSpeedKnots,
-  windDirectionDeg,
+  windSpeedKnots = null,
+  windDirectionDeg = null,
+  weatherStatusLabel = null,
   wave2Layers = DEFAULT_WAVE2_MAP_LAYERS,
   ephemeralLayerGeoJson = null,
   cpaVectorsGeoJson = null,
@@ -2766,12 +2768,21 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
       }
       if (grp?.rotation) {
         const vaultedRec = subj?.imo ? fleetVaultStore.getSealedRecordByImo(subj.imo) : null;
-        const derivedHsM = Number(Math.max(0.25, Math.min(4.5, windSpeedKnots * 0.085)).toFixed(2));
+        const seaRec = mapSeaRef.current;
+        const sea = seaRec && seaRec.subjectKey === subj?.key ? seaRec.sample : null;
+        const resolvedWindKn = windSpeedKnots ?? sea?.windKn ?? null;
+        const resolvedWindDir = windDirectionDeg ?? sea?.windFromDeg ?? null;
+        const derivedHsM =
+          sea?.waveHeightM != null && Number.isFinite(sea.waveHeightM) && sea.waveHeightM > 0
+            ? Number(sea.waveHeightM.toFixed(2))
+            : resolvedWindKn !== null
+              ? Number(Math.max(0.25, Math.min(4.5, resolvedWindKn * 0.085)).toFixed(2))
+              : 0;
         const sixDof = computeVessel6DoFPhysicsPose({
           timeSec: voyageProgress * 120,
           waveHeightHsMeters: derivedHsM,
-          windSpeedKnots,
-          windDirectionDeg,
+          windSpeedKnots: resolvedWindKn ?? 0,
+          windDirectionDeg: resolvedWindDir ?? 0,
           vesselHeadingDeg: pose.headingDeg,
           speedKnots: pose.sogKn || subj?.speedKn || 16,
           loaMeters: subj?.loa || 120,
@@ -2786,8 +2797,6 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             ? parsedGlbTemplateRef.current.userData.caelusBaseWaterlineY
             : 0;
         // Roll, pitch and heave come from the measured waves at the ship (mapSeaRef); squat from speed.
-        const seaRec = mapSeaRef.current;
-        const sea = seaRec && seaRec.subjectKey === subj?.key ? seaRec.sample : null;
         const seaMotion: WaveMotion | null =
           sea && sea.waveHeightM != null && sea.wavePeriodS != null && sea.waveFromDeg != null
             ? computeWaveMotion({
@@ -3056,7 +3065,14 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           }
         }
       }
-      if (wave2Layers.iso15016WaveLoss) {
+      const liveSeaSample = mapSeaRef.current?.sample ?? null;
+      const resolvedWindKn = windSpeedKnots ?? liveSeaSample?.windKn ?? null;
+      const resolvedWindDir = windDirectionDeg ?? liveSeaSample?.windFromDeg ?? null;
+      if (wave2Layers.iso15016WaveLoss && resolvedWindKn !== null && resolvedWindDir !== null) {
+        const measuredWaveM =
+          liveSeaSample?.waveHeightM != null && Number.isFinite(liveSeaSample.waveHeightM) && liveSeaSample.waveHeightM > 0
+            ? liveSeaSample.waveHeightM
+            : Math.max(0.6, resolvedWindKn * 0.085);
         evaluateIso15016WaveWindLoss({
           pathCoords: route.pathCoords,
           calmWaterSpeedKnots: calmSpeedKnots,
@@ -3065,10 +3081,10 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             loaMeters * (vessel?.beamMeters ?? 18) * draftMeters * 0.58 * 1.025
           ),
           loaMeters,
-          waveHeightMeters: Math.max(0.6, windSpeedKnots * 0.085),
-          waveFromDirectionDeg: windDirectionDeg,
-          windSpeedKnots,
-          windFromDirectionDeg: windDirectionDeg,
+          waveHeightMeters: measuredWaveM,
+          waveFromDirectionDeg: resolvedWindDir,
+          windSpeedKnots: resolvedWindKn,
+          windFromDirectionDeg: resolvedWindDir,
         });
       }
       setSourceData('caelus-route-shoals', { type: 'FeatureCollection', features: shoalFeatures });
@@ -3230,7 +3246,9 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
       map.once('style.load', pushStaticSources);
     }
 
-    if (!showWindParticles || blueprintCadMode) {
+    const activeWindKn = windSpeedKnots ?? mapSeaRef.current?.sample?.windKn ?? null;
+    const activeWindDir = windDirectionDeg ?? mapSeaRef.current?.sample?.windFromDeg ?? null;
+    if (!showWindParticles || blueprintCadMode || activeWindKn === null || activeWindDir === null) {
       if (styleReadyRef.current || map.isStyleLoaded()) {
         (map.getSource('caelus-wind') as maplibregl.GeoJSONSource | undefined)?.setData(EMPTY_FC);
       }
@@ -3283,8 +3301,8 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         const phaseSec = (nowMs - startMs) / 1000;
         const windFc = buildWindWaveGeoJson({
           bbox: routeBbox,
-          windSpeedKnots: budget.withinAllBudgets ? windSpeedKnots : Math.max(4, windSpeedKnots * 0.7),
-          windFromDirectionDeg: windDirectionDeg,
+          windSpeedKnots: budget.withinAllBudgets ? activeWindKn : Math.max(4, activeWindKn * 0.7),
+          windFromDirectionDeg: activeWindDir,
           phaseSec,
           nightMode: bridgeLighting === 'night',
         });
@@ -3313,6 +3331,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     globeMode,
     activeLodTier,
     styleReadyVersion,
+    mapSeaVersion,
   ]);
 
   return (
@@ -3342,19 +3361,20 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         }}
       />
 
-      {/* MapLibre v5 Projection, Layers, Camera Presets & Live AIS Source Strip (0px v6 Geometry, Zero Overlap with Spatial Bar) */}
+      {/* MapLibre v5 Projection, Layers, Camera Presets & Live AIS Source Strip (0px v6 Geometry, Zero Overlap with Spatial Bar & CPA/SeaTwin Drawers) */}
       <div
         data-testid="map-v5-controls-bar"
         style={{
           position: 'absolute',
-          top: '112px',
+          top: '128px',
           left: '14px',
-          zIndex: 20,
+          zIndex: 10,
           display: 'flex',
           flexDirection: 'column',
+          alignItems: 'flex-start',
           gap: '4px',
-          maxWidth: 'min(640px, calc(100% - 456px))',
-          pointerEvents: 'auto',
+          maxWidth: 'min(540px, calc(100% - 456px))',
+          pointerEvents: 'none',
         }}
       >
         <div
@@ -3367,6 +3387,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             border: '1px solid #222222',
             padding: '4px 6px',
             borderRadius: '0px',
+            pointerEvents: 'auto',
           }}
         >
           <button
@@ -3379,8 +3400,8 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
               color: effectiveGlobeMode ? '#000000' : '#FFFFFF',
               border: '1px solid #FFFFFF',
               borderRadius: '0px',
-              padding: '3px 8px',
-              fontSize: '12px',
+              padding: '4px 8px',
+              fontSize: '14px',
               fontWeight: 700,
               cursor: 'pointer',
             }}
@@ -3406,8 +3427,8 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
                 color: baseLayerMode === layerBtn.id ? '#000000' : '#E2E8F0',
                 border: '1px solid #333333',
                 borderRadius: '0px',
-                padding: '3px 7px',
-                fontSize: '12px',
+                padding: '4px 8px',
+                fontSize: '14px',
                 fontWeight: 600,
                 cursor: 'pointer',
               }}
@@ -3426,8 +3447,8 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
               color: '#FFFFFF',
               border: showTssCorridors ? '1px solid #38BDF8' : '1px solid #333333',
               borderRadius: '0px',
-              padding: '3px 7px',
-              fontSize: '12px',
+              padding: '4px 8px',
+              fontSize: '14px',
               fontWeight: 600,
               cursor: 'pointer',
             }}
@@ -3446,8 +3467,8 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
                 color: portApproachOpen ? '#040B14' : '#F5E7C6',
                 border: portApproachOpen ? '1px solid #F5E7C6' : '1px solid #C4A66F',
                 borderRadius: '0px',
-                padding: '3px 8px',
-                fontSize: '12px',
+                padding: '4px 8px',
+                fontSize: '14px',
                 fontWeight: 700,
                 cursor: 'pointer',
               }}
@@ -3468,12 +3489,42 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
                 liveAisSourceMode === 'CANLI AIS' || liveAisSourceMode === 'LIVE AIS'
                   ? '#4ADE80'
                   : '#E2E8F0',
-              fontSize: '12px',
+              fontSize: '14px',
               fontWeight: 700,
             }}
           >
             {`${localizeFeedModeLabel(liveAisSourceMode, locale)} · ${liveAisVessels.length} ${hudCopy.aisTargetsLabel} · ${hudCopy.pmtilesActive}`}
           </span>
+
+          {showWindParticles && (
+            <span
+              data-testid="map-weather-status"
+              role="status"
+              style={{
+                marginLeft: '4px',
+                padding: '3px 7px',
+                background: '#050505',
+                border: '1px solid #2A2A2A',
+                color:
+                  (windSpeedKnots ?? mapSeaRef.current?.sample?.windKn ?? null) === null
+                    ? '#F5D58A'
+                    : '#93C5FD',
+                fontSize: '14px',
+                fontWeight: 600,
+              }}
+            >
+              {(windSpeedKnots ?? mapSeaRef.current?.sample?.windKn ?? null) === null
+                ? (weatherStatusLabel ??
+                    (locale === 'tr'
+                      ? 'Hava verisi yok'
+                      : locale === 'el'
+                        ? 'Χωρίς δεδομένα καιρού'
+                        : locale === 'fr'
+                          ? 'Pas de données météo'
+                          : 'No weather data'))
+                : `${(windSpeedKnots ?? mapSeaRef.current?.sample?.windKn ?? 0).toFixed(1)} kn${weatherStatusLabel ? ` · ${weatherStatusLabel}` : ''}`}
+            </span>
+          )}
 
           {viewCoverage && viewCoverage !== 'full' && (
             <span
@@ -3527,6 +3578,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             border: '1px solid #222222',
             padding: '3px 6px',
             borderRadius: '0px',
+            pointerEvents: 'auto',
           }}
         >
           {MARITIME_CAMERA_PRESETS.map((preset) => (
@@ -3844,8 +3896,8 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           ]?.[0] ?? route.origin.lon
         }
         liveAisVessels={liveAisVessels}
-        windSpeedKnots={windSpeedKnots}
-        windDirectionDeg={windDirectionDeg}
+        windSpeedKnots={windSpeedKnots ?? mapSeaRef.current?.sample?.windKn ?? 0}
+        windDirectionDeg={windDirectionDeg ?? mapSeaRef.current?.sample?.windFromDeg ?? 0}
         seaSample={mapSeaRef.current?.sample ?? null}
         loaMeters={vessel?.loaMeters ?? 120}
         beamMeters={vessel?.beamMeters ?? 18}

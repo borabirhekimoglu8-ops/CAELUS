@@ -271,7 +271,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
   externalContextPrompt = null,
   onOpenKahin,
 }) => {
-  const { locale, setLocale } = useI18n();
+  const { locale, speechLang, setLocale } = useI18n();
   const daemonState = useCarbonDaemonStore();
   const [open, setOpen] = useState(embeddedFullPage);
   const lang: AssistantLocale = locale;
@@ -281,7 +281,8 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
   const [speaking, setSpeaking] = useState(false);
   /** What CAELUS says aloud, by the same sea and voice as on the home screen. */
   const [spoken, setSpoken] = useState('');
-  const voice = useSpeech(spoken, SPEECH_LANG_CODES[lang], true);
+  const activeSpeechLang = speechLang || SPEECH_LANG_CODES[lang] || 'en-US';
+  const voice = useSpeech(spoken, activeSpeechLang, true);
   const say = (text: string) => {
     if (text === spoken) voice.again();
     else setSpoken(text);
@@ -614,7 +615,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
           onend: () => void;
           start: () => void;
         })();
-        rec.lang = SPEECH_LANG_CODES[lang];
+        rec.lang = activeSpeechLang;
         rec.interimResults = false;
         rec.maxAlternatives = 1;
         setListening(true);

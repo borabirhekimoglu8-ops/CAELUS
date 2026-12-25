@@ -1,19 +1,25 @@
-/** Who works at a port, how an agency scores, and the statement of facts of a port call (K5.08). */
-import { useState } from 'react';
+/** Who works at a port, how an agency scores, the statement of facts, and native port/authority tools M31–M40 (K5.08). */
+import { useCallback, useId, useLayoutEffect, useMemo, useState } from 'react';
 import { ACCREDITATION_OPTIONS, SERVICE_OPTIONS, useAgencyDirectory } from '../../components/agency/useAgencyDirectory';
 import { useAgencyScorecard } from '../../components/agency/useAgencyScorecard';
 import { SOF_EVENT_CODES, useSof } from '../../components/agency/useSof';
+import { TelemetryNumber } from '../../components/motion/TelemetryNumber';
+import { isOptimizationUnconfigured } from '../../core/deterministicQuadEngine';
 import { isBrowserVaultMode, isMappedSource, isOfficialRegisterSource, type BimcoSofRecord, type GlobalAgencyRecord } from '../../data/globalAgencySofClient';
+import { getPortByUnlocode } from '../../data/portsRegistry';
 import { escapeHtml } from '../../exports/boardPackFormat';
 import { printSheet } from '../../exports/printSheet';
 import { useI18n } from '../../i18n';
+import { getModulesForSlot } from '../../modules/registry';
+import { ModuleCardLook, type VisionCardSpec, type VisionModulesContextData } from '../../modules/types';
 import type { SeaPlace } from '../../sea/useSeaHere';
-import { AGENTS_COPY } from './agentsCopy';
+import { AGENTS_COPY, type AgentsCopy } from './agentsCopy';
+import { GAUGES_COPY } from './gaugesCopy';
 import { HorizonPage, PageField, PageRows, PageSection, type PageRow } from './HorizonPage';
 import { StepsPicture } from './Picture';
 import { PortField } from './PortField';
 
-type Tab = 'who' | 'score' | 'facts';
+type Tab = 'who' | 'score' | 'facts' | 'tools';
 
 interface Words {
   readonly title: string;
@@ -22,22 +28,103 @@ interface Words {
 
 const isWeb = (url: string) => /^https?:\/\//.test(url);
 
-export function AgentsPage({ place, port, imo, onPort, onBack }: {
+const EMPTY_VISION_CTX: VisionModulesContextData = {
+  route: null,
+  vessel: null,
+  allVessels: [],
+  evalBundle: null,
+  commercial: null,
+  maintenance: null,
+  avgTicketFareEur: 38,
+  expectedLoadFactorPct: 68,
+  fuelPriceEurPerTon: 815,
+  windSpeedKnots: null,
+  waveHeightMeters: null,
+  visibilityNm: null,
+  planLocked: false,
+  onTogglePlanLock: () => {},
+  scenarioName: 'CORRIDOR-PLAN-2026',
+  onChangeScenarioName: () => {},
+  decisionNotes: [],
+  onAddDecisionNote: () => {},
+  activeRole: 'compliance',
+  onChangeRole: () => {},
+  onOpenVoiceLog: () => {},
+  onPrintAuthorityRedacted: () => {
+    if (typeof window !== 'undefined') window.print();
+  },
+  onShowProvenance: () => {},
+  onNotifySuccess: () => {},
+  calmNotice: null,
+};
+
+function questionOfTool(id: string, locale: 'tr' | 'en' | 'el' | 'fr', fallback: string): string {
+  const g = GAUGES_COPY[locale] ?? GAUGES_COPY.en;
+  if (id === 'M05') return g.questions.passenger[4] ?? fallback;
+  const num = Number(id.slice(1));
+  if (Number.isFinite(num) && num >= 31 && num <= 40) {
+    return g.questions.port[num - 31] ?? fallback;
+  }
+  return fallback;
+}
+
+export function AgentsPage({ place, port, imo, ctx, onPort, onChooseRoute, onBack }: {
   readonly place: SeaPlace | null;
   readonly port: { readonly unlocode: string; readonly name: string } | null;
   readonly imo: string;
+  /** Operational slot context for native agency & authority tools (`M31–M40`). */
+  readonly ctx?: VisionModulesContextData;
   /** Opens the port's own page: its water, papers and weather. */
   readonly onPort: () => void;
+  /** Leads to route & vessel selection when a port-call calculation waits for them. */
+  readonly onChooseRoute?: () => void;
   readonly onBack: () => void;
 }) {
   const { t, tEnum, tCode, locale, fmtNum, fmtUtc, fmtDuration } = useI18n();
   const copy = AGENTS_COPY[locale] ?? AGENTS_COPY.en;
+  const resolvedCtx = ctx ?? EMPTY_VISION_CTX;
   const [tab, setTab] = useState<Tab>('who');
   const [agency, setAgency] = useState<GlobalAgencyRecord | null>(null);
   const [portName, setPortName] = useState(port?.name ?? null);
   const who = useAgencyDirectory(port?.unlocode ?? '');
   const card = useAgencyScorecard(agency);
   const sof = useSof({ initialUnlocode: port?.unlocode, initialVesselImo: imo, selectedAgencyId: agency?.agency_id });
+
+  const slotModules = useMemo(() => getModulesForSlot('ports_authorities', resolvedCtx.activeRole, true), [resolvedCtx.activeRole]);
+  const [toolReady, setToolReady] = useState<Readonly<Record<string, boolean>>>({});
+  const reportTool = useCallback((id: string, is: boolean) => setToolReady((all) => (all[id] === is ? all : { ...all, [id]: is })), []);
+  const waitingTools = slotModules.filter((m) => toolReady[m.id] === false).length;
+
+  const activePortDepthM = useMemo(() => {
+    const code = who.unlocode || port?.unlocode || '';
+    const reg = code ? getPortByUnlocode(code) : undefined;
+    return reg?.maxDepthMeters ?? null;
+  }, [who.unlocode, port?.unlocode]);
+
+  const voyageUnconfigured = Boolean(
+    !resolvedCtx.route ||
+    !resolvedCtx.evalBundle ||
+    isOptimizationUnconfigured(resolvedCtx.evalBundle.optimization)
+  );
+  const shipPaxUnknown = !(resolvedCtx.vessel && resolvedCtx.vessel.paxCapacity > 0);
+  const shipMeasuresUnknown = !(resolvedCtx.vessel && resolvedCtx.vessel.loaMeters > 0);
+
+  const toolLook = useCallback(
+    (spec: VisionCardSpec, onWhy: () => void) => (
+      <AgencyToolRow
+        card={spec}
+        copy={copy}
+        question={questionOfTool(spec.id, locale, spec.title)}
+        voyageUnconfigured={voyageUnconfigured}
+        shipPaxUnknown={shipPaxUnknown}
+        shipMeasuresUnknown={shipMeasuresUnknown}
+        fallbackPortDepthM={activePortDepthM}
+        onWhy={onWhy}
+        onReady={reportTool}
+      />
+    ),
+    [copy, locale, voyageUnconfigured, shipPaxUnknown, shipMeasuresUnknown, activePortDepthM, reportTool]
+  );
 
   const sourceOf = (a: GlobalAgencyRecord) =>
     !a.registry_sources?.length ? null : isMappedSource(a.registry_sources) ? t('agency.srcOsm') : isOfficialRegisterSource(a.registry_sources) ? t('agency.srcRegistry') : t('agency.srcGleif');
@@ -60,6 +147,10 @@ export function AgentsPage({ place, port, imo, onPort, onBack }: {
       !sof.activeSof || !sof.summary ? { title: copy.facts.ask, lead: copy.facts.askLead }
       : sof.summary.netLaytimeMinutes === null ? { title: copy.facts.open, lead: copy.facts.openLead }
       : { title: copy.facts.net(fmtDuration(sof.summary.netLaytimeMinutes)), lead: copy.facts.lead(fmtDuration(sof.summary.totalTurnaroundMinutes), fmtDuration(sof.summary.deductibleDelayMinutes)) },
+    tools: () => ({
+      title: copy.tools.title,
+      lead: waitingTools === 0 ? copy.tools.allReady : copy.tools.waiting(waitingTools, slotModules.length),
+    }),
   };
   const { title, lead } = words[tab]();
 
@@ -109,9 +200,25 @@ export function AgentsPage({ place, port, imo, onPort, onBack }: {
   };
 
   return (
-    <HorizonPage testId="agents-page" screen="port_agents" title={title} lead={lead && <p data-testid="agents-lead">{lead}</p>} place={place} onBack={onBack}>
+    <HorizonPage
+      testId="agents-page"
+      screen="port_agents"
+      title={title}
+      lead={
+        <>
+          {lead && <p data-testid="agents-lead">{lead}</p>}
+          {tab === 'tools' && (!resolvedCtx.route || !resolvedCtx.vessel) && onChooseRoute && (
+            <button type="button" className="hp-act" data-testid="agents-tools-choose-route" onClick={onChooseRoute}>
+              {copy.tools.chooseRoute}
+            </button>
+          )}
+        </>
+      }
+      place={place}
+      onBack={onBack}
+    >
       <div className="hp-tabs" role="tablist" aria-label={t('agency.hubTitle')}>
-        {(['who', 'score', 'facts'] as const).map((id) => (
+        {(['who', 'score', 'facts', 'tools'] as const).map((id) => (
           <button key={id} type="button" role="tab" data-testid={`agents-tab-${id}`} aria-selected={tab === id} onClick={() => setTab(id)}>{copy.tabs[id]}</button>
         ))}
       </div>
@@ -301,6 +408,107 @@ export function AgentsPage({ place, port, imo, onPort, onBack }: {
           </PageSection>
         </>
       )}
+
+      {tab === 'tools' && (
+        <PageSection title={copy.tools.section} note={copy.tools.sectionNote} testId="agents-tools-section">
+          <ModuleCardLook.Provider value={toolLook}>
+            <ul className="hp-gauges" data-testid="agents-native-tools">
+              {slotModules.map(({ id, Component }) => (
+                <Component key={id} ctx={resolvedCtx} />
+              ))}
+            </ul>
+          </ModuleCardLook.Provider>
+          <div className="hp-row">
+            <button type="button" className="hp-word" data-testid="agents-tools-port-page" onClick={onPort}>{copy.portPage}</button>
+          </div>
+        </PageSection>
+      )}
     </HorizonPage>
+  );
+}
+
+function AgencyToolRow({
+  card,
+  copy,
+  question,
+  voyageUnconfigured,
+  shipPaxUnknown,
+  shipMeasuresUnknown,
+  fallbackPortDepthM,
+  onWhy,
+  onReady,
+}: {
+  readonly card: VisionCardSpec;
+  readonly copy: AgentsCopy;
+  readonly question: string;
+  readonly voyageUnconfigured: boolean;
+  readonly shipPaxUnknown: boolean;
+  readonly shipMeasuresUnknown: boolean;
+  readonly fallbackPortDepthM: number | null;
+  readonly onWhy: () => void;
+  readonly onReady: (id: string, ready: boolean) => void;
+}) {
+  const [open, setOpen] = useState(card.id === 'M38');
+  const body = useId();
+
+  // Never show an uncomputed 0 €/day (M35), 0 pax/day (M37), 8 min from 0 pax (M33), or 0 m LOA (M31).
+  const blockedByInputs =
+    (card.id === 'M31' && shipMeasuresUnknown) ||
+    (card.id === 'M33' && shipPaxUnknown) ||
+    (card.id === 'M35' && voyageUnconfigured) ||
+    (card.id === 'M37' && (voyageUnconfigured || shipPaxUnknown));
+
+  const resolvedValue = blockedByInputs
+    ? null
+    : card.id === 'M40' && card.metricValue === null && fallbackPortDepthM !== null
+      ? fallbackPortDepthM
+      : card.metricValue;
+
+  const known = resolvedValue !== null && Number.isFinite(resolvedValue);
+  useLayoutEffect(() => onReady(card.id, known), [card.id, known, onReady]);
+
+  return (
+    <li
+      data-testid={`vision-module-${card.id}`}
+      data-module-id={card.id}
+      data-module-code={card.code}
+      data-commercial-secret={card.commercialSecret || undefined}
+      data-urgent={(known && card.status === 'critical') || undefined}
+      className={card.commercialSecret ? 'caelus-redacted-print' : undefined}
+    >
+      <button type="button" aria-expanded={open} aria-controls={body} onClick={() => setOpen((v) => !v)}>
+        <span>
+          {question}
+          <small>{card.detailLine}</small>
+        </span>
+        <span>
+          {known ? (
+            <TelemetryNumber
+              value={resolvedValue}
+              unit={card.metricUnit}
+              decimals={card.metricDecimals ?? 0}
+              commercialSecret={card.commercialSecret}
+            />
+          ) : (
+            '—'
+          )}
+          {known && card.status === 'critical' && <small>{copy.tools.critical}</small>}
+        </span>
+      </button>
+      <div id={body} hidden={!open}>
+        <p>{card.subtitle}</p>
+        <div className="hp-row">
+          {card.actionLabel && card.onAction && (
+            <button type="button" className="hp-word" data-testid={`module-action-${card.id}`} onClick={card.onAction}>
+              {card.actionLabel}
+            </button>
+          )}
+          <button type="button" className="hp-word" data-testid={`provenance-btn-${card.id}`} onClick={onWhy}>
+            {copy.tools.why}
+          </button>
+        </div>
+        {card.extraFooter && <div className="hp-old">{card.extraFooter}</div>}
+      </div>
+    </li>
   );
 }

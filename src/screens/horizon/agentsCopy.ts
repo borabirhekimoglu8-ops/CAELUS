@@ -1,10 +1,15 @@
-/** Words of the agents' page: who works at a port, how good an agency's record is, and the statement of facts. */
+/** Words of the agents' page: who works at a port, how good an agency's record is, the statement of facts, and native port/authority tools (M31–M40). */
 import type { CaelusLocale } from '../../i18n';
 
 type Say<A extends string[]> = (...words: A) => string;
 
-interface AgentsCopy {
-  readonly tabs: { readonly who: string; readonly score: string; readonly facts: string };
+export interface AgentsCopy {
+  readonly tabs: {
+    readonly who: string;
+    readonly score: string;
+    readonly facts: string;
+    readonly tools: string;
+  };
   readonly ask: string;
   readonly askLead: string;
   readonly found: Say<[port: string, n: string]>;
@@ -21,7 +26,13 @@ interface AgentsCopy {
   readonly portPage: string;
   readonly km: Say<[km: string]>;
   readonly seal: string;
-  readonly score: { readonly of: Say<[name: string, points: string]>; readonly bare: Say<[name: string]>; readonly bareLead: string; readonly lead: string; readonly which: string };
+  readonly score: {
+    readonly of: Say<[name: string, points: string]>;
+    readonly bare: Say<[name: string]>;
+    readonly bareLead: string;
+    readonly lead: string;
+    readonly which: string;
+  };
   readonly facts: {
     readonly ask: string;
     readonly askLead: string;
@@ -37,11 +48,21 @@ interface AgentsCopy {
     readonly happened: string;
     readonly save: string;
   };
+  readonly tools: {
+    readonly title: string;
+    readonly allReady: string;
+    readonly waiting: (waiting: number, all: number) => string;
+    readonly section: string;
+    readonly sectionNote: string;
+    readonly chooseRoute: string;
+    readonly why: string;
+    readonly critical: string;
+  };
 }
 
 export const AGENTS_COPY: Record<CaelusLocale, AgentsCopy> = {
   tr: {
-    tabs: { who: 'Acenteler', score: 'Karne', facts: 'Olay beyanı' },
+    tabs: { who: 'Acenteler', score: 'Karne', facts: 'Olay beyanı', tools: 'Liman araçları' },
     ask: 'Limanda kim çalışıyor?', askLead: 'Bir liman yazın. Haritaya ve resmî sicillere bakılır.',
     found: (p, n) => `${p} için ${n} kayıt`, foundLead: 'Haritadan ve resmî sicillerden. Kayıtta olmak, geminize hizmet verdikleri anlamına gelmez.',
     none: (p) => `${p} için kayıt bulunamadı`, noneLead: 'Açık kayıtlarda bu limana yazılmış acente yok. Süzgeci kaldırın ya da başka bir liman deneyin.',
@@ -57,9 +78,19 @@ export const AGENTS_COPY: Record<CaelusLocale, AgentsCopy> = {
       lead: (a, b) => `Limanda toplam ${a}, indirilebilir gecikme ${b}.`, picture: 'Liman süresinden net staryaya', kept: 'Kayıtlı beyanlar', add: 'Yeni olay beyanı',
       utc: 'Bütün saatler UTC olarak yazılır.', files: 'Beyanı alın', happened: 'Olaylar', save: 'Kaydet ve mühürle',
     },
+    tools: {
+      title: 'Liman ve otorite ne bekliyor?',
+      allReady: 'Bütün liman ve otorite sorularının cevabı hazır.',
+      waiting: (n, all) => `${all} sorunun ${n} tanesi rota, gemi ya da sözleşme dosyası bekliyor.`,
+      section: 'Otorite, sınır, sözleşme ve rıhtım denetimleri',
+      sectionNote: 'Satıra dokununca dayanağı, karartılmış otorite çıktısı veya yerel sözleşme yükleme alanı açılır.',
+      chooseRoute: 'Rota ve gemi seç',
+      why: 'Neden?',
+      critical: 'dikkat',
+    },
   },
   en: {
-    tabs: { who: 'Agencies', score: 'Scorecard', facts: 'Statement of facts' },
+    tabs: { who: 'Agencies', score: 'Scorecard', facts: 'Statement of facts', tools: 'Port tools' },
     ask: 'Who works at the port?', askLead: 'Write a port. The map and the official registers are searched.',
     found: (p, n) => `${n} records for ${p}`, foundLead: 'From the map and the official registers. Being on record does not mean that they serve your ship.',
     none: (p) => `No record for ${p}`, noneLead: 'The open registers list no agency at this port. Clear the filter or try another port.',
@@ -75,9 +106,19 @@ export const AGENTS_COPY: Record<CaelusLocale, AgentsCopy> = {
       lead: (a, b) => `${a} in port, ${b} of it deductible delay.`, picture: 'From time in port to net laytime', kept: 'Kept statements', add: 'New statement of facts',
       utc: 'All times are written in UTC.', files: 'Take the statement', happened: 'Events', save: 'Save and seal',
     },
+    tools: {
+      title: 'What do the port and authorities expect?',
+      allReady: 'All port and authority answers are ready.',
+      waiting: (n, all) => (n === 1 ? `1 of ${all} questions waits for route, ship or contract data.` : `${n} of ${all} questions wait for route, ship or contract data.`),
+      section: 'Authority, border, contract and berth checks',
+      sectionNote: 'Open any question for its basis, redacted authority print or local contract upload.',
+      chooseRoute: 'Choose route and ship',
+      why: 'Why?',
+      critical: 'attention',
+    },
   },
   el: {
-    tabs: { who: 'Πράκτορες', score: 'Βαθμολογία', facts: 'Δήλωση γεγονότων' },
+    tabs: { who: 'Πράκτορες', score: 'Βαθμολογία', facts: 'Δήλωση γεγονότων', tools: 'Εργαλεία λιμένα' },
     ask: 'Ποιος εργάζεται στο λιμάνι;', askLead: 'Γράψτε ένα λιμάνι. Ελέγχονται ο χάρτης και τα επίσημα μητρώα.',
     found: (p, n) => `${n} εγγραφές για ${p}`, foundLead: 'Από τον χάρτη και τα επίσημα μητρώα. Η εγγραφή δεν σημαίνει ότι εξυπηρετούν το πλοίο σας.',
     none: (p) => `Καμία εγγραφή για ${p}`, noneLead: 'Τα ανοιχτά μητρώα δεν έχουν πράκτορα σε αυτό το λιμάνι. Αφαιρέστε το φίλτρο ή δοκιμάστε άλλο λιμάνι.',
@@ -93,9 +134,19 @@ export const AGENTS_COPY: Record<CaelusLocale, AgentsCopy> = {
       lead: (a, b) => `Στο λιμάνι ${a}, εκπίπτουσα καθυστέρηση ${b}.`, picture: 'Από τον χρόνο στο λιμάνι στον καθαρό χρόνο', kept: 'Αποθηκευμένες δηλώσεις', add: 'Νέα δήλωση γεγονότων',
       utc: 'Όλες οι ώρες γράφονται σε UTC.', files: 'Λήψη της δήλωσης', happened: 'Γεγονότα', save: 'Αποθήκευση και σφράγιση',
     },
+    tools: {
+      title: 'Τι περιμένουν το λιμάνι και οι αρχές;',
+      allReady: 'Όλες οι ερωτήσεις λιμένα και αρχών έχουν απάντηση.',
+      waiting: (n, all) => (n === 1 ? `1 από τις ${all} ερωτήσεις περιμένει διαδρομή, πλοίο ή σύμβαση.` : `${n} από τις ${all} ερωτήσεις περιμένουν διαδρομή, πλοίο ή σύμβαση.`),
+      section: 'Έλεγχοι αρχών, συνόρων, σύμβασης και θέσης',
+      sectionNote: 'Πατήστε σε μια ερώτηση για τεκμηρίωση, εκτύπωση αρχών ή φόρτωση τοπικής σύμβασης.',
+      chooseRoute: 'Επιλογή διαδρομής και πλοίου',
+      why: 'Γιατί;',
+      critical: 'προσοχή',
+    },
   },
   fr: {
-    tabs: { who: 'Agences', score: 'Notation', facts: 'Relevé des faits' },
+    tabs: { who: 'Agences', score: 'Notation', facts: 'Relevé des faits', tools: 'Outils portuaires' },
     ask: 'Qui travaille au port ?', askLead: 'Écrivez un port. La carte et les registres officiels sont consultés.',
     found: (p, n) => `${n} fiches pour ${p}`, foundLead: 'De la carte et des registres officiels. Y figurer ne veut pas dire servir votre navire.',
     none: (p) => `Aucune fiche pour ${p}`, noneLead: 'Les registres ouverts ne citent aucune agence dans ce port. Retirez le filtre ou essayez un autre port.',
@@ -110,6 +161,16 @@ export const AGENTS_COPY: Record<CaelusLocale, AgentsCopy> = {
       net: (t) => `Staries nettes ${t}`, open: 'Durée pas encore calculable', openLead: 'Elle apparaît quand l’amarrage et le départ sont écrits.',
       lead: (a, b) => `${a} au port, dont ${b} de retard déductible.`, picture: 'Du temps au port aux staries nettes', kept: 'Relevés conservés', add: 'Nouveau relevé des faits',
       utc: 'Toutes les heures s’écrivent en UTC.', files: 'Prendre le relevé', happened: 'Événements', save: 'Enregistrer et sceller',
+    },
+    tools: {
+      title: 'Qu’attendent le port et les autorités ?',
+      allReady: 'Toutes les réponses du port et des autorités sont prêtes.',
+      waiting: (n, all) => (n === 1 ? `1 question sur ${all} attend la route, le navire ou le contrat.` : `${n} questions sur ${all} attendent la route, le navire ou le contrat.`),
+      section: 'Contrôles des autorités, frontières, contrat et quai',
+      sectionNote: 'Ouvrez une ligne pour voir sa source, imprimer pour l’autorité ou charger un contrat local.',
+      chooseRoute: 'Choisir la ligne et le navire',
+      why: 'Pourquoi ?',
+      critical: 'attention',
     },
   },
 };

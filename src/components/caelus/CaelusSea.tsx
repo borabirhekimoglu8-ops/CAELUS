@@ -8,7 +8,7 @@ import {
   type DualBrainExecutionResult,
   type DualBrainHistoryTurn,
 } from '../../voice/dualBrainAssistant';
-import { SPEECH_LANG_CODES, type AssistantLocale } from '../../voice/whisperOfflineAssistant';
+import { type AssistantLocale } from '../../voice/whisperOfflineAssistant';
 import { answerModeLabel } from '../../core/offlineCore';
 import { listen, type Listening } from '../../voice/listen';
 import { HorizonSea } from '../../sea/HorizonSea';
@@ -83,7 +83,7 @@ export const CaelusSea: React.FC<CaelusSeaProps> = ({
   openKahinNonce = 0,
   onReturnToRoute = null,
 }) => {
-  const { tf, locale, uiLocale, intlLocale } = useI18n();
+  const { tf, locale, uiLocale, intlLocale, speechLang } = useI18n();
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [answer, setAnswer] = useState<DualBrainExecutionResult | null>(null);
@@ -133,11 +133,8 @@ export const CaelusSea: React.FC<CaelusSeaProps> = ({
 
   const baseText = failed ? tf('home-ask-failed') : answer ? plain(answer.answerText) : tf('caelus-sea-greeting');
   const activeSpokenText = kahin.open ? (kahin.answer || kahin.problemText ? kahin.speechText : '') : (busy || listening ? '' : baseText);
-  const activeSpeechLang = kahin.open
-    ? kahin.locale
-    : answer && !failed
-      ? SPEECH_LANG_CODES[toAssistantLocale(locale)]
-      : LOCALE_METADATA[uiLocale].speechLang;
+  const resolvedSpeechLang = speechLang || LOCALE_METADATA[uiLocale]?.speechLang || 'en-US';
+  const activeSpeechLang = kahin.open ? kahin.locale : resolvedSpeechLang;
   // The greeting isn't said aloud by itself: nobody has asked anything yet. Kâhin speaks as soon as its answer is ready.
   const holdSpeech = kahin.open ? !kahin.answer && !kahin.problemText : !answer && !failed;
   const speech = useSpeech(activeSpokenText, activeSpeechLang, aloud, holdSpeech);
@@ -368,7 +365,7 @@ export const CaelusSea: React.FC<CaelusSeaProps> = ({
       return;
     }
     setMicNote(null);
-    const started = listen(LOCALE_METADATA[uiLocale].speechLang, {
+    const started = listen(resolvedSpeechLang, {
       onText: (heard) => {
         setListening(null);
         void ask(heard);

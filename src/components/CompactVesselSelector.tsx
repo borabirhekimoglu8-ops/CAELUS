@@ -133,13 +133,13 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
           display: 'flex',
           alignItems: 'center',
           gap: '8px',
-          height: '36px',
+          height: '44px',
           padding: '0 12px',
           background: 'rgba(15, 25, 45, 0.84)',
           border: selectedVessel ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid var(--caelus-border-subtle)',
           borderRadius: '0px',
           color: 'var(--caelus-ink-primary)',
-          fontSize: '12px',
+          fontSize: '14px',
           fontWeight: 600,
           cursor: 'pointer',
         }}
@@ -185,7 +185,7 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ color: 'var(--caelus-ink-primary)', fontSize: '12.5px', fontWeight: 700 }}>
+            <span style={{ color: 'var(--caelus-ink-primary)', fontSize: '14px', fontWeight: 700 }}>
               {t('ui.globalImoRegistrySearch')}
             </span>
             <button
@@ -211,7 +211,7 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
               gap: '8px',
               background: 'rgba(7, 13, 25, 0.88)',
               border: '1px solid var(--caelus-border-strong)',
-              borderRadius: '6px',
+              borderRadius: '0px',
               padding: '7px 10px',
             }}
           >
@@ -233,7 +233,7 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
                 border: 'none',
                 outline: 'none',
                 color: 'var(--caelus-ink-primary)',
-                fontSize: '12px',
+                fontSize: '14px',
               }}
             />
           </div>
@@ -249,10 +249,10 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
                 style={{
                   background: 'rgba(239, 68, 68, 0.14)',
                   border: '1px solid rgba(248, 113, 113, 0.4)',
-                  borderRadius: '6px',
+                  borderRadius: '0px',
                   padding: '6px 10px',
                   color: '#F87171',
-                  fontSize: '12px',
+                  fontSize: '14px',
                   fontWeight: 600,
                   cursor: 'pointer',
                   textAlign: 'left',
@@ -291,7 +291,7 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
                         justifyContent: 'space-between',
                         gap: '8px',
                         padding: '7px 10px',
-                        borderRadius: '6px',
+                        borderRadius: '0px',
                         background: isSel ? 'rgba(56, 189, 248, 0.14)' : 'rgba(11, 20, 38, 0.78)',
                         border: isSel ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid var(--caelus-border-subtle)',
                         borderLeft: `3px solid ${rec.brandColorHex}`,
@@ -301,10 +301,10 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
                       }}
                     >
                       <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--caelus-ink-primary)' }}>
+                        <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--caelus-ink-primary)' }}>
                           {rec.name}
                         </div>
-                        <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: 'var(--caelus-ink-muted)' }}>
+                        <div className="caelus-telemetry-num" style={{ fontSize: '14px', color: 'var(--caelus-ink-muted)' }}>
                           {t('ui.labelImo')} {rec.imo} · {rec.loaMeters}×{rec.beamMeters}×{rec.draftMeters} {t('ui.unitMeterDot')} {rec.companyLegalName}
                         </div>
                       </div>
@@ -320,11 +320,11 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
                 data-testid="vessel-search-prompt"
                 style={{
                   padding: '16px 12px',
-                  borderRadius: '6px',
+                  borderRadius: '0px',
                   border: '1px dashed var(--caelus-border-strong)',
                   background: 'rgba(11, 20, 38, 0.72)',
                   color: 'var(--caelus-ink-muted)',
-                  fontSize: '12px',
+                  fontSize: '14px',
                   lineHeight: 1.5,
                   textAlign: 'center',
                 }}
@@ -336,7 +336,7 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
                 style={{
                   padding: '16px 12px',
                   color: 'var(--caelus-ink-muted)',
-                  fontSize: '12px',
+                  fontSize: '14px',
                   textAlign: 'center',
                 }}
               >
@@ -347,11 +347,11 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
                 data-testid="vessel-search-empty"
                 style={{
                   padding: '16px 12px',
-                  borderRadius: '6px',
+                  borderRadius: '0px',
                   border: '1px solid var(--caelus-border-subtle)',
                   background: 'rgba(11, 20, 38, 0.72)',
                   color: 'var(--caelus-ink-muted)',
-                  fontSize: '12px',
+                  fontSize: '14px',
                   textAlign: 'center',
                 }}
               >
@@ -378,14 +378,14 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
                     gap: '10px',
                     background: isSelected ? 'rgba(56, 189, 248, 0.14)' : 'rgba(11, 20, 38, 0.78)',
                     border: isSelected ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid var(--caelus-border-subtle)',
-                    borderRadius: '6px',
+                    borderRadius: '0px',
                     padding: '8px 10px',
                     cursor: 'pointer',
                     textAlign: 'left',
                     color: 'var(--caelus-ink-primary)',
                   }}
                 >
-                  <div style={{ width: '56px', height: '38px', borderRadius: '4px', overflow: 'hidden', flexShrink: 0, border: '1px solid var(--caelus-border-subtle)' }}>
+                  <div style={{ width: '56px', height: '38px', borderRadius: '0px', overflow: 'hidden', flexShrink: 0, border: '1px solid var(--caelus-border-subtle)' }}>
                     {v.photoUrl ? (
                       <img
                         src={v.photoUrl}
@@ -413,7 +413,7 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
                       <span
                         style={{
                           color: 'var(--caelus-ink-primary)',
-                          fontSize: '12.5px',
+                          fontSize: '14px',
                           fontWeight: 700,
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
@@ -424,14 +424,14 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
                       </span>
                       <span
                         className="caelus-mono-num"
-                        style={{ color: '#38BDF8', fontSize: '12px', fontWeight: 600 }}
+                        style={{ color: '#38BDF8', fontSize: '14px', fontWeight: 600 }}
                       >
                         {t('ui.labelImo')} {v.imo}
                       </span>
                     </div>
                     <div
                       className="caelus-mono-num"
-                      style={{ color: 'var(--caelus-ink-muted)', fontSize: '12px', marginTop: '2px' }}
+                      style={{ color: 'var(--caelus-ink-muted)', fontSize: '14px', marginTop: '2px' }}
                     >
                       {v.flag} {t('ui.dotLoa')} {loaText} {t('ui.dotBeam')} {beamText} {t('ui.dotDraft')} {draftText} · {gtText}
                     </div>

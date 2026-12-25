@@ -39,11 +39,9 @@ import { CaelusBrandMark } from './CaelusBrandMark';
 import { BathymetryUkcProfileStrip } from './BathymetryUkcProfileStrip';
 import { PanelTransition } from './motion/PanelTransition';
 import type { Wave2MapLayerFlags } from './TacticalPhysicsOverlaysDrawer';
-import {
-  enrichSpatialIntentWithDaemon,
-  evaluateNaturalLanguageSpatialQuery,
-  type EphemeralSpatialLayerRecord,
-  type ParsedSpatialIntentOutcome,
+import type {
+  EphemeralSpatialLayerRecord,
+  ParsedSpatialIntentOutcome,
 } from '../assistant/spatialIntentEngine';
 import { CaelusErrorBoundary } from './ui/CaelusErrorBoundary';
 import { RouteResultPanel } from './route/RouteResultPanel';
@@ -135,8 +133,9 @@ interface PassageSimulatorShellProps {
   onToggleWatchlist?: () => void;
   speedOverrideKnots?: number | null;
   onClearSpeedOverride?: () => void;
-  windSpeedKnots?: number;
-  windDirectionDeg?: number;
+  windSpeedKnots?: number | null;
+  windDirectionDeg?: number | null;
+  weatherStatusLabel?: string | null;
   bridgeLighting?: BridgeLightingMode;
   onCycleBridgeLighting?: () => void;
   onStartGuidedDemo?: () => void;
@@ -146,6 +145,7 @@ interface PassageSimulatorShellProps {
   onToggleBridgeInspector?: () => void;
   onToggleCommandShell?: () => void;
   onOpenKahin?: () => void;
+  onOpenHorizonRoute?: () => void;
 }
 
 export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
@@ -168,8 +168,9 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
   onToggleWatchlist,
   speedOverrideKnots = null,
   onClearSpeedOverride,
-  windSpeedKnots = 14,
-  windDirectionDeg = 315,
+  windSpeedKnots = null,
+  windDirectionDeg = null,
+  weatherStatusLabel = null,
   bridgeLighting: controlledLighting,
   onCycleBridgeLighting,
   onStartGuidedDemo,
@@ -179,6 +180,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
   onToggleBridgeInspector,
   onToggleCommandShell,
   onOpenKahin,
+  onOpenHorizonRoute,
 }) => {
   const { locale, t, tf } = useI18n();
   const [internalBridgeInspector, setInternalBridgeInspector] = useState<boolean>(false);
@@ -259,48 +261,52 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
     const activeUtcMs =
       Date.UTC(2026, 6, 15, 8, 0, 0) +
       Math.round(voyageProgress * (route.totalDistanceNm / Math.max(8, selectedVessel?.serviceSpeedKnots ?? 18)) * 3_600_000);
-    const outcome = evaluateNaturalLanguageSpatialQuery({
-      query,
-      route,
-      vessel: selectedVessel,
-      contextLock: {
-        locked: contextLocked,
-        corridorCode: `${route.origin.unlocode}-${route.destination.unlocode}`,
-        vesselImo: selectedVessel?.imo ?? null,
-        vesselName: selectedVessel?.name ?? null,
-        lockedEntity,
-        viewport: viewportCtx,
-        activeUtcMs,
-        voyageProgress,
-      },
-    });
-    setLastSpatialOutcome(outcome);
-    void enrichSpatialIntentWithDaemon(outcome, {
-      query,
-      corridorCode: `${route.origin.unlocode}-${route.destination.unlocode}`,
-      vesselImo: selectedVessel?.imo ?? null,
-    }).then((enriched) => {
-      if (enriched !== outcome) {
-        setLastSpatialOutcome(enriched);
+    void import('../assistant/spatialIntentEngine').then(
+      ({ evaluateNaturalLanguageSpatialQuery, enrichSpatialIntentWithDaemon }) => {
+        const outcome = evaluateNaturalLanguageSpatialQuery({
+          query,
+          route,
+          vessel: selectedVessel,
+          contextLock: {
+            locked: contextLocked,
+            corridorCode: `${route.origin.unlocode}-${route.destination.unlocode}`,
+            vesselImo: selectedVessel?.imo ?? null,
+            vesselName: selectedVessel?.name ?? null,
+            lockedEntity,
+            viewport: viewportCtx,
+            activeUtcMs,
+            voyageProgress,
+          },
+        });
+        setLastSpatialOutcome(outcome);
+        void enrichSpatialIntentWithDaemon(outcome, {
+          query,
+          corridorCode: `${route.origin.unlocode}-${route.destination.unlocode}`,
+          vesselImo: selectedVessel?.imo ?? null,
+        }).then((enriched) => {
+          if (enriched !== outcome) {
+            setLastSpatialOutcome(enriched);
+          }
+        });
+        if (typeof outcome.nextVoyageProgress === 'number') {
+          setVoyageProgress(outcome.nextVoyageProgress);
+        }
+        if (outcome.ephemeralLayer) {
+          setActiveEphemeralLayer(outcome.ephemeralLayer);
+        }
+        if (outcome.activateCpaVectors) {
+          setWave2Layers((prev) => ({ ...prev, colregsCpa: true }));
+        }
+        if (outcome.toggleCrisisMode) {
+          setCrisisMode(true);
+          setActiveDrawer(null);
+          setTacticalLayersDrawerOpen(false);
+        }
+        if (outcome.triggerBriefingExport) {
+          void handleExportExecutiveBriefing();
+        }
       }
-    });
-    if (typeof outcome.nextVoyageProgress === 'number') {
-      setVoyageProgress(outcome.nextVoyageProgress);
-    }
-    if (outcome.ephemeralLayer) {
-      setActiveEphemeralLayer(outcome.ephemeralLayer);
-    }
-    if (outcome.activateCpaVectors) {
-      setWave2Layers((prev) => ({ ...prev, colregsCpa: true }));
-    }
-    if (outcome.toggleCrisisMode) {
-      setCrisisMode(true);
-      setActiveDrawer(null);
-      setTacticalLayersDrawerOpen(false);
-    }
-    if (outcome.triggerBriefingExport) {
-      void handleExportExecutiveBriefing();
-    }
+    );
   };
 
   const activeDrawer = controlledDrawer !== undefined ? controlledDrawer : internalDrawer;
@@ -692,12 +698,35 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
                       }
                       onChangeProgress={setVoyageProgress}
                     />
+                    {windSpeedKnots === null && (
+                      <div
+                        data-testid="passage-weather-unknown"
+                        role="status"
+                        style={{
+                          padding: '10px 12px',
+                          border: '1px solid var(--caelus-border-strong)',
+                          background: 'rgba(11, 20, 38, 0.88)',
+                          color: '#F5D58A',
+                          fontSize: '14px',
+                          lineHeight: 1.45,
+                        }}
+                      >
+                        {weatherStatusLabel ??
+                          (locale === 'tr'
+                            ? 'Hava verisi yok — rüzgâr ve dalga gözlemi olmadan sakin su tabanı gösterilir.'
+                            : locale === 'el'
+                              ? 'Χωρίς δεδομένα καιρού — εφαρμόζεται βάση ήρεμης θάλασσας.'
+                              : locale === 'fr'
+                                ? 'Pas de données météo — base mer calme affichée.'
+                                : 'No weather data — calm-water baseline shown without wind or wave readings.')}
+                      </div>
+                    )}
                     <TacticalPhysicsOverlaysDrawerLazy
                       route={route}
                       vessel={selectedVessel}
                       voyageProgress={voyageProgress}
-                      windSpeedKnots={windSpeedKnots}
-                      windDirectionDeg={windDirectionDeg}
+                      windSpeedKnots={windSpeedKnots ?? 0}
+                      windDirectionDeg={windDirectionDeg ?? 0}
                       flags={wave2Layers}
                       onToggleFlag={(key) =>
                         setWave2Layers((prev) => ({ ...prev, [key]: !prev[key] }))
@@ -708,7 +737,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
               ) : activeDrawer && renderDrawerBody ? (
                 renderDrawerBody(activeDrawer)
               ) : (
-                <div style={{ fontSize: '13px', color: 'var(--text-primary)', lineHeight: 1.6 }}>
+                <div style={{ fontSize: '14px', color: 'var(--text-primary)', lineHeight: 1.6 }}>
                   <div>
                     <strong>{t('ui.seaDistanceLabel')}</strong> {route.totalDistanceNm} {t('ui.nauticalMilesLower')}
                   </div>
@@ -735,8 +764,8 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
               top: '14px',
               right: '14px',
               zIndex: 60,
-              padding: '6px 12px',
-              fontSize: '12px',
+              padding: '8px 14px',
+              fontSize: '14px',
               fontWeight: 600,
               background: 'rgba(11, 20, 38, 0.86)',
               border: '1px solid rgba(56, 189, 248, 0.45)',
@@ -763,13 +792,13 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
                   display: 'flex',
                   alignItems: 'center',
                   gap: '4px',
-                  height: '36px',
-                  padding: '0 8px',
+                  height: '44px',
+                  padding: '0 10px',
                   borderRadius: '0px',
                   background: '#00205B',
                   border: '1px solid #FFFFFF',
                   color: '#FFFFFF',
-                  fontSize: '12px',
+                  fontSize: '14px',
                   fontWeight: 700,
                   cursor: 'pointer',
                   whiteSpace: 'nowrap',
@@ -797,7 +826,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
                   type="button"
                   className={viewMode === m.id ? 'active' : ''}
                   onClick={() => setViewMode(m.id)}
-                  style={{ whiteSpace: 'nowrap', padding: '0 9px', fontSize: '12px' }}
+                  style={{ whiteSpace: 'nowrap', padding: '0 10px', fontSize: '14px', minHeight: '44px' }}
                 >
                   {m.label}
                 </button>
@@ -812,6 +841,27 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
               onCloseForceOpen={() => setForceVesselPrompt(false)}
             />
 
+            {onOpenHorizonRoute && (
+              <button
+                type="button"
+                data-testid="open-horizon-route-page-btn"
+                onClick={onOpenHorizonRoute}
+                className="caelus-btn-ghost"
+                style={{
+                  height: '44px',
+                  padding: '0 10px',
+                  fontSize: '14px',
+                  borderRadius: '0px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <span>{locale === 'tr' ? 'Ufuk Özeti' : locale === 'el' ? 'Σύνοψη' : locale === 'fr' ? 'Vue horizon' : 'Horizon Summary'}</span>
+              </button>
+            )}
+
             {onToggleCommandShell && (
               <button
                 type="button"
@@ -819,9 +869,10 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
                 onClick={onToggleCommandShell}
                 className="caelus-btn-ghost"
                 style={{
-                  height: '36px',
-                  padding: '0 9px',
-                  fontSize: '12px',
+                  height: '44px',
+                  padding: '0 10px',
+                  fontSize: '14px',
+                  borderRadius: '0px',
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '5px',
@@ -840,16 +891,17 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
                 onClick={toggleBridgeInspector}
                 className={bridgeInspectorOpen ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
                 style={{
-                  height: '36px',
-                  padding: '0 10px',
-                  fontSize: '12px',
+                  height: '44px',
+                  padding: '0 12px',
+                  fontSize: '14px',
+                  borderRadius: '0px',
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '5px',
                   whiteSpace: 'nowrap',
                 }}
               >
-                <Compass size={13} />
+                <Compass size={14} />
                 <span>{tf('slot-bridge-inspector-toggle')}</span>
               </button>
             )}
@@ -878,7 +930,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
                   background: '#070D19',
                   color: '#94A3B8',
                   fontFamily: 'var(--font-mono)',
-                  fontSize: '12px',
+                  fontSize: '14px',
                   letterSpacing: '0.1em',
                 }}
               >
@@ -889,8 +941,8 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
           {viewMode === 'ship360' ? (
             <ShipStudio360
               vessel={selectedVessel}
-              windSpeedKnots={windSpeedKnots}
-              windDirectionDeg={windDirectionDeg}
+              windSpeedKnots={windSpeedKnots ?? 0}
+              windDirectionDeg={windDirectionDeg ?? 0}
               onOpenVesselSelector={() => setForceVesselPrompt(true)}
             />
           ) : (
@@ -905,6 +957,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
               playing4d={playing4d}
               windSpeedKnots={windSpeedKnots}
               windDirectionDeg={windDirectionDeg}
+              weatherStatusLabel={weatherStatusLabel}
               wave2Layers={wave2Layers}
               ephemeralLayerGeoJson={activeEphemeralLayer?.geojson ?? null}
               orbitLock={orbitLock}
