@@ -129,6 +129,7 @@ const FieldModeScreenLazy = lazy(() =>
 import { VoyageDialog, VoyagesStrip, useVoyages, voyagesCopy } from './home/Voyages';
 import type { DataSourceRow, DataSourceState } from './home/DataStatus';
 import { DayPlanBand } from './home/DayPlan';
+import { metresOrUnknown } from '../domain/ports/portLimits';
 import {
   addVoyageDecision,
   type VoyageEvidence,
@@ -1540,7 +1541,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                             }}
                           >
                             {originPort
-                              ? `${originPort.unlocode} · ${copy.depthPrefix} ${originPort.maxDepthMeters} ${t('ui.unitMeter')}`
+                              ? `${originPort.unlocode} · ${copy.depthPrefix} ${metresOrUnknown(originPort.maxDepthMeters, t('ui.unitMeter'))}`
                               : copy.originHint}
                           </div>
                         </div>
@@ -1653,7 +1654,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                                     {p.name}
                                   </div>
                                   <div style={{ fontSize: '12px', color: '#B4BCC6' }}>
-                                    {localizePortRegionLabel(p.regionLabel, locale)} {t('ui.maxBullet')} {p.maxDepthMeters} {t('ui.unitMeter')}
+                                    {localizePortRegionLabel(p.regionLabel, locale)} {t('ui.maxBullet')} {metresOrUnknown(p.maxDepthMeters, t('ui.unitMeter'))}
                                   </div>
                                 </div>
                                 <span
@@ -1841,7 +1842,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                                     {p.name}
                                   </div>
                                   <div style={{ fontSize: '12px', color: '#B4BCC6' }}>
-                                    {localizePortRegionLabel(p.regionLabel, locale)} {t('ui.maxBullet')} {p.maxDepthMeters} {t('ui.unitMeter')}
+                                    {localizePortRegionLabel(p.regionLabel, locale)} {t('ui.maxBullet')} {metresOrUnknown(p.maxDepthMeters, t('ui.unitMeter'))}
                                   </div>
                                 </div>
                                 <span

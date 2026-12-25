@@ -34,6 +34,7 @@ Since 24 Dec 2026 (owner: "gemini limit i tükendi kalan işleri devral devam et
 | Paket K · K7 Phases 6–10 14-language lazy i18n parity (`src/i18n/extra/k7/*.ts`) | `feat/pkg-k-k7-i18n` | merged (PR #381) |
 | Paket L · Production rollout of `gnss_safety_warning`, `sentinel1_ghost_lights`, and K6 `/` → `#/world` default landing | `feat/pkg-l-rollout` | merged (PR #382, `9263ddc5`, live on `caelusmaritime.dev` & `app.caelusmaritime.dev`) |
 | Paket P · Honest runtime `v7_edge` kernel lock verification, `HomeHubScreen` `isKernelLockVerified`, ledger closeout & 10-port/Melbourne audit | `feat/pkg-p-v7-kernel-lock-ledgers-ports` | in progress (PR open) |
+| A port found by search carries no made-up depth (13 / 14.5 m), length limit (260 / 290 m), customs hours or ECA flag; what rests on them reads unknown and never safe (`src/domain/ports/portLimits.ts`) | `claude/unknown-port-depth` | in progress |
 
 The owner chose on 24 Dec 2026 to open the new look to everyone (`claude/horizon-on`, PR #356) and authorized full rollout across all approved Horizon pages. Paket E (PR #375) promoted all `UNSEEN_PAGES` / `horizon_next` work pages to default-on, migrated all legacy `tests/e2e/oldFrame.ts` E2E specs onto the unified Horizon frame, retired the dead legacy bar/rail/tab code (`TopTelemetryBar.tsx`, `PrimaryNavigationRail.tsx`, `MobileBottomTabBar.tsx`), and completed 14-language lazy translations (`N4` Part 2) for all promoted Horizon pages.
 

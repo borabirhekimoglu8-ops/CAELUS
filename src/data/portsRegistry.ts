@@ -338,6 +338,14 @@ export const VERIFIED_MARITIME_PORTS: readonly GlobalPort[] = [
   },
 ];
 
+/** UN/LOCODE gives a name and a place, nothing about the berths: what it does not say stays unknown. */
+const NO_PORT_LIMITS = { maxDepthMeters: null, maxLoaMeters: null, customs24h: null, ecaZone: null } as const;
+
+/** Coastal countries in the Schengen area. */
+const SCHENGEN_COASTS: ReadonlySet<string> = new Set([
+  'BE', 'BG', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GR', 'HR', 'IS', 'IT', 'LT', 'LV', 'MT', 'NL', 'NO', 'PL', 'PT', 'RO', 'SE', 'SI',
+]);
+
 function convertBundledPortRecord(code: string, rec: any): GlobalPort {
   const coords = rec.coords || rec.coordinates || [0, 0];
   const lon = Number(coords[0]);
@@ -352,11 +360,8 @@ function convertBundledPortRecord(code: string, rec: any): GlobalPort {
     regionLabel: `${continentLabel} (${country})`,
     lat,
     lon,
-    maxDepthMeters: 14.5,
-    maxLoaMeters: 290,
-    schengenGate: ['NL', 'DE', 'BE', 'FR', 'ES', 'IT', 'GR', 'PT', 'SE', 'FI', 'DK', 'NO', 'PL'].includes(country),
-    customs24h: true,
-    ecaZone: lat > 30 && lon > -125 && lon < 45,
+    ...NO_PORT_LIMITS,
+    schengenGate: SCHENGEN_COASTS.has(country),
     breakwaterExit: [lon, lat],
   };
 }
@@ -462,11 +467,8 @@ async function loadStaticPortsIndex(): Promise<StaticPortRecord[]> {
             regionLabel: `${continentLabel} (${item.country})`,
             lat: item.lat,
             lon: item.lon,
-            maxDepthMeters: 13.0,
-            maxLoaMeters: 260,
-            schengenGate: ['NL', 'DE', 'FR', 'ES', 'IT', 'GR'].includes(item.country),
-            customs24h: true,
-            ecaZone: false,
+            ...NO_PORT_LIMITS,
+            schengenGate: SCHENGEN_COASTS.has(item.country),
             breakwaterExit: [item.lon, item.lat],
           });
         }

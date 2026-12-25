@@ -30,12 +30,12 @@ export function SafetyScreen({ shock, onShock }: { readonly shock: Shock; readon
   );
   const prov = calcProv(ctx, say.source);
   const bed = ctx.route.minChannelDepthMeters;
-  const sinks = Math.max(0, bed - draught - safety.effectiveUkcMeters);
+  const sinks = Math.max(0, (bed ?? 0) - draught - safety.effectiveUkcMeters);
   const noSpeed = isOptimizationUnconfigured(opt);
   return (
     <ScreenRoot testId="screen-safety">
       <Section title={t('ui.safetyRuleVerifTitle')} subtitle={safety.verdictBadgeTr}>
-        {worked && (
+        {worked && bed !== null && (
           <KeelPicture
             label={say.picture}
             draught={draught}

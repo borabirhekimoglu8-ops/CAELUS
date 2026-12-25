@@ -122,7 +122,7 @@ export function scoreCandidate(args: {
   requiredDepthM: number;
   loaMarginM: number;
   loaMeters: number;
-  customs24h: boolean;
+  customs24h: boolean | null;
 }): ScoreParts {
   const distance = SCORE_WEIGHTS.distance * Math.max(0, 1 - args.distanceNm / Math.max(1, args.maxRangeNm));
   const depth = SCORE_WEIGHTS.depth * Math.min(1, Math.max(0, args.depthMarginM / Math.max(0.1, args.requiredDepthM)));
@@ -155,7 +155,9 @@ export function evaluateDiversion(input: DiversionInput): DiversionResult {
         })
       );
     }
-    if (port.maxDepthMeters < requiredDepth) {
+    if (port.maxDepthMeters === null) {
+      reasons.push(pickLocaleText({ tr: 'Liman derinliği bilinmiyor', en: 'Port depth unknown' }));
+    } else if (port.maxDepthMeters < requiredDepth) {
       reasons.push(
         pickLocaleText({
           tr: `Derinlik yetersiz: ${f1(port.maxDepthMeters)} m < gerekli ${f2(requiredDepth)} m (draft ${f2(input.vessel.draftMeters)} + emniyet payı ${f2(input.ukcMeters)})`,
@@ -163,7 +165,9 @@ export function evaluateDiversion(input: DiversionInput): DiversionResult {
         })
       );
     }
-    if (port.maxLoaMeters < input.vessel.loaMeters) {
+    if (port.maxLoaMeters === null) {
+      reasons.push(pickLocaleText({ tr: 'Liman boy sınırı bilinmiyor', en: 'Port length limit unknown' }));
+    } else if (port.maxLoaMeters < input.vessel.loaMeters) {
       reasons.push(
         pickLocaleText({
           tr: `Azami gemi boyu yetersiz: ${f1(port.maxLoaMeters)} m < ${f1(input.vessel.loaMeters)} m`,
@@ -173,7 +177,9 @@ export function evaluateDiversion(input: DiversionInput): DiversionResult {
     }
     if (input.requireCustoms24h && !port.customs24h) {
       reasons.push(
-        pickLocaleText({
+        port.customs24h === null
+          ? pickLocaleText({ tr: 'Gümrük saatleri bilinmiyor', en: 'Customs hours unknown' })
+          : pickLocaleText({
           tr: 'Gümrük 24 saat hizmet vermiyor',
           en: 'No 24-hour customs service',
         })
@@ -207,7 +213,7 @@ export function evaluateDiversion(input: DiversionInput): DiversionResult {
         );
       }
     }
-    if (reasons.length > 0) {
+    if (reasons.length > 0 || port.maxDepthMeters === null || port.maxLoaMeters === null) {
       eliminated.push({ port, distanceFromPositionNm: dist, reasonsTr: reasons });
       continue;
     }

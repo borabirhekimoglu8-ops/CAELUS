@@ -1,6 +1,7 @@
 import React from 'react';
 import { Play, Pause, AlertTriangle, RotateCcw } from 'lucide-react';
 import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
+import { metresOrUnknown } from '../domain/ports/portLimits';
 import { useI18n } from '../i18n';
 
 interface BathymetryUkcProfileStripProps {
@@ -61,7 +62,7 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
   const H = 46;
   const yForDepth = (d: number) => 6 + Math.min(1, Math.max(0, d / maxDepth)) * (H - 10);
 
-  const seabedPolygonPoints = [
+  const seabedPolygonPoints = samples.length === 0 ? '' : [
     `0,${H}`,
     ...samples.map((s, idx) => {
       const x = ((idx / Math.max(1, samples.length - 1)) * W).toFixed(1);
@@ -151,7 +152,7 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
             {t('ui.prefixTPlus')}{elapsedHours} {t('ui.unitHoursSlash')} {route.estimatedHours} {t('ui.unitHours')}
           </span>
           <span className="caelus-mono-num" style={{ color: '#94A3B8' }}>
-            • {activeSample?.distanceNmFromOrigin ?? 0} / {route.totalDistanceNm} {t('ui.unitNm')}
+            • {activeSample?.distanceNmFromOrigin ?? Number((route.totalDistanceNm * voyageProgress).toFixed(1))} / {route.totalDistanceNm} {t('ui.unitNm')}
           </span>
         </div>
 
@@ -185,14 +186,14 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
           )}
 
           <span className="caelus-mono-num" style={{ color: '#CBD5E1' }}>
-            {t('ui.seabedLabel')} <strong style={{ color: '#F1F5F9' }}>{activeSample?.seabedDepthMeters ?? '—'} {t('ui.unitMeter')}</strong> {t('ui.netUkcBullet')}{' '}
+            {t('ui.seabedLabel')} <strong style={{ color: '#F1F5F9' }}>{metresOrUnknown(activeSample?.seabedDepthMeters, t('ui.unitMeter'))}</strong> {t('ui.netUkcBullet')}{' '}
             {ukcReliable ? (
               <strong
                 style={{
                   color: activeIsCritical ? '#F87171' : '#38BDF8',
                 }}
               >
-                {activeSample?.netUkcMeters ?? '—'} {t('ui.unitMeter')}
+                {metresOrUnknown(activeSample?.netUkcMeters, t('ui.unitMeter'))}
               </strong>
             ) : vesselSelected ? (
               <span data-testid="ukc-needs-draft" style={{ color: '#94A3B8' }}>
@@ -246,7 +247,7 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
           }}
         >
           <line x1={0} y1={5} x2={W} y2={5} stroke="#38BDF8" strokeWidth="1.2" />
-          {ukcReliable && (
+          {ukcReliable && activeSample && (
             <line
               x1={0}
               y1={keelY}
@@ -260,7 +261,7 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
           <polygon points={seabedPolygonPoints} fill="rgba(56, 189, 248, 0.18)" />
           <polyline points={seabedLinePoints} fill="none" stroke="#94A3B8" strokeWidth="1.5" />
           <line x1={cursorX} y1={0} x2={cursorX} y2={H} stroke="#38BDF8" strokeWidth="2" />
-          {ukcReliable && (
+          {ukcReliable && activeSample && (
             <circle cx={cursorX} cy={keelY} r={3.5} fill="#38BDF8" stroke="#070D19" strokeWidth="1.2" />
           )}
         </svg>

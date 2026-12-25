@@ -4,6 +4,7 @@ import type { BathymetrySample, GlobalPort, SeaRouteResult } from '../contracts'
 import { computeBarrassSquatMeters } from './routeSafetySnapshot';
 import { computePortTurningBasinAndDrift } from './sweptPathTurningBasin';
 import { pickLocaleText } from '../i18n/activeLocale';
+import { tightestLimit } from '../domain/ports/portLimits';
 
 const MARNET_GEOMETRY_CACHE = new Map<
   string,
@@ -14,7 +15,8 @@ export interface SeaWaypoint {
   id: string;
   labelTr: string;
   coord: [number, number];
-  minDepthMeters: number;
+  /** Null when no source gives the depth there. */
+  minDepthMeters: number | null;
   kind: 'breakwater' | 'headland' | 'strait' | 'channel';
 }
 
@@ -461,13 +463,16 @@ export function labelTransitedStraits(passagesHit: string[], gateHits: string[])
 export function buildRouteBathymetryProfile(params: {
   pathCoords: [number, number][];
   totalDistanceNm: number;
-  originDepthM: number;
-  destDepthM: number;
+  originDepthM: number | null;
+  destDepthM: number | null;
   minPassageDepthM: number;
   vesselDraftM: number;
   speedKnots: number;
   blockCoefficient?: number;
 }): BathymetrySample[] {
+  const { originDepthM, destDepthM } = params;
+  // A curve drawn between made-up end depths would read as a measured one.
+  if (originDepthM === null || destDepthM === null) return [];
   const sampleCount = 36;
   const cb = params.blockCoefficient ?? 0.52;
   const samples: BathymetrySample[] = [];
@@ -484,13 +489,13 @@ export function buildRouteBathymetryProfile(params: {
     if (progress < 0.12) {
       const t = progress / 0.12;
       seabedDepth =
-        params.originDepthM +
-        (Math.min(85, params.minPassageDepthM * 2.2) - params.originDepthM) * Math.pow(t, 1.4);
+        originDepthM +
+        (Math.min(85, params.minPassageDepthM * 2.2) - originDepthM) * Math.pow(t, 1.4);
     } else if (progress > 0.88) {
       const t = (1 - progress) / 0.12;
       seabedDepth =
-        params.destDepthM +
-        (Math.min(85, params.minPassageDepthM * 2.2) - params.destDepthM) * Math.pow(t, 1.4);
+        destDepthM +
+        (Math.min(85, params.minPassageDepthM * 2.2) - destDepthM) * Math.pow(t, 1.4);
     } else {
       const midWave = Math.sin(progress * Math.PI) * 95 + Math.cos(progress * 17.0) * 12;
       const straitPinch =
@@ -854,7 +859,7 @@ export function computeMaritimeSeaRoute(
         totalDistanceNm: Math.max(0.5, dist),
         originDepthM: origin.maxDepthMeters,
         destDepthM: destination.maxDepthMeters,
-        minPassageDepthM: origin.maxDepthMeters,
+        minPassageDepthM: origin.maxDepthMeters ?? 45,
         vesselDraftM: vesselDraft,
         speedKnots: safeSpeed,
         blockCoefficient: vesselCb,
@@ -1004,16 +1009,15 @@ export function computeMaritimeSeaRoute(
 
   const chokepointsTransited = labelTransitedStraits(passagesHit, detectStraitGateCrossings(denseCoords));
   const minWaypointDepth = coastalWaypointsUsed.reduce(
-    (acc, w) => Math.min(acc, w.minDepthMeters),
+    (acc, w) => Math.min(acc, w.minDepthMeters ?? acc),
     45
   );
   const minPassageDepth = passagesHit.reduce(
     (acc, p) => Math.min(acc, PASSAGE_LABELS[p]?.minDepthM ?? 45),
     minWaypointDepth
   );
-  const minChannelDepthMeters = Number(
-    Math.min(origin.maxDepthMeters, destination.maxDepthMeters, minPassageDepth).toFixed(1)
-  );
+  const tightestDepth = tightestLimit(origin.maxDepthMeters, destination.maxDepthMeters, minPassageDepth);
+  const minChannelDepthMeters = tightestDepth === null ? null : Number(tightestDepth.toFixed(1));
 
   const waypointsUsed: SeaWaypoint[] = [
     {

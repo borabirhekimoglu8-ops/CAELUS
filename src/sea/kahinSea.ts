@@ -163,7 +163,7 @@ export function deriveKahinArrival(input: {
         lon: dest.lon,
         name: dest.name,
         unlocode: dest.unlocode,
-        maxDepthMeters: Number.isFinite(dest.maxDepthMeters) && dest.maxDepthMeters > 0 ? dest.maxDepthMeters : null,
+        maxDepthMeters: dest.maxDepthMeters !== null && Number.isFinite(dest.maxDepthMeters) && dest.maxDepthMeters > 0 ? dest.maxDepthMeters : null,
       },
       routeLabel: `${route.origin.name} → ${dest.name}`,
       etaMs,

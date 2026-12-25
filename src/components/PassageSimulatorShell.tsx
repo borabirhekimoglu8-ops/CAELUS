@@ -79,6 +79,7 @@ import type {
   LockedSpatialEntity,
   SpatialViewportContext,
 } from '../map/MaritimeMapScene';
+import { metresOrUnknown } from '../domain/ports/portLimits';
 
 const RightInspectorDrawer = lazy(() =>
   import('./layout/RightInspectorDrawer').then((m) => ({ default: m.RightInspectorDrawer }))
@@ -684,7 +685,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
                       speedKnots={speedOverrideKnots ?? selectedVessel?.serviceSpeedKnots ?? null}
                       progress={voyageProgress}
                       minUkcMeters={
-                        selectedVessel && hasKnownDraft(selectedVessel)
+                        selectedVessel && hasKnownDraft(selectedVessel) && route.minChannelDepthMeters !== null
                           ? Number((route.minChannelDepthMeters - selectedVessel.draftMeters).toFixed(2))
                           : null
                       }
@@ -742,7 +743,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
                     <strong>{t('ui.seaDistanceLabel')}</strong> {route.totalDistanceNm} {t('ui.nauticalMilesLower')}
                   </div>
                   <div>
-                    <strong>{t('ui.minChannelDepthLabel')}</strong> {route.minChannelDepthMeters} {t('ui.unitMeter')}
+                    <strong>{t('ui.minChannelDepthLabel')}</strong> {metresOrUnknown(route.minChannelDepthMeters, t('ui.unitMeter'))}
                   </div>
                 </div>
               )}

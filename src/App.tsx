@@ -2520,7 +2520,7 @@ const AppInner: React.FC = () => {
       onStartVoyageFromShip={startVoyageFromShip}
       onAskCore={handleAskCoreWithContext}
       onShipOnboarded={handleShipOnboarded}
-      activeBerthDepthMeters={originPort?.maxDepthMeters ?? destinationPort?.maxDepthMeters}
+      activeBerthDepthMeters={originPort?.maxDepthMeters ?? destinationPort?.maxDepthMeters ?? undefined}
       onVesselSealed={(v) => setSelectedVessel(v)}
       onSelectVaultedVessel={(v) => setSelectedVessel(v)}
       onOpenOnGlobe={openShipOnGlobe}

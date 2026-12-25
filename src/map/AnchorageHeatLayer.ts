@@ -130,7 +130,8 @@ export function evaluateAnchorageCongestionZones(
   }));
 
   const ensureEndpointZone = (port: GlobalPort | null | undefined, suffix: string) => {
-    if (!port) return;
+    // The zone is sized from the port's length limit; without one there is nothing to draw.
+    if (!port || port.maxLoaMeters === null) return;
     if (zones.some((z) => z.portUnlocode === port.unlocode)) return;
     const waitHours = Number(Math.max(3.5, Math.min(21, (port.maxLoaMeters / 28))).toFixed(1));
     const vessels = Math.max(4, Math.round(port.maxLoaMeters / 12));

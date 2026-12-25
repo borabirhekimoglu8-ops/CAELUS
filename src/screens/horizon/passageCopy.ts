@@ -11,6 +11,7 @@ export interface PassageCopy {
   readonly headline: (distanceNm: string, hours: string) => string;
   readonly leadWithUkc: (straits: string, minUkcM: string, weatherText: string) => string;
   readonly leadNoDraft: (straits: string, weatherText: string) => string;
+  readonly leadNoDepth: (straits: string, weatherText: string) => string;
   readonly openLiveMap: string;
   readonly openKahin: string;
   readonly openAlternatives: string;
@@ -42,6 +43,7 @@ export interface PassageCopy {
   readonly atPointWave: string;
   readonly atPointWind: string;
   readonly draftUnknownUkc: string;
+  readonly depthUnknownUkc: string;
   readonly noWeather: string;
   readonly summarySection: string;
   readonly summaryDistance: string;
@@ -67,6 +69,7 @@ const tr: PassageCopy = {
   headline: (nm, h) => `${nm} mil · ${h} saat seyir`,
   leadWithUkc: (straits, ukc, weather) => `${straits}. En dar karina altı su payı: ${ukc} m. Hava: ${weather}.`,
   leadNoDraft: (straits, weather) => `${straits}. Gemi su çekimi kayıtta yok; karina altı su payı hesaplanmadı. Hava: ${weather}.`,
+  leadNoDepth: (straits, weather) => `${straits}. Bir limanın derinliği bilinmiyor; karina altı su payı hesaplanmadı. Hava: ${weather}.`,
   openLiveMap: 'Canlı harita sahnesini aç',
   openKahin: 'Bu rotayı Kâhin ile sına',
   openAlternatives: 'Rota seçenekleri',
@@ -98,6 +101,7 @@ const tr: PassageCopy = {
   atPointWave: 'Varış anı dalga tahmini',
   atPointWind: 'Varış anı rüzgâr tahmini',
   draftUnknownUkc: 'Bilinmiyor (su çekimi eksik)',
+  depthUnknownUkc: 'Bilinmiyor (liman derinliği eksik)',
   noWeather: 'Hava verisi yok',
   summarySection: 'Sefer özeti ve ilgili araçlar',
   summaryDistance: 'Deniz yolu mesafesi',
@@ -118,6 +122,7 @@ const en: PassageCopy = {
   headline: (nm, h) => `${nm} NM · ${h} h steaming`,
   leadWithUkc: (straits, ukc, weather) => `${straits}. Tightest net under-keel clearance: ${ukc} m. Weather: ${weather}.`,
   leadNoDraft: (straits, weather) => `${straits}. Ship draught is not on record; under-keel clearance is not guessed. Weather: ${weather}.`,
+  leadNoDepth: (straits, weather) => `${straits}. The depth of a port is unknown; under-keel clearance is not guessed. Weather: ${weather}.`,
   openLiveMap: 'Open live route map',
   openKahin: 'Test this route with Kahin',
   openAlternatives: 'Route options',
@@ -149,6 +154,7 @@ const en: PassageCopy = {
   atPointWave: 'Forecast wave at ETA',
   atPointWind: 'Forecast wind at ETA',
   draftUnknownUkc: 'Unknown (draught missing)',
+  depthUnknownUkc: 'Unknown (port depth missing)',
   noWeather: 'No weather data',
   summarySection: 'Passage summary and linked tools',
   summaryDistance: 'Sea track distance',
@@ -169,6 +175,7 @@ const el: PassageCopy = {
   headline: (nm, h) => `${nm} NM · ${h} ώρες πλου`,
   leadWithUkc: (straits, ukc, weather) => `${straits}. Ελάχιστο καθαρό περιθώριο UKC: ${ukc} m. Καιρός: ${weather}.`,
   leadNoDraft: (straits, weather) => `${straits}. Δεν υπάρχει καταχωρισμένο βύθισμα· το UKC δεν εικάζεται. Καιρός: ${weather}.`,
+  leadNoDepth: (straits, weather) => `${straits}. Το βάθος ενός λιμένα είναι άγνωστο· το UKC δεν εικάζεται. Καιρός: ${weather}.`,
   openLiveMap: 'Άνοιγμα ζωντανού χάρτη διαδρομής',
   openKahin: 'Έλεγχος διαδρομής με τον Kahin',
   openAlternatives: 'Επιλογές διαδρομής',
@@ -200,6 +207,7 @@ const el: PassageCopy = {
   atPointWave: 'Πρόγνωση κύματος στην άφιξη',
   atPointWind: 'Πρόγνωση ανέμου στην άφιξη',
   draftUnknownUkc: 'Άγνωστο (λείπει το βύθισμα)',
+  depthUnknownUkc: 'Άγνωστο (λείπει το βάθος λιμένα)',
   noWeather: 'Χωρίς δεδομένα καιρού',
   summarySection: 'Σύνοψη πλου και συνδεδεμένα εργαλεία',
   summaryDistance: 'Θαλάσσια απόσταση',
@@ -220,6 +228,7 @@ const fr: PassageCopy = {
   headline: (nm, h) => `${nm} NM · ${h} h de mer`,
   leadWithUkc: (straits, ukc, weather) => `${straits}. Marge nette sous quille minimale : ${ukc} m. Météo : ${weather}.`,
   leadNoDraft: (straits, weather) => `${straits}. Tirant d’eau absent du dossier ; la marge sous quille n’est pas supposée. Météo : ${weather}.`,
+  leadNoDepth: (straits, weather) => `${straits}. Profondeur d’un port inconnue ; la marge sous quille n’est pas supposée. Météo : ${weather}.`,
   openLiveMap: 'Ouvrir la carte de route interactive',
   openKahin: 'Éprouver cette route avec Kahin',
   openAlternatives: 'Options de route',
@@ -251,6 +260,7 @@ const fr: PassageCopy = {
   atPointWave: 'Houle prévue au passage',
   atPointWind: 'Vent prévu au passage',
   draftUnknownUkc: 'Inconnu (tirant d’eau manquant)',
+  depthUnknownUkc: 'Inconnu (profondeur du port manquante)',
   noWeather: 'Pas de données météo',
   summarySection: 'Résumé de traversée et outils liés',
   summaryDistance: 'Distance maritime',

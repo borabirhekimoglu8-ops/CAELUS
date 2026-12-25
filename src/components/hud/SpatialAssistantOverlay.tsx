@@ -24,6 +24,7 @@ import { fixedBytesToHex } from '../../contracts/ipcArrowContract';
 import type { ComputedSeaRoute } from '../../routing/maritimeSeaRouter';
 import type { VerifiedImoVessel } from '../../data/imoVesselsRegistry';
 import { useI18n } from '../../i18n';
+import { metresOrUnknown } from '../../domain/ports/portLimits';
 
 interface SpatialAssistantOverlayProps {
   route: ComputedSeaRoute;
@@ -146,14 +147,15 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
     setQueryInput('');
   };
 
-  const minUkcMeters = vessel
+  const channelText = metresOrUnknown(route.minChannelDepthMeters);
+  const minUkcMeters = vessel && route.minChannelDepthMeters !== null
     ? Number((route.minChannelDepthMeters - vessel.draftMeters).toFixed(2))
     : null;
 
   const draftNoticeText =
     locale === 'tr'
-      ? `VTS / KIYI EMNİYETİ TASLAK BİLDİRİMİ · ${new Date(contextLock.activeUtcMs).toISOString().slice(0, 19)} UTC · KORİDOR ${route.origin.unlocode}→${route.destination.unlocode} · GEMİ ${vessel ? `${vessel.name} (IMO ${vessel.imo})` : 'ATANMADI'} · ASGARİ UKC: ${minUkcMeters !== null ? `${minUkcMeters} m` : `${route.minChannelDepthMeters} m`} · SEFER İLERLEME %${Math.round(contextLock.voyageProgress * 100)}.`
-      : `VTS / COASTAL SAFETY DRAFT NOTICE · ${new Date(contextLock.activeUtcMs).toISOString().slice(0, 19)} UTC · CORRIDOR ${route.origin.unlocode}→${route.destination.unlocode} · VESSEL ${vessel ? `${vessel.name} (IMO ${vessel.imo})` : 'UNASSIGNED'} · MIN UKC: ${minUkcMeters !== null ? `${minUkcMeters} m` : `${route.minChannelDepthMeters} m`} · VOYAGE PROGRESS ${Math.round(contextLock.voyageProgress * 100)}%.`;
+      ? `VTS / KIYI EMNİYETİ TASLAK BİLDİRİMİ · ${new Date(contextLock.activeUtcMs).toISOString().slice(0, 19)} UTC · KORİDOR ${route.origin.unlocode}→${route.destination.unlocode} · GEMİ ${vessel ? `${vessel.name} (IMO ${vessel.imo})` : 'ATANMADI'} · ASGARİ UKC: ${minUkcMeters !== null ? `${minUkcMeters} m` : channelText} · SEFER İLERLEME %${Math.round(contextLock.voyageProgress * 100)}.`
+      : `VTS / COASTAL SAFETY DRAFT NOTICE · ${new Date(contextLock.activeUtcMs).toISOString().slice(0, 19)} UTC · CORRIDOR ${route.origin.unlocode}→${route.destination.unlocode} · VESSEL ${vessel ? `${vessel.name} (IMO ${vessel.imo})` : 'UNASSIGNED'} · MIN UKC: ${minUkcMeters !== null ? `${minUkcMeters} m` : channelText} · VOYAGE PROGRESS ${Math.round(contextLock.voyageProgress * 100)}%.`;
 
   const handleCopyDraftNotice = () => {
     try {
@@ -226,10 +228,10 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                 style={{
                   fontWeight: 700,
                   marginTop: '2px',
-                  color: minUkcMeters !== null && minUkcMeters < 1.2 ? '#F87171' : '#34D399',
+                  color: minUkcMeters === null ? '#94A3B8' : minUkcMeters < 1.2 ? '#F87171' : '#34D399',
                 }}
               >
-                {minUkcMeters !== null ? `${minUkcMeters} m` : `${route.minChannelDepthMeters} m ${locale === 'tr' ? 'KANAL' : 'CHANNEL'}`}
+                {minUkcMeters !== null ? `${minUkcMeters} m` : `${channelText} ${locale === 'tr' ? 'KANAL' : 'CHANNEL'}`}
               </div>
             </div>
           </div>

@@ -30,6 +30,7 @@ import {
 import { useFinding } from '../finding';
 import { CLASS_FINDINGS } from './findings';
 import { normalizeSearch } from '../../engines/classFleet/iacs';
+import { unknownWord } from '../../domain/ports/portLimits';
 import { fmtLocaleNum, localizeFitReason, localizeFitVerdict } from '../screenLocale';
 
 type FilterId = 'all' | 'route' | FitVerdict;
@@ -49,6 +50,7 @@ export function fitEvidence(
   ship: { loaMeters: number; draftMeters: number; requiredUkcMeters: number },
   locale?: CaelusLocale
 ): CalcEvidence {
+  const limitText = (n: number | null) => (n === null ? unknownWord(locale) : fmtLocaleNum(n, 1, locale));
   return {
     titleTr: pickLocaleText(
       {
@@ -67,7 +69,7 @@ export function fitEvidence(
     inputs: [
       {
         labelTr: pickLocaleText({ tr: 'Liman azami boyu', en: 'Port max LOA' }, locale),
-        value: fmtLocaleNum(row.port.maxLoaMeters, 1, locale),
+        value: limitText(row.port.maxLoaMeters),
         unit: 'm',
       },
       {
@@ -77,7 +79,7 @@ export function fitEvidence(
       },
       {
         labelTr: pickLocaleText({ tr: 'Liman derinliği', en: 'Port max depth' }, locale),
-        value: fmtLocaleNum(row.port.maxDepthMeters, 1, locale),
+        value: limitText(row.port.maxDepthMeters),
         unit: 'm',
       },
       {
@@ -94,7 +96,7 @@ export function fitEvidence(
     steps: [
       {
         labelTr: pickLocaleText({ tr: 'LOA marjı', en: 'LOA margin' }, locale),
-        expression: `${fmtLocaleNum(row.port.maxLoaMeters, 1, locale)} − ${fmtLocaleNum(
+        expression: `${limitText(row.port.maxLoaMeters)} − ${fmtLocaleNum(
           ship.loaMeters,
           1,
           locale
@@ -103,7 +105,7 @@ export function fitEvidence(
       },
       {
         labelTr: pickLocaleText({ tr: 'Derinlik marjı', en: 'Depth margin' }, locale),
-        expression: `${fmtLocaleNum(row.port.maxDepthMeters, 1, locale)} − ${fmtLocaleNum(
+        expression: `${limitText(row.port.maxDepthMeters)} − ${fmtLocaleNum(
           ship.draftMeters,
           2,
           locale

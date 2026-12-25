@@ -54,7 +54,7 @@ export function buildTestContext(overrides: Partial<BaseContext> = {}): CaelusCo
       overallSafe: true,
       verdictBadgeTr: 'Tam Emniyetli',
       squatMeters: 0.34,
-      effectiveUkcMeters: Number((route.minChannelDepthMeters - 2.65).toFixed(2)),
+      effectiveUkcMeters: Number(((route.minChannelDepthMeters ?? 0) - 2.65).toFixed(2)),
       requiredMinUkcMeters: 1.2,
       maxWaveLimitMeters: 2.5,
       clauses: [],

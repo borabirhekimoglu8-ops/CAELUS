@@ -63,11 +63,15 @@ export interface GlobalPort {
   regionLabel: string;
   lat: number;
   lon: number;
-  maxDepthMeters: number;
-  maxLoaMeters: number;
+  /** `null` where no source gives it: never a default. */
+  maxDepthMeters: number | null;
+  /** `null` where no source gives it. */
+  maxLoaMeters: number | null;
   schengenGate: boolean;
-  customs24h: boolean;
-  ecaZone: boolean;
+  /** `null` where no source gives it. */
+  customs24h: boolean | null;
+  /** `null` where no source gives it. */
+  ecaZone: boolean | null;
   breakwaterExit: [number, number]; // [lon, lat]
 }
 
@@ -106,10 +110,12 @@ export interface SeaRouteResult {
   timestamps: number[]; // Saniye cinsinden 4B sefer zaman dizisi
   totalDistanceNm: number;
   estimatedHours: number;
-  minChannelDepthMeters: number;
+  /** Null when the depth of either port is unknown; the passage is then not called deep enough. */
+  minChannelDepthMeters: number | null;
   /** Limanlardan deniz yolu ağının en yakın noktasına uzaklık (büyük olanı); büyükse mesafe kabadır. */
   networkGapNm?: number;
   chokepointsTransited: string[];
+  /** Empty when the depth of either port is unknown. */
   bathymetryProfile: BathymetrySample[];
   originTurningBasin: TurningBasinSpec;
   destinationTurningBasin: TurningBasinSpec;

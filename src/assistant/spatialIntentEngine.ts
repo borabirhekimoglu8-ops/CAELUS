@@ -18,6 +18,7 @@ import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
 import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
 import type { LockedSpatialEntity, SpatialViewportContext } from '../map/MaritimeMapScene';
 import { pickLocaleText } from '../i18n/activeLocale';
+import { metresOrUnknown } from '../domain/ports/portLimits';
 
 export interface SpatialContextLock {
   readonly locked: boolean;
@@ -160,7 +161,8 @@ export function evaluateNaturalLanguageSpatialQuery(params: {
   // Deterministic UKC safety constraint check for Z3 verdict transparency (Item 61)
   const vesselDraft = params.vessel?.draftMeters ?? 0;
   const minDepth = params.route.minChannelDepthMeters;
-  const ukcMeters = vesselDraft > 0 ? Number((minDepth - vesselDraft).toFixed(2)) : null;
+  const minDepthText = metresOrUnknown(minDepth);
+  const ukcMeters = vesselDraft > 0 && minDepth !== null ? Number((minDepth - vesselDraft).toFixed(2)) : null;
   const ukcUnsafe = ukcMeters !== null && ukcMeters < 1.0;
 
   let actionType: SpatialIntentActionType = 'SCRUB_4D';
@@ -193,12 +195,12 @@ export function evaluateNaturalLanguageSpatialQuery(params: {
       }),
       ukcMeters !== null
         ? pickLocaleText({
-            tr: `Asgari omurga altı su derinliği (UKC): ${ukcMeters} m (Kanal: ${minDepth} m).`,
-            en: `Minimum under-keel clearance (UKC): ${ukcMeters} m (Channel: ${minDepth} m).`,
+            tr: `Asgari omurga altı su derinliği (UKC): ${ukcMeters} m (Kanal: ${minDepthText}).`,
+            en: `Minimum under-keel clearance (UKC): ${ukcMeters} m (Channel: ${minDepthText}).`,
           })
         : pickLocaleText({
-            tr: `Kanal en düşük derinliği: ${minDepth} m.`,
-            en: `Minimum channel depth: ${minDepth} m.`,
+            tr: `Kanal en düşük derinliği: ${minDepthText}.`,
+            en: `Minimum channel depth: ${minDepthText}.`,
           })
     );
   } else if (/(cpa|tcpa|çarpışma|vektör|intercept|colreg|trafik)/i.test(q)) {
@@ -377,12 +379,12 @@ export function evaluateNaturalLanguageSpatialQuery(params: {
       metric:
         ukcMeters !== null
           ? pickLocaleText({
-              tr: `UKC ${ukcMeters} m (Kanal ${minDepth} m − Draft ${vesselDraft} m)`,
-              en: `UKC ${ukcMeters} m (Channel ${minDepth} m − Draft ${vesselDraft} m)`,
+              tr: `UKC ${ukcMeters} m (Kanal ${minDepthText} − Draft ${vesselDraft} m)`,
+              en: `UKC ${ukcMeters} m (Channel ${minDepthText} − Draft ${vesselDraft} m)`,
             })
           : pickLocaleText({
-              tr: `Kanal Derinliği ${minDepth} m`,
-              en: `Channel Depth ${minDepth} m`,
+              tr: `Kanal Derinliği ${minDepthText}`,
+              en: `Channel Depth ${minDepthText}`,
             }),
     },
     {

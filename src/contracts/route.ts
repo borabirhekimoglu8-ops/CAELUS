@@ -33,7 +33,7 @@ export const SeaRouteResultSchema = z.object({
   timestamps: z.array(z.number().nonnegative()).min(2),
   totalDistanceNm: z.number().nonnegative(),
   estimatedHours: z.number().nonnegative(),
-  minChannelDepthMeters: z.number().positive(),
+  minChannelDepthMeters: z.number().positive().nullable(),
   chokepointsTransited: z.array(z.string()),
   bathymetryProfile: z.array(BathymetrySampleSchema),
   originTurningBasin: TurningBasinSpecSchema,
