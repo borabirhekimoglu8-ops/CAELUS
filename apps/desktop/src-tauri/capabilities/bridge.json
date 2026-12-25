@@ -2,6 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "bridge-capability",
   "description": "Köprü Gece Penceresi: yalnız pencere denetimi ve yerel olay dinleme; ağ veya dosya izni yoktur.",
+  "platforms": ["linux", "macOS", "windows"],
   "windows": ["bridge"],
   "permissions": [
     "core:default",

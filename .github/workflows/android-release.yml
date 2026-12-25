@@ -1,0 +1,367 @@
+name: CAELUS Android İmzalı Sürüm (Tauri 2)
+
+# `android-v*` etiketinde (veya manuel workflow_dispatch ile) imzalı arm64-v8a sürüm APK'sını
+# derler, zipalign + apksigner ile imzalayıp doğrular, SHA256SUMS.txt üretir ve taslak (draft)
+# GitHub Release oluşturur.
+# 4 Android imza sırrından herhangi biri eksikse iş başlangıçta durur (fail-closed) ve
+# imzasız sürüm APK'sı ASLA yayımlamaz.
+on:
+  push:
+    tags:
+      - "android-v*"
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: "Sürüm etiketi (ör. android-v25.0.0); boşsa mevcut ref kullanılır"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release-${{ inputs.tag_name || github.ref }}
+  cancel-in-progress: false
+
+env:
+  RUST_TOOLCHAIN: "1.95.0"
+  NODE_VERSION: "22"
+  DESKTOP_DIR: apps/desktop
+  DESKTOP_MANIFEST: apps/desktop/src-tauri/Cargo.toml
+
+jobs:
+  signing-preflight:
+    name: İmza ön denetimi (fail-closed)
+    runs-on: ubuntu-latest
+    outputs:
+      release_tag: ${{ steps.check.outputs.release_tag }}
+      release_version: ${{ steps.check.outputs.release_version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Android keystore sırları ve etiket doğrulaması
+        id: check
+        env:
+          HAS_ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+          HAS_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+          HAS_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS != '' }}
+          HAS_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD != '' }}
+          INPUT_TAG_NAME: ${{ inputs.tag_name }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const errors = [];
+
+            const rawTag = (process.env.INPUT_TAG_NAME || process.env.GITHUB_REF_NAME || "").trim();
+            if (!/^android-v\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?$/.test(rawTag)) {
+              errors.push(
+                `Geçersiz sürüm etiketi / Invalid release tag: "${rawTag}". ` +
+                `Etiket "android-v<major>.<minor>.<patch>" biçiminde olmalıdır.`
+              );
+            }
+            const releaseVersion = rawTag.replace(/^android-v/, "");
+
+            const requiredSecrets = [
+              ["ANDROID_KEYSTORE_BASE64", "HAS_ANDROID_KEYSTORE_BASE64"],
+              ["ANDROID_KEYSTORE_PASSWORD", "HAS_ANDROID_KEYSTORE_PASSWORD"],
+              ["ANDROID_KEY_ALIAS", "HAS_ANDROID_KEY_ALIAS"],
+              ["ANDROID_KEY_PASSWORD", "HAS_ANDROID_KEY_PASSWORD"],
+            ];
+            for (const [secretName, envFlag] of requiredSecrets) {
+              if (process.env[envFlag] !== "true") {
+                errors.push(
+                  `GitHub Repository Secrets içinde ${secretName} tanımlı değil / Missing secret ${secretName}. ` +
+                  "İmzasız Android sürüm APK paketi yayımlanamaz. Rehber: docs/android-signing-and-install.md"
+                );
+              }
+            }
+
+            if (errors.length > 0) {
+              for (const msg of errors) {
+                console.error(`::error::${msg}`);
+              }
+              console.error("Kurulum adımları / Setup guide: docs/android-signing-and-install.md");
+              process.exit(1);
+            }
+
+            const out = process.env.GITHUB_OUTPUT;
+            fs.appendFileSync(out, `release_tag=${rawTag}\n`);
+            fs.appendFileSync(out, `release_version=${releaseVersion}\n`);
+            console.log(`[preflight] Android imza ön denetimi geçti: tag=${rawTag}, version=${releaseVersion}`);
+          '
+
+  web-dist:
+    name: Arayüz derlemesi (dist-desktop)
+    runs-on: ubuntu-latest
+    needs: signing-preflight
+    env:
+      READ_ONLY_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      Z3_SYS_Z3_VERSION: "5.4.1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: false
+
+      - name: Setup Ada SPARK 2014 (GNAT + GPRbuild + GNATprove)
+        run: |
+          bash scripts/setup-ada-spark.sh
+          echo "CAELUS_REQUIRE_NATIVE_SPARK=1" >> "$GITHUB_ENV"
+          echo "CC=/usr/bin/gcc" >> "$GITHUB_ENV"
+          echo "CXX=/usr/bin/g++" >> "$GITHUB_ENV"
+
+      - name: Download & Verify Pinned Z3 5.4.1 Release Checksum (SHA-256)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          Z3_DIR="$RUNNER_TEMP/z3-pinned-5.4.1"
+          rm -rf "$Z3_DIR" && mkdir -p "$Z3_DIR"
+          gh release download z3-5.4.1 \
+            --repo Z3Prover/z3 \
+            --pattern "z3-5.4.1-x64-glibc-2.39.zip" \
+            --dir "$Z3_DIR"
+          echo "b548bac48ef2452b4e09ea2945cf4b011d5f43fcf39e4799df268ee7e0769d85  $Z3_DIR/z3-5.4.1-x64-glibc-2.39.zip" | sha256sum -c -
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
+
+      - name: Arayüz kopyasını hazırla (npm run desktop:dist)
+        run: npm run desktop:dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-desktop
+          path: dist-desktop
+          retention-days: 7
+
+  build-and-sign-android:
+    name: Android imzalı arm64-v8a APK
+    runs-on: ubuntu-latest
+    needs: [signing-preflight, web-dist]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          targets: aarch64-linux-android
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+          save-if: false
+
+      - name: Android SDK, NDK, build-tools ve LLVM bağlayıcılarını çöz
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "$SDK_ROOT" ]; then
+            echo "::error::Android SDK klasörü bulunamadı: $SDK_ROOT"
+            exit 1
+          fi
+
+          NDK_DIR=""
+          if [ -n "${ANDROID_NDK_HOME:-}" ] && [ -d "$ANDROID_NDK_HOME" ]; then
+            NDK_DIR="$ANDROID_NDK_HOME"
+          elif [ -n "${ANDROID_NDK_ROOT:-}" ] && [ -d "$ANDROID_NDK_ROOT" ]; then
+            NDK_DIR="$ANDROID_NDK_ROOT"
+          elif [ -d "$SDK_ROOT/ndk" ]; then
+            LATEST_NDK=$(ls -1 "$SDK_ROOT/ndk" | sort -V | tail -n 1)
+            if [ -n "$LATEST_NDK" ]; then
+              NDK_DIR="$SDK_ROOT/ndk/$LATEST_NDK"
+            fi
+          fi
+          if [ -z "$NDK_DIR" ] || [ ! -d "$NDK_DIR" ]; then
+            echo "::error::Android NDK bulunamadı ($SDK_ROOT/ndk)"
+            exit 1
+          fi
+
+          TOOLCHAIN_BIN="$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          CLANG_BIN=""
+          for api in 24 26 28 29 30 31 33 34 35; do
+            if [ -x "$TOOLCHAIN_BIN/aarch64-linux-android${api}-clang" ]; then
+              CLANG_BIN="$TOOLCHAIN_BIN/aarch64-linux-android${api}-clang"
+              break
+            fi
+          done
+          if [ -z "$CLANG_BIN" ]; then
+            CLANG_BIN=$(find "$TOOLCHAIN_BIN" -maxdepth 1 -type f -name 'aarch64-linux-android*-clang' | sort -V | head -n 1 || true)
+          fi
+          if [ -z "$CLANG_BIN" ] || [ ! -x "$CLANG_BIN" ]; then
+            echo "::error::aarch64-linux-android*-clang bulunamadı ($TOOLCHAIN_BIN)"
+            exit 1
+          fi
+
+          BUILD_TOOLS_DIR=""
+          if [ -d "$SDK_ROOT/build-tools" ]; then
+            LATEST_BT=$(ls -1 "$SDK_ROOT/build-tools" | sort -V | tail -n 1)
+            if [ -n "$LATEST_BT" ] && [ -x "$SDK_ROOT/build-tools/$LATEST_BT/apksigner" ]; then
+              BUILD_TOOLS_DIR="$SDK_ROOT/build-tools/$LATEST_BT"
+            fi
+          fi
+          if [ -z "$BUILD_TOOLS_DIR" ]; then
+            echo "::error::apksigner içeren Android build-tools bulunamadı ($SDK_ROOT/build-tools)"
+            exit 1
+          fi
+
+          {
+            echo "ANDROID_HOME=$SDK_ROOT"
+            echo "ANDROID_SDK_ROOT=$SDK_ROOT"
+            echo "NDK_HOME=$NDK_DIR"
+            echo "ANDROID_NDK_HOME=$NDK_DIR"
+            echo "ANDROID_BUILD_TOOLS_DIR=$BUILD_TOOLS_DIR"
+            echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$CLANG_BIN"
+            echo "CC_aarch64_linux_android=$CLANG_BIN"
+            echo "CXX_aarch64_linux_android=${CLANG_BIN}++"
+            echo "AR_aarch64_linux_android=$TOOLCHAIN_BIN/llvm-ar"
+            echo "RANLIB_aarch64_linux_android=$TOOLCHAIN_BIN/llvm-ranlib"
+          } >> "$GITHUB_ENV"
+
+          echo "$TOOLCHAIN_BIN" >> "$GITHUB_PATH"
+          echo "$BUILD_TOOLS_DIR" >> "$GITHUB_PATH"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist-desktop
+          path: dist-desktop
+
+      - run: npm ci
+
+      - name: Tauri Android projesini hazırla (tauri android init --ci)
+        working-directory: ${{ env.DESKTOP_DIR }}
+        run: npx tauri android init --ci --skip-targets-install
+
+      - name: Sürüm arm64-v8a APK derle
+        working-directory: ${{ env.DESKTOP_DIR }}
+        run: npx tauri android build --apk --target aarch64 --config '{"build":{"beforeBuildCommand":""}}'
+
+      - name: APK hizala (zipalign), imzala (apksigner), doğrula ve SHA256SUMS.txt üret
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          RELEASE_VERSION: ${{ needs.signing-preflight.outputs.release_version }}
+        run: |
+          set -euo pipefail
+          KEYSTORE_PATH="$RUNNER_TEMP/caelus-release.jks"
+          ALIGNED_APK="$RUNNER_TEMP/caelus-aligned.apk"
+          cleanup() {
+            rm -f "$KEYSTORE_PATH" "$ALIGNED_APK"
+          }
+          trap cleanup EXIT
+
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n' | base64 -d > "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+
+          APK_DIR="apps/desktop/src-tauri/gen/android/app/build/outputs/apk"
+          UNSIGNED_APK=$(find "$APK_DIR" -type f -name "*-release*.apk" | sort | head -n 1)
+          if [ -z "$UNSIGNED_APK" ] || [ ! -f "$UNSIGNED_APK" ]; then
+            echo "::error::İmzalanacak sürüm APK bulunamadı ($APK_DIR)"
+            exit 1
+          fi
+
+          "$ANDROID_BUILD_TOOLS_DIR/zipalign" -f -p 4 "$UNSIGNED_APK" "$ALIGNED_APK"
+
+          mkdir -p release-android
+          APK_NAME="CAELUS_${RELEASE_VERSION}_arm64-v8a.apk"
+          SIGNED_APK="release-android/${APK_NAME}"
+
+          "$ANDROID_BUILD_TOOLS_DIR/apksigner" sign \
+            --ks "$KEYSTORE_PATH" \
+            --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+            --key-pass env:ANDROID_KEY_PASSWORD \
+            --out "$SIGNED_APK" \
+            "$ALIGNED_APK"
+
+          "$ANDROID_BUILD_TOOLS_DIR/apksigner" verify --verbose --print-certs "$SIGNED_APK"
+
+          LISTING=$(unzip -l "$SIGNED_APK")
+          if ! echo "$LISTING" | grep -q "lib/arm64-v8a/libcaelus_desktop_lib.so"; then
+            echo "::error::İmzalı APK içinde lib/arm64-v8a/libcaelus_desktop_lib.so bulunamadı"
+            exit 1
+          fi
+          if ! echo "$LISTING" | grep -q "AndroidManifest.xml"; then
+            echo "::error::İmzalı APK içinde AndroidManifest.xml bulunamadı"
+            exit 1
+          fi
+          if echo "$LISTING" | grep -Eiq '\.(exe|dll|onnx|gguf)\s*$'; then
+            echo "::error::İmzalı APK içinde yasaklı dosya (.exe/.dll/.onnx/.gguf) bulundu"
+            exit 1
+          fi
+
+          (cd release-android && sha256sum "$APK_NAME" > SHA256SUMS.txt)
+          echo "$(stat -c %s "$SIGNED_APK") bayt  ${APK_NAME}" | tee -a "$GITHUB_STEP_SUMMARY"
+          cat release-android/SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-android
+          path: release-android/*
+          retention-days: 90
+
+  publish-release:
+    name: Taslak (draft) GitHub Release oluştur
+    runs-on: ubuntu-latest
+    needs: [signing-preflight, build-and-sign-android]
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-android
+          path: release-assets
+
+      - name: SHA256SUMS.txt bütünlük doğrulaması
+        run: |
+          set -euo pipefail
+          (cd release-assets && sha256sum -c SHA256SUMS.txt)
+
+      - name: Taslak (draft) GitHub Release oluştur veya güncelle
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ needs.signing-preflight.outputs.release_tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          cat <<EOF > release-notes.md
+          ## CAELUS Android ${RELEASE_TAG}
+
+          - **Mimari:** Android \`arm64-v8a\` (\`aarch64-linux-android\`), \`apksigner\` ile imzalı APK
+          - **Çevrimdışı Çekirdek:** \`caelus_vault\` (Ed25519 + ML-KEM-768), şifreli SQLite yerel depo, \`caelus_pier_crdt\` ve WebView Z3 kural denetimi
+          - **AIS İstasyonu (C4.4):** Uygulama açıkken yerel UDP NMEA 0183 dinleme (USB seri AIS alıcıları Android'de kapsam dışıdır)
+          - **Doğrulama:** Kurulumdan önce \`SHA256SUMS.txt\` ile bütünlük denetimi yapın
+
+          Kurulum, imza doğrulama ve Ocak 2027 Google Android geliştirici doğrulama seçenekleri için \`docs/android-signing-and-install.md\` rehberine bakın.
+          EOF
+
+          if gh release view "$RELEASE_TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" release-assets/* --repo "$REPO" --clobber
+          else
+            gh release create "$RELEASE_TAG" release-assets/* \
+              --repo "$REPO" \
+              --draft \
+              --title "CAELUS Android ${RELEASE_TAG}" \
+              --notes-file release-notes.md
+          fi

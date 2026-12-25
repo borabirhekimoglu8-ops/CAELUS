@@ -44,6 +44,7 @@ pub struct FlushBeforeInstallReport {
     pub flushed_at_utc: String,
 }
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 #[derive(Debug, Deserialize, Default)]
 struct CheckUpdateRequest {
     #[serde(default)]
@@ -161,6 +162,7 @@ pub fn should_run_daily_check(
     now_epoch_secs.saturating_sub(last) >= DAILY_CHECK_INTERVAL_SECS
 }
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn load_state(data_dir: &Path) -> UpdaterPersistedState {
     LocalStore::open(data_dir)
         .ok()
@@ -169,6 +171,7 @@ fn load_state(data_dir: &Path) -> UpdaterPersistedState {
         .unwrap_or_default()
 }
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn save_state(data_dir: &Path, state: &UpdaterPersistedState) -> Result<(), String> {
     let store = LocalStore::open(data_dir)?;
     let bytes = serde_json::to_vec(state).map_err(|e| format!("UPDATER_STATE_ENCODE:{e}"))?;
@@ -188,6 +191,7 @@ pub fn flush_before_install(data_dir: &Path) -> Result<FlushBeforeInstallReport,
     })
 }
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn status_payload(
     current_version: &str,
     pubkey: Option<&str>,
@@ -201,6 +205,8 @@ fn status_payload(
     };
     json!({
         "ok": true,
+        "supported": true,
+        "platform": std::env::consts::OS,
         "configured": configured,
         "status": status,
         "current_version": current_version,
@@ -214,12 +220,31 @@ fn status_payload(
 }
 
 /// `GET /api/v1/desktop/updater/status`
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub fn status(data_dir: &Path, current_version: &str, pubkey: Option<&str>) -> LocalApiResponse {
     let persisted = load_state(data_dir);
     respond(200, status_payload(current_version, pubkey, &persisted))
 }
 
+/// `GET /api/v1/desktop/updater/status` (mobil hedef: uygulama içi masaüstü güncelleyicisi yok).
+#[cfg(any(target_os = "android", target_os = "ios"))]
+pub fn status(_data_dir: &Path, current_version: &str, _pubkey: Option<&str>) -> LocalApiResponse {
+    respond(
+        200,
+        json!({
+            "ok": true,
+            "supported": false,
+            "platform": std::env::consts::OS,
+            "configured": false,
+            "status": "desktop_only",
+            "current_version": current_version,
+            "fallback_releases_url": FALLBACK_RELEASES_URL,
+        }),
+    )
+}
+
 /// Senkron/çevrimdışı/birim-test denetim yolu: anahtar yoksa kapalı-güvenli döner.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub fn check_sync(
     data_dir: &Path,
     current_version: &str,
@@ -255,6 +280,30 @@ pub fn check_sync(
         map.insert("check_due".into(), json!(due));
     }
     respond(200, payload)
+}
+
+/// `POST /api/v1/desktop/updater/check` (mobil hedef: masaüstü güncelleyicisi desteklenmez).
+#[cfg(any(target_os = "android", target_os = "ios"))]
+pub fn check_sync(
+    _data_dir: &Path,
+    current_version: &str,
+    _pubkey: Option<&str>,
+    _body: Option<&Value>,
+) -> LocalApiResponse {
+    respond(
+        200,
+        json!({
+            "ok": true,
+            "supported": false,
+            "platform": std::env::consts::OS,
+            "configured": false,
+            "status": "desktop_only",
+            "current_version": current_version,
+            "update_available": false,
+            "checked_network": false,
+            "fallback_releases_url": FALLBACK_RELEASES_URL,
+        }),
+    )
 }
 
 /// Masaüstü Tauri çalışma zamanında `pubkey` yapılandırılmışsa imzalı güncelleyiciyi çalıştırır.
@@ -369,12 +418,20 @@ pub async fn check_async(
 
 /// `POST /api/v1/desktop/updater/prepare-install`
 pub fn prepare_install(data_dir: &Path, pubkey: Option<&str>) -> LocalApiResponse {
-    let configured = is_valid_configured_pubkey(pubkey);
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    let (supported, configured) = (true, is_valid_configured_pubkey(pubkey));
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    let (supported, configured) = {
+        let _ = pubkey;
+        (false, false)
+    };
     match flush_before_install(data_dir) {
         Ok(report) => respond(
             200,
             json!({
                 "ok": true,
+                "supported": supported,
+                "platform": std::env::consts::OS,
                 "flushed": true,
                 "wal_checkpointed": report.wal_checkpointed,
                 "station_stopped": report.station_stopped,

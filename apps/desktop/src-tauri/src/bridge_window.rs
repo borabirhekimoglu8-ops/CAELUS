@@ -276,16 +276,17 @@ pub fn open_bridge_window_handle(
 #[cfg(any(target_os = "android", target_os = "ios"))]
 pub fn open_bridge_window_handle(
     _app: &tauri::AppHandle,
-    data_dir: &Path,
+    _data_dir: &Path,
     telemetry: Option<Value>,
 ) -> Result<BridgeWindowBounds, String> {
     if let Some(snap) = telemetry {
         let _ = record_telemetry_value(snap);
     }
-    Ok(load_bounds(data_dir).unwrap_or_default())
+    Err("DESKTOP_ONLY_FEATURE: Ayrı Köprü Gece penceresi yalnız masaüstü platformlarda desteklenir.".into())
 }
 
 /// `POST /api/v1/desktop/bridge-window/open`
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub fn open_bridge_window(
     data_dir: &Path,
     app: Option<&tauri::AppHandle>,
@@ -306,6 +307,8 @@ pub fn open_bridge_window(
                 json!({
                     "ok": true,
                     "open": true,
+                    "supported": true,
+                    "platform": std::env::consts::OS,
                     "label": BRIDGE_WINDOW_LABEL,
                     "bounds": bounds,
                     "stale_after_secs": BRIDGE_STALE_AFTER_SECS,
@@ -327,6 +330,8 @@ pub fn open_bridge_window(
             json!({
                 "ok": true,
                 "open": true,
+                "supported": true,
+                "platform": std::env::consts::OS,
                 "label": BRIDGE_WINDOW_LABEL,
                 "bounds": bounds,
                 "stale_after_secs": BRIDGE_STALE_AFTER_SECS,
@@ -335,10 +340,35 @@ pub fn open_bridge_window(
     }
 }
 
+/// `POST /api/v1/desktop/bridge-window/open` (mobil hedef: ayrı pencere desteklenmez).
+#[cfg(any(target_os = "android", target_os = "ios"))]
+pub fn open_bridge_window(
+    _data_dir: &Path,
+    _app: Option<&tauri::AppHandle>,
+    body: Option<&Value>,
+) -> LocalApiResponse {
+    if let Some(snap) = body.and_then(|v| v.get("telemetry").cloned()) {
+        let _ = record_telemetry_value(snap);
+    }
+    respond(
+        400,
+        json!({
+            "ok": false,
+            "error": "DESKTOP_ONLY_FEATURE",
+            "detail": "Ayrı Köprü Gece penceresi yalnız masaüstü platformlarda desteklenir.",
+            "open": false,
+            "supported": false,
+            "platform": std::env::consts::OS,
+            "label": BRIDGE_WINDOW_LABEL,
+            "stale_after_secs": BRIDGE_STALE_AFTER_SECS,
+        }),
+    )
+}
+
 /// `POST /api/v1/desktop/bridge-window/close`
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub fn close_bridge_window(data_dir: &Path, app: Option<&tauri::AppHandle>) -> LocalApiResponse {
     let mut saved_bounds = load_bounds(data_dir);
-    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     if let Some(handle) = app {
         use tauri::Manager;
         if let Some(win) = handle.get_webview_window(BRIDGE_WINDOW_LABEL) {
@@ -350,8 +380,6 @@ pub fn close_bridge_window(data_dir: &Path, app: Option<&tauri::AppHandle>) -> L
             let _ = win.close();
         }
     }
-    #[cfg(any(target_os = "android", target_os = "ios"))]
-    let _ = app;
 
     {
         let mut guard = runtime_state().lock().unwrap_or_else(|p| p.into_inner());
@@ -363,8 +391,30 @@ pub fn close_bridge_window(data_dir: &Path, app: Option<&tauri::AppHandle>) -> L
         json!({
             "ok": true,
             "open": false,
+            "supported": true,
+            "platform": std::env::consts::OS,
             "label": BRIDGE_WINDOW_LABEL,
             "bounds": saved_bounds,
+        }),
+    )
+}
+
+/// `POST /api/v1/desktop/bridge-window/close` (mobil hedef).
+#[cfg(any(target_os = "android", target_os = "ios"))]
+pub fn close_bridge_window(_data_dir: &Path, _app: Option<&tauri::AppHandle>) -> LocalApiResponse {
+    {
+        let mut guard = runtime_state().lock().unwrap_or_else(|p| p.into_inner());
+        guard.open = false;
+    }
+    respond(
+        200,
+        json!({
+            "ok": true,
+            "open": false,
+            "supported": false,
+            "platform": std::env::consts::OS,
+            "label": BRIDGE_WINDOW_LABEL,
+            "bounds": Value::Null,
         }),
     )
 }
@@ -400,6 +450,7 @@ pub fn push_telemetry(app: Option<&tauri::AppHandle>, body: Option<&Value>) -> L
 
     let (received_at_utc, received_at_epoch_ms) = record_telemetry_value(snapshot.clone());
 
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     if let Some(handle) = app {
         use tauri::Emitter;
         let _ = handle.emit_to(
@@ -413,11 +464,15 @@ pub fn push_telemetry(app: Option<&tauri::AppHandle>, body: Option<&Value>) -> L
             }),
         );
     }
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    let _ = (app, snapshot);
 
     respond(
         200,
         json!({
             "ok": true,
+            "supported": cfg!(not(any(target_os = "android", target_os = "ios"))),
+            "platform": std::env::consts::OS,
             "received_at_utc": received_at_utc,
             "received_at_epoch_ms": received_at_epoch_ms,
             "stale_after_secs": BRIDGE_STALE_AFTER_SECS,
@@ -427,11 +482,21 @@ pub fn push_telemetry(app: Option<&tauri::AppHandle>, body: Option<&Value>) -> L
 
 /// `GET /api/v1/desktop/bridge-window/state`
 pub fn state(data_dir: &Path, app: Option<&tauri::AppHandle>) -> LocalApiResponse {
-    let bounds = load_bounds(data_dir);
-    let live_open = app.map(|handle| {
-        use tauri::Manager;
-        handle.get_webview_window(BRIDGE_WINDOW_LABEL).is_some()
-    });
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    let (bounds, live_open, supported) = {
+        let bounds = load_bounds(data_dir);
+        let live_open = app.map(|handle| {
+            use tauri::Manager;
+            handle.get_webview_window(BRIDGE_WINDOW_LABEL).is_some()
+        });
+        (bounds, live_open, true)
+    };
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    let (bounds, live_open, supported) = {
+        let _ = (data_dir, app);
+        (None::<BridgeWindowBounds>, Some(false), false)
+    };
+
     let (open, latest_telemetry, received_at_utc, received_at_epoch_ms) = {
         let guard = runtime_state().lock().unwrap_or_else(|p| p.into_inner());
         (
@@ -447,6 +512,8 @@ pub fn state(data_dir: &Path, app: Option<&tauri::AppHandle>) -> LocalApiRespons
         json!({
             "ok": true,
             "open": open,
+            "supported": supported,
+            "platform": std::env::consts::OS,
             "label": BRIDGE_WINDOW_LABEL,
             "bounds": bounds,
             "latest_telemetry": latest_telemetry,

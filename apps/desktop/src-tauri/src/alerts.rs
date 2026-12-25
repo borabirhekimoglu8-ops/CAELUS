@@ -10,7 +10,7 @@
 
 use crate::local_api::LocalApiResponse;
 use crate::local_store::LocalStore;
-use chrono::{NaiveDate, Utc};
+use chrono::{Days, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::HashSet;
@@ -59,6 +59,12 @@ pub struct AlertsPrefs {
     pub last_cursor_utc: Option<String>,
     #[serde(default)]
     pub stay_on_in_tray: bool,
+    #[serde(default)]
+    pub expected_interval_ms: Option<u64>,
+    #[serde(default)]
+    pub last_measured_delay_ms: Option<i64>,
+    #[serde(default)]
+    pub last_poll_epoch_ms: Option<i64>,
 }
 
 impl Default for AlertsPrefs {
@@ -68,6 +74,9 @@ impl Default for AlertsPrefs {
             last_poll_utc: None,
             last_cursor_utc: None,
             stay_on_in_tray: false,
+            expected_interval_ms: None,
+            last_measured_delay_ms: None,
+            last_poll_epoch_ms: None,
         }
     }
 }
@@ -83,6 +92,24 @@ pub struct CertificateReminder {
     pub days_left: i64,
     pub bucket: String,
     pub severity: String,
+}
+
+/// Çevrimdışı zamanlanmış yerel sertifika bildirimi (`C4.3`: 30 gün önce, 7 gün önce ve bitiş günü `09:00:00Z`).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ScheduledCertificateNotification {
+    pub schedule_id: String,
+    pub certificate_id: String,
+    pub imo: String,
+    pub kind: String,
+    pub title: String,
+    pub expires_on: String,
+    pub offset_days: u64,
+    pub bucket: String,
+    pub severity: String,
+    pub fire_date_ymd: String,
+    pub fire_at_utc: String,
+    pub notification_title: String,
+    pub notification_body: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -119,6 +146,8 @@ struct UpdatePrefsRequest {
     last_poll_utc: Option<String>,
     #[serde(default)]
     last_cursor_utc: Option<String>,
+    #[serde(default)]
+    expected_interval_ms: Option<u64>,
 }
 
 #[derive(Debug, Deserialize, Default)]
@@ -129,6 +158,10 @@ struct EvaluateAlertsRequest {
     today_ymd: Option<String>,
     #[serde(default)]
     cursor_utc: Option<String>,
+    #[serde(default)]
+    expected_interval_ms: Option<u64>,
+    #[serde(default)]
+    now_epoch_ms: Option<i64>,
 }
 
 fn respond(status: u16, mut body: Value) -> LocalApiResponse {
@@ -263,6 +296,103 @@ pub fn evaluate_certificate_reminders(
     out
 }
 
+/// Kullanıcının girdiği gerçek gemi sertifikaları için gelecekteki yerel bildirim takvimini
+/// deterministik olarak üretir (`C4.3`):
+/// - bitiş tarihinden 30 gün önce (`09:00:00Z`),
+/// - bitiş tarihinden 7 gün önce (`09:00:00Z`),
+/// - bitiş günü (`09:00:00Z`).
+///
+/// `no_expiry` sertifikaları (`itc`, `iee`, `afs` dahil) ve geçmiş tarihler (`fire_date < today`)
+/// atlanır; hiçbir sertifika uydurulmaz.
+pub fn build_scheduled_certificate_reminders(
+    certs: &[MirroredCertificate],
+    today: NaiveDate,
+) -> Vec<ScheduledCertificateNotification> {
+    const OFFSETS: &[(u64, &str, &str)] = &[
+        (30, "30d_before", "high"),
+        (7, "7d_before", "critical"),
+        (0, "expiry_day", "critical"),
+    ];
+
+    let mut out = Vec::new();
+    for cert in certs {
+        if cert.id.trim().is_empty() || cert.no_expiry {
+            continue;
+        }
+        if NO_EXPIRY_KINDS
+            .iter()
+            .any(|k| k.eq_ignore_ascii_case(cert.kind.trim()))
+        {
+            continue;
+        }
+        let Some(expires_raw) = cert.expires_on.as_deref().map(str::trim) else {
+            continue;
+        };
+        let Some(expires_date) = parse_ymd(expires_raw) else {
+            continue;
+        };
+        let title = cert.display_title();
+        let notification_title = format!("CAELUS — Sertifika hatırlatması (IMO {})", cert.imo);
+
+        for &(offset_days, bucket, severity) in OFFSETS {
+            let Some(fire_date) = expires_date.checked_sub_days(Days::new(offset_days)) else {
+                continue;
+            };
+            if fire_date < today {
+                continue;
+            }
+            let fire_date_ymd = fire_date.format("%Y-%m-%d").to_string();
+            let fire_at_utc = format!("{fire_date_ymd}T09:00:00Z");
+            let notification_body = if offset_days == 0 {
+                format!("{title} bugün sona eriyor ({expires_raw}).")
+            } else {
+                format!("{title} için {offset_days} gün kaldı (son tarih {expires_raw}).")
+            };
+            out.push(ScheduledCertificateNotification {
+                schedule_id: format!("sched:{}:{expires_raw}:{bucket}", cert.id.trim()),
+                certificate_id: cert.id.clone(),
+                imo: cert.imo.clone(),
+                kind: cert.kind.clone(),
+                title: title.clone(),
+                expires_on: expires_raw.to_string(),
+                offset_days,
+                bucket: bucket.to_string(),
+                severity: severity.to_string(),
+                fire_date_ymd,
+                fire_at_utc,
+                notification_title: notification_title.clone(),
+                notification_body,
+            });
+        }
+    }
+
+    out.sort_by(|a, b| {
+        a.fire_date_ymd
+            .cmp(&b.fire_date_ymd)
+            .then_with(|| a.certificate_id.cmp(&b.certificate_id))
+            .then_with(|| b.offset_days.cmp(&a.offset_days))
+    });
+    out
+}
+
+/// İki periyodik denetim arasındaki gerçek gecikme sapmasını (`ms`) hesaplar (`C4.3`):
+/// `measured_delay_ms = (now_epoch_ms - prev_poll_epoch_ms) - expected_interval_ms`.
+/// Önceki yoklama veya beklenen aralık yoksa ya da sistem saati geriye gittiyse `None` döner.
+pub fn compute_periodic_delay_ms(
+    prev_poll_epoch_ms: Option<i64>,
+    now_epoch_ms: i64,
+    expected_interval_ms: Option<u64>,
+) -> Option<i64> {
+    let prev = prev_poll_epoch_ms?;
+    let expected = expected_interval_ms.filter(|&v| v > 0)?;
+    let expected_i64 = i64::try_from(expected).ok()?;
+    let actual_elapsed_ms = now_epoch_ms.checked_sub(prev)?;
+    if actual_elapsed_ms < 0 {
+        return None;
+    }
+    actual_elapsed_ms.checked_sub(expected_i64)
+}
+
 pub fn load_prefs(store: &LocalStore) -> AlertsPrefs {
     store
         .get(ALERTS_PREFS_KEY)
@@ -363,17 +493,50 @@ pub fn state(data_dir: &Path) -> LocalApiResponse {
     let certs = load_mirrored_certificates(&store);
     let notified = load_notified_ids(&store);
     let empty_seen = HashSet::new();
-    let upcoming_reminders = evaluate_certificate_reminders(&certs, &today_utc_ymd(), &empty_seen);
+    let today_date = Utc::now().date_naive();
+    let today_ymd = today_date.format("%Y-%m-%d").to_string();
+    let upcoming_reminders = evaluate_certificate_reminders(&certs, &today_ymd, &empty_seen);
+    let scheduled_reminders = build_scheduled_certificate_reminders(&certs, today_date);
 
     respond(
         200,
         json!({
             "ok": true,
+            "platform": std::env::consts::OS,
             "prefs": prefs,
             "mirrored_certificate_count": certs.len(),
             "upcoming_reminders": upcoming_reminders,
+            "scheduled_certificate_reminders": scheduled_reminders,
+            "measured_delay_ms": prefs.last_measured_delay_ms,
+            "last_measured_delay_ms": prefs.last_measured_delay_ms,
+            "expected_interval_ms": prefs.expected_interval_ms,
             "notified_count": notified.len(),
             "a1_simulation_guard": true,
+        }),
+    )
+}
+
+/// `GET /api/v1/desktop/alerts/schedule` (`C4.3`)
+pub fn schedule(data_dir: &Path) -> LocalApiResponse {
+    let store = match LocalStore::open(data_dir) {
+        Ok(s) => s,
+        Err(e) => return err_response(500, "LOCAL_STORE_OPEN_FAILED", e),
+    };
+    let prefs = load_prefs(&store);
+    let certs = load_mirrored_certificates(&store);
+    let today_date = Utc::now().date_naive();
+    let scheduled_reminders = build_scheduled_certificate_reminders(&certs, today_date);
+
+    respond(
+        200,
+        json!({
+            "ok": true,
+            "platform": std::env::consts::OS,
+            "scheduled_reminders": scheduled_reminders,
+            "last_measured_delay_ms": prefs.last_measured_delay_ms,
+            "expected_interval_ms": prefs.expected_interval_ms,
+            "last_poll_epoch_ms": prefs.last_poll_epoch_ms,
+            "mirrored_certificate_count": certs.len(),
         }),
     )
 }
@@ -403,6 +566,9 @@ pub fn update_prefs(data_dir: &Path, body: Option<&Value>) -> LocalApiResponse {
     }
     if let Some(cursor) = parsed.last_cursor_utc {
         prefs.last_cursor_utc = Some(cursor);
+    }
+    if let Some(interval_ms) = parsed.expected_interval_ms.filter(|&v| v > 0) {
+        prefs.expected_interval_ms = Some(interval_ms);
     }
     if let Err(e) = save_prefs(&store, &prefs) {
         return err_response(500, "ALERTS_PREFS_SAVE_FAILED", e);
@@ -560,7 +726,23 @@ pub fn evaluate(
         }));
     }
 
-    prefs.last_poll_utc = Some(Utc::now().to_rfc3339());
+    let now = Utc::now();
+    let now_epoch_ms = parsed
+        .now_epoch_ms
+        .unwrap_or_else(|| now.timestamp_millis());
+    if let Some(interval_ms) = parsed.expected_interval_ms.filter(|&v| v > 0) {
+        prefs.expected_interval_ms = Some(interval_ms);
+    }
+    let measured_delay_ms = compute_periodic_delay_ms(
+        prefs.last_poll_epoch_ms,
+        now_epoch_ms,
+        prefs.expected_interval_ms,
+    );
+    if measured_delay_ms.is_some() {
+        prefs.last_measured_delay_ms = measured_delay_ms;
+    }
+    prefs.last_poll_epoch_ms = Some(now_epoch_ms);
+    prefs.last_poll_utc = Some(now.to_rfc3339());
     if let Some(cursor) = parsed
         .cursor_utc
         .as_deref()
@@ -572,6 +754,9 @@ pub fn evaluate(
     let _ = save_notified_ids(&store, &notified_vec);
     let _ = save_prefs(&store, &prefs);
 
+    let today_date = parse_ymd(&today).unwrap_or_else(|| now.date_naive());
+    let scheduled_reminders = build_scheduled_certificate_reminders(&certs, today_date);
+
     respond(
         200,
         json!({
@@ -580,6 +765,11 @@ pub fn evaluate(
             "suppressed_simulated": suppressed_simulated,
             "suppressed_duplicate": suppressed_duplicate,
             "certificate_reminders": cert_reminders,
+            "scheduled_certificate_reminders": scheduled_reminders,
+            "measured_delay_ms": measured_delay_ms,
+            "last_measured_delay_ms": prefs.last_measured_delay_ms,
+            "expected_interval_ms": prefs.expected_interval_ms,
+            "last_poll_epoch_ms": prefs.last_poll_epoch_ms,
             "a1_simulation_guard": true,
         }),
     )
@@ -810,5 +1000,213 @@ mod tests {
         let pref_res = update_prefs(&dir, Some(&json!({ "stay_on_in_tray": true })));
         assert_eq!(pref_res.status, 200);
         assert!(stay_on_in_tray_enabled(&dir));
+    }
+
+    #[test]
+    fn scheduled_certificate_reminders_cover_30d_7d_0d_at_0900z_and_skip_no_expiry_and_past() {
+        let today = NaiveDate::from_ymd_opt(2026, 12, 25).expect("valid today");
+
+        // Empty list produces zero reminders (zero invented certificates).
+        assert!(build_scheduled_certificate_reminders(&[], today).is_empty());
+
+        let certs = vec![
+            // Future > 30 days: all three schedule points (30d, 7d, 0d) are upcoming.
+            MirroredCertificate {
+                id: "c-future".into(),
+                imo: "9811000".into(),
+                kind: "smc".into(),
+                title: Some("Emniyet Yönetim Belgesi".into()),
+                custom_title: None,
+                expires_on: Some("2027-02-10".into()),
+                no_expiry: false,
+            },
+            // 16 days left: 30d mark (2026-12-11) is past & skipped; 7d (2027-01-03) and 0d (2027-01-10) kept.
+            MirroredCertificate {
+                id: "c-mid".into(),
+                imo: "9357597".into(),
+                kind: "issc".into(),
+                title: Some("ISSC".into()),
+                custom_title: None,
+                expires_on: Some("2027-01-10".into()),
+                no_expiry: false,
+            },
+            // Expires today: only 0d mark (2026-12-25T09:00:00Z) kept.
+            MirroredCertificate {
+                id: "c-today".into(),
+                imo: "9357597".into(),
+                kind: "iopp".into(),
+                title: Some("IOPP".into()),
+                custom_title: None,
+                expires_on: Some("2026-12-25".into()),
+                no_expiry: false,
+            },
+            // Already expired in the past: all three marks skipped.
+            MirroredCertificate {
+                id: "c-past".into(),
+                imo: "9811000".into(),
+                kind: "mlc".into(),
+                title: Some("MLC".into()),
+                custom_title: None,
+                expires_on: Some("2026-12-20".into()),
+                no_expiry: false,
+            },
+            // Explicit no_expiry flag: skipped even with a future date.
+            MirroredCertificate {
+                id: "c-no-exp-flag".into(),
+                imo: "9811000".into(),
+                kind: "class".into(),
+                title: Some("Süresiz".into()),
+                custom_title: None,
+                expires_on: Some("2027-03-01".into()),
+                no_expiry: true,
+            },
+            // Built-in no-expiry statutory kind (itc / iee / afs): skipped.
+            MirroredCertificate {
+                id: "c-itc".into(),
+                imo: "9811000".into(),
+                kind: "itc".into(),
+                title: Some("ITC 1969".into()),
+                custom_title: None,
+                expires_on: Some("2027-03-01".into()),
+                no_expiry: false,
+            },
+        ];
+
+        let scheduled = build_scheduled_certificate_reminders(&certs, today);
+        let summary: Vec<(&str, u64, &str, &str)> = scheduled
+            .iter()
+            .map(|s| {
+                (
+                    s.certificate_id.as_str(),
+                    s.offset_days,
+                    s.bucket.as_str(),
+                    s.fire_at_utc.as_str(),
+                )
+            })
+            .collect();
+
+        assert_eq!(
+            summary,
+            vec![
+                ("c-today", 0, "expiry_day", "2026-12-25T09:00:00Z"),
+                ("c-mid", 7, "7d_before", "2027-01-03T09:00:00Z"),
+                ("c-mid", 0, "expiry_day", "2027-01-10T09:00:00Z"),
+                ("c-future", 30, "30d_before", "2027-01-11T09:00:00Z"),
+                ("c-future", 7, "7d_before", "2027-02-03T09:00:00Z"),
+                ("c-future", 0, "expiry_day", "2027-02-10T09:00:00Z"),
+            ]
+        );
+        assert!(scheduled
+            .iter()
+            .all(|s| s.fire_at_utc.ends_with("T09:00:00Z")));
+    }
+
+    #[test]
+    fn periodic_alert_delay_measurement_and_schedule_route_report_real_drift() {
+        // Pure helper edge cases.
+        assert_eq!(
+            compute_periodic_delay_ms(None, 1_000_000, Some(900_000)),
+            None
+        );
+        assert_eq!(
+            compute_periodic_delay_ms(Some(1_000_000), 1_900_000, None),
+            None
+        );
+        assert_eq!(
+            compute_periodic_delay_ms(Some(1_000_000), 1_900_000, Some(0)),
+            None
+        );
+        // Backward clock jump returns None rather than fabricated negative drift.
+        assert_eq!(
+            compute_periodic_delay_ms(Some(2_000_000), 1_900_000, Some(900_000)),
+            None
+        );
+        // Positive Doze delay (+150_000 ms) and slightly early wakeup (-10_000 ms).
+        assert_eq!(
+            compute_periodic_delay_ms(Some(1_000_000), 2_050_000, Some(900_000)),
+            Some(150_000)
+        );
+        assert_eq!(
+            compute_periodic_delay_ms(Some(2_050_000), 2_940_000, Some(900_000)),
+            Some(-10_000)
+        );
+
+        let dir = temp_dir("alerts-delay");
+        let mirrored = mirror_certificates(
+            &dir,
+            Some(&json!({
+                "certificates": [
+                    {
+                        "id": "cert-sched-1",
+                        "imo": "9811000",
+                        "kind": "smc",
+                        "title": "SMC",
+                        "expiresOn": "2030-06-15"
+                    }
+                ]
+            })),
+        );
+        assert_eq!(mirrored.status, 200);
+
+        // First poll establishes baseline timestamp without fabricating a delay.
+        let poll1 = evaluate(
+            &dir,
+            None,
+            Some(&json!({
+                "today_ymd": "2026-12-25",
+                "expected_interval_ms": 900_000,
+                "now_epoch_ms": 1_798_240_000_000i64,
+                "alerts": []
+            })),
+        );
+        assert_eq!(poll1.status, 200);
+        assert_eq!(poll1.body["measured_delay_ms"], Value::Null);
+        assert_eq!(poll1.body["last_measured_delay_ms"], Value::Null);
+        assert_eq!(poll1.body["expected_interval_ms"], json!(900_000));
+        assert_eq!(
+            poll1.body["scheduled_certificate_reminders"]
+                .as_array()
+                .map(Vec::len),
+            Some(3)
+        );
+
+        // Second poll arrives 150 seconds late (e.g., Android Doze): +150_000 ms drift.
+        let poll2 = evaluate(
+            &dir,
+            None,
+            Some(&json!({
+                "today_ymd": "2026-12-25",
+                "expected_interval_ms": 900_000,
+                "now_epoch_ms": 1_798_241_050_000i64,
+                "alerts": []
+            })),
+        );
+        assert_eq!(poll2.status, 200);
+        assert_eq!(poll2.body["measured_delay_ms"], json!(150_000));
+        assert_eq!(poll2.body["last_measured_delay_ms"], json!(150_000));
+
+        // Both /state and /schedule expose the persisted real drift and scheduled reminders.
+        let st = state(&dir);
+        assert_eq!(st.status, 200);
+        assert_eq!(st.body["last_measured_delay_ms"], json!(150_000));
+        assert_eq!(st.body["expected_interval_ms"], json!(900_000));
+        assert_eq!(
+            st.body["scheduled_certificate_reminders"]
+                .as_array()
+                .map(Vec::len),
+            Some(3)
+        );
+
+        let sched = schedule(&dir);
+        assert_eq!(sched.status, 200);
+        assert_eq!(sched.body["ok"], json!(true));
+        assert_eq!(sched.body["platform"], json!(std::env::consts::OS));
+        assert_eq!(sched.body["last_measured_delay_ms"], json!(150_000));
+        assert_eq!(sched.body["expected_interval_ms"], json!(900_000));
+        assert_eq!(sched.body["answered_by"], json!("cihazda"));
+        assert_eq!(
+            sched.body["scheduled_reminders"].as_array().map(Vec::len),
+            Some(3)
+        );
     }
 }

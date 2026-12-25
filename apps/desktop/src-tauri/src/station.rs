@@ -10,11 +10,13 @@
 //! - Duyulan geçerli `!AIVDM`/`!AIVDO` cümleleri en fazla 250 satırlık halka tamponda tutulur.
 
 use crate::local_api::LocalApiResponse;
+#[cfg(not(target_os = "android"))]
+use caelus_station::list_serial_ports;
 use caelus_station::{
-    build_signed_register_payload, list_serial_ports, start_station_forwarder,
-    validate_udp_bind_addr, AtomicFileSeqStore, ForwarderConfig, ForwarderHandle,
-    ForwarderSnapshot, HeardSentence, SeqStore, SourceState, StationError, StationIdentity,
-    StationPositionArg, StationSource, DEFAULT_FLUSH_MS, DEFAULT_SERIAL_BAUD, DEFAULT_UDP_ADDR,
+    build_signed_register_payload, start_station_forwarder, validate_udp_bind_addr,
+    AtomicFileSeqStore, ForwarderConfig, ForwarderHandle, ForwarderSnapshot, HeardSentence,
+    SeqStore, SourceState, StationError, StationIdentity, StationPositionArg, StationSource,
+    DEFAULT_FLUSH_MS, DEFAULT_SERIAL_BAUD, DEFAULT_UDP_ADDR,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -864,11 +866,11 @@ fn validate_start_config(
         "serial" => {
             #[cfg(target_os = "android")]
             {
-                return Err(err_response(
+                Err(err_response(
                     400,
                     "USB_SERIAL_UNSUPPORTED_ON_ANDROID",
                     "USB serial AIS receivers are not supported on Android; use UDP instead",
-                ));
+                ))
             }
             #[cfg(not(target_os = "android"))]
             {
@@ -992,19 +994,23 @@ pub fn status(data_dir: &Path) -> LocalApiResponse {
 }
 
 /// `GET /api/v1/desktop/station/ports`
+#[cfg(target_os = "android")]
 pub fn ports() -> LocalApiResponse {
-    let usb_supported = cfg!(not(target_os = "android"));
-    if !usb_supported {
-        return respond(
-            200,
-            json!({
-                "ok": true,
-                "usb_supported": false,
-                "default_baud": DEFAULT_SERIAL_BAUD,
-                "ports": [],
-            }),
-        );
-    }
+    respond(
+        200,
+        json!({
+            "ok": true,
+            "ports": [],
+            "usb_supported": false,
+            "reason": "USB_SERIAL_UNSUPPORTED_ON_ANDROID",
+            "default_baud": DEFAULT_SERIAL_BAUD,
+        }),
+    )
+}
+
+/// `GET /api/v1/desktop/station/ports`
+#[cfg(not(target_os = "android"))]
+pub fn ports() -> LocalApiResponse {
     match list_serial_ports() {
         Ok(list) => respond(
             200,
