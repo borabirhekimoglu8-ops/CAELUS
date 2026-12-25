@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { I18nProvider } from '../src/i18n';
 import { V7LivingMindHub } from '../src/components/v7/V7LivingMindHub';
+import { isKernelLockVerified } from '../src/components/v7/v7Copy';
 import {
   flipOneBitInCertifiedPlan,
   type CertifiedAutonomousPlanEnvelope,
@@ -519,5 +520,75 @@ describe('CAELUS Core v7 — Living Mind Observatory UI & Cryptographic Helpers'
     });
     expect(screen.getByTestId('v7-sources-catalog-section').textContent).toContain('Clarabel.rs');
     expect(container.textContent ?? '').not.toMatch(/[çğıöşüÇĞİÖŞÜ]/);
+  });
+
+  it('displays unverified kernel lock when Cloudflare Edge reports immutable_kernel_intact: false with null lock digests', async () => {
+    const edgeStatus = {
+      ok: true,
+      core_name: 'CAELUS Çekirdek',
+      architecture_version: 'v7.0-edge-living-mind',
+      autonomous_heartbeat_ticks: 2,
+      total_frames_perceived: 0,
+      total_workspace_ignitions: 0,
+      tracked_vessels: 0,
+      current_salience_baseline: 0.42,
+      continual_learning_vessels: 0,
+      active_strategy_id: 'caelus-baseline-v7',
+      promoted_skills_count: 0,
+      rejected_unsafe_or_inferior_skills: 0,
+      recent_episodes_count: 0,
+      immutable_kernel_lock: {
+        spark_ads_sha256: null,
+        spark_adb_sha256: null,
+        lean4_invariants_sha256: null,
+        lean4_kernel_gate_sha256: null,
+        spark_proof_attestation_sha256: null,
+        composite_kernel_lock_sha256: null,
+      },
+      immutable_kernel_intact: false,
+      verification_mode: 'edge_unverified',
+      onnx_world_model_slot: {
+        slot_state: 'CPU_RUST_PHYSICS_ACTIVE_ONNX_READY',
+        neural_weights_loaded: false,
+        active_predictor_backend: 'cloudflare_edge_ew_rls_physics',
+        staged_onnx_models: [],
+        supported_future_slots: [],
+        checked_at_utc: '2026-12-25T15:00:00Z',
+      },
+      timestamp_utc: '2026-12-25T15:00:00Z',
+    };
+
+    expect(isKernelLockVerified(edgeStatus as unknown as Parameters<typeof isKernelLockVerified>[0])).toBe(false);
+
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/api/v1/core/v7/status')) {
+        return jsonResponse({ ok: true, status: edgeStatus, continual_learning_vessels: [] });
+      }
+      if (url.endsWith('/api/v1/core/v7/skills')) {
+        return jsonResponse({
+          ok: true,
+          immutable_safety_kernel_intact: false,
+          kernel_lock: edgeStatus.immutable_kernel_lock,
+          active_incumbent: { strategy_id: 'caelus-baseline-v7', title: 'Baseline' },
+          promoted_count: 0,
+          rejected_count: 0,
+          promoted_skills: [],
+        });
+      }
+      return jsonResponse({ ok: true, episodes: [], sources: [] });
+    }) as unknown as typeof fetch;
+
+    render(
+      <I18nProvider>
+        <V7LivingMindHub />
+      </I18nProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('v7-metric-heartbeat').textContent).toBe('2');
+    });
+    expect(screen.getByTestId('v7-metric-kernel-lock').textContent).toContain('unverified');
+    expect(screen.getByTestId('v7-metric-kernel-lock').textContent).not.toContain('BYTE-LOCKED INTACT');
   });
 });

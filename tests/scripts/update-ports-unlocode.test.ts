@@ -277,5 +277,92 @@ describe('UNECE UN/LOCODE deterministic port importer', () => {
     for (const bad of ['CLPPD', 'ISESK', 'VEGUB', 'JPRYA']) {
       expect(byCode.has(bad), `${bad} should be rejected`).toBe(false);
     }
+
+    // Paket P: 7 of the 10 ports omitted by #338 are now verified live from NGA WPI Pub 150 (Public Domain).
+    const paketPVerified = [
+      ['JPCHB', 'JP', 35.5833, 140.0667],
+      ['JPKZU', 'JP', 35.3667, 139.8833],
+      ['JPKNU', 'JP', 34.85, 136.95],
+      ['INIXZ', 'IN', 11.6833, 92.75],
+      ['AUWYN', 'AU', -15.4667, 128.1],
+      ['VGRAD', 'VG', 18.4167, -64.6167],
+      ['ARSLO', 'AR', -32.75, -60.7333],
+    ] as const;
+    for (const [code, country, lat, lon] of paketPVerified) {
+      const hit = byCode.get(code);
+      expect(hit, code).toBeDefined();
+      expect(hit!.country, code).toBe(country);
+      expect(hit!.coordSource, code).toBe('nga_wpi_pub150');
+      expect(hit!.lat, `${code} lat`).toBeCloseTo(lat, 3);
+      expect(hit!.lon, `${code} lon`).toBeCloseTo(lon, 3);
+    }
+
+    // Remaining 3 (Sodegaura JPSDU, Toyama JPTOY, Toyohashi JPTHS) lack an official permissive unique port coordinate and stay honestly omitted.
+    for (const omitted of ['JPSDU', 'JPSDG', 'JPTOY', 'JPTHS']) {
+      expect(byCode.has(omitted), `${omitted} stays honestly omitted`).toBe(false);
+    }
+  });
+
+  it('matches Japanese NGA WPI KO harbor suffixes without regressing exact matches or wrong prefectures, and resolves verified WPI INDEX_NO crosswalk live', () => {
+    const csv = [
+      ',JP,CHB,Chiba,Chiba,12,1-------,AF,9907,,,',
+      ',JP,KZU,Kisarazu,Kisarazu,12,1-------,AF,9907,,,',
+      ',JP,KNU,Kinuura,Kinuura,23,1-------,AF,9907,,,',
+      ',JP,FKJ,Fukui,Fukui,18,1-------,AF,9907,,,',
+      ',JP,SAK,Sakai,Sakai,27,1-------,AF,9907,,,',
+      ',JP,OSA,Osaka,Osaka,27,1-------,AF,9907,,3440N 13530E,',
+      ',JP,SMN,Sakaiminato,Sakaiminato,31,1-------,AF,9907,,3533N 13314E,',
+      ',IN,SKK,Sikkim,Sikkim,AN,1-3-----,RL,1707,,2719N 08837E,',
+      ',IN,IXZ,Port Blair,Port Blair,AN,1--4----,AA,0002,,,',
+      ',AU,WYD,Wyndham,Wyndham,NSW,--3-----,RL,0201,,3655S 14938E,',
+      ',AU,WYN,Wyndham,Wyndham,WA,1--4----,AC,9511,,,',
+      ',VG,RAD,"Road Town, Tortola","Road Town, Tortola",,1--45---,AI,9501,,,',
+      ',AR,SLO,San Lorenzo,San Lorenzo,L,1-------,AI,9401,,,',
+    ].join('\n');
+
+    const wpiFeatures = [
+      { INDEX_NO: 61375, PORT_NAME: 'CHIBA KO', COUNTRY: 'JP', LATITUDE: 35.583333, LONGITUDE: 140.066667 },
+      { INDEX_NO: 61372, PORT_NAME: 'KISARAZU KO', COUNTRY: 'JP', LATITUDE: 35.366667, LONGITUDE: 139.883333 },
+      { INDEX_NO: 61470, PORT_NAME: 'KINUURA KO', COUNTRY: 'JP', LATITUDE: 34.85, LONGITUDE: 136.95 },
+      { INDEX_NO: 61805, PORT_NAME: 'FUKUI', COUNTRY: 'JP', LATITUDE: 36.066667, LONGITUDE: 136.2 },
+      { INDEX_NO: 61820, PORT_NAME: 'FUKUI KO', COUNTRY: 'JP', LATITUDE: 36.183333, LONGITUDE: 136.1 },
+      { INDEX_NO: 61905, PORT_NAME: 'SAKAI KO', COUNTRY: 'JP', LATITUDE: 35.55, LONGITUDE: 133.25 },
+      { INDEX_NO: 49720, PORT_NAME: 'PORT BLAIR', COUNTRY: 'IN', LATITUDE: 11.683333, LONGITUDE: 92.75 },
+      { INDEX_NO: 54660, PORT_NAME: 'WYNDHAM', COUNTRY: 'AU', LATITUDE: -15.466667, LONGITUDE: 128.1 },
+      { INDEX_NO: 11350, PORT_NAME: 'ROAD HARBOR', COUNTRY: 'VG', LATITUDE: 18.416667, LONGITUDE: -64.616667 },
+      { INDEX_NO: 13610, PORT_NAME: 'SAN LORENZO', COUNTRY: 'AR', LATITUDE: -32.75, LONGITUDE: -60.733333 },
+    ];
+
+    const run = mergeUnlocodePorts({
+      existingIndex: { ports: [] },
+      unlocodeRows: parseUnlocodeCsv(csv),
+      wpiFeatures,
+      gazetteer: readGazetteer(csv),
+    });
+
+    const at = (code: string) => run.ports.find((p) => p.unlocode === code);
+    expect(at('JPCHB')).toMatchObject({ lat: 35.5833, lon: 140.0667, coordSource: 'nga_wpi_pub150' });
+    expect(at('JPKZU')).toMatchObject({ lat: 35.3667, lon: 139.8833, coordSource: 'nga_wpi_pub150' });
+    expect(at('JPKNU')).toMatchObject({ lat: 34.85, lon: 136.95, coordSource: 'nga_wpi_pub150' });
+    // Exact FUKUI match still wins over FUKUI KO (zero regression)
+    expect(at('JPFKJ')).toMatchObject({ lat: 36.0667, lon: 136.2, coordSource: 'nga_wpi_pub150' });
+    // SAKAI KO in Tottori (sub=31) is still rejected for Osaka Sakai (sub=27)
+    expect(at('JPSAK')).toBeUndefined();
+    // Audited WPI INDEX_NO crosswalk resolves live from wpiFeatures
+    expect(at('INIXZ')).toMatchObject({ lat: 11.6833, lon: 92.75, coordSource: 'nga_wpi_pub150' });
+    expect(at('AUWYN')).toMatchObject({ lat: -15.4667, lon: 128.1, coordSource: 'nga_wpi_pub150' });
+    expect(at('VGRAD')).toMatchObject({ lat: 18.4167, lon: -64.6167, coordSource: 'nga_wpi_pub150' });
+    expect(at('ARSLO')).toMatchObject({ lat: -32.75, lon: -60.7333, coordSource: 'nga_wpi_pub150' });
+
+    // Zero hardcoded coordinates: without live WPI features, none of the crosswalked ports are invented
+    const withoutWpi = mergeUnlocodePorts({
+      existingIndex: { ports: [] },
+      unlocodeRows: parseUnlocodeCsv(csv),
+      wpiFeatures: [],
+      gazetteer: readGazetteer(csv),
+    });
+    for (const code of ['JPCHB', 'JPKZU', 'JPKNU', 'INIXZ', 'AUWYN', 'VGRAD', 'ARSLO']) {
+      expect(withoutWpi.ports.find((p) => p.unlocode === code), `${code} requires live WPI`).toBeUndefined();
+    }
   });
 });

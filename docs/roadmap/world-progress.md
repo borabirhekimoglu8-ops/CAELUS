@@ -38,17 +38,17 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 | 5.1 | Slim menu (Filo, Sefer, Şirket), one emblem, one search, Ctrl+K | merged (PR 292) |
 | 5.2 | First visit: "Hangi gemi senin?" by name, IMO or MMSI; unknown said plainly, manual path | merged (PR 301) |
 | 5.3 | Phones: 44 px targets on a narrow screen | merged (PR 303) |
-| 5.4–5.5 | Day and night, parity check, then the world as first screen | merged (PR 378 — K6 parity & day/night audit; default startup stays `/` until owner real-phone speed check & written yes) |
+| 5.4–5.5 | Day and night, parity check, then the world as first screen | merged & live (PR 378 K6 parity & day/night audit; PR 382 Paket L `9263ddc5`: default `/` → `#/world` landing live on `caelusmaritime.dev` & `app.caelusmaritime.dev`, `#/home` direct app route, KV `world_stage: false` kill-switch) |
 | 6.1, 6.2, 6.4 (core) | Port-call Notary: timeline model, two-sided laytime, record, seal and seal check in `src/domain/notary/`; no screen | merged (PR 270) |
 | 6.4 (server) | `/api/v1/notary/*`: published keys, company-scoped seals; the signing key is created by the production build (`scripts/notary-ensure-key.mjs`) | merged (PR 274, PR 275, PR 276) |
-| 6.3, 6.5, 6.6 | Port-call Notary: split view, verification page, PDF and JSON export | merged (PR 374) |
+| 6.3, 6.5, 6.6 | Port-call Notary: split view, verification page, PDF and JSON export | merged (PR 374; menu/Ctrl+K PR 380 Paket J; 14-locale parity PR 381 Paket K) |
 | 7.1–7.6 (core) | Wait Killer: gate, speeds, contract check, Z3 rules, ledger in `src/domain/waitKiller/`; no screen | merged (PR 271) |
-| 7.1–7.6 (screens) | Wait Killer on the world, ledger storage and company access | merged (PR 374) |
-| Design (living sea, owner 22 Dec) | Wave light to 15 m (PR 282); words without boxes and the phone layout (PR 287); day, dusk, night and bridge light (PR 288); horizon sea engine & CAELUS sea (PR 308, PR 311); unified Horizon frame default-on, legacy frame retired & N4 Part 2 14-locale Horizon rollout (PR 375); legacy fallback ship honesty cleanup (PR 379) | merged |
-| 8.1–8.4 | The screen that draws itself | merged (PR 376) |
-| 9.1–9.3 | Two sides, one room | merged (PR 376) |
-| 10 | Second eye from space | merged (PR 378 — wired behind off-by-default `sentinel1_ghost_lights: false`, `"denizde parlak cisim"` / `"bright object at sea"`, exact UTC timestamp, non-live & no-image states, sample/false-alarm owner table; flag stays `false` until owner hand-check) |
-| K8 | Civilian AIS GNSS position-anomaly navigation safety warning | merged (PR 377 — owner-approved `docs/roadmap/k8-gnss-civilian-design.md` + deterministic `S1/S2/S3` multi-vessel engine, keyless hourly pack & `/api/v1/world/gnss-safety`, off-by-default `gnss_safety_warning: false` on World, Straits & Data Status; flag stays `false` until owner rollout approval) |
+| 7.1–7.6 (screens) | Wait Killer on the world, ledger storage and company access | merged (PR 374; menu/Ctrl+K PR 380 Paket J; 14-locale parity PR 381 Paket K) |
+| Design (living sea, owner 22 Dec) | Wave light to 15 m (PR 282); words without boxes and the phone layout (PR 287); day, dusk, night and bridge light (PR 288); horizon sea engine & CAELUS sea (PR 308, PR 311); unified Horizon frame default-on, legacy frame retired & N4 Part 2 14-locale Horizon rollout (PR 375); legacy fallback ship honesty cleanup (PR 379); K7 nav & 14-locale parity (PR 380, PR 381); Paket P honest `v7_edge` kernel lock & 10-port/Melbourne audit | merged |
+| 8.1–8.4 | The screen that draws itself | merged (PR 376; menu/Ctrl+K PR 380 Paket J; 14-locale parity PR 381 Paket K) |
+| 9.1–9.3 | Two sides, one room | merged (PR 376; menu/Ctrl+K PR 380 Paket J; 14-locale parity PR 381 Paket K) |
+| 10 | Second eye from space | merged & live (PR 378, PR 380, PR 381, PR 382 Paket L `9263ddc5` — `sentinel1_ghost_lights: true` live on `caelusmaritime.dev` & `app.caelusmaritime.dev` after visual review of `#50408379305`/`s1-cfar-hand-check`; `"denizde parlak cisim"` / `"bright object at sea"`, exact UTC timestamp, coastal 10 m land-mask note & `null` false-alarm % until formal 50-sample tally; KV kill-switch intact) |
+| K8 | Civilian AIS GNSS position-anomaly navigation safety warning | merged & live (PR 377, PR 382 Paket L `9263ddc5` — owner-approved `docs/roadmap/k8-gnss-civilian-design.md`, deterministic `S1/S2/S3` engine, keyless hourly pack & `/api/v1/world/gnss-safety`, `gnss_safety_warning: true` live on `caelusmaritime.dev` & `app.caelusmaritime.dev` following hourly probe `#51779372927`: 528 paired vessels, 0 false alarms, SHA-256 `d4126fae00f75552`; KV kill-switch intact) |
 | – | Ships drawn from their own data only: photo model, AIS outline, or a mark (`src/naval/realShip`) | merged (PR 273) |
 
 Phases 1 and 2 must be merged before Phase 3. Phases 6 to 10 are independent once Phase 5 is done.
