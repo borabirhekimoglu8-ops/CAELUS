@@ -208,7 +208,7 @@ test('K7 Phase 9 Bilateral Negotiation Room isolates private limits, redeems sin
   test.setTimeout(120_000);
   const pageErrors: string[] = [];
 
-  const ctxA = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const ctxA = await browser.newContext({ viewport: { width: 960, height: 720 } });
   const pageA = await ctxA.newPage();
   pageA.on('pageerror', (e) => pageErrors.push(`pageA:${e.message}`));
   await disableOceanIntro(pageA);
@@ -227,8 +227,12 @@ test('K7 Phase 9 Bilateral Negotiation Room isolates private limits, redeems sin
   const inviteUrl = await pageA.getByTestId('neg-invite-url').inputValue();
   expect(inviteUrl).toContain('negotiation_invite=neg_inv_');
 
+  // Park pageA on a same-origin static JSON asset (0 WebGL contexts, preserving ctxA sessionStorage)
+  // while ctxB and ctxReplayer run, preventing multi-context SwiftShader WebGL ring-buffer thrashing in CI.
+  await pageA.goto('/manifest.webmanifest');
+
   // 2. Party B opens the exact invite URL in a separate accountless browser context
-  const ctxB = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const ctxB = await browser.newContext({ viewport: { width: 960, height: 720 } });
   const pageB = await ctxB.newPage();
   pageB.on('pageerror', (e) => pageErrors.push(`pageB:${e.message}`));
   const bNetworkPayloads: string[] = [];
@@ -278,7 +282,7 @@ test('K7 Phase 9 Bilateral Negotiation Room isolates private limits, redeems sin
   await ctxB.close();
 
   // 4. Replayer tries to redeem the same single-use invite URL -> rejected with INVITE_ALREADY_USED!
-  const ctxReplayer = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const ctxReplayer = await browser.newContext({ viewport: { width: 960, height: 720 } });
   const pageReplayer = await ctxReplayer.newPage();
   pageReplayer.on('pageerror', (e) => pageErrors.push(`pageReplayer:${e.message}`));
   await disableOceanIntro(pageReplayer);
@@ -292,7 +296,9 @@ test('K7 Phase 9 Bilateral Negotiation Room isolates private limits, redeems sin
   });
   await ctxReplayer.close();
 
-  // 5. Party A refreshes, sees identical SHA-256, and confirms -> agreement LOCKS!
+  // 5. Party A returns to the negotiation room (sessionStorage restore), refreshes, sees identical SHA-256, and confirms -> agreement LOCKS!
+  await pageA.goto('/#/agencies?tab=negotiation');
+  await expect(pageA.getByTestId('negotiation-active-room')).toBeVisible({ timeout: 20_000 });
   await pageA.getByTestId('neg-refresh-room-btn').click();
   await expect(pageA.getByTestId('neg-canonical-sha256')).toBeVisible({ timeout: 20_000 });
   const shaOnA = (await pageA.getByTestId('neg-canonical-sha256').textContent())?.trim();
