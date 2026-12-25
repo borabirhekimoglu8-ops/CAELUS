@@ -15,7 +15,7 @@ test('Fleet Studio builds a 3D ship on-device with 0 network calls after all net
   await page.setViewportSize({ width: 1440, height: 900 });
 
   // 1. Load Fleet Studio and let the lazy FleetHorizon chunk + pre-warmed shipyard worker settle.
-  await page.goto('/?flags=-ocean_intro', { waitUntil: 'networkidle' });
+  await page.goto('/?flags=-ocean_intro#/home', { waitUntil: 'networkidle' });
   await page.getByTestId('nav-heading-filo').click();
   await expect(page.getByTestId('fleet-horizon')).toBeVisible();
   await expect(page.getByTestId('fleet-add-imo')).toBeVisible();

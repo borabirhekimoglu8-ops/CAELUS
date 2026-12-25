@@ -1,6 +1,6 @@
 # K8 — Sivil Deniz Seyir Güvenliği: AIS Tabanlı GNSS Konum Sapması Uyarı Tasarım Notu
 
-- **Durum:** Tasarım Notu Onaylandı & Adım 2 Uygulandı (`PR #377`, sahip onayı 25 Aralık 2026) — `gnss_safety_warning: false` varsayılan kapalı olarak tüm kapılarla doğrulandı.
+- **Durum:** Tasarım Notu Onaylandı, Adım 2 Uygulandı (`PR #377`) ve Varsayılan Açık Yayına Alındı (sahip onayı 25 Aralık 2026, Paket L — `gnss_safety_warning: true`, canlı saatlik `main` koşusu `#51779372927`: `528` eşleşen gemi, `0` doğrulanmış / `0` aday yanlış alarm, `SHA-256: d4126fae00f75552`; acil kapatma anahtarı KV `flags:v1` veya `?flags=-gnss_safety_warning`).
 - **Dayanak:** `docs/research/gnss-interference.md` (Prompt 13 Track B3 fizibilite ölçümü, GitHub Actions koşusu `49787310939`), `docs/ais-sources.md`, `AGENTS.md` (Kural 1, 5, 8, 9, 11, 12, 13) ve `docs/roadmap/handoff-carbon.md` (`K8`).
 - **Kapsam Sınırı:** Yalnızca sivil ticari denizcilik seyir emniyeti (IMO MSC.1/Circ.1575 ve SOLAS Bölüm V Kural 19 köprüüstü vardiya ihtiyatı: uydu konumunun görsel kerteriz, radar paralel indeks ve iskandil ile çapraz doğrulanması). Kaynak/ülke/aktör atfı, verici konumlandırma ve askeri/elektronik harp çerçevelemesi **kesinlikle kapsam dışıdır**.
 
@@ -99,7 +99,7 @@ Yeni hiçbir ücretli servis, API anahtarı, kullanıcı hesabı veya üçüncü
 
 ## 6. Horizon Arayüz Yerleşimi, Erişilebilirlik ve 14 Dil Planı
 
-- **Özellik Bayrağı (Varsayılan Kapalı):** `src/domain/flags/featureFlags.ts` içine `gnss_safety_warning: false` eklenir ve `docs/feature-flags.md` içine belgelenir. 7 günlük gerçek veri yanlış-alarm ölçümü ve sahip görsel onayı (`visual-change-approved`: `360×640`, `390×844`, `1440×900`) tamamlanana kadar varsayılan `false` kalır.
+- **Özellik Bayrağı (Varsayılan Açık — Acil Kapatma Anahtarı Korunur):** `src/domain/flags/featureFlags.ts` içinde `gnss_safety_warning: true` (25 Aralık 2026 sahip onayı, Paket L) ve `docs/feature-flags.md` içine belgelenmiştir. KV `flags:v1` (`"gnss_safety_warning":false`) veya URL `?flags=-gnss_safety_warning` ile deploy gerektirmeden anında kapatılabilir.
 - **Yerleşim Noktaları (`gnss_safety_warning === true` iken):**
   1. **Dünya Sahnesi (`src/world/`):**
      - Harita katmanı (`src/world/layers/gnssSafety.ts`): Yalnızca `verified_warning` hücreleri için kesikli hücre sınırı (`line-color: '#b8452f'`, `line-width: 2`, `line-dasharray: [4, 2]`, `fill-opacity: 0.08`, `0px` keskin köşe). `normal`, `candidate` ve `unknown` hücreler haritayı kirletmez. `prefers-reduced-motion` altında animasyon sıfırdır.

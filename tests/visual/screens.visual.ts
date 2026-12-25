@@ -10,7 +10,7 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
  * empty states), not the day's AIS or weather. Map and 3D canvases are masked for the same reason.
  */
 const SCREENS: Array<{ name: string; path: string }> = [
-  { name: "home", path: "/" },
+  { name: "home", path: "/#/home" },
   { name: "fleet", path: "/#/fleet" },
   { name: "agencies", path: "/#/agencies" },
   { name: "manifests", path: "/#/manifests" },

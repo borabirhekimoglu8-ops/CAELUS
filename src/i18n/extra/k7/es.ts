@@ -475,6 +475,8 @@ export const k7Copy: K7ExtraLocaleBundle = {
     objectLabel: 'objeto brillante en el mar',
     heading: 'Imagen radar Sentinel-1 — objeto brillante en el mar',
     notLiveNote: 'No es seguimiento en vivo — imagen radar única tomada en el instante de paso del satélite.',
+    coastalMaskNote:
+      'Nota costera: la máscara terrestre 10m puede omitir islas pequeñas y muelles industriales, causando falsos positivos cerca de la costa; las detecciones mar adentro son más limpias.',
     notMeasured: 'no medido',
     checkingPass: 'Comprobando pasada de Sentinel-1…',
     noImage: 'No hay ninguna imagen radar Sentinel-1 disponible para esta vista. No se muestran objetos sin imagen.',
@@ -484,9 +486,9 @@ export const k7Copy: K7ExtraLocaleBundle = {
     acquisitionTimeLabel: 'Hora de adquisición de la imagen',
     clearSelection: 'Cerrar selección',
     showListLabel: (count, objectLabel) => `Mostrar lista: ${count} ${objectLabel}`,
-    reviewSummary: 'Revisión de muestra y tabla de falsas alarmas (revisión previa del propietario)',
+    reviewSummary: 'Revisión de muestra y tabla de falsas alarmas',
     researchRunNote: (runId, utcStamp) =>
-      `Ejecución de investigación medida #${runId} (${utcStamp}). La precisión y la tasa de falsas alarmas aún no se han medido por revisión humana; el indicador permanece desactivado hasta la revisión del propietario.`,
+      `Ejecución de investigación medida #${runId} (${utcStamp}). Revisión visual (artefacto 17274729804): la máscara terrestre 10m puede generar falsos positivos cerca de muelles e islas pequeñas, mientras que mar adentro es más limpio. La tasa numérica sigue sin medirse hasta completar el recuento manual de 50 muestras.`,
     tableCols: ['Zona', 'Escena (UTC)', 'Objetos', 'Cobertura AIS', 'Falsas alarmas'],
     samplePreviewTitle: (count) => `Primeras ${count} muestras de la pasada activa:`,
     baselineAreas: {

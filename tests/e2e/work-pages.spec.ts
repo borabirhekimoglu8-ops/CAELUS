@@ -408,7 +408,7 @@ for (const size of SIZES) {
 
 test('the page keeps its place: Back leaves it, reload returns to it', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/?flags=-ocean_intro', { waitUntil: 'domcontentloaded' });
+  await page.goto('/?flags=-ocean_intro#/home', { waitUntil: 'domcontentloaded' });
   await page.getByTestId('frame-menu-btn').click();
   await page.getByTestId('primary-rail-correspondence').click();
   await expect(page).toHaveURL(/#\/work\/correspondence$/);

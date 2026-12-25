@@ -9,7 +9,7 @@ const SIZES = [
 ] as const;
 
 const open = async (page: Page) => {
-  await page.goto('/?flags=-ocean_intro', { waitUntil: 'domcontentloaded' });
+  await page.goto('/?flags=-ocean_intro#/home', { waitUntil: 'domcontentloaded' });
   await expect(page.getByTestId('horizon-frame')).toBeVisible();
 };
 

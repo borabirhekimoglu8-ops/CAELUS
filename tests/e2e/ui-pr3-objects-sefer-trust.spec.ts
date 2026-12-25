@@ -44,7 +44,7 @@ test.describe('Task 11 PR 3 (`new_menu`) — Ship / Port / Voyage Pages, Sefer W
       await r.continue().catch(() => {});
     });
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.goto('/#/home', { waitUntil: 'domcontentloaded' });
 
     const askViaSearch = async (query: string) => {
       await page.getByTestId('topbar-cmd-os-btn').click();

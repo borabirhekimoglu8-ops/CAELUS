@@ -69,6 +69,16 @@ One IW GRDH VV file is about 633 MB. At the measured 1.1 MiB/s for a single rang
 - Planetary Computer: the data keeps its original licence; anonymous tokens are part of the public service.
 - xView3-SAR (for an optional trained detector): licence **not checked in this run**. Check before using the dataset or any model trained on it.
 
-## What it needs from the user
+## Visual inspection of `s1-cfar-hand-check` quicklooks (25 Dec 2026)
 
-Someone to hand-check about 50 unmatched detections in the `s1-cfar-hand-check` artifact of the workflow run, for the precision figure.
+Direct visual inspection of GitHub Actions run `50408379305` artifact `17274729804` (`s1-marmara_istanbul.png`, `s1-dover_strait.png`, `s1-singapore_strait.png`) showed:
+
+- **Coastal land-mask leakage (main false-alarm source):** The Natural Earth `10m` land mask misses smaller islands and industrial port piers — notably Adalar, Pendik and Tuzla along the Marmara coast, and Jurong and Tuas piers in the Singapore Strait — causing frequent coastal CFAR false-alarm boxes near piers/shorelines.
+- **SAR azimuth ambiguity (Marmara):** A vertical SAR azimuth ambiguity streak is visible in the Marmara scene, generating aligned false boxes along the azimuth track.
+- **Offshore detections:** Offshore open-water detections in the Dover Strait and offshore Marmara are substantially cleaner.
+- **Rollout decision (25 Dec 2026, Paket L):** Authorized by the owner to turn `sentinel1_ghost_lights` on by default while keeping the strictly non-accusatory label (`"denizde parlak cisim"` / `"bright object at sea"`), explicit `"Canlı takip değildir"` / `"Not live tracking"` notice, exact scene UTC timestamp, visible coastal `10m` land-mask caveat in `GhostLightPanel.tsx`, and `handCheckedFalseAlarmPct = null` (no fabricated precision number until a formal 50-sample hand tally or finer coastline mask replaces Natural Earth `10m`).
+
+## What it needs next
+
+- Replace the Natural Earth `10m` coastline mask in `scripts/research/s1_cfar.py` with a higher-resolution shoreline/pier mask (e.g. OSM coastline) to suppress coastal pier/island false alarms.
+- Complete a formal 50-sample human hand tally for a measured numeric precision percentage.

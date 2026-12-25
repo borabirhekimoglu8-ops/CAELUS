@@ -475,6 +475,8 @@ export const k7Copy: K7ExtraLocaleBundle = {
     objectLabel: 'svijetli objekt na moru',
     heading: 'Sentinel-1 radarska snimka — svijetli objekt na moru',
     notLiveNote: 'Nije praćenje uživo — pojedinačna radarska snimka iz trenutka preleta satelita.',
+    coastalMaskNote:
+      'Obalna napomena: kopnena maska 10m može izostaviti male otoke i industrijske gatove te izazvati lažne alarme uz obalu; detekcije na otvorenom moru znatno su čistije.',
     notMeasured: 'nije mjereno',
     checkingPass: 'Provjera preleta satelita Sentinel-1…',
     noImage: 'Za ovaj prikaz nema dostupne radarske snimke Sentinel-1. Bez snimke se ne prikazuju objekti.',
@@ -484,9 +486,9 @@ export const k7Copy: K7ExtraLocaleBundle = {
     acquisitionTimeLabel: 'Vrijeme snimanja slike',
     clearSelection: 'Zatvori odabir',
     showListLabel: (count, objectLabel) => `Prikaži popis: ${count} ${objectLabel}`,
-    reviewSummary: 'Provjera uzorka i tablica lažnih alarma (pregled vlasnika)',
+    reviewSummary: 'Provjera uzorka i tablica lažnih alarma',
     researchRunNote: (runId, utcStamp) =>
-      `Izmjereno istraživačko izvođenje #${runId} (${utcStamp}). Preciznost i stopa lažnih alarma još nisu ručno izmjerene; zastavica ostaje isključena do pregleda vlasnika.`,
+      `Izmjereno istraživačko izvođenje #${runId} (${utcStamp}). Vizualna provjera (artefakt 17274729804): kopnena maska 10m može uzrokovati lažne alarme kod gatova i malih otoka, dok je otvoreno more čistije. Brojčana stopa ostaje neizmjerena do ručnog pregleda 50 uzoraka.`,
     tableCols: ['Područje', 'Snimka (UTC)', 'Objekti', 'AIS odziv', 'Lažni alarmi'],
     samplePreviewTitle: (count) => `Prvih ${count} uzoraka iz aktivnog preleta:`,
     baselineAreas: {

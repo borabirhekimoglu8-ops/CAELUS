@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setActiveLocale } from '../../src/i18n/activeLocale';
-import { DEFAULT_CAELUS_FLAGS } from '../../src/domain/flags/featureFlags';
+import { DEFAULT_CAELUS_FLAGS, readBrowserFeatureFlags } from '../../src/domain/flags/featureFlags';
 import {
   formatUtcStamp,
   GHOST_LIGHT_LABEL,
@@ -20,8 +20,9 @@ afterEach(() => {
 });
 
 describe('Phase 10 — Sentinel-1 Ghost Lights contract & honesty', () => {
-  it('keeps sentinel1_ghost_lights off by default', () => {
-    expect(DEFAULT_CAELUS_FLAGS.sentinel1_ghost_lights).toBe(false);
+  it('enables sentinel1_ghost_lights by default with a URL/KV kill-switch', () => {
+    expect(DEFAULT_CAELUS_FLAGS.sentinel1_ghost_lights).toBe(true);
+    expect(readBrowserFeatureFlags('?flags=-sentinel1_ghost_lights').sentinel1_ghost_lights).toBe(false);
   });
 
   it('uses strictly non-accusatory labels across TR, EN, EL, FR', () => {
@@ -156,6 +157,7 @@ describe('Phase 10 — Sentinel-1 Ghost Lights contract & honesty', () => {
     );
 
     expect(screen.getByTestId('world-stage-ghost-not-live')).toHaveTextContent(/Canlı takip değildir/i);
+    expect(screen.getByTestId('world-stage-ghost-coastal-note')).toHaveTextContent(/10m/i);
     expect(screen.getByTestId('world-stage-ghost-utc')).toHaveTextContent(formatUtcStamp('2026-12-18T15:58:00Z'));
     expect(container.textContent).toContain('denizde parlak cisim');
     expect(container.textContent).not.toMatch(BANNED_ACCUSATION_RE);

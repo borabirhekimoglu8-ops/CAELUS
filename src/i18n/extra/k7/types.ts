@@ -43,6 +43,7 @@ export interface GhostLightUiCopy {
   readonly objectLabel: string;
   readonly heading: string;
   readonly notLiveNote: string;
+  readonly coastalMaskNote: string;
   readonly notMeasured: string;
   readonly checkingPass: string;
   readonly noImage: string;

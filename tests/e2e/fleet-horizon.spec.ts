@@ -15,7 +15,7 @@ const SIZE = { w: 960, h: 720 };
 const POINTS = { bow: [213, 483], stern: [884, 481], corner: [365, 372] } as const;
 
 const open = async (page: Page) => {
-  await page.goto('/?flags=-ocean_intro', { waitUntil: 'domcontentloaded' });
+  await page.goto('/?flags=-ocean_intro#/home', { waitUntil: 'domcontentloaded' });
   await page.getByTestId('nav-heading-filo').click();
   await expect(page.getByTestId('fleet-horizon')).toBeVisible();
 };

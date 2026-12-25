@@ -61,6 +61,15 @@ export const WORLD_UTILITY_LINKS: readonly WorldParityLink[] = [
 export const WORLD_PARITY_SCREENS: readonly WorldParityLink[] = [
   ...WORLD_UTILITY_LINKS,
   {
+    id: 'home',
+    path: '#/home',
+    tr: 'Ana ekran (Bugün)',
+    en: 'Home (Today)',
+    el: 'Αρχική (Σήμερα)',
+    fr: 'Accueil (Aujourd’hui)',
+    keywords: 'home bugun today ana ekran dashboard app',
+  },
+  {
     id: 'voyage_start',
     path: '#/work/voyage_start',
     tr: 'Sefer başlat',

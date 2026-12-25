@@ -7,7 +7,7 @@ async function openDay(page: Page) {
     window.sessionStorage.setItem("caelus:ocean_intro_seen_v1", "1");
     window.localStorage.setItem("caelus.user.locale.v1", "tr");
   });
-  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.goto("/#/home", { waitUntil: "domcontentloaded" });
   await page.getByTestId("frame-menu-btn").click();
   await page.getByTestId("topbar-tools-drawer-btn").click();
   await expect(page.getByTestId("settings-page")).toBeVisible();

@@ -24,7 +24,7 @@ async function openWithFlag(page: Page) {
   });
   await page.setViewportSize({ width: 1440, height: 900 });
   // The map scene mounts only after a passage is launched (same flow as simulator-csp-gate).
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.goto('/#/home', { waitUntil: 'domcontentloaded' });
   await page.getByTestId('origin-port-trigger').click();
   await page.getByTestId('origin-port-dropdown').locator('button').first().click();
   await page.getByTestId('dest-port-trigger').click();

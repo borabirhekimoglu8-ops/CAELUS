@@ -88,8 +88,10 @@ export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   public_showcase: true,
   // Prompt 27 (Part B.2 / 24.2): review list of drafts prepared from the fleet's records (certificate renewals, agency requests).
   fleet_drafts: true,
-  // Tek dünya (prompt 31): the one-camera world at `#/world`. On by the owner's choice of 22 Dec 2026;
-  // KV `flags:v1` with `"world_stage":false` turns it off again without a deploy.
+  // Tek dünya (prompt 31 / K6): the one-camera world at `/` and `#/world`. Default startup landing
+  // switched from HomeHubScreen to WorldStage on 25 Dec 2026 (owner-authorized Paket L); `#/home`
+  // opens the app directly, and KV `flags:v1` with `"world_stage":false` or `?flags=-world_stage`
+  // restores the app on `/` without a deploy.
   world_stage: true,
   // Kâhin (Rattle): the smallest upset that breaks a port call, on the port-entry step. On by the owner's
   // choice of 23 Dec 2026; KV `flags:v1` with `"kahin":false` turns it off again without a deploy.
@@ -100,12 +102,19 @@ export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   horizon_next: true,
   // Phase 10 ("Second eye from space"): Sentinel-1 SAR CFAR unmatched radar detections shown as
   // faint ghost lights at exact scene UTC ("denizde parlak cisim" / "bright object at sea").
-  // Stays off until the owner inspects the human-checked sample & false-alarm rate table.
-  sentinel1_ghost_lights: false,
+  // On by the owner's choice of 25 Dec 2026 (Paket L) after visual inspection of Actions run
+  // `#50408379305` artifact `17274729804` (`s1-cfar-hand-check`): 10m land mask misses small
+  // islands/piers (coastal false positives noted in UI), offshore detections are cleaner, and
+  // numeric false-alarm % stays `null` until formal 50-sample tally. Kill-switch: KV `flags:v1`
+  // `"sentinel1_ghost_lights":false` or URL `?flags=-sentinel1_ghost_lights`.
+  sentinel1_ghost_lights: true,
   // K8: Strictly civilian AIS-based GNSS position anomaly navigation safety warning (`#/world`,
-  // `#/work/worldmonitor`, `#/work/data_status`). Off by default until 7-day false-alarm audit
-  // and owner visual review (`docs/roadmap/k8-gnss-civilian-design.md`).
-  gnss_safety_warning: false,
+  // `#/work/worldmonitor`, `#/work/data_status`). On by the owner's choice of 25 Dec 2026 (Paket L)
+  // following live `main` hourly probe GitHub Actions run `#51779372927` (`Civilian AIS GNSS safety
+  // probe & hourly pack`: 528 paired vessels, 0 verified cells, 0 candidate cells, 0 false alarms,
+  // SHA-256 `d4126fae00f75552`, published to `world-data-latest` and mirrored to Cloudflare KV).
+  // Kill-switch: KV `flags:v1` `"gnss_safety_warning":false` or URL `?flags=-gnss_safety_warning`.
+  gnss_safety_warning: true,
 };
 
 export function isCaelusFeatureFlag(name: string): name is CaelusFeatureFlag {

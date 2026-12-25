@@ -10,7 +10,7 @@ test.describe('Prompt 27 Part B.6 — Closure scenario (scenario_simulator)', ()
       window.sessionStorage.setItem('caelus:ocean_intro_seen_v1', '1');
     });
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.goto('/#/home', { waitUntil: 'domcontentloaded' });
     await page.getByTestId('frame-menu-btn').click();
     await expect(page.getByTestId('primary-rail-route_alternatives')).toBeVisible({ timeout: 20_000 });
     await page.getByTestId('primary-rail-route_alternatives').click();

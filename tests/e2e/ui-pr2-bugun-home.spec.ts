@@ -27,7 +27,7 @@ test.describe('Task 11 PR 2 (`new_menu`) — "Bugün" Role-Based Home, Daily 3D 
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.goto('/#/home', { waitUntil: 'domcontentloaded' });
 
     // 1. Daily 3D Fleet Cover + "Bugün" landing view visible with zero fabricated alerts
     await expect(page.getByTestId('bugun-daily-cover-sentence')).toBeVisible({ timeout: 10_000 });
@@ -127,7 +127,7 @@ test.describe('Task 11 PR 2 (`new_menu`) — "Bugün" Role-Based Home, Daily 3D 
 
     // 5. Verify 390x844 mobile layout has zero horizontal overflow and shows Bugün cleanly
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.goto('/#/home', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('bugun-role-home')).toBeVisible({ timeout: 10_000 });
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth

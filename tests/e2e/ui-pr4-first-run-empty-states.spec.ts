@@ -121,7 +121,7 @@ test.describe('Task 11 PR 4 (`new_menu`) — 30-Second First-Run IMO Onboarding 
     }
 
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.goto('/#/home', { waitUntil: 'domcontentloaded' });
 
     // 1. Designed Empty States: dead empty panels MUST be hidden (zero "No weather data", "No open voyages", "No items requiring attention")
     await expect(page.getByTestId('bugun-role-home')).toBeVisible({ timeout: 15_000 });

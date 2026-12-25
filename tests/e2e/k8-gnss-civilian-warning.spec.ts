@@ -6,8 +6,8 @@ import { expect, test, type Page } from '@playwright/test';
  * K8 — Strictly Civilian AIS GNSS Position-Anomaly Safety Warning E2E & Visual Proof Gate.
  *
  * Verifies:
- * 1. Off-by-default `gnss_safety_warning: false`: 0 network requests, 0 DOM nodes, 0 MapLibre layers.
- * 2. When enabled (`?flags=gnss_safety_warning`):
+ * 1. Kill-switch `?flags=-gnss_safety_warning`: 0 network requests, 0 DOM nodes, 0 MapLibre layers.
+ * 2. Default-on (`gnss_safety_warning: true`, owner-authorized 25 Dec 2026):
  *    - WCAG 2.1 AA contrast >= 4.5:1 across `day`, `dusk`, `night`, and `bridge` red-light modes
  *      on `1440x900`, `390x844`, and `360x640` viewports.
  *    - 0px sharp corners, >= 14px typography, >= 44px hit targets, 0 horizontal overflow,
@@ -205,6 +205,9 @@ async function setupWorldRoutes(
       json: { status: 'ok', stale: false, observed_utc: '2026-12-25T06:00:00Z', data: { version: 1, cyclones: [] } },
     })
   );
+  await page.route('**/api/v1/sea-layers/sentinel1-ghost-lights*', (route) =>
+    route.fulfill({ status: 404, json: { ok: false, error: 'NO_IMAGE' } })
+  );
   await page.route('**/api/v1/world/gnss-safety*', (route) => {
     opts.onGnssRequest?.();
     return route.fulfill({ json: opts.gnssReply ?? VERIFIED_GNSS_PACK });
@@ -354,11 +357,12 @@ async function auditGnssPanelGeometryAndContrast(page: Page, viewportWidth: numb
 }
 
 test.describe('K8 — Civilian AIS GNSS Position-Anomaly Safety Warning', () => {
-  test('is strictly off by default (0 network requests, 0 DOM traces on World, Straits, and Data Status)', async ({
+  test('is cleanly suppressed via kill-switch (-gnss_safety_warning: 0 network requests, 0 DOM traces) and active by default without false alarms', async ({
     page,
   }) => {
     let gnssRequests = 0;
     const errors = await openWorldWithConfig(page, {
+      flags: '-gnss_safety_warning',
       onGnssRequest: () => {
         gnssRequests++;
       },
@@ -366,16 +370,37 @@ test.describe('K8 — Civilian AIS GNSS Position-Anomaly Safety Warning', () => 
     await expect(page.getByTestId('world-stage-gnss-safety')).toHaveCount(0);
     expect(gnssRequests).toBe(0);
 
-    await page.goto('/#/work/worldmonitor');
+    await page.goto('/?flags=-gnss_safety_warning#/work/worldmonitor');
     await expect(page.getByTestId('straits-page')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('straits-gnss-safety')).toHaveCount(0);
 
-    await page.goto('/#/work/data_status');
+    await page.goto('/?flags=-gnss_safety_warning#/work/data_status');
     await expect(page.getByTestId('data-status-page')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('data-status-gnss-safety')).toHaveCount(0);
 
     expect(gnssRequests).toBe(0);
     expect(errors).toEqual([]);
+
+    // Default-on (no ?flags= needed) renders honest normal/zero-false-alarm state without #b8452f badge.
+    const defaultErrors = await openWorldWithConfig(page, {
+      light: 'day',
+      locale: 'tr',
+      gnssReply: {
+        ok: true,
+        overall_status: 'normal',
+        stale: false,
+        window_start_utc: '2026-12-25T11:45:00Z',
+        window_end_utc: '2026-12-25T12:00:00Z',
+        fetched_at_utc: '2026-12-25T12:00:05Z',
+        paired_ships: 528,
+        sources: [{ id: 'digitraffic', label: 'Fintraffic Digitraffic AIS', licence: 'CC BY 4.0', url: 'https://meri.digitraffic.fi' }],
+        cells: [],
+        sha256: 'd4126fae00f75552',
+      },
+    });
+    await expect(page.getByTestId('world-stage-gnss-safety')).toBeVisible();
+    await expect(page.getByTestId('world-stage-gnss-danger-badge')).toHaveCount(0);
+    expect(defaultErrors).toEqual([]);
   });
 
   test('passes WCAG >= 4.5:1 contrast, 0px corners, >= 14px type, >= 44px targets & 0 clip across 1440x900, 390x844, 360x640 in day, dusk, night & bridge modes', async ({
@@ -396,7 +421,6 @@ test.describe('K8 — Civilian AIS GNSS Position-Anomaly Safety Warning', () => 
         await page.setViewportSize({ width: vp.width, height: vp.height });
         const locale = light === 'bridge' ? 'tr' : 'en';
         const errors = await openWorldWithConfig(page, {
-          flags: 'gnss_safety_warning',
           light,
           locale,
           gnssReply: VERIFIED_GNSS_PACK,
@@ -458,9 +482,8 @@ test.describe('K8 — Civilian AIS GNSS Position-Anomaly Safety Warning', () => 
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
 
-    // 1. Unknown pack -> honest "bilinmiyor", zero danger badge
+    // 1. Unknown pack -> honest "bilinmiyor", zero danger badge (default-on, no flag needed)
     await openWorldWithConfig(page, {
-      flags: 'gnss_safety_warning',
       light: 'day',
       locale: 'tr',
       gnssReply: UNKNOWN_GNSS_PACK,
@@ -470,7 +493,6 @@ test.describe('K8 — Civilian AIS GNSS Position-Anomaly Safety Warning', () => 
 
     // 2. Stale/offline pack -> explicit offline cache UTC stamp, zero #b8452f danger badge
     await openWorldWithConfig(page, {
-      flags: 'gnss_safety_warning',
       light: 'night',
       locale: 'tr',
       gnssReply: STALE_GNSS_PACK,
@@ -480,15 +502,15 @@ test.describe('K8 — Civilian AIS GNSS Position-Anomaly Safety Warning', () => 
     );
     await expect(page.getByTestId('world-stage-gnss-danger-badge')).toHaveCount(0);
 
-    // 3. Horizon StraitsPage (`#/work/worldmonitor`) & DataStatusPage (`#/work/data_status`) with verified pack
+    // 3. Horizon StraitsPage (`#/work/worldmonitor`) & DataStatusPage (`#/work/data_status`) with verified pack (default-on)
     await page.unroute('**/api/v1/world/gnss-safety*');
     await page.route('**/api/v1/world/gnss-safety*', (route) => route.fulfill({ json: VERIFIED_GNSS_PACK }));
 
-    await page.goto('/?flags=gnss_safety_warning#/work/worldmonitor');
+    await page.goto('/#/work/worldmonitor');
     await expect(page.getByTestId('straits-gnss-safety')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('straits-gnss-verified')).toContainText('N60.0_E027.0');
 
-    await page.goto('/?flags=gnss_safety_warning#/work/data_status');
+    await page.goto('/#/work/data_status');
     await expect(page.getByTestId('data-status-gnss-safety')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('data-status-gnss-summary')).toContainText('SHA-256:b1e2d3c4f5a6');
   });

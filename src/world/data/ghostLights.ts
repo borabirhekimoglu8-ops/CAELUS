@@ -107,10 +107,10 @@ export const SENTINEL1_RESEARCH_BASELINE: readonly Sentinel1BaselineRow[] = [
     handCheckedSamples: 0,
     handCheckTargetSamples: 50,
     statusNote: {
-      tr: 'AIS eşlemesi ve yanlış alarm oranı henüz ölçülmedi (deniz ikizi alanı dışında).',
-      en: 'AIS match and false-alarm rate not yet measured (outside sea-twin AIS cache).',
-      el: 'Η αντιστοίχιση AIS και το ποσοστό ψευδών συναγερμών δεν έχουν μετρηθεί ακόμη.',
-      fr: 'Appariement AIS et taux de fausses alarmes non mesurés (hors zone de cache AIS).',
+      tr: 'Açık deniz tespitleri belirgin biçimde daha temizdir; AIS eşlemesi ve sayısal yanlış alarm oranı henüz ölçülmedi (deniz ikizi alanı dışında).',
+      en: 'Offshore detections are substantially cleaner; AIS match and numeric false-alarm rate are not yet measured (outside sea-twin AIS cache).',
+      el: 'Οι υπεράκτιες ανιχνεύσεις είναι αισθητά καθαρότερες· η αντιστοίχιση AIS και το ποσοστό ψευδών συναγερμών δεν έχουν μετρηθεί ακόμη.',
+      fr: 'Les détections au large sont nettement plus propres ; appariement AIS et taux numérique de fausses alarmes non mesurés (hors zone de cache AIS).',
     },
   },
   {
@@ -133,10 +133,10 @@ export const SENTINEL1_RESEARCH_BASELINE: readonly Sentinel1BaselineRow[] = [
     handCheckedSamples: 0,
     handCheckTargetSamples: 50,
     statusNote: {
-      tr: '66/90 kullanılabilir AIS gemisi yakalandı (%73,3). 315 eşleşmeyen nesne atlanan hareketli gemiler, seyrek AIS ve olası yanlış alarmların karışımıdır; kesinlik henüz ölçülmedi.',
-      en: '66/90 usable AIS ships recalled (73.3%). The 315 unmatched objects mix skipped moving ships, thin AIS coverage, small craft and false alarms; precision is not yet measured.',
-      el: 'Ανάκληση 66/90 πλοίων AIS (73,3%). Τα 315 μη αντιστοιχισμένα αντικείμενα περιλαμβάνουν κινούμενα πλοία, αραιό AIS, μικρά σκάφη και ψευδείς συναγερμούς· η ακρίβεια δεν έχει μετρηθεί.',
-      fr: '66/90 navires AIS utilisables détectés (73,3 %). Les 315 objets non appariés mêlent navires mobiles écartés, AIS clairsemé, petites embarcations et fausses alarmes ; précision non mesurée.',
+      tr: '66/90 kullanılabilir AIS gemisi yakalandı (%73,3). Görsel inceleme (artefakt 17274729804): 10m kara maskesi Adalar, Pendik ve Tuzla iskelelerini kaçırdığı için kıyıda sık yanlış alarm ve dikey SAR azimut belirsizliği çizgisi görüldü; açık deniz daha temizdir. Kesinlik henüz sayısal olarak ölçülmedi.',
+      en: '66/90 usable AIS ships recalled (73.3%). Visual check (artifact 17274729804): the 10m land mask misses Adalar, Pendik and Tuzla piers, producing frequent coastal false alarms plus a vertical SAR azimuth ambiguity streak; offshore detections are cleaner. Numeric precision is not yet measured.',
+      el: 'Ανάκληση 66/90 πλοίων AIS (73,3%). Οπτικός έλεγχος (17274729804): η μάσκα ξηράς 10m χάνει μικρά νησιά και προβλήτες (Adalar, Pendik, Tuzla), προκαλώντας παράκτιους ψευδείς συναγερμούς και κάθετη γραμμή ασάφειας αζιμουθίου SAR· υπεράκτια είναι καθαρότερα. Η ακρίβεια δεν έχει μετρηθεί αριθμητικά.',
+      fr: '66/90 navires AIS utilisables détectés (73,3 %). Contrôle visuel (artefact 17274729804) : le masque terrestre 10m manque les îles et quais (Adalar, Pendik, Tuzla), générant des fausses alarmes côtières et une traînée verticale d’ambiguïté d’azimut SAR ; le large est plus propre. Précision numérique non mesurée.',
     },
   },
   {
@@ -159,10 +159,10 @@ export const SENTINEL1_RESEARCH_BASELINE: readonly Sentinel1BaselineRow[] = [
     handCheckedSamples: 0,
     handCheckTargetSamples: 50,
     statusNote: {
-      tr: 'En yeni görüntü 10 günlüktü (2 günlük AIS önbelleğinden eski); AIS eşlemesi ve yanlış alarm oranı henüz ölçülmedi.',
-      en: 'Newest scene was 10 days old (older than the 2-day AIS cache); AIS match and false-alarm rate not yet measured.',
-      el: 'Η νεότερη σκηνή ήταν 10 ημερών (παλαιότερη από την κρυφή μνήμη AIS 2 ημερών)· δεν έχει μετρηθεί ακόμη.',
-      fr: 'La scène la plus récente datait de 10 jours (plus ancienne que le cache AIS de 2 jours) ; non mesuré.',
+      tr: 'En yeni görüntü 10 günlüktü (2 günlük AIS önbelleğinden eski). Görsel inceleme (artefakt 17274729804): 10m kara maskesi Jurong ve Tuas sanayi iskelelerini kaçırdığı için kıyıda sık yanlış alarm görülüyor; AIS eşlemesi ve sayısal yanlış alarm oranı henüz ölçülmedi.',
+      en: 'Newest scene was 10 days old (older than the 2-day AIS cache). Visual check (artifact 17274729804): the 10m land mask misses Jurong and Tuas industrial piers, causing frequent coastal false alarms; AIS match and numeric false-alarm rate are not yet measured.',
+      el: 'Η νεότερη σκηνή ήταν 10 ημερών. Οπτικός έλεγχος (17274729804): η μάσκα ξηράς 10m χάνει τις προβλήτες Jurong και Tuas προκαλώντας παράκτιους ψευδείς συναγερμούς· το ποσοστό δεν έχει μετρηθεί αριθμητικά.',
+      fr: 'Scène vieille de 10 jours. Contrôle visuel (artefact 17274729804) : le masque terrestre 10m manque les quais industriels de Jurong et Tuas, générant des fausses alarmes côtières ; appariement AIS et taux numérique non mesurés.',
     },
   },
 ];

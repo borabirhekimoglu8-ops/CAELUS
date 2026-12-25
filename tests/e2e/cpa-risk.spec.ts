@@ -98,7 +98,7 @@ async function openPassageWithFlag(page: Page, accuracyFixture: typeof ACCURACY_
   await page.route("**/tiles/basemap.pmtiles", (route) => route.fulfill({ status: 200, contentType: "application/octet-stream", body: Buffer.from("") }));
   await page.route("**/tiles/*.pbf", (route) => route.fulfill({ status: 200, contentType: "application/octet-stream", body: Buffer.from("") }));
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.goto("/#/home", { waitUntil: "domcontentloaded" });
   await page.getByTestId("origin-port-trigger").click();
   await page.getByTestId("origin-port-dropdown").locator("button").first().click();
   await page.getByTestId("dest-port-trigger").click();
@@ -123,7 +123,7 @@ test.describe("CPA/TCPA Risk UI (sea_twin_beta)", () => {
     // Only the ships above: the view must not add the real ones.
     await page.route("**/api/v1/world/ships*", (route) => route.fulfill({ status: 503, json: { ok: false } }));
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.goto("/#/home", { waitUntil: "domcontentloaded" });
     await page.getByTestId("origin-port-trigger").click();
     await page.getByTestId("origin-port-dropdown").locator("button").first().click();
     await page.getByTestId("dest-port-trigger").click();

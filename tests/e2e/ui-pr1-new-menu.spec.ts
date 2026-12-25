@@ -51,7 +51,7 @@ test.describe('Task 11 PR 1 (`new_menu`) — Filo/Sefer/Şirket Menu, Sapphire+G
     });
 
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.goto('/#/home', { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(550);
 
     // 1. Verify 3-heading menu (`Filo / Sefer / Şirket`) & zero developer words

@@ -40,7 +40,7 @@ test('opens Kâhin on the sea from the route screen and CAELUS, runs Rattle, and
   });
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.goto('/#/home', { waitUntil: 'domcontentloaded' });
 
   await page.getByTestId('origin-port-trigger').click();
   await page.getByTestId('origin-port-dropdown').locator('input').fill('TRIST');
