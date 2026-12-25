@@ -52,7 +52,7 @@ export const AgencySofHub: React.FC<AgencySofHubProps> = ({
         <h2 style={{ margin: 0, fontSize: compact ? '14px' : '18px', fontWeight: 700, color: 'var(--caelus-ink-primary)' }}>
           {t('agency.hubTitle')}
         </h2>
-        <p style={{ margin: 0, fontSize: '12px', color: 'var(--caelus-ink-secondary)', lineHeight: 1.5 }}>
+        <p style={{ margin: 0, fontSize: '14px', color: 'var(--caelus-ink-secondary)', lineHeight: 1.5 }}>
           {t('agency.hubSubtitle')}
         </p>
       </div>
@@ -85,12 +85,13 @@ export const AgencySofHub: React.FC<AgencySofHubProps> = ({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '6px',
-                padding: '7px 12px',
+                minHeight: '44px',
+                padding: '8px 14px',
                 borderRadius: '0px',
                 border: active ? '1px solid var(--caelus-border-strong)' : '1px solid var(--caelus-border-strong)',
                 background: active ? 'var(--caelus-accent-btn-gradient)' : 'var(--caelus-surface-muted)',
                 color: active ? 'var(--caelus-canvas)' : 'var(--caelus-ink-secondary)',
-                fontSize: '12px',
+                fontSize: '14px',
                 fontWeight: 600,
                 cursor: 'pointer',
               }}

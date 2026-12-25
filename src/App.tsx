@@ -11,7 +11,6 @@ import { type BaseContext, type RoleId } from './platform/types';
 import { HomeHubScreen, type HomePanelRequest } from './components/HomeHubScreen';
 import { revealWhenMounted } from './lib/revealWhenMounted';
 import { HolographicCaelusBackdrop } from './components/HolographicCaelusBackdrop';
-import { PassageSimulatorShell } from './components/PassageSimulatorShell';
 import { TopTelemetryBar } from './components/hud/TopTelemetryBar';
 import { CommandPaletteOS, type CommandQuickActionId } from './components/command/CommandPaletteOS';
 import { PrimaryNavigationRail, type PrimaryDomainId } from './components/layout/PrimaryNavigationRail';
@@ -79,7 +78,7 @@ import {
   applyBridgePaletteToDocument,
   type BridgeLightingMode,
 } from './theme/ecdisPalettes';
-import { computeDeterministicWeatherFallback } from './data/liveWeather';
+import { applyHonestWaveClause, useRouteWeather } from './world/route/routeWeather';
 import type { ComputedSeaRoute } from './routing/maritimeSeaRouter';
 import {
   buildPreliminaryRouteSnapshot,
@@ -157,6 +156,9 @@ const FleetStudioView = lazy(() =>
 );
 const CarbonAppShell = lazy(() =>
   import('./ui/layout/AppShell').then((m) => ({ default: m.AppShell }))
+);
+const PassageSimulatorShellLazy = lazy(() =>
+  import('./components/PassageSimulatorShell').then((m) => ({ default: m.PassageSimulatorShell }))
 );
 const MaritimeMapSceneLazy = lazy(() =>
   import('./map/MaritimeMapScene').then((m) => ({ default: m.MaritimeMapScene }))
@@ -318,6 +320,9 @@ const FuelPageLazy = lazy(() => import('./screens/horizon/FuelPage').then((m) =>
 const ComparePageLazy = lazy(() => import('./screens/horizon/ComparePage').then((m) => ({ default: m.ComparePage })));
 const RouteOptionsPageLazy = lazy(() => import('./screens/horizon/RouteOptionsPage').then((m) => ({ default: m.RouteOptionsPage })));
 const VoyageStartPageLazy = lazy(() => import('./screens/horizon/VoyageStartPage').then((m) => ({ default: m.VoyageStartPage })));
+const StraitsPageLazy = lazy(() => import('./screens/horizon/StraitsPage').then((m) => ({ default: m.StraitsPage })));
+const SeaMapPageLazy = lazy(() => import('./screens/horizon/SeaMapPage').then((m) => ({ default: m.SeaMapPage })));
+const PassagePageLazy = lazy(() => import('./screens/horizon/PassagePage').then((m) => ({ default: m.PassagePage })));
 const CompanyPageLazy = lazy(() => import('./screens/horizon/CompanyPage').then((m) => ({ default: m.CompanyPage })));
 const MarketPageLazy = lazy(() => import('./screens/horizon/MarketPage').then((m) => ({ default: m.MarketPage })));
 const SettingsPageLazy = lazy(() => import('./screens/horizon/SettingsPage').then((m) => ({ default: m.SettingsPage })));
@@ -1119,23 +1124,21 @@ const AppInner: React.FC = () => {
     setViaPoints([]);
   }, [originPort?.unlocode, destinationPort?.unlocode]);
 
-  const liveWeather = useMemo(
-    () =>
-      computeDeterministicWeatherFallback(
-        originPort?.lat ?? 36.1408,
-        originPort?.lon ?? -5.3536
-      ),
-    [originPort?.lat, originPort?.lon]
-  );
+  const routeWeather = useRouteWeather({
+    origin: originPort,
+    destination: destinationPort,
+    offlineMode,
+    windOverrideKnots,
+    shockScenario,
+    locale,
+  });
 
-  const effectiveWindKnots =
-    windOverrideKnots ??
-    (shockScenario === 'meltem_surge' ? 24 : liveWeather.windSpeedKnots);
-
-  // `liveWeather` is a formula over the position, not an observation. What is shown or warned about as weather
-  // is only what the user set; without it the wind, the waves and the visibility are unknown.
-  const chosenWindKnots = windOverrideKnots ?? (shockScenario === 'meltem_surge' ? 24 : null);
-  const chosenWaveM = shockScenario === 'meltem_surge' ? 2.2 : null;
+  const chosenWindKnots = routeWeather.windSpeedKnots;
+  const chosenWindDirDeg = routeWeather.windDirectionDeg;
+  const chosenWaveM = routeWeather.waveHeightMeters;
+  const watchlistWaveM = routeWeather.watchlistWaveMeters;
+  const engineWindKnots = chosenWindKnots ?? 0;
+  const engineWaveMeters = chosenWaveM ?? 0;
 
   const effectiveSpeedKnots =
     speedOverrideKnots ??
@@ -1155,10 +1158,10 @@ const AppInner: React.FC = () => {
         selectedVessel && hasKnownDraft(selectedVessel)
           ? selectedVessel.draftMeters
           : 5.5,
-      windSpeedKnots: effectiveWindKnots,
-      windDirectionDeg: liveWeather.windDirectionDeg,
+      windSpeedKnots: engineWindKnots,
+      windDirectionDeg: chosenWindDirDeg ?? 0,
     }),
-    [viaPoints, selectedVessel?.loaMeters, selectedVessel?.draftMeters, effectiveWindKnots, liveWeather.windDirectionDeg]
+    [viaPoints, selectedVessel?.loaMeters, selectedVessel?.draftMeters, engineWindKnots, chosenWindDirDeg]
   );
 
   const preliminaryRoute = useMemo<ComputedSeaRoute | null>(() => {
@@ -1200,12 +1203,12 @@ const AppInner: React.FC = () => {
       scanProactiveWatchlistAlerts({
         activeCorridorCode: code,
         windSpeedKnots: chosenWindKnots ?? undefined,
-        waveHeightMeters: chosenWaveM ?? undefined,
+        waveHeightMeters: watchlistWaveM ?? undefined,
         activeVesselImo: selectedVessel?.imo ?? null,
       })
     );
     setWatchlistIdx(0);
-  }, [activeRoute?.origin.unlocode, activeRoute?.destination.unlocode, chosenWindKnots, chosenWaveM, selectedVessel?.imo]);
+  }, [activeRoute?.origin.unlocode, activeRoute?.destination.unlocode, chosenWindKnots, watchlistWaveM, selectedVessel?.imo]);
 
   const activeDemoChapter = useMemo(
     () => getDemoChapterAtSecond(guidedDemoElapsedSec),
@@ -1279,8 +1282,8 @@ const AppInner: React.FC = () => {
         {
           route: activeRoute,
           vessel: selectedVessel,
-          waveHeightMeters: liveWeather.waveHeightMeters,
-          windSpeedKnots: effectiveWindKnots,
+          waveHeightMeters: engineWaveMeters,
+          windSpeedKnots: engineWindKnots,
           fuelPriceEurPerTon,
           avgTicketFareEur,
           expectedLoadFactorPct,
@@ -1293,7 +1296,8 @@ const AppInner: React.FC = () => {
   }, [
     activeRoute,
     selectedVessel,
-    liveWeather,
+    engineWaveMeters,
+    engineWindKnots,
     fuelPriceEurPerTon,
     avgTicketFareEur,
     expectedLoadFactorPct,
@@ -1314,8 +1318,8 @@ const AppInner: React.FC = () => {
     runQuadCoreViaWorker({
       route: activeRoute,
       vessel: selectedVessel,
-      waveHeightMeters: shockScenario === 'meltem_surge' ? 1.95 : liveWeather.waveHeightMeters,
-      windSpeedKnots: effectiveWindKnots,
+      waveHeightMeters: engineWaveMeters,
+      windSpeedKnots: engineWindKnots,
       fuelPriceEurPerTon,
       avgTicketFareEur,
       expectedLoadFactorPct,
@@ -1330,8 +1334,8 @@ const AppInner: React.FC = () => {
   }, [
     activeRoute,
     selectedVessel,
-    liveWeather,
-    effectiveWindKnots,
+    engineWaveMeters,
+    engineWindKnots,
     fuelPriceEurPerTon,
     avgTicketFareEur,
     expectedLoadFactorPct,
@@ -1340,7 +1344,10 @@ const AppInner: React.FC = () => {
     locale,
   ]);
 
-  const resolvedBundle = evalBundle ?? fallbackEvalBundle;
+  const resolvedBundle = useMemo(
+    () => applyHonestWaveClause(evalBundle ?? fallbackEvalBundle, routeWeather, locale),
+    [evalBundle, fallbackEvalBundle, routeWeather, locale]
+  );
 
   const commercialSummary = useMemo(
     () =>
@@ -1461,7 +1468,7 @@ const AppInner: React.FC = () => {
         summaryTr: entry.officialLogRowTr,
       };
     },
-    [activeRoute, originPort, selectedVessel, liveWeather]
+    [activeRoute, selectedVessel]
   );
 
   const handleUniversalFilesDropped = useCallback(
@@ -1980,7 +1987,14 @@ const AppInner: React.FC = () => {
     ) : id === 'executive_report' ? (
       <ReportScreenLazy />
     ) : id === 'notebook' ? (
-      <NotebookScreenLazy sources={sources} onToggleSource={toggleSource} onAddSource={addSource} />
+      <NotebookScreenLazy
+        sources={sources}
+        onToggleSource={toggleSource}
+        onAddSource={addSource}
+        deckEntries={deckLogEntries}
+        onAddDeckEntry={async (note) => void (await handleAddDeckLog(note))}
+        onOpenDeckLog={() => handleOpenWork('deck_logbook')}
+      />
     ) : null;
 
   const renderLegacyDrawer = (drawerId: NonNullable<PassageDrawerId>) => {
@@ -2181,7 +2195,7 @@ const AppInner: React.FC = () => {
                 if (chosen) setSelectedVessel(chosen);
               }}
               onAddShip={() => handleSelectPrimaryDomain('fleet')}
-              onMap={() => handleSelectPrimaryDomain('globe')}
+              onMap={() => handleOpenWork('globe')}
               onFollow={() => {
                 setWorkPage(null);
                 setActiveDrawer(null);
@@ -2200,10 +2214,70 @@ const AppInner: React.FC = () => {
               }
               onBack={back}
             />
+          ) : id === 'worldmonitor' ? (
+            <StraitsPageLazy
+              place={place}
+              onOpenWorld={() => {
+                window.location.hash = '#/world';
+              }}
+              onBack={back}
+            />
+          ) : id === 'world' ? (
+            <SeaMapPageLazy
+              place={place}
+              onOpenWorldStage={() => {
+                window.location.hash = '#/world';
+              }}
+              onOpenRoute={() => handleOpenWork('globe')}
+              onOpenStraits={() => handleOpenWork('worldmonitor')}
+              onBack={back}
+            />
+          ) : id === 'globe' ? (
+            <PassagePageLazy
+              place={place}
+              origin={originPort}
+              destination={destinationPort}
+              route={activeRoute}
+              vessel={selectedVessel}
+              fleet={allFleetVessels}
+              speedKnots={effectiveSpeedKnots}
+              windOverrideKnots={windOverrideKnots}
+              weather={routeWeather}
+              offlineMode={offlineMode}
+              onSelectOrigin={setOriginPort}
+              onSelectDestination={setDestinationPort}
+              onSelectVessel={setSelectedVessel}
+              onChangeSpeed={setSpeedOverrideKnots}
+              onChangeWindOverride={setWindOverrideKnots}
+              onOpenLiveMap={() => {
+                if (activeRoute) {
+                  setWorkPage(null);
+                  setActiveDrawer(null);
+                  setScreen('passage');
+                }
+              }}
+              onOpenKahin={() => {
+                setWorkPage(null);
+                openKahinOnSea(Boolean(activeRoute));
+              }}
+              onOpenAlternatives={() => handleOpenWork('route_alternatives')}
+              onOpenSafety={() => handleOpenWork('route_safety')}
+              onOpenFuel={() => handleOpenWork('fuel_emissions')}
+              onOpenLog={() => handleOpenWork('deck_logbook')}
+              onBack={back}
+            />
           ) : isModulePage(id) ? (
-            <ModulePageLazy id={id} place={place} onChooseRoute={() => handleSelectPrimaryDomain('globe')} onChooseShip={() => handleSelectPrimaryDomain('fleet')} onShipFigures={handleShipFigures} renderMain={renderPageMain} onBack={back} />
+            <ModulePageLazy id={id} place={place} onChooseRoute={() => handleOpenWork('globe')} onChooseShip={() => handleSelectPrimaryDomain('fleet')} onShipFigures={handleShipFigures} renderMain={renderPageMain} onBack={back} />
           ) : id === 'port_agents' ? (
-            <AgentsPageLazy place={place} port={port} imo={selectedVessel?.imo ?? ''} onPort={() => handleSelectPrimaryDomain('ports_authorities')} onBack={back} />
+            <AgentsPageLazy
+              place={place}
+              port={port}
+              imo={selectedVessel?.imo ?? ''}
+              ctx={visionModulesCtx}
+              onPort={() => handleSelectPrimaryDomain('ports_authorities')}
+              onChooseRoute={() => handleOpenWork('globe')}
+              onBack={back}
+            />
           ) : id === 'fuel_emissions' ? (
             <FuelPageLazy place={place} onBack={back} />
           ) : id === 'compare' ? (
@@ -2218,7 +2292,7 @@ const AppInner: React.FC = () => {
               routeOptions={routeOptions}
               showAlternatives={featureFlags.route_alternatives}
               showScenario={featureFlags.scenario_simulator}
-              onChooseRoute={() => handleSelectPrimaryDomain('globe')}
+              onChooseRoute={() => handleOpenWork('globe')}
               onBack={back}
             />
           ) : id === 'crew_stcw' ? (
@@ -2228,9 +2302,9 @@ const AppInner: React.FC = () => {
           ) : id === 'marketplace' ? (
             <MarketPageLazy unlocode={port?.unlocode ?? ''} place={place} onOpenCompany={() => handleOpenWork('company_team')} onBack={back} />
           ) : id === 'market_watch' ? (
-            <GazettePageLazy place={place} onOpenStraits={() => handleSelectPrimaryDomain('worldmonitor')} onBack={back} />
+            <GazettePageLazy place={place} onOpenStraits={() => handleOpenWork('worldmonitor')} onBack={back} />
           ) : id === 'gauges' ? (
-            <GaugesPageLazy ctx={visionModulesCtx} place={place} onChoose={() => handleSelectPrimaryDomain('globe')} onBack={back} />
+            <GaugesPageLazy ctx={visionModulesCtx} place={place} onChoose={() => handleOpenWork('globe')} onBack={back} />
           ) : id === 'local_vault' ? (
             <VaultPageLazy place={place} onVerify={() => handleSelectPrimaryDomain('local_vault')} onBack={back} />
           ) : id === 'autonomous_wave2' ? (
@@ -2254,7 +2328,13 @@ const AppInner: React.FC = () => {
               onBack={back}
             />
           ) : id === 'deck_logbook' ? (
-            <DeckLogPageLazy entries={deckLogEntries} place={place} onAddEntry={async (note) => void (await handleAddDeckLog(note))} onBack={back} />
+            <DeckLogPageLazy
+              entries={deckLogEntries}
+              place={place}
+              onAddEntry={async (note) => void (await handleAddDeckLog(note))}
+              onOpenNotebook={opensAsPage('notebook', featureFlags.horizon_next) ? () => handleOpenWork('notebook') : undefined}
+              onBack={back}
+            />
           ) : (
             <LettersPageLazy
               vessel={selectedVessel}
@@ -2473,7 +2553,7 @@ const AppInner: React.FC = () => {
         expectedLoadFactorPct,
         avgTicketFareEur,
         speedKnots: effectiveSpeedKnots,
-        windKnots: effectiveWindKnots,
+        windKnots: engineWindKnots,
       },
       setParams: (patch) => {
         if (planLocked) return;
@@ -2498,7 +2578,7 @@ const AppInner: React.FC = () => {
       expectedLoadFactorPct,
       avgTicketFareEur,
       effectiveSpeedKnots,
-      effectiveWindKnots,
+      engineWindKnots,
       role,
       planLocked,
     ]
@@ -2641,6 +2721,10 @@ const AppInner: React.FC = () => {
   const handleOpenWork = (id: WorkScreenId) => {
     switch (id) {
       case 'globe':
+        if (opensAsPage(id, featureFlags.horizon_next)) {
+          setWorkPage(id);
+          return;
+        }
         if (activeRoute) {
           setWorkPage(null);
           setActiveDrawer(null);
@@ -2649,11 +2733,17 @@ const AppInner: React.FC = () => {
           handleSelectPrimaryDomain('globe');
         }
         return;
+      case 'worldmonitor':
+        if (opensAsPage(id, featureFlags.horizon_next)) {
+          setWorkPage(id);
+          return;
+        }
+        handleSelectPrimaryDomain(id);
+        return;
       case 'fleet':
       case 'ports_authorities':
       case 'manifests_commercial':
       case 'executive_finance':
-      case 'worldmonitor':
       case 'assistant':
         handleSelectPrimaryDomain(id);
         return;
@@ -2676,6 +2766,10 @@ const AppInner: React.FC = () => {
         setSeferSubTab('wizard');
         return;
       case 'world':
+        if (opensAsPage(id, featureFlags.horizon_next)) {
+          setWorkPage(id);
+          return;
+        }
         window.location.hash = '#/world';
         return;
       case 'route_alternatives':
@@ -2970,8 +3064,8 @@ const AppInner: React.FC = () => {
                           sm === 'studio3d' ? (
                             <ShipStudio360Lazy
                               vessel={selectedVessel}
-                              windSpeedKnots={effectiveWindKnots}
-                              windDirectionDeg={liveWeather.windDirectionDeg}
+                              windSpeedKnots={engineWindKnots}
+                              windDirectionDeg={chosenWindDirDeg ?? 0}
                               onOpenVesselSelector={() => {
                                 setCommandShellMode(false);
                                 setScreen('home');
@@ -2985,8 +3079,9 @@ const AppInner: React.FC = () => {
                               globeMode={sm === 'globe3d'}
                               bridgeLighting={lt}
                               voyageProgress={vp}
-                              windSpeedKnots={effectiveWindKnots}
-                              windDirectionDeg={liveWeather.windDirectionDeg}
+                              windSpeedKnots={chosenWindKnots}
+                              windDirectionDeg={chosenWindDirDeg}
+                              weatherStatusLabel={routeWeather.statusText}
                               showPortDensity={false}
                               showWindParticles={true}
                               onSelectPortFromMap={(port) => {
@@ -3003,12 +3098,19 @@ const AppInner: React.FC = () => {
                     </div>
                   </Suspense>
                 ) : (
-                <PassageSimulatorShell
-                  route={activeRoute}
+                  <Suspense fallback={<SuspenseFallback oceanEnabled={featureFlags.ocean_intro} />}>
+                    <PassageSimulatorShellLazy
+                      route={activeRoute}
                   selectedVessel={selectedVessel}
                   bridgeLighting={bridgeLighting}
-                  windSpeedKnots={effectiveWindKnots}
-                  windDirectionDeg={liveWeather.windDirectionDeg}
+                  windSpeedKnots={chosenWindKnots}
+                  windDirectionDeg={chosenWindDirDeg}
+                  weatherStatusLabel={routeWeather.statusText}
+                  onOpenHorizonRoute={
+                    frameOn && opensAsPage('globe', featureFlags.horizon_next)
+                      ? () => setWorkPage('globe')
+                      : undefined
+                  }
                   onCycleBridgeLighting={cycleBridgeLighting}
                   onSelectVessel={setSelectedVessel}
                   onBackToHome={() => setScreen('home')}
@@ -3036,7 +3138,7 @@ const AppInner: React.FC = () => {
                         scanProactiveWatchlistAlerts({
                           activeCorridorCode: code,
                           windSpeedKnots: chosenWindKnots ?? undefined,
-                          waveHeightMeters: chosenWaveM ?? undefined,
+                          waveHeightMeters: watchlistWaveM ?? undefined,
                           activeVesselImo: selectedVessel?.imo ?? null,
                         })
                       );
@@ -3056,9 +3158,10 @@ const AppInner: React.FC = () => {
                   visionCtx={visionModulesCtx}
                   bridgeInspectorOpen={bridgeInspectorOpen}
                   onToggleBridgeInspector={() => setBridgeInspectorOpen((v) => !v)}
-                  onToggleCommandShell={() => setCommandShellMode(true)}
-                  onOpenKahin={() => openKahinOnSea(true)}
-                />
+                      onToggleCommandShell={() => setCommandShellMode(true)}
+                      onOpenKahin={() => openKahinOnSea(true)}
+                    />
+                  </Suspense>
                 )}
               </CaelusErrorBoundary>
             ) : (

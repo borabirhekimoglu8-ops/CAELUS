@@ -37,7 +37,7 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
           padding: '12px',
         }}
       >
-        <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: 'var(--caelus-ink-secondary)', fontWeight: 600 }}>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '14px', color: 'var(--caelus-ink-secondary)', fontWeight: 600 }}>
           <span>{t('agency.filterSearch')}</span>
           <input
             type="text"
@@ -47,18 +47,18 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
             placeholder={t('agency.filterSearchPlaceholder')}
             aria-label={t('agency.filterSearch')}
             style={{
-              height: '32px',
+              height: '44px',
               padding: '0 8px',
               borderRadius: '0px',
               border: '1px solid var(--caelus-border-strong)',
               background: 'var(--caelus-surface-muted)',
               color: 'var(--caelus-ink-primary)',
-              fontSize: '12px',
+              fontSize: '14px',
             }}
           />
         </label>
 
-        <label style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: 'var(--caelus-ink-secondary)', fontWeight: 600 }}>
+        <label style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '14px', color: 'var(--caelus-ink-secondary)', fontWeight: 600 }}>
           <span>{t('agency.portSearch')}</span>
           <input
             type="text"
@@ -69,13 +69,13 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
             aria-label={t('agency.portSearch')}
             autoComplete="off"
             style={{
-              height: '32px',
+              height: '44px',
               padding: '0 8px',
               borderRadius: '0px',
               border: '1px solid var(--caelus-border-strong)',
               background: 'var(--caelus-surface-muted)',
               color: 'var(--caelus-ink-primary)',
-              fontSize: '12px',
+              fontSize: '14px',
             }}
           />
           {portHits.length > 0 && (
@@ -96,7 +96,7 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
                       setPortQuery(p.name);
                       setPortHits([]);
                     }}
-                    style={{ all: 'unset', boxSizing: 'border-box', display: 'flex', justifyContent: 'space-between', gap: '8px', width: '100%', padding: '7px 9px', cursor: 'pointer', fontSize: '12px', fontWeight: 500, color: 'var(--caelus-ink-primary)', borderBottom: '1px solid var(--caelus-surface-hover)' }}
+                    style={{ all: 'unset', boxSizing: 'border-box', display: 'flex', justifyContent: 'space-between', gap: '8px', width: '100%', padding: '7px 9px', cursor: 'pointer', fontSize: '14px', fontWeight: 500, color: 'var(--caelus-ink-primary)', borderBottom: '1px solid var(--caelus-surface-hover)' }}
                   >
                     <span>{p.name}</span>
                     <span className="caelus-mono-num" style={{ color: 'var(--caelus-ink-muted)' }}>{p.unlocode}</span>
@@ -106,7 +106,7 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
             </ul>
           )}
         </label>
-        <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: 'var(--caelus-ink-secondary)', fontWeight: 600 }}>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '14px', color: 'var(--caelus-ink-secondary)', fontWeight: 600 }}>
           <span>{t('agency.filterUnlocode')}</span>
           <input
             type="text"
@@ -116,19 +116,19 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
             placeholder={t('agency.filterUnlocodePlaceholder')}
             aria-label={t('agency.filterUnlocode')}
             style={{
-              height: '32px',
+              height: '44px',
               padding: '0 8px',
               borderRadius: '0px',
               border: '1px solid var(--caelus-border-strong)',
               background: 'var(--caelus-surface-muted)',
               color: 'var(--caelus-ink-primary)',
-              fontSize: '12px',
+              fontSize: '14px',
               fontFamily: 'var(--font-mono)',
             }}
           />
         </label>
 
-        <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: 'var(--caelus-ink-secondary)', fontWeight: 600 }}>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '14px', color: 'var(--caelus-ink-secondary)', fontWeight: 600 }}>
           <span>{t('agency.filterCountry')}</span>
           <input
             type="text"
@@ -138,19 +138,19 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
             placeholder={t('agency.filterCountryPlaceholder')}
             aria-label={t('agency.filterCountry')}
             style={{
-              height: '32px',
+              height: '44px',
               padding: '0 8px',
               borderRadius: '0px',
               border: '1px solid var(--caelus-border-strong)',
               background: 'var(--caelus-surface-muted)',
               color: 'var(--caelus-ink-primary)',
-              fontSize: '12px',
+              fontSize: '14px',
               fontFamily: 'var(--font-mono)',
             }}
           />
         </label>
 
-        <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: 'var(--caelus-ink-secondary)', fontWeight: 600 }}>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '14px', color: 'var(--caelus-ink-secondary)', fontWeight: 600 }}>
           <span>{t('agency.filterAccreditation')}</span>
           <select
             data-testid="agency-filter-accreditation"
@@ -158,13 +158,13 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
             onChange={(e) => setAccreditation(e.target.value)}
             aria-label={t('agency.filterAccreditation')}
             style={{
-              height: '32px',
+              height: '44px',
               padding: '0 8px',
               borderRadius: '0px',
               border: '1px solid var(--caelus-border-strong)',
               background: 'var(--caelus-surface-muted)',
               color: 'var(--caelus-ink-primary)',
-              fontSize: '12px',
+              fontSize: '14px',
             }}
           >
             <option value="">{t('agency.filterAll')}</option>
@@ -176,7 +176,7 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
           </select>
         </label>
 
-        <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: 'var(--caelus-ink-secondary)', fontWeight: 600 }}>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '14px', color: 'var(--caelus-ink-secondary)', fontWeight: 600 }}>
           <span>{t('agency.filterService')}</span>
           <select
             data-testid="agency-filter-service"
@@ -184,13 +184,13 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
             onChange={(e) => setService(e.target.value)}
             aria-label={t('agency.filterService')}
             style={{
-              height: '32px',
+              height: '44px',
               padding: '0 8px',
               borderRadius: '0px',
               border: '1px solid var(--caelus-border-strong)',
               background: 'var(--caelus-surface-muted)',
               color: 'var(--caelus-ink-primary)',
-              fontSize: '12px',
+              fontSize: '14px',
             }}
           >
             <option value="">{t('agency.filterAll')}</option>
@@ -209,7 +209,7 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
             disabled={loading}
             aria-label={t('agency.refreshBtn')}
             style={{
-              height: '32px',
+              height: '44px',
               width: '100%',
               display: 'inline-flex',
               alignItems: 'center',
@@ -219,7 +219,7 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
               color: 'var(--caelus-canvas)',
               border: '1px solid var(--caelus-border-strong)',
               borderRadius: '0px',
-              fontSize: '12px',
+              fontSize: '14px',
               fontWeight: 600,
               cursor: loading ? 'wait' : 'pointer',
             }}
@@ -239,7 +239,7 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
             background: 'var(--caelus-surface-muted)',
             border: '1px solid var(--caelus-border-strong)',
             borderRadius: '0px',
-            fontSize: '12px',
+            fontSize: '14px',
             color: 'var(--caelus-ink-secondary)',
             display: 'flex',
             justifyContent: 'space-between',
@@ -248,7 +248,7 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
           }}
         >
           <span>{t('agency.offlineBanner', { code: tCode(errorCode) })}</span>
-          <span className="caelus-mono-num" style={{ fontSize: '12px', color: 'var(--caelus-accent-cyan)', fontWeight: 600 }}>
+          <span className="caelus-mono-num" style={{ fontSize: '14px', color: 'var(--caelus-accent-cyan)', fontWeight: 600 }}>
             {tCode(status)}
           </span>
         </div>
@@ -260,7 +260,7 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
           target="_blank"
           rel="noreferrer"
           data-testid="agency-tr-registry-link"
-          style={{ fontSize: '12px', color: 'var(--caelus-accent-cyan)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+          style={{ fontSize: '14px', color: 'var(--caelus-accent-cyan)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
         >
           <ExternalLink size={12} />
           {t('agency.trRegistryLink')}
@@ -281,7 +281,7 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
           <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--caelus-ink-primary)', marginBottom: '6px' }}>
             {needPort ? t('agency.pickPortTitle') : t('agency.emptyDirectoryTitle')}
           </div>
-          <div style={{ fontSize: '12.5px', color: 'var(--caelus-ink-secondary)', maxWidth: '540px', margin: '0 auto', lineHeight: 1.55 }}>
+          <div style={{ fontSize: '14px', color: 'var(--caelus-ink-secondary)', maxWidth: '540px', margin: '0 auto', lineHeight: 1.55 }}>
             {needPort ? t('agency.pickPortBody') : t('agency.emptyDirectoryBody')}
           </div>
         </div>
@@ -292,7 +292,7 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
-              fontSize: '12px',
+              fontSize: '14px',
               color: 'var(--caelus-ink-muted)',
             }}
           >
@@ -313,7 +313,7 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
               style={{
                 width: '100%',
                 borderCollapse: 'collapse',
-                fontSize: '12px',
+                fontSize: '14px',
                 color: 'var(--caelus-ink-primary)',
               }}
             >
@@ -342,7 +342,7 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
                             display: 'inline-block',
                             marginTop: '4px',
                             padding: '1px 6px',
-                            fontSize: '12px',
+                            fontSize: '14px',
                             fontWeight: 600,
                             border: `1px solid ${isMappedSource(ag.registry_sources) ? 'var(--caelus-status-cleared-fg)' : 'var(--caelus-border-strong)'}`,
                             color: isMappedSource(ag.registry_sources) ? 'var(--caelus-status-cleared-fg)' : 'var(--caelus-ink-secondary)',
@@ -357,7 +357,7 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
                         </div>
                       )}
                       {(ag.lei_code || ag.founded_year || ag.legal_status || ag.physical_address) && (
-                        <div style={{ marginTop: '3px', fontSize: '12px', fontWeight: 400, color: 'var(--caelus-ink-muted)', lineHeight: 1.45 }}>
+                        <div style={{ marginTop: '3px', fontSize: '14px', fontWeight: 400, color: 'var(--caelus-ink-muted)', lineHeight: 1.45 }}>
                           {[
                             ag.lei_code ? `${t('agency.leiLabel')} ${ag.lei_code}` : null,
                             ag.founded_year ? `${t('agency.foundedLabel')} ${ag.founded_year}` : null,
@@ -378,7 +378,7 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
                     <td className="caelus-mono-num" style={{ padding: '10px' }}>
                       {ag.imo_company_number ?? '—'}
                     </td>
-                    <td style={{ padding: '10px', fontSize: '12px', color: 'var(--caelus-ink-secondary)' }}>
+                    <td style={{ padding: '10px', fontSize: '14px', color: 'var(--caelus-ink-secondary)' }}>
                       <div>{ag.ops_email ?? '—'}</div>
                       <div className="caelus-mono-num">{ag.ops_phone_24_7 ?? '—'}</div>
                     </td>
@@ -390,7 +390,7 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
                                 key={pc.unlocode}
                                 className="caelus-mono-num"
                                 style={{
-                                  fontSize: '12px',
+                                  fontSize: '14px',
                                   padding: '2px 6px',
                                   borderRadius: '0px',
                                   background: 'var(--caelus-surface-muted)',
@@ -412,7 +412,7 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
                               <span
                                 key={code}
                                 style={{
-                                  fontSize: '12px',
+                                  fontSize: '14px',
                                   padding: '2px 6px',
                                   borderRadius: '0px',
                                   background: 'var(--caelus-surface-muted)',
@@ -427,7 +427,7 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
                           : '—'}
                       </div>
                     </td>
-                    <td style={{ padding: '10px', fontSize: '12px' }}>
+                    <td style={{ padding: '10px', fontSize: '14px' }}>
                       <a
                         href={ag.source_url}
                         target="_blank"
@@ -439,7 +439,7 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
                       </a>
                       <div
                         className="caelus-mono-num"
-                        style={{ color: 'var(--caelus-ink-muted)', fontSize: '12px', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '4px' }}
+                        style={{ color: 'var(--caelus-ink-muted)', fontSize: '14px', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '4px' }}
                         title={ag.sha256_provenance}
                       >
                         <ShieldCheck size={11} color="var(--caelus-accent-cyan)" />
@@ -458,7 +458,7 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
                           border: '1px solid var(--caelus-border-strong)',
                           background: 'var(--caelus-surface-muted)',
                           color: 'var(--caelus-accent-cyan)',
-                          fontSize: '12px',
+                          fontSize: '14px',
                           fontWeight: 600,
                           cursor: 'pointer',
                           whiteSpace: 'nowrap',
@@ -486,7 +486,7 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
                   border: '1px solid var(--caelus-border-strong)',
                   background: 'var(--caelus-surface-muted)',
                   color: 'var(--caelus-ink-primary)',
-                  fontSize: '12px',
+                  fontSize: '14px',
                   fontWeight: 600,
                   cursor: loading ? 'wait' : 'pointer',
                 }}
