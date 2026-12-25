@@ -8,7 +8,7 @@
  *   or out-of-window keys).
  * - Even 1 changed byte fails visibly (`BYTES_CHANGED` / `SIGNATURE_WRONG` / `NOT_A_SEALED_FILE`).
  */
-import { useCallback, useEffect, useState, type DragEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { K7HorizonShell, K7Section } from '../../components/notary/K7HorizonShell';
 import { NOTARY_COPY } from '../../components/notary/notaryCopy';
 import { SplitTimelineView } from '../../components/notary/SplitTimelineView';
@@ -36,6 +36,7 @@ export function NotaryVerifyPage({ keysOverride }: NotaryVerifyPageProps = {}) {
   const [result, setResult] = useState<SealCheck | null>(null);
   const [rawBytes, setRawBytes] = useState<Uint8Array | null>(null);
   const [exportingPdf, setExportingPdf] = useState(false);
+  const readSeqRef = useRef(0);
 
   useEffect(() => {
     if (keysOverride) {
@@ -53,33 +54,32 @@ export function NotaryVerifyPage({ keysOverride }: NotaryVerifyPageProps = {}) {
     };
   }, [keysOverride]);
 
-  const verifyBytes = useCallback(
-    async (bytes: Uint8Array, name: string) => {
-      setCheckedFileName(name);
-      setCheckedByteLength(bytes.byteLength);
-      setRawBytes(bytes);
-      const check = await checkSealedFile(bytes, keys);
-      setResult(check);
-    },
-    [keys],
-  );
-
-  // Re-verify automatically if key list updates while bytes are already loaded.
+  // Single authoritative verification pass whenever loaded bytes or published keys change.
   useEffect(() => {
-    if (!rawBytes || !checkedFileName) return;
+    if (!rawBytes) return;
     let alive = true;
+    setResult(null);
     void checkSealedFile(rawBytes, keys).then((check) => {
       if (alive) setResult(check);
     });
     return () => {
       alive = false;
     };
-  }, [keys, rawBytes, checkedFileName]);
+  }, [keys, rawBytes]);
 
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
+    const seq = ++readSeqRef.current;
+    // Clear any previous file's verdict immediately so stale "valid" badges never linger.
+    setResult(null);
+    setRawBytes(null);
+    setCheckedFileName(file.name);
+    setCheckedByteLength(file.size);
     const buf = await file.arrayBuffer();
-    await verifyBytes(new Uint8Array(buf), file.name);
+    if (readSeqRef.current !== seq) return;
+    const bytes = new Uint8Array(buf);
+    setCheckedByteLength(bytes.byteLength);
+    setRawBytes(bytes);
   };
 
   const handleDrop = async (e: DragEvent<HTMLDivElement>) => {
@@ -171,6 +171,7 @@ export function NotaryVerifyPage({ keysOverride }: NotaryVerifyPageProps = {}) {
             className="k7-status-valid"
             data-testid="notary-verify-verdict"
             data-status="valid"
+            data-key-id={result.key.key_id}
             style={{ marginTop: 16 }}
           >
             <strong style={{ display: 'block', fontSize: 18, marginBottom: 8 }}>{vCopy.validHeading}</strong>

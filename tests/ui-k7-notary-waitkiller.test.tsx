@@ -149,15 +149,18 @@ describe('Phase 6 UI: Notary split timeline & public accountless browser-local s
     fireEvent.change(inputEl, { target: { files: [makeFileFromBytes(sealedWithActiveBytes, 'active.json')] } });
     await waitFor(() => {
       expect(screen.getByTestId('notary-verify-verdict').getAttribute('data-status')).toBe('valid');
+      expect(screen.getByTestId('notary-verify-key-id').textContent).toContain(activeKey.key_id);
+      expect(screen.getByTestId('notary-verify-key-id').textContent).toMatch(/Active published notary signing key/i);
     });
     expect(screen.getByTestId('notary-verify-calculation').textContent).toMatch(/reproduced identically/i);
 
-    // 2. Rotated historical key check
+    // 2. Rotated historical key check (stale result from step 1 is cleared immediately on file selection)
     fireEvent.change(inputEl, { target: { files: [makeFileFromBytes(sealedWithHistoricalBytes, 'historical.json')] } });
     await waitFor(() => {
       expect(screen.getByTestId('notary-verify-verdict').getAttribute('data-status')).toBe('valid');
+      expect(screen.getByTestId('notary-verify-key-id').textContent).toContain(rotatedHistoricalKey.key_id);
+      expect(screen.getByTestId('notary-verify-key-id').textContent).toMatch(/Rotated historical key/i);
     });
-    expect(screen.getByTestId('notary-verify-key-id').textContent).toMatch(/Rotated historical key/i);
 
     // 3. 1 single byte changed -> fails visibly!
     const tampered = sealedWithActiveBytes.slice();
