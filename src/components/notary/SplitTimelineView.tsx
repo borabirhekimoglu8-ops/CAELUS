@@ -122,7 +122,7 @@ export function SplitTimelineView({ record, copy }: SplitTimelineViewProps) {
       <svg
         ref={svgRef}
         className="k7-svg"
-        style={{ height: svgHeight }}
+        style={{ height: svgHeight, direction: 'ltr' }}
         viewBox={`0 0 ${width} ${svgHeight}`}
         role="img"
         aria-label={copy.splitHeading}

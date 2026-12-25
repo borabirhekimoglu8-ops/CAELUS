@@ -9,7 +9,44 @@ import { useEffect, useMemo, useState } from 'react';
 import { SEA_TWIN_AREAS, isInBox, type SeaTwinAreaId } from '../../domain/seaTwin/areas';
 import type { QueueSummary } from '../../domain/seaTwin/queue';
 import { evaluateGate, GATE_MIN_AREAS } from '../../domain/waitKiller/gate';
-import { pickLocaleText } from '../../i18n/activeLocale';
+import type { CaelusLocale } from '../../i18n';
+import { useK7DomainCopy } from '../../i18n/extra/k7/loader';
+import type { WaitKillerWorldPanelCopy } from '../../i18n/extra/k7/types';
+
+export const WAIT_KILLER_WORLD_PANEL_COPY: Readonly<Record<CaelusLocale, WaitKillerWorldPanelCopy>> = {
+  tr: {
+    areaLabel: 'Yaklaşma kuyruğu bölgesi',
+    checkingGate: 'Kuyruk kapısı okunuyor…',
+    gateOpenLine: (ships) => `Kuyruk kapısı açık (${ships} bekleyen gemi). Tam sözleşme ve güvenlik kontrolü için açın.`,
+    gateClosedLine: (ships, minAreas) =>
+      `Hız tavsiyesi kapalı (kuyruk: ${ships !== null ? `${ships} gemi` : 'bilinmiyor'} · doğruluk kapısı en az ${minAreas} bölgede kanıt bekliyor).`,
+    openWorkspaceBtn: 'Bekleme Katili ve tasarruf defterini aç',
+  },
+  en: {
+    areaLabel: 'Approach queue area',
+    checkingGate: 'Checking queue accuracy gate…',
+    gateOpenLine: (ships) => `Queue accuracy gate open (${ships} ships waiting). Open for contract and safety check.`,
+    gateClosedLine: (ships, minAreas) =>
+      `Speed advice closed (queue: ${ships !== null ? `${ships} ships` : 'unknown'} · accuracy gate requires >= ${minAreas} proven areas).`,
+    openWorkspaceBtn: 'Open Wait Killer and savings ledger',
+  },
+  el: {
+    areaLabel: 'Περιοχή ουράς προσέγγισης',
+    checkingGate: 'Έλεγχος πύλης ακρίβειας ουράς…',
+    gateOpenLine: (ships) => `Η πύλη ακρίβειας ουράς είναι ανοιχτή (${ships} πλοία σε αναμονή). Ανοίξτε για έλεγχο σύμβασης και ασφάλειας.`,
+    gateClosedLine: (ships, minAreas) =>
+      `Η συμβουλή ταχύτητας είναι κλειστή (ουρά: ${ships !== null ? `${ships} πλοία` : 'άγνωστο'} · η πύλη απαιτεί >= ${minAreas} αποδεδειγμένες περιοχές).`,
+    openWorkspaceBtn: 'Άνοιγμα Μείωσης Αναμονής και καθολικού',
+  },
+  fr: {
+    areaLabel: 'Zone de file d’approche',
+    checkingGate: 'Vérification de la porte de précision de file…',
+    gateOpenLine: (ships) => `Porte de précision de file ouverte (${ships} navires en attente). Ouvrir pour le contrôle contrat et sécurité.`,
+    gateClosedLine: (ships, minAreas) =>
+      `Conseil de vitesse fermé (file : ${ships !== null ? `${ships} navires` : 'inconnue'} · la porte exige >= ${minAreas} zones prouvées).`,
+    openWorkspaceBtn: 'Ouvrir Réducteur d’attente et registre',
+  },
+};
 
 function inferArea(lat?: number | null, lon?: number | null): SeaTwinAreaId {
   if (typeof lat === 'number' && typeof lon === 'number') {
@@ -32,6 +69,7 @@ export function WaitKillerWorldPanel({
   readonly lat?: number | null;
   readonly lon?: number | null;
 }) {
+  const copy = useK7DomainCopy('waitKillerWorldPanel', WAIT_KILLER_WORLD_PANEL_COPY);
   const [area, setArea] = useState<SeaTwinAreaId>(() => inferArea(lat, lon));
   const [queue, setQueue] = useState<QueueSummary | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -62,7 +100,7 @@ export function WaitKillerWorldPanel({
   return (
     <div data-testid="world-wait-killer-panel" style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '6px 0' }}>
       <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 14 }}>
-        <span>{pickLocaleText({ tr: 'Yaklaşma kuyruğu bölgesi', en: 'Approach queue area' })}</span>
+        <span>{copy.areaLabel}</span>
         <select
           value={area}
           onChange={(e) => setArea(e.target.value as SeaTwinAreaId)}
@@ -79,16 +117,10 @@ export function WaitKillerWorldPanel({
 
       <p style={{ margin: 0, fontSize: 14 }} data-testid="world-wait-killer-status">
         {!loaded
-          ? pickLocaleText({ tr: 'Kuyruk kapısı okunuyor…', en: 'Checking queue accuracy gate…' })
+          ? copy.checkingGate
           : gate.open
-            ? pickLocaleText({
-                tr: `Kuyruk kapısı açık (${gate.queueNow?.ships ?? 0} bekleyen gemi). Tam sözleşme ve güvenlik kontrolü için açın.`,
-                en: `Queue accuracy gate open (${gate.queueNow?.ships ?? 0} ships waiting). Open for contract and safety check.`,
-              })
-            : pickLocaleText({
-                tr: `Hız tavsiyesi kapalı (kuyruk: ${gate.queueNow ? `${gate.queueNow.ships} gemi` : 'bilinmiyor'} · doğruluk kapısı en az ${GATE_MIN_AREAS} bölgede kanıt bekliyor).`,
-                en: `Speed advice closed (queue: ${gate.queueNow ? `${gate.queueNow.ships} ships` : 'unknown'} · accuracy gate requires >= ${GATE_MIN_AREAS} proven areas).`,
-              })}
+            ? copy.gateOpenLine(gate.queueNow?.ships ?? 0)
+            : copy.gateClosedLine(gate.queueNow ? gate.queueNow.ships : null, GATE_MIN_AREAS)}
       </p>
 
       <a
@@ -106,10 +138,7 @@ export function WaitKillerWorldPanel({
           fontSize: 14,
         }}
       >
-        {pickLocaleText({
-          tr: 'Bekleme Katili ve tasarruf defterini aç',
-          en: 'Open Wait Killer and savings ledger',
-        })}
+        {copy.openWorkspaceBtn}
       </a>
     </div>
   );

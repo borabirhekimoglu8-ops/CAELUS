@@ -152,10 +152,10 @@ export const SELF_DRAWING_COPY: Readonly<Record<CaelusLocale, SelfDrawingUiCopy>
     coordsLabel: 'Συντεταγμένες',
     suppressedTitle: 'Ελλιπή Επαληθευμένα Δεδομένα — Απόκρυψη Διάταξης',
     samplePrompts: [
-      'What is the current wave and wind state at Piraeus port?',
-      'Which ship agents operate at Mersin port?',
-      'What is the live transit queue in the Bosphorus?',
-      'Which documents are required to enter Rotterdam port?',
+      'Ποια είναι η κατάσταση κύματος και ανέμου στον λιμένα Πειραιά;',
+      'Ποιοι ναυτικοί πράκτορες δραστηριοποιούνται στον λιμένα Μερσίνης;',
+      'Ποια είναι η τρέχουσα ουρά διέλευσης στον Βόσπορο;',
+      'Ποια έγγραφα απαιτούνται για είσοδο στον λιμένα Ρότερνταμ;',
     ],
     componentTitles: {
       world_viewport: 'Εστίαση Κόσμου',
@@ -198,10 +198,10 @@ export const SELF_DRAWING_COPY: Readonly<Record<CaelusLocale, SelfDrawingUiCopy>
     coordsLabel: 'Coordonnées',
     suppressedTitle: 'Données Vérifiées Manquantes — Écran Masqué',
     samplePrompts: [
-      'What is the current wave and wind state at Rotterdam port?',
-      'Which ship agents operate at Mersin port?',
-      'What is the live transit queue in the Bosphorus?',
-      'Which documents are required to enter Piraeus port?',
+      'Quel est l’état actuel des vagues et du vent au port de Rotterdam ?',
+      'Quels agents maritimes opèrent au port de Mersin ?',
+      'Quelle est la file de transit en direct dans le Bosphore ?',
+      'Quels documents sont requis pour entrer au port du Pirée ?',
     ],
     componentTitles: {
       world_viewport: 'Focus Monde',

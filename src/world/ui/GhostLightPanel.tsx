@@ -3,7 +3,7 @@
  *
  * Honesty & safety rules:
  * - Labels every unmatched radar object ONLY "denizde parlak cisim" (TR) / "bright object at sea" (EN)
- *   / accurate EL & FR equivalents. Never uses accusatory wording.
+ *   and accurate non-accusatory equivalents across all 14 languages. Never uses accusatory wording.
  * - Always displays the exact satellite acquisition UTC timestamp and states explicitly that
  *   this is NOT live tracking.
  * - Shows an honest no-image state where no pass exists (never invents detections).
@@ -11,9 +11,11 @@
  *   distinguishing measured numbers from unverified precision (`docs/research/sentinel1-dark-vessels.md`).
  */
 import { pickLocaleText } from '../../i18n/activeLocale';
+import { GHOST_LIGHT_CORE_COPY } from '../../i18n/extra/k7/ghostLightsCore';
+import { useK7DomainCopy } from '../../i18n/extra/k7/loader';
+import type { Sentinel1BaselineAreaId } from '../../i18n/extra/k7/types';
 import {
   formatUtcStamp,
-  GHOST_LIGHT_LABEL,
   SENTINEL1_RESEARCH_BASELINE,
   SENTINEL1_RESEARCH_RUN_ID,
   SENTINEL1_RESEARCH_RUN_UTC,
@@ -36,25 +38,11 @@ export function GhostLightPanel({
   onPick,
   onClearSelected,
 }: GhostLightPanelProps) {
-  const objectLabel = pickLocaleText(GHOST_LIGHT_LABEL);
-  const heading = pickLocaleText({
-    tr: 'Sentinel-1 radar görüntüsü — denizde parlak cisim',
-    en: 'Sentinel-1 radar image — bright object at sea',
-    el: 'Εικόνα ραντάρ Sentinel-1 — φωτεινό αντικείμενο στη θάλασσα',
-    fr: 'Image radar Sentinel-1 — objet lumineux en mer',
-  });
-  const notLiveNote = pickLocaleText({
-    tr: 'Canlı takip değildir — uydu geçiş anındaki tekil radar görüntüsüdür.',
-    en: 'Not live tracking — single radar image from the satellite acquisition time.',
-    el: 'Δεν είναι ζωντανή παρακολούθηση — μεμονωμένη εικόνα ραντάρ από τη στιγμή διέλευσης του δορυφόρου.',
-    fr: 'Ce n’est pas un suivi en direct — image radar ponctuelle à l’heure de passage du satellite.',
-  });
-  const notMeasured = pickLocaleText({
-    tr: 'ölçülmedi',
-    en: 'not measured',
-    el: 'δεν μετρήθηκε',
-    fr: 'non mesuré',
-  });
+  const copy = useK7DomainCopy('ghostLights', GHOST_LIGHT_CORE_COPY);
+  const objectLabel = copy.objectLabel;
+  const heading = copy.heading;
+  const notLiveNote = copy.notLiveNote;
+  const notMeasured = copy.notMeasured;
 
   const detections = feed?.status === 'ok' ? feed.detections : [];
   const scenes = feed?.status === 'ok' ? feed.scenes : [];
@@ -78,35 +66,20 @@ export function GhostLightPanel({
 
       {feed === null && (
         <p data-testid="world-stage-ghost-status" style={{ margin: 0, color: 'var(--sea-quiet)' }}>
-          {pickLocaleText({
-            tr: 'Sentinel-1 görüntüsü kontrol ediliyor…',
-            en: 'Checking Sentinel-1 pass…',
-            el: 'Έλεγχος διέλευσης Sentinel-1…',
-            fr: 'Vérification du passage Sentinel-1…',
-          })}
+          {copy.checkingPass}
         </p>
       )}
 
       {feed?.status === 'no_image' && (
         <p data-testid="world-stage-ghost-no-image" style={{ margin: 0 }}>
-          {pickLocaleText({
-            tr: 'Bu alan için güncel Sentinel-1 radar görüntüsü yok. Görüntü olmadan cisim gösterilmez.',
-            en: 'No Sentinel-1 radar image is available for this view. No objects are shown without an image.',
-            el: 'Δεν υπάρχει διαθέσιμη εικόνα ραντάρ Sentinel-1 για αυτή την περιοχή. Δεν εμφανίζονται αντικείμενα χωρίς εικόνα.',
-            fr: 'Aucune image radar Sentinel-1 disponible pour cette zone. Aucun objet n’est affiché sans image.',
-          })}
+          {copy.noImage}
           {feed.reason ? ` (${feed.reason})` : ''}
         </p>
       )}
 
       {feed?.status === 'unavailable' && (
         <p data-testid="world-stage-ghost-no-image" style={{ margin: 0 }}>
-          {pickLocaleText({
-            tr: 'Sentinel-1 radar paketi şu an okunamadı. Görüntü alınmadan cisim gösterilmez.',
-            en: 'Sentinel-1 radar pack could not be read right now. No objects are shown without an image.',
-            el: 'Το πακέτο ραντάρ Sentinel-1 δεν ήταν δυνατό να αναγνωστεί τώρα. Δεν εμφανίζονται αντικείμενα χωρίς εικόνα.',
-            fr: 'Le paquet radar Sentinel-1 est indisponible pour le moment. Aucun objet n’est affiché sans image.',
-          })}
+          {copy.unavailable}
         </p>
       )}
 
@@ -120,20 +93,7 @@ export function GhostLightPanel({
                 </span>
                 <strong data-testid="world-stage-ghost-utc">{formatUtcStamp(scene.sceneUtc)}</strong>
                 <span style={{ display: 'block', color: 'var(--sea-quiet)' }}>
-                  {scene.sceneId} ·{' '}
-                  {scene.aisChecked
-                    ? pickLocaleText({
-                        tr: 'geçiş anında AIS eşleşmesi bulunmayan cisimler',
-                        en: 'objects with no pass-time AIS match',
-                        el: 'αντικείμενα χωρίς αντιστοίχιση AIS κατά τη διέλευση',
-                        fr: 'objets sans correspondance AIS au moment du passage',
-                      })
-                    : pickLocaleText({
-                        tr: 'geçiş anı AIS eşlemesi yapılmadı',
-                        en: 'pass-time AIS check not run',
-                        el: 'δεν έγινε έλεγχος AIS κατά τη διέλευση',
-                        fr: 'vérification AIS au passage non exécutée',
-                      })}
+                  {scene.sceneId} · {scene.aisChecked ? copy.aisUnmatched : copy.aisNotRun}
                 </span>
               </div>
             ))}
@@ -155,13 +115,7 @@ export function GhostLightPanel({
             >
               <strong>{objectLabel}</strong>
               <span>
-                {pickLocaleText({
-                  tr: 'Görüntü çekim zamanı',
-                  en: 'Image acquisition time',
-                  el: 'Ώρα λήψης εικόνας',
-                  fr: 'Heure d’acquisition de l’image',
-                })}
-                : {formatUtcStamp(selected.sceneUtc)}
+                {copy.acquisitionTimeLabel}: {formatUtcStamp(selected.sceneUtc)}
               </span>
               <span>
                 {selected.lat.toFixed(4)}°, {selected.lon.toFixed(4)}°
@@ -186,7 +140,7 @@ export function GhostLightPanel({
                   cursor: 'pointer',
                 }}
               >
-                {pickLocaleText({ tr: 'Seçimi kapat', en: 'Clear selection', el: 'Καθαρισμός', fr: 'Fermer' })}
+                {copy.clearSelection}
               </button>
             </div>
           )}
@@ -194,12 +148,7 @@ export function GhostLightPanel({
           {detections.length > 0 && (
             <details data-testid="world-stage-ghost-list">
               <summary style={{ cursor: 'pointer', color: 'var(--sea-live)' }}>
-                {pickLocaleText({
-                  tr: `Listede göster: ${detections.length} ${objectLabel}`,
-                  en: `Show list: ${detections.length} ${objectLabel}`,
-                  el: `Λίστα: ${detections.length} ${objectLabel}`,
-                  fr: `Liste : ${detections.length} ${objectLabel}`,
-                })}
+                {copy.showListLabel(detections.length, objectLabel)}
               </summary>
               <ol
                 style={{
@@ -226,7 +175,7 @@ export function GhostLightPanel({
                         padding: '6px 0',
                         fontSize: 14,
                         cursor: 'pointer',
-                        textAlign: 'left',
+                        textAlign: 'start',
                       }}
                     >
                       <span>
@@ -247,37 +196,27 @@ export function GhostLightPanel({
 
       <details data-testid="world-stage-ghost-review">
         <summary style={{ cursor: 'pointer', color: 'var(--sea-live)' }}>
-          {pickLocaleText({
-            tr: 'Örnek inceleme ve yanlış alarm tablosu (sahip onayı öncesi)',
-            en: 'Sample check & false-alarm rate table (pre-release owner review)',
-            el: 'Έλεγχος δείγματος & πίνακας ψευδών συναγερμών',
-            fr: 'Échantillon et table de fausses alarmes (revue propriétaire)',
-          })}
+          {copy.reviewSummary}
         </summary>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 6 }}>
           <p style={{ margin: 0, color: 'var(--sea-quiet)' }}>
-            {pickLocaleText({
-              tr: `Ölçülen araştırma koşusu #${SENTINEL1_RESEARCH_RUN_ID} (${formatUtcStamp(SENTINEL1_RESEARCH_RUN_UTC)}, docs/research/sentinel1-dark-vessels.md). Kesinlik ve yanlış alarm oranı henüz insan el kontrolüyle ölçülmedi; bayrak sahip incelemesine kadar kapalı kalır.`,
-              en: `Measured research run #${SENTINEL1_RESEARCH_RUN_ID} (${formatUtcStamp(SENTINEL1_RESEARCH_RUN_UTC)}, docs/research/sentinel1-dark-vessels.md). Precision and false-alarm rate are not yet measured by human hand-check; the flag stays off until owner review.`,
-              el: `Μετρημένη εκτέλεση έρευνας #${SENTINEL1_RESEARCH_RUN_ID} (${formatUtcStamp(SENTINEL1_RESEARCH_RUN_UTC)}). Η ακρίβεια και το ποσοστό ψευδών συναγερμών δεν έχουν μετρηθεί ακόμη.`,
-              fr: `Exécution de recherche mesurée #${SENTINEL1_RESEARCH_RUN_ID} (${formatUtcStamp(SENTINEL1_RESEARCH_RUN_UTC)}). Précision et taux de fausses alarmes non mesurés à ce jour ; le drapeau reste désactivé jusqu’à revue.`,
-            })}
+            {copy.researchRunNote(SENTINEL1_RESEARCH_RUN_ID, formatUtcStamp(SENTINEL1_RESEARCH_RUN_UTC))}
           </p>
           <div style={{ overflowX: 'auto' }}>
             <table className="ws-ghost-table" data-testid="world-stage-ghost-false-alarm-table">
               <thead>
                 <tr>
-                  <th>{pickLocaleText({ tr: 'Alan', en: 'Area', el: 'Περιοχή', fr: 'Zone' })}</th>
-                  <th>{pickLocaleText({ tr: 'Görüntü (UTC)', en: 'Scene (UTC)', el: 'Σκηνή (UTC)', fr: 'Scène (UTC)' })}</th>
-                  <th>{pickLocaleText({ tr: 'Nesne', en: 'Objects', el: 'Αντικείμενα', fr: 'Objets' })}</th>
-                  <th>{pickLocaleText({ tr: 'AIS yakalama', en: 'AIS recall', el: 'Ανάκληση AIS', fr: 'Rappel AIS' })}</th>
-                  <th>{pickLocaleText({ tr: 'Yanlış alarm', en: 'False-alarm rate', el: 'Ψευδείς συναγερμοί', fr: 'Fausses alarmes' })}</th>
+                  {copy.tableCols.map((col) => (
+                    <th key={col}>{col}</th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
                 {SENTINEL1_RESEARCH_BASELINE.map((row) => (
                   <tr key={row.areaId}>
-                    <td>{pickLocaleText(row.areaLabel)}</td>
+                    <td>
+                      {copy.baselineAreas[row.areaId as Sentinel1BaselineAreaId] ?? pickLocaleText(row.areaLabel)}
+                    </td>
                     <td>{formatUtcStamp(row.sceneUtc)}</td>
                     <td>
                       {row.objectsKept} ({row.per100Km2}/100 km²)
@@ -296,12 +235,7 @@ export function GhostLightPanel({
           {detections.length > 0 && (
             <div data-testid="world-stage-ghost-sample-preview">
               <span style={{ display: 'block', color: 'var(--sea-quiet)', marginBottom: 4 }}>
-                {pickLocaleText({
-                  tr: `Aktif görüntüden ilk ${Math.min(SAMPLE_PREVIEW_LIMIT, detections.length)} örnek:`,
-                  en: `First ${Math.min(SAMPLE_PREVIEW_LIMIT, detections.length)} samples from active pass:`,
-                  el: `Πρώτα ${Math.min(SAMPLE_PREVIEW_LIMIT, detections.length)} δείγματα από τη διέλευση:`,
-                  fr: `${Math.min(SAMPLE_PREVIEW_LIMIT, detections.length)} premiers échantillons du passage actif :`,
-                })}
+                {copy.samplePreviewTitle(Math.min(SAMPLE_PREVIEW_LIMIT, detections.length))}
               </span>
               <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
                 {detections.slice(0, SAMPLE_PREVIEW_LIMIT).map((d) => (

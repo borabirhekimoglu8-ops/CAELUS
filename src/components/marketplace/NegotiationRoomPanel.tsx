@@ -22,9 +22,17 @@ import {
   type PrivatePartyLimits,
   type PublicNegotiationRoomView,
 } from '../../domain/negotiationRoom';
-import { useI18n } from '../../i18n';
+import { useI18n, type CaelusLocale } from '../../i18n';
+import { useK7DomainCopy } from '../../i18n/extra/k7/loader';
 import { MARKETPLACE_COPY } from './marketplaceCopy';
 import { NEGOTIATION_ROOM_COPY } from './NegotiationRoomCopy';
+
+const NEGOTIATION_CORE_LINE_LABELS: Readonly<Record<CaelusLocale, Readonly<Record<DaLineCode, string>>>> = {
+  tr: MARKETPLACE_COPY.tr.lineLabels,
+  en: MARKETPLACE_COPY.en.lineLabels,
+  el: MARKETPLACE_COPY.el.lineLabels,
+  fr: MARKETPLACE_COPY.fr.lineLabels,
+};
 
 export interface NegotiationRoomPanelProps {
   readonly initialUnlocode?: string;
@@ -123,9 +131,9 @@ export const NegotiationRoomPanel: React.FC<NegotiationRoomPanelProps> = ({
   activeCompanyId = '',
   activeCompanyName = '',
 }) => {
-  const { locale } = useI18n();
-  const copy = NEGOTIATION_ROOM_COPY[locale] ?? NEGOTIATION_ROOM_COPY.en;
-  const lineLabels = (MARKETPLACE_COPY[locale] ?? MARKETPLACE_COPY.en).lineLabels;
+  const { uiLocale } = useI18n();
+  const copy = useK7DomainCopy('negotiationRoom', NEGOTIATION_ROOM_COPY, uiLocale);
+  const lineLabels = useK7DomainCopy('negotiationLineLabels', NEGOTIATION_CORE_LINE_LABELS, uiLocale);
 
   const detectedInvite = useMemo(
     () => initialInviteToken ?? readInviteTokenFromWindowLocation(),

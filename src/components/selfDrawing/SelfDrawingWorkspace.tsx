@@ -31,6 +31,7 @@ import {
   type ToolResultBag,
 } from '../../domain/selfDrawing';
 import { useI18n } from '../../i18n';
+import { useK7DomainCopy } from '../../i18n/extra/k7/loader';
 import type { ComputedSeaRoute } from '../../routing/maritimeSeaRouter';
 import type { VerifiedImoVessel } from '../../data/imoVesselsRegistry';
 import type { QuadCoreEvaluationBundle } from '../../core/deterministicQuadEngine';
@@ -193,8 +194,8 @@ export const SelfDrawingWorkspace: React.FC<SelfDrawingWorkspaceProps> = ({
   storage,
   initialQuestion = '',
 }) => {
-  const { locale } = useI18n();
-  const copy = SELF_DRAWING_COPY[locale] ?? SELF_DRAWING_COPY.en;
+  const { locale, uiLocale } = useI18n();
+  const copy = useK7DomainCopy('selfDrawing', SELF_DRAWING_COPY, uiLocale);
 
   const [questionInput, setQuestionInput] = useState<string>(initialQuestion);
   const [busy, setBusy] = useState<boolean>(false);
@@ -574,7 +575,7 @@ export const SelfDrawingWorkspace: React.FC<SelfDrawingWorkspaceProps> = ({
                           <th
                             key={h.field}
                             style={{
-                              textAlign: 'left',
+                              textAlign: 'start',
                               padding: '8px 10px',
                               borderBottom: '1px solid #334155',
                               color: '#CBD5E1',
