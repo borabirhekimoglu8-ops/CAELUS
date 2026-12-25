@@ -137,6 +137,12 @@ import {
 } from './modules/roleUtils';
 import { hasKnownDraft } from './components/route/vesselDraft';
 import { isTauriRuntime } from './platform/dataAccess';
+import {
+  getNativeWindowState,
+  readBridgeAlwaysOnTopPref,
+  setNativeAlwaysOnTop,
+  setNativeFullscreen,
+} from './platform/nativeWindow';
 import type { DecisionNoteEntry, VisionModulesContextData } from './modules/types';
 import type {
   HybridSearchHit,
@@ -605,6 +611,11 @@ const AppInner: React.FC = () => {
   } | null>(null);
   const { prefs: regionalPrefs } = useUserRegionalPrefs();
   const [bridgeNightOpen, setBridgeNightOpen] = useState<boolean>(false);
+  const nativeBridgeActive = isTauriRuntime() && featureFlags.native_bridge;
+  const [bridgeAlwaysOnTop, setBridgeAlwaysOnTop] = useState<boolean>(false);
+  const [bridgeFullscreen, setBridgeFullscreen] = useState<boolean>(false);
+  const bridgeAlwaysOnTopRef = useRef<boolean>(false);
+  const bridgeFullscreenRef = useRef<boolean>(false);
   const [compareOpen, setCompareOpen] = useState<boolean>(false);
   const [crisisOpen, setCrisisOpen] = useState<boolean>(false);
   const [companyBrand, setCompanyBrand] = useState<CompanyWhiteLabelBrand | null>(() =>
@@ -679,6 +690,77 @@ const AppInner: React.FC = () => {
       alive = false;
     };
   }, [bridgeNightOpen, regionalPrefs.timeZoneMode, originPort, destinationPort]);
+
+  // C2.1: sync and cleanly reset Tauri native Bridge window controls when Bridge Night Mode opens/closes.
+  useEffect(() => {
+    if (!nativeBridgeActive || !bridgeNightOpen) return;
+    let alive = true;
+    const preferredPin = readBridgeAlwaysOnTopPref();
+    void (async () => {
+      const state = await getNativeWindowState();
+      if (!alive) return;
+      bridgeFullscreenRef.current = state.fullscreen;
+      setBridgeFullscreen(state.fullscreen);
+      if (preferredPin && !state.alwaysOnTop) {
+        const applied = await setNativeAlwaysOnTop(true, { persist: false });
+        if (!alive) return;
+        bridgeAlwaysOnTopRef.current = applied;
+        setBridgeAlwaysOnTop(applied);
+      } else {
+        bridgeAlwaysOnTopRef.current = state.alwaysOnTop;
+        setBridgeAlwaysOnTop(state.alwaysOnTop);
+      }
+    })();
+    return () => {
+      alive = false;
+      if (bridgeAlwaysOnTopRef.current) {
+        bridgeAlwaysOnTopRef.current = false;
+        setBridgeAlwaysOnTop(false);
+        void setNativeAlwaysOnTop(false, { persist: false });
+      }
+      if (bridgeFullscreenRef.current) {
+        bridgeFullscreenRef.current = false;
+        setBridgeFullscreen(false);
+        void setNativeFullscreen(false);
+      }
+    };
+  }, [nativeBridgeActive, bridgeNightOpen]);
+
+  const handleToggleBridgeAlwaysOnTop = useCallback(
+    (next: boolean) => {
+      if (!nativeBridgeActive) return;
+      void setNativeAlwaysOnTop(next).then((applied) => {
+        bridgeAlwaysOnTopRef.current = applied;
+        setBridgeAlwaysOnTop(applied);
+      });
+    },
+    [nativeBridgeActive]
+  );
+
+  const handleToggleBridgeFullscreen = useCallback(() => {
+    if (!nativeBridgeActive) return;
+    const next = !bridgeFullscreenRef.current;
+    void setNativeFullscreen(next).then((applied) => {
+      bridgeFullscreenRef.current = applied;
+      setBridgeFullscreen(applied);
+    });
+  }, [nativeBridgeActive]);
+
+  const handleCloseBridgeNight = useCallback(() => {
+    if (nativeBridgeActive) {
+      if (bridgeAlwaysOnTopRef.current) {
+        bridgeAlwaysOnTopRef.current = false;
+        setBridgeAlwaysOnTop(false);
+        void setNativeAlwaysOnTop(false, { persist: false });
+      }
+      if (bridgeFullscreenRef.current) {
+        bridgeFullscreenRef.current = false;
+        setBridgeFullscreen(false);
+        void setNativeFullscreen(false);
+      }
+    }
+    setBridgeNightOpen(false);
+  }, [nativeBridgeActive]);
 
   // Record last 3 real visited ships & ports automatically (zero sample items)
   useEffect(() => {
@@ -3256,9 +3338,14 @@ const AppInner: React.FC = () => {
           <Suspense fallback={null}>
             <BridgeNightModeViewLazy
               open={bridgeNightOpen}
-              onClose={() => setBridgeNightOpen(false)}
+              onClose={handleCloseBridgeNight}
               telemetry={bridgeNightTelemetry}
               onNavigateDomain={(domain) => handleSelectPrimaryDomain(domain)}
+              isNativeDesktop={nativeBridgeActive}
+              alwaysOnTop={nativeBridgeActive ? bridgeAlwaysOnTop : undefined}
+              onToggleAlwaysOnTop={nativeBridgeActive ? handleToggleBridgeAlwaysOnTop : undefined}
+              isFullscreen={nativeBridgeActive ? bridgeFullscreen : undefined}
+              onToggleFullscreen={nativeBridgeActive ? handleToggleBridgeFullscreen : undefined}
               captainVoiceSlot={featureFlags.captain_voice ? <CaptainVoiceModeLazy telemetry={bridgeNightTelemetry} /> : undefined}
             />
           </Suspense>

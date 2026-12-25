@@ -31,6 +31,8 @@ import {
   X,
 } from 'lucide-react';
 import { useI18n } from '../../i18n';
+import { pickLocaleText } from '../../i18n/activeLocale';
+import { readBrowserFeatureFlags } from '../../domain/flags/featureFlags';
 import { MOBILE_BRIDGE_COPY_BY_LOCALE } from '../../domain/mobile/mobileBridgeCopy';
 import {
   applyBridgeNightToDom,
@@ -66,10 +68,12 @@ export interface BridgeNightModeViewProps {
   readonly onClose: () => void;
   readonly telemetry: BridgeNightTelemetrySnapshot;
   readonly onNavigateDomain?: (domain: 'globe' | 'fleet' | 'ports_authorities' | 'assistant') => void;
-  /** Task 12 Tauri 2 native window integration hooks (optional on web) */
+  /** Task 12 / C2.1 Tauri 2 native window integration hooks (optional on web) */
   readonly isNativeDesktop?: boolean;
   readonly alwaysOnTop?: boolean;
   readonly onToggleAlwaysOnTop?: (next: boolean) => void;
+  readonly isFullscreen?: boolean;
+  readonly onToggleFullscreen?: () => void;
   /** Prompt 24 Captain Voice Mode plug-in slot (optional) */
   readonly captainVoiceSlot?: React.ReactNode;
   /** Optional override in milliseconds for deterministic auto-dim testing */
@@ -84,15 +88,22 @@ export const BridgeNightModeView: React.FC<BridgeNightModeViewProps> = ({
   isNativeDesktop = false,
   alwaysOnTop = false,
   onToggleAlwaysOnTop,
+  isFullscreen: isFullscreenProp,
+  onToggleFullscreen,
   captainVoiceSlot,
   idleTimeoutMs,
 }) => {
   const { locale } = useI18n();
   const copy = MOBILE_BRIDGE_COPY_BY_LOCALE[locale] ?? MOBILE_BRIDGE_COPY_BY_LOCALE.en;
+  const nativeControlsActive = Boolean(isNativeDesktop && readBrowserFeatureFlags().native_bridge);
 
   const [prefs, setPrefs] = useState<BridgeNightPrefs>(() => readBridgeNightPrefs());
   const [isAutoDimmed, setIsAutoDimmed] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [domFullscreen, setDomFullscreen] = useState(false);
+  const effectiveFullscreen =
+    nativeControlsActive && typeof isFullscreenProp === 'boolean'
+      ? isFullscreenProp
+      : domFullscreen;
 
   // Sync html[data-bridge-night="true"] while active
   useEffect(() => {
@@ -105,7 +116,7 @@ export const BridgeNightModeView: React.FC<BridgeNightModeViewProps> = ({
   // Listen to native Fullscreen API state changes
   useEffect(() => {
     if (typeof document === 'undefined') return;
-    const syncFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    const syncFs = () => setDomFullscreen(Boolean(document.fullscreenElement));
     syncFs();
     document.addEventListener('fullscreenchange', syncFs);
     return () => document.removeEventListener('fullscreenchange', syncFs);
@@ -167,14 +178,14 @@ export const BridgeNightModeView: React.FC<BridgeNightModeViewProps> = ({
     try {
       if (document.fullscreenElement) {
         await document.exitFullscreen();
-        setIsFullscreen(false);
+        setDomFullscreen(false);
       } else if (document.documentElement.requestFullscreen) {
         await document.documentElement.requestFullscreen();
-        setIsFullscreen(true);
+        setDomFullscreen(true);
       }
     } catch {
       // Graceful fallback in headless or sandboxed contexts where Fullscreen API is blocked
-      setIsFullscreen((prev) => !prev);
+      setDomFullscreen((prev) => !prev);
     }
   }, []);
 
@@ -199,15 +210,64 @@ export const BridgeNightModeView: React.FC<BridgeNightModeViewProps> = ({
       ? `${telemetry.visibilityLabel ?? noData} · ${telemetry.ukcMarginLabel ?? noData}`
       : noData;
 
+  const nativeAlwaysOnTopLabel = alwaysOnTop
+    ? pickLocaleText(
+        {
+          tr: 'Üstte tut: Açık',
+          en: 'Always on top: On',
+          el: 'Πάντα στην κορυφή: Ναι',
+          fr: 'Toujours au premier plan : Oui',
+        },
+        locale
+      )
+    : pickLocaleText(
+        {
+          tr: 'Üstte tut',
+          en: 'Always on top',
+          el: 'Πάντα στην κορυφή',
+          fr: 'Toujours au premier plan',
+        },
+        locale
+      );
+
+  const nativeFullscreenLabel = effectiveFullscreen
+    ? pickLocaleText(
+        {
+          tr: 'Tam ekrandan çık',
+          en: 'Exit fullscreen',
+          el: 'Έξοδος πλήρους οθόνης',
+          fr: 'Quitter le plein écran',
+        },
+        locale
+      )
+    : pickLocaleText(
+        {
+          tr: 'Tam ekran',
+          en: 'Fullscreen',
+          el: 'Πλήρης οθόνη',
+          fr: 'Plein écran',
+        },
+        locale
+      );
+
+  const nativeControlStyle = (pressed: boolean): React.CSSProperties => ({
+    background: pressed ? '#240404' : '#060000',
+    color: '#ff6a4d',
+    borderColor: pressed ? '#ff6a4d' : phosphor.borderStrong,
+    borderRadius: '0px',
+    fontSize: '14px',
+    minHeight: '56px',
+  });
+
   return (
     <section
       className="caelus-bridge-night-overlay"
       data-testid="bridge-night-mode-overlay"
       data-auto-dimmed={isAutoDimmed ? 'true' : 'false'}
-      data-fullscreen={isFullscreen ? 'true' : 'false'}
+      data-fullscreen={effectiveFullscreen ? 'true' : 'false'}
       data-ecdis-connected={String(BRIDGE_NIGHT_AIRGAP_INVARIANT.connectsToEcdis)}
       data-ot-connected={String(BRIDGE_NIGHT_AIRGAP_INVARIANT.connectsToOtNetwork)}
-      data-native-desktop={isNativeDesktop ? 'true' : 'false'}
+      data-native-desktop={nativeControlsActive ? 'true' : 'false'}
       role="dialog"
       aria-modal="true"
       aria-label={copy.bridgeDialogAria}
@@ -450,24 +510,41 @@ export const BridgeNightModeView: React.FC<BridgeNightModeViewProps> = ({
           <button
             type="button"
             data-testid="bridge-night-fullscreen-btn"
-            aria-pressed={isFullscreen}
+            data-native-control={nativeControlsActive && onToggleFullscreen ? 'fullscreen' : undefined}
+            data-fullscreen-mode={nativeControlsActive && onToggleFullscreen ? 'native' : 'web'}
+            aria-pressed={effectiveFullscreen}
             className="caelus-bridge-touch-btn"
-            onClick={() => void handleToggleFullscreen()}
+            style={nativeControlsActive ? nativeControlStyle(effectiveFullscreen) : undefined}
+            onClick={() => {
+              if (nativeControlsActive && onToggleFullscreen) {
+                onToggleFullscreen();
+              } else {
+                void handleToggleFullscreen();
+              }
+            }}
           >
-            {isFullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
-            <span>{isFullscreen ? copy.bridgeFullscreenExit : copy.bridgeFullscreenEnter}</span>
+            {effectiveFullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+            <span>
+              {nativeControlsActive
+                ? nativeFullscreenLabel
+                : effectiveFullscreen
+                  ? copy.bridgeFullscreenExit
+                  : copy.bridgeFullscreenEnter}
+            </span>
           </button>
 
-          {onToggleAlwaysOnTop && (
+          {nativeControlsActive && onToggleAlwaysOnTop && (
             <button
               type="button"
               data-testid="bridge-night-always-on-top-btn"
+              data-native-control="always-on-top"
               aria-pressed={alwaysOnTop}
               className="caelus-bridge-touch-btn"
+              style={nativeControlStyle(alwaysOnTop)}
               onClick={() => onToggleAlwaysOnTop(!alwaysOnTop)}
             >
               <Pin size={18} />
-              <span>{alwaysOnTop ? copy.bridgeAlwaysOnTopOn : copy.bridgeAlwaysOnTopOff}</span>
+              <span>{nativeAlwaysOnTopLabel}</span>
             </button>
           )}
         </div>

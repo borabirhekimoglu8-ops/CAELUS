@@ -16,7 +16,7 @@ function memoryStorage(init: Record<string, string> = {}) {
 
 describe('Prompt 18.1: feature flags from KV', () => {
   it('lists the Prompt 18 flags and the Prompt 19 core_model_next switch', () => {
-    for (const f of ['new_menu', 'ocean_intro', 'sea_twin_beta', 'sea_layers', 'core_model_next', 'doc_drop_review', 'compare_mode', 'saved_filters', 'night_city_lights', 'company_white_label', 'route_alternatives', 'ship_voice', 'fuel_emissions', 'ship_collab', 'crisis_room', 'agency_one_click', 'photo_damage_note', 'captain_voice', 'ar_table', 'scenario_simulator', 'public_showcase', 'fleet_drafts', 'sentinel1_ghost_lights', 'gnss_safety_warning']) {
+    for (const f of ['new_menu', 'ocean_intro', 'sea_twin_beta', 'sea_layers', 'core_model_next', 'doc_drop_review', 'compare_mode', 'saved_filters', 'night_city_lights', 'company_white_label', 'route_alternatives', 'ship_voice', 'fuel_emissions', 'ship_collab', 'crisis_room', 'agency_one_click', 'photo_damage_note', 'captain_voice', 'ar_table', 'scenario_simulator', 'public_showcase', 'fleet_drafts', 'sentinel1_ghost_lights', 'gnss_safety_warning', 'native_station', 'native_bridge', 'native_alerts']) {
       expect(CAELUS_FEATURE_FLAGS).toContain(f);
     }
     const defaults = readBrowserFeatureFlags('', memoryStorage());
@@ -40,10 +40,13 @@ describe('Prompt 18.1: feature flags from KV', () => {
     expect(defaults.saved_filters).toBe(true);
     expect(defaults.night_city_lights).toBe(true);
     expect(defaults.company_white_label).toBe(true);
+    expect(defaults.native_station).toBe(true);
+    expect(defaults.native_bridge).toBe(true);
+    expect(defaults.native_alerts).toBe(true);
 
-    // Kill-switch overrides cleanly disable rollout flags without a deploy.
+    // Kill-switch overrides cleanly disable rollout and native desktop flags without a deploy.
     const disabled = readBrowserFeatureFlags(
-      '?flags=-world_stage,-sentinel1_ghost_lights,-gnss_safety_warning,-sea_layers,-photo_damage_note',
+      '?flags=-world_stage,-sentinel1_ghost_lights,-gnss_safety_warning,-sea_layers,-photo_damage_note,-native_station,-native_bridge,-native_alerts',
       memoryStorage()
     );
     expect(disabled.world_stage).toBe(false);
@@ -51,13 +54,18 @@ describe('Prompt 18.1: feature flags from KV', () => {
     expect(disabled.gnss_safety_warning).toBe(false);
     expect(disabled.sea_layers).toBe(false);
     expect(disabled.photo_damage_note).toBe(false);
+    expect(disabled.native_station).toBe(false);
+    expect(disabled.native_bridge).toBe(false);
+    expect(disabled.native_alerts).toBe(false);
   });
 
   it('reads flags from the CAELUS_FLAGS KV key without a deploy (including kill-switch false)', async () => {
     const kv = {
       get: async (key: string) =>
         key === 'flags:v1'
-          ? new TextEncoder().encode('{"sea_twin_beta":true,"sea_layers":false,"photo_damage_note":false}').buffer
+          ? new TextEncoder().encode(
+              '{"sea_twin_beta":true,"sea_layers":false,"photo_damage_note":false,"native_station":false,"native_bridge":false,"native_alerts":false}'
+            ).buffer
           : null,
     };
     const res = await flagsGet({ request: new Request('https://app.caelusmaritime.dev/api/v1/flags'), env: { CAELUS_FLAGS: kv }, params: {} } as never);
@@ -66,6 +74,9 @@ describe('Prompt 18.1: feature flags from KV', () => {
     expect(body.flags.sea_twin_beta).toBe(true);
     expect(body.flags.sea_layers).toBe(false);
     expect(body.flags.photo_damage_note).toBe(false);
+    expect(body.flags.native_station).toBe(false);
+    expect(body.flags.native_bridge).toBe(false);
+    expect(body.flags.native_alerts).toBe(false);
   });
 
   it('keeps the server flags for the next visit, under local and URL overrides', async () => {

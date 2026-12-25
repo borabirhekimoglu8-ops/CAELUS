@@ -35,6 +35,9 @@ export const CAELUS_FEATURE_FLAGS = [
   'horizon_next',
   'sentinel1_ghost_lights',
   'gnss_safety_warning',
+  'native_station',
+  'native_bridge',
+  'native_alerts',
 ] as const;
 
 export type CaelusFeatureFlag = (typeof CAELUS_FEATURE_FLAGS)[number];
@@ -121,6 +124,13 @@ export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   // SHA-256 `d4126fae00f75552`, published to `world-data-latest` and mirrored to Cloudflare KV).
   // Kill-switch: KV `flags:v1` `"gnss_safety_warning":false` or URL `?flags=-gnss_safety_warning`.
   gnss_safety_warning: true,
+  // Native desktop app (Tauri 2, Paket R / C2.1): each flag takes effect ONLY inside
+  // `isTauriRuntime()` and leaves browser users untouched. Kill-switch via KV `flags:v1`
+  // (`"native_station":false`, `"native_bridge":false`, `"native_alerts":false`) or URL
+  // `?flags=-native_station,-native_bridge,-native_alerts`.
+  native_station: true,
+  native_bridge: true,
+  native_alerts: true,
 };
 
 export function isCaelusFeatureFlag(name: string): name is CaelusFeatureFlag {
