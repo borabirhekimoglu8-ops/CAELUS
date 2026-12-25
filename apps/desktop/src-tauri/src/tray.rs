@@ -7,7 +7,9 @@
 //! - İsteğe bağlı otomatik başlatma varsayılan olarak **kapalıdır** (`enabled: false`).
 
 use crate::local_api::LocalApiResponse;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use crate::local_store::LocalStore;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::Path;
@@ -22,11 +24,13 @@ pub const MENU_QUIT: &str = "tray_quit";
 
 static TRAY_AVAILABLE: AtomicBool = AtomicBool::new(false);
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 struct AutostartPref {
     enabled: bool,
 }
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 #[derive(Debug, Deserialize)]
 struct SetAutostartRequest {
     enabled: bool,
@@ -39,6 +43,7 @@ fn respond(status: u16, mut body: Value) -> LocalApiResponse {
     LocalApiResponse { status, body }
 }
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn err_response(status: u16, code: &str, detail: impl Into<String>) -> LocalApiResponse {
     respond(
         status,
@@ -70,6 +75,7 @@ pub fn is_tray_available() -> bool {
 }
 
 /// İkinci bir örnek başlatıldığında veya tepsiden tıklandığında ana pencereyi görünür ve odaklı yapar.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub fn focus_main_window(app: &tauri::AppHandle) {
     use tauri::Manager;
     if let Some(win) = app.get_webview_window("main") {
@@ -78,6 +84,9 @@ pub fn focus_main_window(app: &tauri::AppHandle) {
         let _ = win.set_focus();
     }
 }
+
+#[cfg(any(target_os = "android", target_os = "ios"))]
+pub fn focus_main_window(_app: &tauri::AppHandle) {}
 
 /// Masaüstü sistem tepsisini kurar. Başsız ortamda (ör. Xvfb) başarısız olursa bir kez stderr'e
 /// yazar ve `false` döner; hiçbir zaman paniklemez veya uygulamayı sonlandırmaz.
@@ -175,6 +184,7 @@ pub fn setup_tray(_app: &tauri::App) -> bool {
 
 /// Ana pencere kapatma isteği: istasyon çalışıyorsa veya tepside kalma açıksa (ve tepsi hazırsa)
 /// süreci sonlandırmak yerine pencereyi gizler; aksi halde istasyonu düzgün durdurur.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub fn handle_main_window_close_requested(
     app: &tauri::AppHandle,
     window: &tauri::Window,
@@ -201,6 +211,15 @@ pub fn handle_main_window_close_requested(
     }
 }
 
+#[cfg(any(target_os = "android", target_os = "ios"))]
+pub fn handle_main_window_close_requested(
+    _app: &tauri::AppHandle,
+    _window: &tauri::Window,
+    _api: &tauri::CloseRequestApi,
+) {
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn load_stored_autostart(data_dir: &Path) -> bool {
     LocalStore::open(data_dir)
         .ok()
@@ -210,6 +229,7 @@ fn load_stored_autostart(data_dir: &Path) -> bool {
         .unwrap_or(false)
 }
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn save_stored_autostart(data_dir: &Path, enabled: bool) -> Result<(), String> {
     let store = LocalStore::open(data_dir)?;
     let bytes = serde_json::to_vec(&AutostartPref { enabled })
@@ -218,11 +238,10 @@ fn save_stored_autostart(data_dir: &Path, enabled: bool) -> Result<(), String> {
 }
 
 /// `GET /api/v1/desktop/autostart`
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub fn autostart_status(data_dir: &Path, app: Option<&tauri::AppHandle>) -> LocalApiResponse {
-    let supported = cfg!(not(any(target_os = "android", target_os = "ios")));
     let mut enabled = load_stored_autostart(data_dir);
 
-    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     if let Some(handle) = app {
         use tauri::Manager;
         if let Some(mgr) = handle.try_state::<tauri_plugin_autostart::AutoLaunchManager>() {
@@ -231,20 +250,34 @@ pub fn autostart_status(data_dir: &Path, app: Option<&tauri::AppHandle>) -> Loca
             }
         }
     }
-    #[cfg(any(target_os = "android", target_os = "ios"))]
-    let _ = app;
 
     respond(
         200,
         json!({
             "ok": true,
             "enabled": enabled,
-            "supported": supported,
+            "supported": true,
+            "platform": std::env::consts::OS,
+        }),
+    )
+}
+
+/// `GET /api/v1/desktop/autostart` (mobil hedef: işletim sistemi otomatik başlatması yok).
+#[cfg(any(target_os = "android", target_os = "ios"))]
+pub fn autostart_status(_data_dir: &Path, _app: Option<&tauri::AppHandle>) -> LocalApiResponse {
+    respond(
+        200,
+        json!({
+            "ok": true,
+            "enabled": false,
+            "supported": false,
+            "platform": std::env::consts::OS,
         }),
     )
 }
 
 /// `POST /api/v1/desktop/autostart`
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub fn set_autostart(
     data_dir: &Path,
     app: Option<&tauri::AppHandle>,
@@ -262,8 +295,6 @@ pub fn set_autostart(
         Err(e) => return err_response(400, "AUTOSTART_BODY_INVALID", e.to_string()),
     };
 
-    let supported = cfg!(not(any(target_os = "android", target_os = "ios")));
-    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     if let Some(handle) = app {
         use tauri::Manager;
         if let Some(mgr) = handle.try_state::<tauri_plugin_autostart::AutoLaunchManager>() {
@@ -277,8 +308,6 @@ pub fn set_autostart(
             }
         }
     }
-    #[cfg(any(target_os = "android", target_os = "ios"))]
-    let _ = app;
 
     if let Err(e) = save_stored_autostart(data_dir, parsed.enabled) {
         return err_response(500, "AUTOSTART_PREF_SAVE_FAILED", e);
@@ -289,7 +318,28 @@ pub fn set_autostart(
         json!({
             "ok": true,
             "enabled": parsed.enabled,
-            "supported": supported,
+            "supported": true,
+            "platform": std::env::consts::OS,
+        }),
+    )
+}
+
+/// `POST /api/v1/desktop/autostart` (mobil hedef: yalnız masaüstü özelliği).
+#[cfg(any(target_os = "android", target_os = "ios"))]
+pub fn set_autostart(
+    _data_dir: &Path,
+    _app: Option<&tauri::AppHandle>,
+    _body: Option<&Value>,
+) -> LocalApiResponse {
+    respond(
+        400,
+        json!({
+            "ok": false,
+            "error": "DESKTOP_ONLY_FEATURE",
+            "detail": "Otomatik başlatma yalnız masaüstü platformlarda desteklenir.",
+            "enabled": false,
+            "supported": false,
+            "platform": std::env::consts::OS,
         }),
     )
 }

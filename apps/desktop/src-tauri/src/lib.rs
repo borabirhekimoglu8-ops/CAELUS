@@ -120,22 +120,54 @@ fn desktop_bridge_telemetry(app: tauri::AppHandle, telemetry: Value) -> bool {
 
 #[tauri::command]
 fn desktop_set_always_on_top(window: tauri::WebviewWindow, enabled: bool) -> bool {
-    window.set_always_on_top(enabled).is_ok() && enabled
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        window.set_always_on_top(enabled).is_ok() && enabled
+    }
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    {
+        let _ = (window, enabled);
+        false
+    }
 }
 
 #[tauri::command]
 fn desktop_get_always_on_top(window: tauri::WebviewWindow) -> bool {
-    window.is_always_on_top().unwrap_or(false)
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        window.is_always_on_top().unwrap_or(false)
+    }
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    {
+        let _ = window;
+        false
+    }
 }
 
 #[tauri::command]
 fn desktop_set_fullscreen(window: tauri::WebviewWindow, enabled: bool) -> bool {
-    window.set_fullscreen(enabled).is_ok() && enabled
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        window.set_fullscreen(enabled).is_ok() && enabled
+    }
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    {
+        let _ = (window, enabled);
+        false
+    }
 }
 
 #[tauri::command]
 fn desktop_get_fullscreen(window: tauri::WebviewWindow) -> bool {
-    window.is_fullscreen().unwrap_or(false)
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        window.is_fullscreen().unwrap_or(false)
+    }
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    {
+        let _ = window;
+        false
+    }
 }
 
 #[tauri::command]
@@ -169,6 +201,7 @@ async fn desktop_set_autostart(app: tauri::AppHandle, enabled: bool) -> Result<V
     Ok(res.body)
 }
 
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default();
 
@@ -177,10 +210,12 @@ pub fn run() {
         tray::focus_main_window(app);
     }));
 
-    let result = builder
+    let builder = builder
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_notification::init())
         .setup(|app| {
+            #[cfg(any(target_os = "android", target_os = "ios"))]
+            let _ = app;
             #[cfg(not(any(target_os = "android", target_os = "ios")))]
             {
                 if let Err(e) = app.handle().plugin(tauri_plugin_autostart::init(
@@ -193,14 +228,18 @@ pub fn run() {
                 updater::setup_updater_if_configured(app);
             }
             Ok(())
-        })
-        .on_window_event(|window, event| {
-            if window.label() == "main" {
-                if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                    tray::handle_main_window_close_requested(window.app_handle(), window, api);
-                }
+        });
+
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    let builder = builder.on_window_event(|window, event| {
+        if window.label() == "main" {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                tray::handle_main_window_close_requested(window.app_handle(), window, api);
             }
-        })
+        }
+    });
+
+    let result = builder
         .invoke_handler(tauri::generate_handler![
             local_api_routes,
             local_api,
@@ -217,7 +256,7 @@ pub fn run() {
         ])
         .run(tauri::generate_context!());
     if let Err(e) = result {
-        eprintln!("CAELUS masaüstü başlatılamadı: {e}");
+        eprintln!("CAELUS uygulaması başlatılamadı: {e}");
         std::process::exit(1);
     }
 }

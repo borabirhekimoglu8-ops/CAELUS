@@ -48,6 +48,7 @@ pub const LOCAL_ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/v1/desktop/bridge-window/telemetry"),
     ("GET", "/api/v1/desktop/bridge-window/state"),
     ("GET", "/api/v1/desktop/alerts/state"),
+    ("GET", "/api/v1/desktop/alerts/schedule"),
     ("POST", "/api/v1/desktop/alerts/prefs"),
     ("POST", "/api/v1/desktop/certificates/mirror"),
     ("POST", "/api/v1/desktop/alerts/evaluate"),
@@ -229,6 +230,7 @@ pub fn handle_with_app(
             Some(bridge_window::state(&ctx.data_dir, app))
         }
         (_, "/api/v1/desktop/alerts/state") => Some(alerts::state(&ctx.data_dir)),
+        ("GET", "/api/v1/desktop/alerts/schedule") => Some(alerts::schedule(&ctx.data_dir)),
         (_, "/api/v1/desktop/alerts/prefs") => {
             Some(alerts::update_prefs(&ctx.data_dir, req.body.as_ref()))
         }
@@ -356,5 +358,21 @@ mod tests {
             ..ok
         };
         assert_eq!(handle(&broken, &c).expect("route").status, 422);
+    }
+
+    #[test]
+    fn alerts_schedule_route_answers_on_device() {
+        let c = ctx("25.0.0");
+        let req = LocalApiRequest {
+            method: "GET".into(),
+            path: "/api/v1/desktop/alerts/schedule".into(),
+            body: None,
+        };
+        let res = handle(&req, &c).expect("alerts schedule route");
+        assert_eq!(res.status, 200);
+        assert_eq!(res.body["ok"], json!(true));
+        assert_eq!(res.body["platform"], json!(std::env::consts::OS));
+        assert_eq!(res.body["scheduled_reminders"], json!([]));
+        assert_eq!(res.body["answered_by"], json!("cihazda"));
     }
 }

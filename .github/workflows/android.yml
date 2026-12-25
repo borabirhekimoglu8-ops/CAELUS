@@ -1,0 +1,275 @@
+name: CAELUS Android (Tauri 2) arm64-v8a Debug APK
+
+# Her PR'da ve main / android-v* itimlerinde gerçek Android arm64-v8a (aarch64-linux-android)
+# debug APK paketini derler, Rust Android hedefini clippy -D warnings ile doğrular ve
+# C4.1 APK bütünlük kanıtını (libcaelus_desktop_lib.so, Z3 WASM, desktop-on-demand.json) denetler.
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main]
+    tags: ["android-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST_TOOLCHAIN: "1.95.0"
+  NODE_VERSION: "22"
+  DESKTOP_DIR: apps/desktop
+  DESKTOP_MANIFEST: apps/desktop/src-tauri/Cargo.toml
+
+jobs:
+  web-dist:
+    name: Arayüz derlemesi (dist-desktop)
+    runs-on: ubuntu-latest
+    env:
+      READ_ONLY_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      Z3_SYS_Z3_VERSION: "5.4.1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # `npm run build` imzalı SBOM üretir; imzalayıcı (caelus_vault) Ada SPARK kapısına bağlıdır.
+      - name: Setup Ada SPARK 2014 (GNAT + GPRbuild + GNATprove)
+        run: |
+          bash scripts/setup-ada-spark.sh
+          echo "CAELUS_REQUIRE_NATIVE_SPARK=1" >> "$GITHUB_ENV"
+          echo "CC=/usr/bin/gcc" >> "$GITHUB_ENV"
+          echo "CXX=/usr/bin/g++" >> "$GITHUB_ENV"
+
+      - name: Download & Verify Pinned Z3 5.4.1 Release Checksum (SHA-256)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          Z3_DIR="$RUNNER_TEMP/z3-pinned-5.4.1"
+          rm -rf "$Z3_DIR" && mkdir -p "$Z3_DIR"
+          gh release download z3-5.4.1 \
+            --repo Z3Prover/z3 \
+            --pattern "z3-5.4.1-x64-glibc-2.39.zip" \
+            --dir "$Z3_DIR"
+          echo "b548bac48ef2452b4e09ea2945cf4b011d5f43fcf39e4799df268ee7e0769d85  $Z3_DIR/z3-5.4.1-x64-glibc-2.39.zip" | sha256sum -c -
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
+
+      - name: Arayüz kopyasını hazırla (npm run desktop:dist)
+        run: npm run desktop:dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-desktop
+          path: dist-desktop
+          retention-days: 7
+
+  android-arm64-debug:
+    name: Android arm64-v8a Debug APK (C4.1)
+    runs-on: ubuntu-latest
+    needs: web-dist
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          targets: aarch64-linux-android
+          components: clippy, rustfmt
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Android SDK, NDK ve aarch64 LLVM bağlayıcılarını çöz
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "$SDK_ROOT" ]; then
+            echo "::error::Android SDK klasörü bulunamadı: $SDK_ROOT"
+            exit 1
+          fi
+
+          NDK_DIR=""
+          if [ -n "${ANDROID_NDK_HOME:-}" ] && [ -d "$ANDROID_NDK_HOME" ]; then
+            NDK_DIR="$ANDROID_NDK_HOME"
+          elif [ -n "${ANDROID_NDK_ROOT:-}" ] && [ -d "$ANDROID_NDK_ROOT" ]; then
+            NDK_DIR="$ANDROID_NDK_ROOT"
+          elif [ -d "$SDK_ROOT/ndk" ]; then
+            LATEST_NDK=$(ls -1 "$SDK_ROOT/ndk" | sort -V | tail -n 1)
+            if [ -n "$LATEST_NDK" ]; then
+              NDK_DIR="$SDK_ROOT/ndk/$LATEST_NDK"
+            fi
+          fi
+
+          if [ -z "$NDK_DIR" ] || [ ! -d "$NDK_DIR" ]; then
+            echo "::error::Android NDK bulunamadı ($SDK_ROOT/ndk)"
+            exit 1
+          fi
+
+          TOOLCHAIN_BIN="$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          if [ ! -d "$TOOLCHAIN_BIN" ]; then
+            echo "::error::Android NDK LLVM araç zinciri bulunamadı: $TOOLCHAIN_BIN"
+            exit 1
+          fi
+
+          CLANG_BIN=""
+          for api in 24 26 28 29 30 31 33 34 35; do
+            if [ -x "$TOOLCHAIN_BIN/aarch64-linux-android${api}-clang" ]; then
+              CLANG_BIN="$TOOLCHAIN_BIN/aarch64-linux-android${api}-clang"
+              break
+            fi
+          done
+          if [ -z "$CLANG_BIN" ]; then
+            CLANG_BIN=$(find "$TOOLCHAIN_BIN" -maxdepth 1 -type f -name 'aarch64-linux-android*-clang' | sort -V | head -n 1 || true)
+          fi
+          if [ -z "$CLANG_BIN" ] || [ ! -x "$CLANG_BIN" ]; then
+            echo "::error::aarch64-linux-android*-clang bulunamadı ($TOOLCHAIN_BIN)"
+            exit 1
+          fi
+
+          CLANGXX_BIN="${CLANG_BIN}++"
+          AR_BIN="$TOOLCHAIN_BIN/llvm-ar"
+          RANLIB_BIN="$TOOLCHAIN_BIN/llvm-ranlib"
+
+          {
+            echo "ANDROID_HOME=$SDK_ROOT"
+            echo "ANDROID_SDK_ROOT=$SDK_ROOT"
+            echo "NDK_HOME=$NDK_DIR"
+            echo "ANDROID_NDK_HOME=$NDK_DIR"
+            echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$CLANG_BIN"
+            echo "CC_aarch64_linux_android=$CLANG_BIN"
+            echo "CXX_aarch64_linux_android=$CLANGXX_BIN"
+            echo "AR_aarch64_linux_android=$AR_BIN"
+            echo "RANLIB_aarch64_linux_android=$RANLIB_BIN"
+          } >> "$GITHUB_ENV"
+
+          echo "$TOOLCHAIN_BIN" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          echo "Resolved ANDROID_HOME=$SDK_ROOT NDK_HOME=$NDK_DIR CLANG=$CLANG_BIN AR=$AR_BIN"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist-desktop
+          path: dist-desktop
+
+      - run: npm ci
+
+      - name: Android hedefinde cargo clippy -D warnings (aarch64-linux-android)
+        run: cargo clippy --manifest-path "$DESKTOP_MANIFEST" --target aarch64-linux-android --lib -- -D warnings
+
+      - name: Tauri Android projesini hazırla (tauri android init --ci)
+        working-directory: ${{ env.DESKTOP_DIR }}
+        run: npx tauri android init --ci --skip-targets-install
+
+      - name: Android arm64-v8a debug APK derle
+        working-directory: ${{ env.DESKTOP_DIR }}
+        env:
+          TAURI_CONFIG: '{"build":{"beforeBuildCommand":""}}'
+        run: npx tauri android build --apk --debug --target aarch64 --config '{"build":{"beforeBuildCommand":""}}'
+
+      - name: C4.1 APK bütünlük kanıtı (libcaelus_desktop_lib.so, Z3 WASM, desktop-on-demand.json)
+        run: |
+          set -euo pipefail
+          APK_DIR="apps/desktop/src-tauri/gen/android/app/build/outputs/apk"
+          APK_PATH=$(find "$APK_DIR" -type f -name "*.apk" | sort | head -n 1)
+          if [ -z "$APK_PATH" ] || [ ! -f "$APK_PATH" ]; then
+            echo "::error::Android arm64-v8a debug APK bulunamadı ($APK_DIR)"
+            exit 1
+          fi
+
+          APK_SIZE=$(stat -c %s "$APK_PATH")
+          echo "Built APK: $(basename "$APK_PATH") (${APK_SIZE} bayt)"
+          {
+            echo "### Android arm64-v8a Debug APK (C4.1 Kanıt)"
+            echo "- Dosya: \`$(basename "$APK_PATH")\`"
+            echo "- Boyut: \`${APK_SIZE}\` bayt"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          LISTING_FILE="$RUNNER_TEMP/apk-listing.txt"
+          unzip -l "$APK_PATH" > "$LISTING_FILE"
+
+          # 1. Native Rust kitaplığı (caelus_vault PQ-hybrid + rusqlite + caelus_pier_crdt + caelus_station UDP)
+          if ! grep -q "lib/arm64-v8a/libcaelus_desktop_lib.so" "$LISTING_FILE"; then
+            echo "::error::APK içinde lib/arm64-v8a/libcaelus_desktop_lib.so bulunamadı"
+            exit 1
+          fi
+          SO_TMP="$RUNNER_TEMP/libcaelus_desktop_lib.so"
+          unzip -p "$APK_PATH" "lib/arm64-v8a/libcaelus_desktop_lib.so" > "$SO_TMP"
+          SO_SIZE=$(stat -c %s "$SO_TMP")
+          if [ "$SO_SIZE" -le 0 ]; then
+            echo "::error::lib/arm64-v8a/libcaelus_desktop_lib.so boş (0 bayt)"
+            exit 1
+          fi
+          echo "Verified lib/arm64-v8a/libcaelus_desktop_lib.so (${SO_SIZE} bayt)"
+          echo "- \`lib/arm64-v8a/libcaelus_desktop_lib.so\`: \`${SO_SIZE}\` bayt" >> "$GITHUB_STEP_SUMMARY"
+
+          # 2. AndroidManifest.xml mevcut olmalı
+          if ! grep -q "AndroidManifest.xml" "$LISTING_FILE"; then
+            echo "::error::APK içinde AndroidManifest.xml bulunamadı"
+            exit 1
+          fi
+
+          # 3. Z3 WASM ve desktop-on-demand.json (APK assets/ veya Tauri EmbeddedAssets içinde)
+          HAS_Z3=0
+          if grep -Eq "assets/wasm/z3-built(\.wasm\.data)?|z3-built" "$LISTING_FILE"; then
+            HAS_Z3=1
+          elif grep -aFq "z3-built" "$SO_TMP"; then
+            HAS_Z3=1
+          fi
+          if [ "$HAS_Z3" -ne 1 ]; then
+            echo "::error::APK içinde assets/wasm/z3-built.wasm.data veya gömülü z3-built bulunamadı"
+            exit 1
+          fi
+
+          HAS_ON_DEMAND=0
+          if grep -q "assets/desktop-on-demand.json" "$LISTING_FILE"; then
+            HAS_ON_DEMAND=1
+          elif grep -aFq "desktop-on-demand.json" "$SO_TMP"; then
+            HAS_ON_DEMAND=1
+          fi
+          if [ "$HAS_ON_DEMAND" -ne 1 ]; then
+            echo "::error::APK içinde assets/desktop-on-demand.json veya gömülü desktop-on-demand.json bulunamadı"
+            exit 1
+          fi
+
+          # 4. Masaüstü ikilileri veya yerel yapay zeka modelleri APK içine girmemeli
+          if grep -Eiq '\.(exe|dll|onnx|gguf)\s*$' "$LISTING_FILE"; then
+            echo "::error::APK içinde yasaklı masaüstü/model dosyası (.exe/.dll/.onnx/.gguf) tespit edildi"
+            exit 1
+          fi
+
+          rm -f "$SO_TMP" "$LISTING_FILE"
+          mkdir -p android-debug-artifact
+          cp "$APK_PATH" android-debug-artifact/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: caelus-android-arm64-debug-apk
+          path: android-debug-artifact/*.apk
+          retention-days: ${{ startsWith(github.ref, 'refs/tags/') && 90 || 7 }}
