@@ -1,7 +1,9 @@
 /** The ship's skin from its photo: filled beyond the edge in its own colours, glass set apart in the alpha channel. */
 import type { BuiltShip } from './build';
 import { clamp, smooth } from './maths';
-import type { PixelBox, ShipyardInput } from './types';
+import type { Measurement } from './measure';
+import type { PhotoPixels, PixelBox, ShipyardInput } from './types';
+import type { ResolvedViews } from './views';
 
 export interface ShipTexture {
   readonly width: number;
@@ -67,9 +69,8 @@ function fillOutside(level: Float32Array, w: number, h: number): Float32Array {
   return levels[0].p;
 }
 
-export function shipTexture(input: ShipyardInput, mask: Uint8Array, ship: BuiltShip, lettering: readonly PixelBox[]): ShipTexture {
-  const { width: w, height: h, rgba, waterline } = input;
-  const o = ship.measured;
+function sideSkin(photo: PhotoPixels, mask: Uint8Array, o: Measurement, blocks: BuiltShip['blocks']): Uint8ClampedArray {
+  const { width: w, height: h, rgba } = photo;
   const n = w * h;
   const own = new Float32Array(n * 4);
   for (let i = 0; i < n; i++) {
@@ -82,42 +83,84 @@ export function shipTexture(input: ShipyardInput, mask: Uint8Array, ship: BuiltS
   }
   const p = fillOutside(own, w, h);
 
-  const near = new Uint8ClampedArray(n * 4);
+  const skin = new Uint8ClampedArray(n * 4);
   for (let i = 0; i < n; i++) {
     const d = p[i * 4 + 3] || 1;
     const r = p[i * 4] / d;
     const g = p[i * 4 + 1] / d;
     const b = p[i * 4 + 2] / d;
-    near[i * 4] = r;
-    near[i * 4 + 1] = g;
-    near[i * 4 + 2] = b;
+    skin[i * 4] = r;
+    skin[i * 4 + 1] = g;
+    skin[i * 4 + 2] = b;
     const light = (r + g + b) / 3;
     const spread = Math.max(r, g, b) - Math.min(r, g, b);
     const above = (o.waterRow(i % w) - ((i / w) | 0)) / o.scale > o.bowHeight - 2.4;
     const glass =
       mask[i] && above ? smooth((78 - light) / 38) * smooth((0.5 - spread / Math.max(40, r, g, b)) / 0.16) : 0;
-    near[i * 4 + 3] = 255 * (1 - glass);
-  }
-  const far = new Uint8ClampedArray(near);
-  for (const [x0, y0, x1, y1] of lettering) {
-    for (let y = y0; y <= y1; y++) {
-      for (let x = x0; x <= x1; x++) {
-        for (let j = 0; j < 4; j++) far[(y * w + x) * 4 + j] = near[(y * w + x0 + x1 - x) * 4 + j];
-      }
-    }
+    skin[i * 4 + 3] = 255 * (1 - glass);
   }
   // A funnel has no glass.
   const base = Math.round(o.waterRow(o.left));
-  for (const q of ship.blocks) {
+  for (const q of blocks) {
     if (!q.funnel) continue;
     const x0 = Math.max(0, Math.round(o.column(Math.max(...q.front), q.half)) - 4);
     const x1 = Math.min(w - 1, Math.round(o.column(Math.min(...q.back), q.half)) + 4);
     const y0 = Math.max(0, Math.round(base - q.y1 * o.scale) - 6);
     const y1 = Math.min(h - 1, Math.round(base - q.y0 * o.scale));
     for (let y = y0; y <= y1; y++) {
-      for (let x = x0; x <= x1; x++) {
-        near[(y * w + x) * 4 + 3] = 255;
-        far[(y * w + x) * 4 + 3] = 255;
+      for (let x = x0; x <= x1; x++) skin[(y * w + x) * 4 + 3] = 255;
+    }
+  }
+  return skin;
+}
+
+function resizeRgba(src: Uint8ClampedArray, sw: number, sh: number, dw: number, dh: number): Uint8ClampedArray {
+  if (sw === dw && sh === dh) return src;
+  const out = new Uint8ClampedArray(dw * dh * 4);
+  for (let y = 0; y < dh; y++) {
+    const fy = clamp(((y + 0.5) * sh) / dh - 0.5, 0, sh - 1.001);
+    const y0 = fy | 0;
+    const wy = fy - y0;
+    const y1 = Math.min(sh - 1, y0 + 1);
+    for (let x = 0; x < dw; x++) {
+      const fx = clamp(((x + 0.5) * sw) / dw - 0.5, 0, sw - 1.001);
+      const x0 = fx | 0;
+      const wx = fx - x0;
+      const x1 = Math.min(sw - 1, x0 + 1);
+      const o = (y * dw + x) * 4;
+      for (let c = 0; c < 4; c++) {
+        const v00 = src[(y0 * sw + x0) * 4 + c];
+        const v10 = src[(y0 * sw + x1) * 4 + c];
+        const v01 = src[(y1 * sw + x0) * 4 + c];
+        const v11 = src[(y1 * sw + x1) * 4 + c];
+        out[o + c] = Math.round((v00 * (1 - wx) + v10 * wx) * (1 - wy) + (v01 * (1 - wx) + v11 * wx) * wy);
+      }
+    }
+  }
+  return out;
+}
+
+export function shipTexture(
+  input: ShipyardInput,
+  mask: Uint8Array,
+  ship: BuiltShip,
+  lettering: readonly PixelBox[],
+  views?: ResolvedViews | null,
+): ShipTexture {
+  const { width: w, height: h, waterline } = input;
+  const o = ship.measured;
+  const near = sideSkin(input, mask, o, ship.blocks);
+  let far: Uint8ClampedArray;
+  if (views?.otherSide) {
+    const rawFar = sideSkin(views.otherSide.photo, views.otherSide.mask, views.otherSide.measured, ship.blocks);
+    far = resizeRgba(rawFar, views.otherSide.photo.width, views.otherSide.photo.height, w, h);
+  } else {
+    far = new Uint8ClampedArray(near);
+    for (const [x0, y0, x1, y1] of lettering) {
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          for (let j = 0; j < 4; j++) far[(y * w + x) * 4 + j] = near[(y * w + x0 + x1 - x) * 4 + j];
+        }
       }
     }
   }

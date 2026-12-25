@@ -3,15 +3,17 @@
  * under the finger, the found edge drawn as you go. The photo never leaves the device.
  */
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import type { PhotoPixels } from '../../naval/shipyard/types';
+import { outlineShipOffPage } from '../../naval/shipyard/client';
+import type { PhotoPixels, SegmentFailure } from '../../naval/shipyard/types';
 import type { FleetCopy } from './fleetCopy';
 import { yardInput, type PhotoLine, type Point } from './yard';
 
 type Handle = 'bow' | 'stern' | 'corner';
 type Brush = 'add' | 'remove';
-type EdgeState = 'looking' | 'found' | 'no-edge' | 'end-out-of-frame';
+type EdgeState = 'looking' | 'found' | SegmentFailure;
 
-const HANDLES: readonly Handle[] = ['bow', 'stern', 'corner'];
+const SIDE_HANDLES: readonly Handle[] = ['bow', 'stern', 'corner'];
+const END_HANDLES: readonly Handle[] = ['bow', 'stern'];
 const ZOOM = 3;
 const LOUPE = 128;
 const BRUSH = 0.008;
@@ -35,13 +37,15 @@ function drawEdge(canvas: HTMLCanvasElement, mask: Uint8Array | null, { width: w
   ctx.putImageData(image, 0, 0);
 }
 
-export function LineOnPhoto({ url, alt, pixels, line, onChange, copy }: {
+export function LineOnPhoto({ url, alt, pixels, line, onChange, copy, endView = false }: {
   readonly url: string;
   readonly alt: string;
   readonly pixels: PhotoPixels;
   readonly line: PhotoLine;
   readonly onChange: (line: PhotoLine) => void;
   readonly copy: FleetCopy['line'];
+  /** Bow or stern end-on photo: only the two waterline ends are placed. */
+  readonly endView?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const edge = useRef<HTMLCanvasElement>(null);
@@ -49,13 +53,13 @@ export function LineOnPhoto({ url, alt, pixels, line, onChange, copy }: {
   const [held, setHeld] = useState<Handle | null>(null);
   const [brush, setBrush] = useState<Brush | null>(null);
   const strokes = useRef(false);
+  const handles = endView ? END_HANDLES : SIDE_HANDLES;
 
   // The edge is looked for again a moment after the line has come to rest.
   useEffect(() => {
     const stop = new AbortController();
     const timer = setTimeout(async () => {
       setState('looking');
-      const { outlineShipOffPage } = await import('../../naval/shipyard/client');
       const input = yardInput(pixels, line, { lengthM: 1, beamM: 1, draftM: 1, grossTonnage: null }, 'service');
       const found = await outlineShipOffPage(input, stop.signal).catch(() => null);
       if (stop.signal.aborted || !found) return;
@@ -136,9 +140,9 @@ export function LineOnPhoto({ url, alt, pixels, line, onChange, copy }: {
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <line className="fl-line-ground" x1={bow.x * 100} y1={bow.y * 100} x2={stern.x * 100} y2={stern.y * 100} />
           <line x1={bow.x * 100} y1={bow.y * 100} x2={stern.x * 100} y2={stern.y * 100} />
-          <line className="fl-line-corner" x1={corner.x * 100} y1={corner.y * 100} x2={corner.x * 100} y2={under * 100} />
+          {!endView && <line className="fl-line-corner" x1={corner.x * 100} y1={corner.y * 100} x2={corner.x * 100} y2={under * 100} />}
         </svg>
-        {HANDLES.map((handle) => (
+        {handles.map((handle) => (
           <button
             key={handle}
             type="button"

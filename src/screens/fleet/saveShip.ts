@@ -5,7 +5,9 @@ import { saveVesselPhoto } from '../../core/vesselPhotoStore';
 import { sha256HexSync } from '../../core/provenance';
 import { buildOpenUsdVesselPackage, forgeVesselAdaptive, packOpenUsdUsdzPackage } from '../../contracts/fleetStudioIpc';
 import type { CompanyProfile, HullArchetype } from '../../contracts/fleetStudioTypes';
+import { carbonDaemonStore } from '../../modules/carbonDaemonStore';
 import type { ShipModel } from '../../naval/shipyard';
+import { shipToGlb } from '../../naval/shipyard/glb';
 import type { FleetShip } from './fleetShip';
 
 const HULL: Record<NonNullable<FleetShip['kind']>, HullArchetype> = { passenger: 'ROPAX_FERRY', cargo: 'CARGO_TANKER', service: 'TUG_PILOT' };
@@ -26,7 +28,6 @@ function homeOf(imo: string): CompanyProfile {
 
 /** The files of the ship the shipyard built: GLB, readable OpenUSD text and a USDZ that holds both. */
 export async function shipFiles(ship: FleetShip, model: ShipModel) {
-  const { shipToGlb } = await import('../../naval/shipyard/glb');
   const glb = await shipToGlb(model, ship.name);
   const triangles = (model.indices.length + model.cardIndices.length) / 3;
   const sha256 = sha256HexSync(glb);
@@ -50,10 +51,21 @@ const asDataUrl = (blob: Blob): Promise<string | null> =>
     reader.readAsDataURL(blob);
   });
 
-export async function saveShip(ship: FleetShip, photo: Blob | null, model: ShipModel | null): Promise<VerifiedImoVessel> {
+export interface SaveShipOptions {
+  /** A sister ship's photo is never saved or counted as this ship's own photo. */
+  readonly photoIsSister?: boolean;
+}
+
+export async function saveShip(
+  ship: FleetShip,
+  photo: Blob | null,
+  model: ShipModel | null,
+  opts?: SaveShipOptions,
+): Promise<VerifiedImoVessel> {
   const { lengthM, beamM, draftM } = ship;
   if (!lengthM || !beamM || !draftM) throw new Error('size unknown');
-  if (photo) await saveVesselPhoto(ship.imo, photo);
+  const ownPhoto = opts?.photoIsSister ? null : photo;
+  if (ownPhoto) await saveVesselPhoto(ship.imo, ownPhoto);
   const company = homeOf(ship.imo);
   const hullArchetype = HULL[ship.kind ?? 'cargo'];
   const started = performance.now();
@@ -79,7 +91,7 @@ export async function saveShip(ship: FleetShip, photo: Blob | null, model: ShipM
     serviceSpeedKnots: known?.serviceSpeedKnots ?? 0, yearBuilt: ship.buildYear, grossTonnage: ship.grossTonnage,
     paxCapacity: known?.paxCapacity ?? 0, carCapacity: known?.carCapacity ?? 0, flipBowZ: false,
     glbSourceMode: files ? 'PHOTO_FORGED_CPU' : plain!.mode,
-    photoAssetSha256: photo ? sha256HexSync(new Uint8Array(await photo.arrayBuffer())) : null,
+    photoAssetSha256: ownPhoto ? sha256HexSync(new Uint8Array(await ownPhoto.arrayBuffer())) : (known?.photoAssetSha256 ?? null),
     glbArrayBuffer: files ? files.glb.buffer : plain!.glbArrayBuffer,
     glbSha256: files?.sha256 ?? plain!.sha256,
     openUsdUsda: files?.usda ?? plain!.openUsdUsda,
@@ -89,7 +101,8 @@ export async function saveShip(ship: FleetShip, photo: Blob | null, model: ShipM
     generationMs: Math.round(performance.now() - started),
     // No prover has looked at this hull; the shipyard's own check is shown on the ship's page instead.
     adaSparkGateVerified: false,
-    photoPreviewDataUrl: photo ? await asDataUrl(photo) : (known?.photoPreviewDataUrl ?? null),
+    photoPreviewDataUrl: ownPhoto ? await asDataUrl(ownPhoto) : (known?.photoPreviewDataUrl ?? null),
+    syncDaemonBase: carbonDaemonStore.getState().connected ? undefined : false,
   });
   return verifiedVessel;
 }

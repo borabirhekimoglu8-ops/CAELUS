@@ -36,6 +36,18 @@ export interface PhotoPixels {
   readonly rgba: Uint8ClampedArray;
 }
 
+export type ExtraViewKind = 'otherSide' | 'bow' | 'stern';
+
+export interface ExtraViewInput extends PhotoPixels {
+  readonly view: ExtraViewKind;
+  /** Waterline drawn on this photo: bow-to-stern for `otherSide`, across the hull at the water for `bow`/`stern`. */
+  readonly waterline: Waterline;
+  /** Must be `true` before a sister-ship photo is accepted. */
+  readonly sisterConfirmed?: boolean;
+  /** Name of the sister ship when this photo is not of the ship itself. */
+  readonly sisterOf?: string | null;
+}
+
 export interface ShipyardInput extends PhotoPixels {
   readonly kind: ShipKind;
   readonly particulars: ShipParticulars;
@@ -45,10 +57,18 @@ export interface ShipyardInput extends PhotoPixels {
   readonly corner?: { readonly x: number; readonly y: number };
   /** Which way the bow pointed in the photo before mirroring; the near side is port when it pointed left. */
   readonly bowTo: 'left' | 'right';
+  /** Must be `true` before a sister-ship primary photo is accepted. */
+  readonly sisterConfirmed?: boolean;
+  /** Name of the sister ship when the primary photo is not of the ship itself. */
+  readonly sisterOf?: string | null;
+  /** Additional views (opposite side, bow, stern) that update only those surfaces and re-solve tonnage. */
+  readonly extraViews?: readonly ExtraViewInput[];
 }
 
 export type SegmentFailure =
   /** One end of the ship is outside the picture. */
   | 'end-out-of-frame'
   /** The ship's own colours cannot be told from the background. */
-  | 'no-edge';
+  | 'no-edge'
+  /** A sister-ship photo was supplied without explicit user confirmation and sister ship name. */
+  | 'sister-unconfirmed';
