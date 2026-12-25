@@ -84,13 +84,13 @@ html[data-lighting='bridge'] .ws-sea-close { background: #060000; color: #ff6a4d
 
 @media (max-width: 759px) {
   .ws-credit { font-size: 14px; line-height: 1.3; }
-  .ws-panel { left: 0; right: 0; top: auto; bottom: 44px; max-width: none; max-height: min(56vh, calc(100vh - 116px)); padding: 8px 12px; gap: 6px; }
-  .ws-scrim { top: auto; right: 0; width: auto; height: 60vh; background: linear-gradient(0deg, color-mix(in srgb, var(--sea-bg) 95%, transparent) 0, color-mix(in srgb, var(--sea-bg) 82%, transparent) 70%, transparent 100%); }
+  .ws-panel { left: 0; right: 0; top: auto; bottom: 44px; max-width: none; max-height: min(67vh, calc(100vh - 116px)); padding: 8px 12px; gap: 6px; }
+  .ws-scrim { top: auto; right: 0; width: auto; height: 68vh; background: linear-gradient(0deg, color-mix(in srgb, var(--sea-bg) 95%, transparent) 0, color-mix(in srgb, var(--sea-bg) 82%, transparent) 72%, transparent 100%); }
   main[data-surface-sea='true']:not([data-surface-light='bridge']) .ws-scrim { width: auto; height: 44vh; -webkit-mask-image: none; mask-image: none; background: linear-gradient(0deg, rgba(4, 11, 20, 0.84) 0, rgba(4, 11, 20, 0.46) 62%, transparent 100%); }
-  .ws-headline { font-size: 20px; }
+  .ws-headline { font-size: 18px; }
   .ws-headline > span:first-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-  .ws-actions { flex-wrap: nowrap; overflow-x: auto; }
-  .ws-actions > * { flex: 0 0 auto; }
+  .ws-actions { flex-wrap: wrap; overflow-x: visible; gap: 6px; }
+  .ws-actions > * { flex: 0 1 auto; max-width: 100%; }
   .ws-actions > .ws-more-toggle { display: inline-flex; }
   /* A thumb needs 44 px, whatever a control's own style says. */
   .ws-panel :is(button, select, input, summary) { min-height: 44px !important; }

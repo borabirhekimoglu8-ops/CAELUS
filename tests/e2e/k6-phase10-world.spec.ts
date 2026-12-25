@@ -197,6 +197,7 @@ async function auditVisualGeometryAndContrast(page: Page, viewportWidth: number)
     const smallFonts: Array<{ text: string; size: number }> = [];
     const lowContrast: Array<{ text: string; ratio: number }> = [];
     const roundedControls: Array<{ text: string; radius: string }> = [];
+    const clippedControls: Array<{ text: string; right: number; limit: number }> = [];
 
     const nodes = stage.querySelectorAll<HTMLElement>('.ws-menu *, .ws-panel *, .ws-credit *');
     for (const el of nodes) {
@@ -227,12 +228,22 @@ async function auditVisualGeometryAndContrast(page: Page, viewportWidth: number)
         if (Number.isFinite(rad) && rad > 0) {
           roundedControls.push({ text: (el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 24), radius: st.borderRadius });
         }
+        const rect = el.getBoundingClientRect();
+        const isAction = Boolean(el.closest('.ws-actions'));
+        const maxRight = isAction ? vw - 8 : vw;
+        if (rect.width > 0 && (rect.left < 0 || rect.right > maxRight + 0.5)) {
+          clippedControls.push({
+            text: (el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 28),
+            right: Number(rect.right.toFixed(1)),
+            limit: maxRight,
+          });
+        }
       }
     }
 
     const overflowX = document.documentElement.scrollWidth > vw + 1;
     const canvases = document.querySelectorAll('canvas').length;
-    return { ok: true, smallFonts, lowContrast, roundedControls, overflowX, canvases };
+    return { ok: true, smallFonts, lowContrast, roundedControls, clippedControls, overflowX, canvases };
   }, viewportWidth);
 }
 
@@ -267,6 +278,7 @@ test.describe('K6 — World screen day/night parity audit & K7 Phase 10 Ghost Li
         expect(planetAudit.smallFonts, `${light} ${vp.name} planet fonts`).toEqual([]);
         expect(planetAudit.lowContrast, `${light} ${vp.name} planet contrast`).toEqual([]);
         expect(planetAudit.roundedControls, `${light} ${vp.name} planet radius`).toEqual([]);
+        expect(planetAudit.clippedControls, `${light} ${vp.name} planet right-edge clip`).toEqual([]);
         expect(planetAudit.overflowX, `${light} ${vp.name} overflow`).toBe(false);
         expect(planetAudit.canvases).toBeLessThanOrEqual(1);
         await snap(page, `${vp.name}-${light}-planet.png`);
@@ -278,6 +290,7 @@ test.describe('K6 — World screen day/night parity audit & K7 Phase 10 Ghost Li
         const shipAudit = await auditVisualGeometryAndContrast(page, vp.width);
         expect(shipAudit.smallFonts, `${light} ${vp.name} ship fonts`).toEqual([]);
         expect(shipAudit.lowContrast, `${light} ${vp.name} ship contrast`).toEqual([]);
+        expect(shipAudit.clippedControls, `${light} ${vp.name} ship right-edge clip`).toEqual([]);
         if (vp.name === 'desktop-1440x900') {
           await snap(page, `${vp.name}-${light}-ship.png`);
         }
