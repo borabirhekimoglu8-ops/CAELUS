@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
 
-/** Prompt 27 (Part B.6 / 24.8): closure scenario in the route options drawer, behind `scenario_simulator`. */
+/** Prompt 27 (Part B.6 / 24.8): closure scenario on the route options page, behind `scenario_simulator`. */
 test.describe('Prompt 27 Part B.6 — Closure scenario (scenario_simulator)', () => {
-  test('opens the route options drawer with only the scenario when route options are off', async ({ page }) => {
+  test('opens the route options page with only the scenario when route options are off', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
     await page.addInitScript(() => {
@@ -14,12 +14,19 @@ test.describe('Prompt 27 Part B.6 — Closure scenario (scenario_simulator)', ()
     await page.getByTestId('frame-menu-btn').click();
     await expect(page.getByTestId('primary-rail-route_alternatives')).toBeVisible({ timeout: 20_000 });
     await page.getByTestId('primary-rail-route_alternatives').click();
-    const drawer = page.getByTestId('route-alternatives-drawer');
-    await expect(drawer).toBeVisible();
-    await expect(drawer.getByTestId('route-alternatives-panel')).toHaveCount(0);
-    await expect(drawer.getByTestId('route-alternatives-need-ports')).toHaveCount(0);
-    await drawer.getByTestId('route-alternatives-close').click();
-    await expect(drawer).toHaveCount(0);
+    const routePage = page.getByTestId('route-options-page');
+    await expect(routePage).toBeVisible();
+    await expect(routePage.getByTestId('route-alternatives-speed')).toHaveCount(0);
+    await routePage.getByTestId('work-page-back').click();
+    await expect(routePage).toHaveCount(0);
+
+    // With a chosen route, ONLY the closure scenario renders (zero route-alternatives inputs).
+    await page.goto('/?flags=-ocean_intro#/work/route_alternatives?origin=NLRTM&dest=SGSIN', { waitUntil: 'domcontentloaded' });
+    await expect(routePage).toBeVisible({ timeout: 20_000 });
+    await expect(routePage.getByTestId('closure-scenario')).toBeVisible({ timeout: 20_000 });
+    await expect(routePage.getByTestId('route-alternatives-speed')).toHaveCount(0);
+    await routePage.getByTestId('work-page-back').click();
+    await expect(routePage).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 });

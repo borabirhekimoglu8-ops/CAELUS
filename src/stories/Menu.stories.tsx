@@ -53,9 +53,9 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = {};
+export const Collapsed: Story = {};
 
-export const WithBadgesAndSelectedShip: Story = {
+export const Expanded: Story = {
   args: {
     activeDomain: 'fleet',
     current: 'fleet',

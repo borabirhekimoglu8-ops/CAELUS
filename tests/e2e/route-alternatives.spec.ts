@@ -27,13 +27,13 @@ test.describe('Prompt 27 Part A.7 — Route alternatives (route_alternatives)', 
     await page.getByTestId('frame-menu-btn').click();
     await expect(page.getByTestId('primary-rail-route_alternatives')).toBeVisible({ timeout: 20_000 });
     await page.getByTestId('primary-rail-route_alternatives').click();
-    const drawer = page.getByTestId('route-alternatives-drawer');
-    await expect(drawer).toBeVisible();
-    await expect(drawer.getByTestId('route-alternatives-panel').or(drawer.getByTestId('route-alternatives-need-ports'))).toBeVisible();
+    const routePage = page.getByTestId('route-options-page');
+    await expect(routePage).toBeVisible();
+    await expect(routePage.getByTestId('route-alternatives-speed').or(routePage.getByTestId('route-options-choose'))).toBeVisible();
     // Rule check never reads as met before the user enters a wave height.
-    await expect(drawer.locator('[data-testid^="route-alternative-check-"]').filter({ hasText: /Kurallar sağlandı|Rules met/ })).toHaveCount(0);
-    await drawer.getByTestId('route-alternatives-close').click();
-    await expect(drawer).toHaveCount(0);
+    await expect(routePage.locator('[data-testid^="route-alternative-check-"]').filter({ hasText: /Kurallar sağlandı|Rules met/ })).toHaveCount(0);
+    await routePage.getByTestId('work-page-back').click();
+    await expect(routePage).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 });

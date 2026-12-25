@@ -365,8 +365,9 @@ test.describe('world stage (world_stage)', () => {
     const search = page.getByTestId('world-search');
     await search.getByRole('searchbox').fill('M05');
     await search.getByRole('link', { name: /M05/ }).click();
-    // No route is chosen, so the app asks for the ports, as the module's card does.
-    await expect(page.getByText(/kalkış ve varış limanlarını|origin and destination ports first/)).toBeVisible({ timeout: 30_000 });
+    // M05 (`port_dossier`) now opens directly as a promoted Horizon module page.
+    await expect(page.getByTestId('module-page')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('module-body')).toHaveAttribute('data-module', 'port_dossier');
   });
 
   test('asks which ship is yours on a first visit and flies to the one named', async ({ page }) => {
