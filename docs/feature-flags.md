@@ -29,6 +29,7 @@ CAELUS reads its flags at the edge from KV and the app picks them up on the next
 | `scenario_simulator` | off | Closure scenario in the route options drawer: if a canal or strait the route uses closes for N days, compares waiting with sailing round. Distances come from the sea router; speed, closure length, daily cost, fuel, fuel price, toll and fuel type are the user's own inputs, nothing is filled in (prompt 27 Part B.6 / 24.8) |
 | `horizon_next` | on | Promoted Horizon work pages (`UNSEEN_PAGES` emptied in `src/domain/navigation/workPage.ts`, default-on since Paket E) |
 | `horizon_frame` | on | Unified Horizon frame around every screen (legacy top bar, side rail and phone tab bar retired in Paket E) |
+| `sentinel1_ghost_lights` | off | Phase 10 ("Second eye from space") on the world screen (`#/world`): draws unmatched Sentinel-1 IW GRD CA-CFAR detections as faint ghost lights at the exact satellite acquisition UTC timestamp, labelled `"denizde parlak cisim"` / `"bright object at sea"` (not live tracking; never accusatory). Stays off until the owner reviews the human-checked sample and false-alarm rate table (`docs/research/sentinel1-dark-vessels.md`) |
 
 ## Flip a flag without a deploy
 

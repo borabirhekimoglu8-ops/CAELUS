@@ -5,6 +5,10 @@ import type { StageShip } from './ships';
 export interface ScreenLink {
   readonly path: string;
   readonly label: string;
+  /** Optional extra search terms (e.g. module codes, alternate language words). */
+  readonly keywords?: string;
+  /** Optional in-world quick action (e.g. switch light mode without leaving the map). */
+  readonly action?: () => void;
 }
 
 export interface WorldHits {
@@ -21,7 +25,7 @@ export function searchWorld(
 ): WorldHits {
   const q = fold(query);
   return {
-    screens: from.screens.filter((s) => fold(s.label).includes(q)),
+    screens: from.screens.filter((s) => fold(s.label).includes(q) || (s.keywords ? fold(s.keywords).includes(q) : false)),
     ships: q.length < 2 ? [] : from.ships.filter((s) => s.mmsi.startsWith(q) || fold(s.name ?? '').includes(q)).slice(0, limit),
     ports: searchPorts(from.ports, query, limit),
   };

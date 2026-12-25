@@ -3,6 +3,11 @@
  * own choice. The colours are `src/styles/sea-palette.css`; the map reads them from there.
  */
 import type maplibregl from 'maplibre-gl';
+import {
+  GHOST_LIGHTS_CORE_LAYER,
+  GHOST_LIGHTS_HALO_LAYER,
+  ghostLightPalette,
+} from './layers/ghostLights';
 
 export type Light = 'day' | 'dusk' | 'night' | 'bridge';
 export type LightChoice = Light | 'auto';
@@ -57,6 +62,18 @@ export function paintMapLight(map: maplibregl.Map, light: Light): void {
   paint('track', 'line-color', colour('text'));
   paint('ships', 'circle-color', colour('live'));
   paint('ships', 'circle-stroke-color', colour('live'));
+  paint('hull', 'fill-color', colour('live'));
+  paint('hull-line', 'line-color', colour('live'));
+  paint('hull-mark', 'circle-stroke-color', colour('live'));
+  paint('mist', 'fill-color', colour('live'));
+  paint('mist-centre', 'circle-color', colour('live'));
+  if (light === 'bridge') {
+    paint('wakes', 'line-gradient', ['interpolate', ['linear'], ['line-progress'], 0, 'rgba(255,106,77,0)', 1, 'rgba(255,106,77,0.75)']);
+  } else if (light === 'day') {
+    paint('wakes', 'line-gradient', ['interpolate', ['linear'], ['line-progress'], 0, 'rgba(0,85,79,0)', 1, 'rgba(10,31,48,0.65)']);
+  } else {
+    paint('wakes', 'line-gradient', ['interpolate', ['linear'], ['line-progress'], 0, 'rgba(87,224,210,0)', 1, 'rgba(238,243,247,0.8)']);
+  }
   paint('world-wind', 'line-color', colour('text'));
   paint('world-ports', 'circle-color', colour('quiet'));
   paint('world-straits', 'line-color', ['case', ['get', 'disrupted'], '#b8452f', colour('quiet')]);
@@ -65,6 +82,13 @@ export function paintMapLight(map: maplibregl.Map, light: Light): void {
   paint('world-cyclones-cone', 'line-color', storm);
   paint('world-cyclones-track', 'line-color', storm);
   paint('world-cyclones', 'circle-stroke-color', storm);
+  const ghost = ghostLightPalette(light);
+  paint(GHOST_LIGHTS_HALO_LAYER, 'circle-color', ghost.haloColor);
+  paint(GHOST_LIGHTS_HALO_LAYER, 'circle-opacity', ghost.haloOpacity);
+  paint(GHOST_LIGHTS_CORE_LAYER, 'circle-color', ghost.coreColor);
+  paint(GHOST_LIGHTS_CORE_LAYER, 'circle-opacity', ghost.coreOpacity);
+  paint(GHOST_LIGHTS_CORE_LAYER, 'circle-stroke-color', ghost.strokeColor);
+  paint(GHOST_LIGHTS_CORE_LAYER, 'circle-stroke-opacity', ghost.strokeOpacity);
   // Satellite pictures are bright and in every colour, which the bridge's red light cannot be.
   if (map.getLayer('world-ground')) {
     const groundVis = light === 'bridge' ? 'none' : 'visible';

@@ -23,7 +23,7 @@ export function TimeLever({ offsetH, minOffsetH, maxOffsetH, format, onMove, ari
   const past = offsetH < 0;
   return (
     <>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', color: 'var(--sea-quiet)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '14px', color: 'var(--sea-quiet)' }}>
         <span>{format(minOffsetH)}</span>
         <strong data-testid={valueTestId} style={{ color: past ? 'var(--sea-quiet)' : 'var(--sea-text)' }}>
           {format(offsetH)}

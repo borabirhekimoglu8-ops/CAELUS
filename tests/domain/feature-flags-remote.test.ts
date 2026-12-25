@@ -16,7 +16,7 @@ function memoryStorage(init: Record<string, string> = {}) {
 
 describe('Prompt 18.1: feature flags from KV', () => {
   it('lists the Prompt 18 flags and the Prompt 19 core_model_next switch', () => {
-    for (const f of ['new_menu', 'ocean_intro', 'sea_twin_beta', 'sea_layers', 'core_model_next', 'doc_drop_review', 'compare_mode', 'saved_filters', 'night_city_lights', 'company_white_label', 'route_alternatives', 'ship_voice', 'fuel_emissions', 'ship_collab', 'crisis_room', 'agency_one_click', 'photo_damage_note', 'captain_voice', 'ar_table', 'scenario_simulator', 'public_showcase', 'fleet_drafts']) {
+    for (const f of ['new_menu', 'ocean_intro', 'sea_twin_beta', 'sea_layers', 'core_model_next', 'doc_drop_review', 'compare_mode', 'saved_filters', 'night_city_lights', 'company_white_label', 'route_alternatives', 'ship_voice', 'fuel_emissions', 'ship_collab', 'crisis_room', 'agency_one_click', 'photo_damage_note', 'captain_voice', 'ar_table', 'scenario_simulator', 'public_showcase', 'fleet_drafts', 'sentinel1_ghost_lights']) {
       expect(CAELUS_FEATURE_FLAGS).toContain(f);
     }
     const defaults = readBrowserFeatureFlags('', memoryStorage());
@@ -32,6 +32,7 @@ describe('Prompt 18.1: feature flags from KV', () => {
     expect(defaults.ship_collab).toBe(true);
     expect(defaults.agency_one_click).toBe(true);
     expect(defaults.photo_damage_note).toBe(false);
+    expect(defaults.sentinel1_ghost_lights).toBe(false);
     expect(defaults.scenario_simulator).toBe(true);
     expect(defaults.saved_filters).toBe(true);
     expect(defaults.night_city_lights).toBe(true);

@@ -1,5 +1,5 @@
 /** One question on a dark sea: which ship is yours? */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { pickLocaleText } from '../../i18n/activeLocale';
 import { fetchLastFix, shipCandidates, type IndexedShip, type ShipCandidate } from '../data/findShip';
 import type { MyShip } from '../data/myShips';
@@ -27,6 +27,14 @@ export function FindShip({ ships, myShips, onShip, onFix, onClose }: Props) {
   const [index, setIndex] = useState<readonly IndexedShip[]>([]);
   const [note, setNote] = useState<{ text: string; imo: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    return () => {
+      previous?.focus();
+    };
+  }, []);
 
   useEffect(() => {
     let stale = false;
@@ -45,7 +53,30 @@ export function FindShip({ ships, myShips, onShip, onFix, onClose }: Props) {
   }, [query]);
 
   useEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+        return;
+      }
+      if (e.key !== 'Tab' || !dialogRef.current) return;
+      const focusable = Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((el) => el.offsetParent !== null);
+      if (focusable.length === 0) return;
+      const first = focusable[0]!;
+      const last = focusable[focusable.length - 1]!;
+      if (e.shiftKey) {
+        if (document.activeElement === first || !dialogRef.current.contains(document.activeElement)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (document.activeElement === last || !dialogRef.current.contains(document.activeElement)) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, [onClose]);
@@ -86,7 +117,7 @@ export function FindShip({ ships, myShips, onShip, onFix, onClose }: Props) {
   const question = pickLocaleText({ tr: 'Hangi gemi senin?', en: 'Which ship is yours?' });
 
   return (
-    <div className="ws-find" role="dialog" aria-modal="true" aria-label={question} data-testid="world-find">
+    <div ref={dialogRef} className="ws-find" role="dialog" aria-modal="true" aria-label={question} data-testid="world-find">
       <div>
         <h2>{question}</h2>
         <input type="search" autoFocus aria-label={question} placeholder={pickLocaleText({ tr: 'Gemi adı, IMO ya da MMSI', en: 'Ship name, IMO or MMSI' })} value={query} onChange={(e) => { setQuery(e.target.value); setNote(null); }} />

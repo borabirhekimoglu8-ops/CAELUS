@@ -163,7 +163,7 @@ const ID = 'world-waves';
 const WAVE_MAX_ZOOM = 9;
 const MAX_PAINT_CACHE = 4;
 
-export function createWaveLayer(before: string): WaveLayer {
+export function createWaveLayer(before: string, initialLook: WaveLook = 'dark'): WaveLayer {
   let map: maplibregl.Map | null = null;
   let grid: WaveGridFile | null = null;
   let atMs: number | null = null;
@@ -171,7 +171,7 @@ export function createWaveLayer(before: string): WaveLayer {
   let shown: number | null = null;
   let drawn = '';
   let under = before;
-  let look: WaveLook = 'dark';
+  let look: WaveLook = initialLook;
   let deferred = false;
   const urlCache = new Map<string, string>();
 
