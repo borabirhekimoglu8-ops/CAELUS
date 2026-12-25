@@ -38,16 +38,16 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 | 5.1 | Slim menu (Filo, Sefer, Şirket), one emblem, one search, Ctrl+K | merged (PR 292) |
 | 5.2 | First visit: "Hangi gemi senin?" by name, IMO or MMSI; unknown said plainly, manual path | merged (PR 301) |
 | 5.3 | Phones: 44 px targets on a narrow screen | merged (PR 303) |
-| 5.4–5.5 | Day and night, parity check, then the world as first screen | in progress (speaking CAELUS PR 304, module search PR 305, back button PR 307 merged; day/night stop check, parity table & opening on world tracked in `handoff-carbon.md` K6) |
+| 5.4–5.5 | Day and night, parity check, then the world as first screen | parity & day/night audit done (`feat/pkg-h-k6-phase10`; default startup stays `/` until owner real-phone speed check & written yes) |
 | 6.1, 6.2, 6.4 (core) | Port-call Notary: timeline model, two-sided laytime, record, seal and seal check in `src/domain/notary/`; no screen | done (PR 270) |
 | 6.4 (server) | `/api/v1/notary/*`: published keys, company-scoped seals; the signing key is created by the production build (`scripts/notary-ensure-key.mjs`) | merged (PR 274, PR 275, PR 276) |
 | 6.3, 6.5, 6.6 | Port-call Notary: split view, verification page, PDF and JSON export | in progress (`feat/pkg-f-k7-notary-waitkiller`) |
 | 7.1–7.6 (core) | Wait Killer: gate, speeds, contract check, Z3 rules, ledger in `src/domain/waitKiller/`; no screen | merged (PR 271) |
 | 7.1–7.6 (screens) | Wait Killer on the world, ledger storage and company access | in progress (`feat/pkg-f-k7-notary-waitkiller`) |
 | Design (living sea, owner 22 Dec) | Wave light to 15 m (PR 282); words without boxes and the phone layout (PR 287); day, dusk, night and bridge light (PR 288); horizon sea engine & CAELUS sea (PR 308, PR 311) | merged |
-| 8.1–8.4 | The screen that draws itself | todo |
-| 9.1–9.3 | Two sides, one room | todo |
-| 10 | Second eye from space | todo |
+| 8.1–8.4 | The screen that draws itself | merged (PR 376) |
+| 9.1–9.3 | Two sides, one room | merged (PR 376) |
+| 10 | Second eye from space | in review (`feat/pkg-h-k6-phase10`: wired behind off-by-default `sentinel1_ghost_lights`, `"denizde parlak cisim"` / `"bright object at sea"`, exact UTC timestamp, non-live & no-image states, sample/false-alarm owner table) |
 | – | Ships drawn from their own data only: photo model, AIS outline, or a mark (`src/naval/realShip`) | merged (PR 273) |
 
 Phases 1 and 2 must be merged before Phase 3. Phases 6 to 10 are independent once Phase 5 is done.

@@ -7,6 +7,7 @@ import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { getActiveLocale, pickLocaleText } from '../../i18n/activeLocale';
 import { formatFluent } from '../../i18n/fluentEngine';
+import { readBrowserFeatureFlags } from '../../domain/flags/featureFlags';
 import { HorizonSea } from '../../sea/HorizonSea';
 import { UNKNOWN_SEA } from '../../sea/forecast';
 import { connectStopHistory } from '../camera/history';
@@ -31,6 +32,9 @@ import { StraitList } from './StraitList';
 import { fetchCyclones, type Cyclones } from '../data/cyclones';
 import { drawCyclones } from '../layers/cyclones';
 import { StormList } from './StormList';
+import { fetchGhostLights, type GhostLightDetection, type GhostLightFeed } from '../data/ghostLights';
+import { drawGhostLights, GHOST_LIGHTS_CORE_LAYER } from '../layers/ghostLights';
+import { GhostLightPanel } from './GhostLightPanel';
 import { fetchPorts, type Port } from '../data/ports';
 import { portView, type PortShape } from '../data/portShape';
 import { PortSheet } from './PortSheet';
@@ -180,6 +184,10 @@ export function WorldStage() {
   const [ports, setPorts] = useState<readonly Port[]>([]);
   const [cyclones, setCyclones] = useState<Cyclones | null>(null);
   const [straits, setStraits] = useState<readonly Strait[] | null>(null);
+  const ghostLightsEnabled = useMemo(() => readBrowserFeatureFlags().sentinel1_ghost_lights, []);
+  const [ghostFeed, setGhostFeed] = useState<GhostLightFeed | null>(null);
+  const [selectedGhost, setSelectedGhost] = useState<GhostLightDetection | null>(null);
+  const ghostDetectionsRef = useRef<readonly GhostLightDetection[]>([]);
   const [view, setView] = useState<Box | null>(null);
   const ships = useStageShips(view);
   const [shipView, setShipView] = useState<ShipView | null>(null);
@@ -298,7 +306,9 @@ export function WorldStage() {
     };
     map?.on('load', () => {
       setFovDeg(map.getVerticalFieldOfView());
-      const wave = createWaveLayer('land');
+      const storedLight = readLightChoice();
+      const initialWaveLook = storedLight === 'bridge' ? 'bridge' : storedLight === 'day' ? 'day' : 'dark';
+      const wave = createWaveLayer('land', initialWaveLook);
       const windLayer = createWindLayer('ships');
       const measuredLayer = createMeasuredPortLayer('wakes', setMeasured);
       stack = mountLayers(map, [wave, createGroundLayer('coast-light', () => setGround(true)), createSunLayer('ships'), windLayer, measuredLayer], ladder.step(), (id, error) => console.warn(`[world] layer ${id}`, error));
@@ -329,7 +339,7 @@ export function WorldStage() {
     map?.on('click', (e) => {
       const pt = { lon: e.lngLat.lng, lat: e.lngLat.lat };
       setPicked(pt);
-      const hitLayers = ['ships', 'hull', 'world-ports'].filter((id) => Boolean(map.getLayer(id)));
+      const hitLayers = ['ships', 'hull', 'world-ports', GHOST_LIGHTS_CORE_LAYER].filter((id) => Boolean(map.getLayer(id)));
       if (hitLayers.length > 0 && map.queryRenderedFeatures(e.point, { layers: hitLayers }).length > 0) return;
       if (map.getLayer('land') && map.queryRenderedFeatures(e.point, { layers: ['land'] }).length > 0) return;
       if (!map.isSourceLoaded('base') && wavesDataRef.current?.status === 'ok' && waveStepValueRef.current !== null) {
@@ -346,6 +356,13 @@ export function WorldStage() {
       map?.on('mouseenter', layer, () => (map.getCanvas().style.cursor = 'pointer'));
       map?.on('mouseleave', layer, () => (map.getCanvas().style.cursor = ''));
     }
+    map?.on('click', GHOST_LIGHTS_CORE_LAYER, (e) => {
+      const id = e.features?.[0]?.properties?.id;
+      const found = ghostDetectionsRef.current.find((d) => d.id === id);
+      if (found) setSelectedGhost(found);
+    });
+    map?.on('mouseenter', GHOST_LIGHTS_CORE_LAYER, () => (map.getCanvas().style.cursor = 'pointer'));
+    map?.on('mouseleave', GHOST_LIGHTS_CORE_LAYER, () => (map.getCanvas().style.cursor = ''));
 
     return () => {
       descentCtrl.dispose();
@@ -442,6 +459,29 @@ export function WorldStage() {
     const map = mapRef.current;
     if (map && mapReady && cyclones) drawCyclones(map, cyclones.status === 'ok' ? cyclones.storms : [], 'ships');
   }, [cyclones, mapReady]);
+
+  useEffect(() => {
+    if (!ghostLightsEnabled) return;
+    const abort = new AbortController();
+    const load = () =>
+      void fetchGhostLights(abort.signal).then((next) => {
+        if (!abort.signal.aborted) setGhostFeed(next);
+      });
+    load();
+    const every = setInterval(load, 60 * 60_000);
+    return () => {
+      abort.abort();
+      clearInterval(every);
+    };
+  }, [ghostLightsEnabled]);
+
+  useEffect(() => {
+    if (!ghostLightsEnabled) return;
+    const detections = ghostFeed?.status === 'ok' ? ghostFeed.detections : [];
+    ghostDetectionsRef.current = detections;
+    const map = mapRef.current;
+    if (map && mapReady) drawGhostLights(map, detections, 'ships', lightChoice === 'auto' ? lightAt(sunHere) : lightChoice);
+  }, [ghostLightsEnabled, ghostFeed, mapReady, lightChoice, sunHere]);
 
   useEffect(() => {
     const abort = new AbortController();
@@ -581,7 +621,7 @@ export function WorldStage() {
     paintMapLight(map, light);
     measuredRef.current?.setLook(light);
     waveRef.current?.setLook(light === 'day' || light === 'bridge' ? light : 'dark');
-  }, [light, mapReady, ports, straits, cyclones, wind, ground]);
+  }, [light, mapReady, ports, straits, cyclones, wind, ground, ghostFeed]);
   useEffect(() => () => void delete document.documentElement.dataset.lighting, []);
   const unknown = pickLocaleText({ tr: 'bilinmiyor', en: 'unknown' });
   const inViewCount = view ? list.filter((s) => inside(view, s.lon, s.lat)).length : list.length;
@@ -680,7 +720,17 @@ export function WorldStage() {
         </div>
       )}
       <div className="ws-scrim" />
-      <WorldMenu ships={list} ports={ports} onFind={() => setFinding(true)} onShip={(ship) => goRef.current(shipStop(ship))} onPort={(p) => goRef.current(portStop(p))} />
+      <WorldMenu
+        ships={list}
+        ports={ports}
+        onFind={() => setFinding(true)}
+        onShip={(ship) => goRef.current(shipStop(ship))}
+        onPort={(p) => goRef.current(portStop(p))}
+        onLightChange={(next) => {
+          keepLightChoice(next);
+          setLightChoice(next);
+        }}
+      />
       <section className="ws-panel" data-stop={stop.kind} data-more={more} data-descended={descent.active ? 'true' : undefined}>
         {stop.kind === 'planet' && sentence && (
           <p data-testid="world-stage-sentence" className="ws-headline">
@@ -730,6 +780,17 @@ export function WorldStage() {
         {stop.kind === 'planet' && ports.length > 0 && <PortSearch ports={ports} onPick={(p) => goRef.current(portStop(p))} />}
         {stop.kind === 'planet' && cyclones && <StormList cyclones={cyclones} />}
         {stop.kind === 'planet' && straits && <StraitList straits={straits} />}
+        {ghostLightsEnabled && (stop.kind === 'planet' || stop.kind === 'region') && (
+          <GhostLightPanel
+            feed={ghostFeed}
+            selected={selectedGhost}
+            onPick={(detection) => {
+              setSelectedGhost(detection);
+              goRef.current(regionStop(detection.lon, detection.lat));
+            }}
+            onClearSelected={() => setSelectedGhost(null)}
+          />
+        )}
         {stop.kind === 'planet' && list.length > 0 && <ShipList ships={list} onPick={(ship) => goRef.current(shipStop(ship))} />}
         {stop.kind === 'planet' && mapReady && waves !== null && (
           <p data-testid="world-stage-waves" style={{ margin: 0 }}>
@@ -882,6 +943,7 @@ export function WorldStage() {
       <span className="ws-credit" style={{ position: 'absolute', left: 8, right: 8, bottom: 6, textAlign: 'right', pointerEvents: 'none', color: 'var(--sea-quiet)' }}>
         <span>
           {ground && <span data-testid="world-stage-ground">{pickLocaleText({ tr: 'Kara görüntüsü: NASA Blue Marble, MODIS 2004, GIBS/ESDIS', en: 'Land imagery: NASA Blue Marble, MODIS 2004, GIBS/ESDIS' })} · </span>}
+          {ghostLightsEnabled && ghostFeed?.status === 'ok' && <span data-testid="world-stage-ghost-credit">{ghostFeed.attribution} · </span>}
           Natural Earth · UNECE UN/LOCODE
         </span>
       </span>

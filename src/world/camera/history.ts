@@ -15,11 +15,14 @@ export interface HistoryHost {
 
 const sameSubject = (a: WorldStop, b: WorldStop) => a.kind === b.kind && a.id === b.id;
 
+const isBareWorldHash = (hash: string) => /^#\/world\/?$/.test(hash);
+
 export function connectStopHistory(host: HistoryHost, first: WorldStop, onStop: (stop: WorldStop) => void) {
-  let current = stopFromHash(host.location.hash) ?? normaliseStop(first);
+  const initial = normaliseStop(first);
+  let current = stopFromHash(host.location.hash) ?? initial;
   host.history.replaceState(null, '', stopToHash(current));
   const onPop = () => {
-    const next = stopFromHash(host.location.hash);
+    const next = stopFromHash(host.location.hash) ?? (isBareWorldHash(host.location.hash) ? initial : null);
     if (!next) return;
     current = next;
     onStop(next);

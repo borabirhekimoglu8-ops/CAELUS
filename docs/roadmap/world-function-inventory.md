@@ -206,4 +206,48 @@ Searches ports, registry ships, vision modules and local vault records. Quick ac
 
 ## 9. Feature flags
 
-Surfaces behind an off flag still count: they must survive. `new_menu` on, `ocean_intro` on, `core_model_next` on, `doc_drop_review` on, `sea_twin_beta` on, `sea_layers` off, `compare_mode` off, `saved_filters` off, `night_city_lights` off, `company_white_label` off, `route_alternatives` off, `public_showcase` off, `fleet_drafts` off, `ship_voice` off, `fuel_emissions` off, `ship_collab` off, `crisis_room` off, `agency_one_click` off, `photo_damage_note` off, `captain_voice` off, `ar_table` off, `scenario_simulator` off. `weather_selfhost` (on in code) is not listed in `docs/feature-flags.md`.
+Surfaces behind an off flag still count: they must survive. `new_menu` on, `ocean_intro` on, `core_model_next` on, `doc_drop_review` on, `sea_twin_beta` on, `sea_layers` off, `compare_mode` on, `saved_filters` on, `night_city_lights` on, `company_white_label` on, `route_alternatives` on, `public_showcase` on, `fleet_drafts` on, `ship_voice` on, `fuel_emissions` on, `ship_collab` on, `crisis_room` on, `agency_one_click` on, `photo_damage_note` off, `captain_voice` on, `ar_table` on, `scenario_simulator` on, `world_stage` on, `kahin` on, `horizon_frame` on, `horizon_next` on, `sentinel1_ghost_lights` off (added in K7 Phase 10; stays off until owner sample/false-alarm review). `weather_selfhost` is on in code.
+
+## 10. K6 World Screen Row-by-Row Parity & Day/Night Audit Matrix (25 December 2026)
+
+Verified on branch `feat/pkg-h-k6-phase10` across `360×640`, `390×844`, and `1440×900` in both **day** and **bridge night (red/black)** modes. **Default startup landing page (`/`) was NOT changed to `#/world`** (gated on owner physical-phone speed check and written approval).
+
+### 10.1 Global surfaces & menu parity (18 / 18 rows verified)
+
+| id | inventory surface | reached from world screen (`#/world`) | clicks / shortcut | Back returns to world | K6 status |
+|---|---|---|---|---|---|
+| `domain-globe` | Planla › Sefer ve Harita | `Sefer` › `Rota planlayıcı` (`#/passage`) | 2 / `Ctrl+K` | Yes | Verified |
+| `domain-fleet` | Planla › Filo Stüdyosu (3B İkiz / GLB / USDZ) | `Filo` › `Gemiler & 3B İkiz` (`#/fleet`) | 2 / `Ctrl+K` | Yes | Verified |
+| `domain-worldmonitor` | İzle › Boğazlar & Küresel İzleme / CAELUS Ağı | `Filo` › `Boğazlar & Deniz İzleme` (`#/worldmonitor`) | 2 / `Ctrl+K` | Yes | Verified |
+| `domain-ports` | Limanlar › Liman, Acente & Otoriteler / RFQ / Gelen Kutusu | `Sefer` › `Liman, Acente & Otoriteler` (`#/agencies`) + `PortSheet` tools | 2 / `Ctrl+K` | Yes | Verified |
+| `domain-manifests` | Limanlar › Manifesto ve Ticaret | `Sefer` › `Yük, Manifesto & Sefer Akışı` (`#/manifests`) | 2 / `Ctrl+K` | Yes | Verified |
+| `domain-executive` | Raporlar › Yönetici ve Finans | `Şirket` › `Yönetim & Finans` (`#/executive`) | 2 / `Ctrl+K` | Yes | Verified |
+| `domain-market` | İzle › Piyasa ve Navlun | `Şirket` › `Piyasa & Navlun` (`#/market`) | 2 / `Ctrl+K` | Yes | Verified |
+| `domain-vault` | Raporlar › Kurumsal Hafıza & Yerel Kasa | `Şirket` › `Belgeler & Kasa` (`#/vault`) | 2 / `Ctrl+K` | Yes | Verified |
+| `domain-core` | CAELUS Çekirdek & v7 | Top bar `CAELUS Çekirdek` (`#/assistant`) / `Ask CAELUS` (`CoreSea`) | 1 / `Ctrl+K` | Yes / `Esc` | Verified |
+| `exports-all` | Raporlar (A4 PDF, Otorite, 5 Satır, GLB/USDZ, SBOM) | `Şirket` › `Dışa aktar` (`#/work/exports`) (added in K6) | 2 / `Ctrl+K` | Yes | Fixed & Verified |
+| `quick-jump` | CTRL+K Komut Paleti | `Ara / Search` button (`world-menu-search`) & `Ctrl+K` | 1 / `Ctrl+K` | `Esc` restores focus | Fixed & Verified |
+| `settings-theme` | Görünüm & Erişilebilirlik (Gündüz/Alacakaranlık/Gece/SB) | `Şirket` › `Ayarlar` (`#/work/settings`) + in-world `world-stage-light` + `Ctrl+K` | 2 / `Ctrl+K` | Yes | Fixed & Verified |
+| `settings-diagnostics` | Tanılama (Local Mode / LAB / Airgap / Z3 / SBOM) | `Şirket` › `Ayarlar` (`#/work/settings`) & `Ctrl+K` (`verification`, `data_status`) | 2 / `Ctrl+K` | Yes | Fixed & Verified |
+| `modules-m01-m15` | 15 Operasyonel Modül (`M01`–`M15`) & 3 Ek Çekmece | `Ctrl+K` (`M01`..`M15`, `deck_logbook`, `correspondence`, `autonomous_wave2`) | `Ctrl+K` (1) | Yes | Verified |
+| `ship-shortcuts` | Seçili Gemi Sertifika / Rota / İkiz Geçişleri | `ShipSheet` (`world-stage-ship-certificates`, `ShipRoute`, `world-stage-ship-page`) | 1 on ship stop | Yes (`goBack`) | Verified |
+| `mobile-bottom-tabs` | Mobil Gezinme (`360×640`, `390×844`) | Slim top menu (`Filo`/`Sefer`/`Şirket`/`Search`, all `>= 44 px`, `<= 360 px` width) + bottom actions | 1–2 | Yes | Fixed & Verified |
+| `bridge-night-mode` | Köprüüstü Gece Görüşü (Kırmızı / Siyah) | `world-stage-light` (`bridge`) + `Ctrl+K` (`toggle_bridge_night_mode`) + `Şirket` › `Ayarlar` | 1–2 / `Ctrl+K` | Yes | Fixed & Verified |
+| `regional-user-prefs` | Dil, Birimler, Saat Dilimi & Para Birimi | `Şirket` › `Ayarlar` (`#/work/settings`) | 2 / `Ctrl+K` | Yes | Fixed & Verified |
+
+### 10.2 Remaining inventory sections (2–9) parity summary
+
+- **Section 2 (15 hash routes + `#/work/*`):** All 15 hash routes and promoted Horizon `#/work/<id>` screens remain intact; `WorldMenu` `Ctrl+K` indexes all 9 primary domains, all 15 `M01`–`M15` modules, 3 extra drawers, 17 promoted work/parity links (including `settings`, `exports`, `verification`, `data_status`, `fuel_emissions`, `route_alternatives`, `compare`, `gauges`, `port_agents`, `marketplace`, `voyage_start`, `company_team`, `field_mode`, `guided_demo`, `how_it_works`, `design_system`, and `open_trsef_grsmi` without making it default).
+- **Sections 3 & 4 (18 operational modules/drawers & 36 sub-screens):** Every module opens directly via `Ctrl+K` (`#/passage?module=<id>` → promoted Horizon `ModulePage`) with all 36 sub-screens preserved and browser Back returning cleanly to `#/world`.
+- **Section 5 (50 vision modules `M01`–`M50`):** Reachable via `Ctrl+K` (`gauges` → `#/work/gauges`, `port_agents` → `#/work/port_agents`, `executive`, `manifests`).
+- **Section 6 (Ctrl+K quick actions):** Ships, ports, screens, modules, `open_trsef_grsmi`, and in-world lighting switches (`lighting_auto`, `lighting_day`, `lighting_dusk`, `lighting_night`, `toggle_bridge_night_mode`) all work directly from `Ctrl+K`; export & print actions are 1 click inside `#/work/exports` (`Ctrl+K` → `exports`).
+- **Sections 7 & 8 (43 top-bar controls & 24 export surfaces):** All Horizon frame/work-page controls and all 24 export files remain untouched and reachable from the world via `Şirket` › `Ayarlar` / `Dışa aktar` or `Ctrl+K` (`<= 2 clicks`).
+- **Section 9 (Feature flags):** All existing flags survive intact; `sentinel1_ghost_lights` added off-by-default (`false`).
+
+### 10.3 Defects found & fixed during K6 audit
+
+1. **Broken Back / emblem popstate (`src/world/camera/history.ts`):** Navigating or pressing Back to bare `#/world` previously returned `null` from `stopFromHash`, leaving users stuck on the ship/port stop. Fixed `onPop` to map bare `#/world` / `#/world/` back to the `planet` stop.
+2. **Typography `< 14px` floor (`src/world/ui/TimeLever.tsx`, `src/world/ui/stage.css`):** Fixed `11px` labels in `TimeLever` and mobile `.ws-credit` to `14px`.
+3. **Day & bridge night contrast (`src/world/ui/stage.css`, `src/world/light.ts`, `src/world/ui/ShipRoute.tsx`, `src/world/ui/HeightScale.tsx`, `src/world/layers/waves.ts`):** Hardened day `--sea-quiet` (`#2a3e4d`), `--sea-live` (`#00554f`), and bridge `--sea-quiet` (`#e86246`) to `>= 4.5:1`; repainted ship `hull`/`hull-line`/`hull-mark`/`mist`/`wakes` and `GhostLightPanel` layer for pure bridge red/black; initialized `createWaveLayer` with stored light so bridge mode never flashes a blue wave frame; switched `ShipRoute` Kâhin CTA to `--sea-act`/`--sea-on-act`; made `.ws-find` and `.ws-sea` respect bridge night mode.
+4. **Keyboard focus traps & restoration (`src/world/ui/FindShip.tsx`, `src/world/ui/CoreSea.tsx`, `src/world/ui/WorldMenu.tsx`):** Added `Tab`/`Shift+Tab` focus trap inside `aria-modal="true"` dialogs and focus restoration on `Escape`/close.
+5. **Short mobile viewport (`360×640`) clipping (`src/world/ui/stage.css`):** Increased mobile `.ws-panel` height cap (`min(56vh, calc(100vh - 116px))`) and bottom clearance (`44px`) so bottom action controls and `14px` attribution never clip or overlap on `360×640`.

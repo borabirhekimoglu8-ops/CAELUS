@@ -7,9 +7,10 @@ import { MENU_COPY_BY_LOCALE, type PrimaryDomainId } from '../../domain/navigati
 import { useI18n } from '../../i18n';
 import { pickLocaleText } from '../../i18n/activeLocale';
 import type { Port } from '../data/ports';
-import { searchWorld } from '../data/search';
+import { searchWorld, type ScreenLink } from '../data/search';
 import type { StageShip } from '../data/ships';
-import { SCREEN_PATHS, WORLD_MENU } from '../menu';
+import type { LightChoice } from '../light';
+import { SCREEN_PATHS, WORLD_MENU, WORLD_PARITY_SCREENS, WORLD_UTILITY_LINKS } from '../menu';
 import { EXTRA_DRAWERS, moduleHref, OPERATIONAL_MODULES_15 } from '../../components/operationalModules';
 import { PortholeEmblem } from '../../components/brand/PortholeEmblem';
 
@@ -20,14 +21,18 @@ interface Props {
   readonly onPort: (port: Port) => void;
   /** Asks "which ship is yours?" again. */
   readonly onFind: () => void;
+  /** Switches world lighting directly from Ctrl+K quick actions. */
+  readonly onLightChange?: (next: LightChoice) => void;
 }
 
-export function WorldMenu({ ships, ports, onShip, onPort, onFind }: Props) {
+export function WorldMenu({ ships, ports, onShip, onPort, onFind, onLightChange }: Props) {
   const { locale } = useI18n();
   const copy = MENU_COPY_BY_LOCALE[locale] ?? MENU_COPY_BY_LOCALE.en;
   const [open, setOpen] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const bar = useRef<HTMLElement>(null);
+  const searchBtnRef = useRef<HTMLButtonElement>(null);
+  const headingBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   const label = (domain: PrimaryDomainId) =>
     domain === 'globe' ? pickLocaleText({ tr: 'Rota planlayıcı', en: 'Route planner' }) : copy.domainLabels[domain];
@@ -39,7 +44,16 @@ export function WorldMenu({ ships, ports, onShip, onPort, onFind }: Props) {
         e.preventDefault();
         setQuery('');
         setOpen((v) => (v === 'search' ? null : 'search'));
-      } else if (e.key === 'Escape') setOpen(null);
+      } else if (e.key === 'Escape') {
+        setOpen((current) => {
+          if (current === 'search') {
+            setTimeout(() => searchBtnRef.current?.focus(), 0);
+          } else if (current) {
+            setTimeout(() => headingBtnRefs.current[current]?.focus(), 0);
+          }
+          return null;
+        });
+      }
     };
     const away = (e: PointerEvent) => {
       if (e.target instanceof Node && !bar.current?.contains(e.target)) setOpen(null);
@@ -52,13 +66,55 @@ export function WorldMenu({ ships, ports, onShip, onPort, onFind }: Props) {
     };
   }, []);
 
+  const lightQuickActions: ScreenLink[] = onLightChange
+    ? [
+        {
+          path: '#light-auto',
+          label: pickLocaleText({ tr: 'Işık: Güneşe göre (otomatik)', en: 'Light: With the sun (auto)', el: 'Φως: Με τον ήλιο', fr: 'Lumière : Selon le soleil' }),
+          keywords: 'lighting_auto isik gunes auto',
+          action: () => onLightChange('auto'),
+        },
+        {
+          path: '#light-day',
+          label: pickLocaleText({ tr: 'Işık: Gündüz', en: 'Light: Day', el: 'Φως: Ημέρα', fr: 'Lumière : Jour' }),
+          keywords: 'lighting_day isik gunduz day',
+          action: () => onLightChange('day'),
+        },
+        {
+          path: '#light-dusk',
+          label: pickLocaleText({ tr: 'Işık: Alacakaranlık', en: 'Light: Dusk', el: 'Φως: Λυκόφως', fr: 'Lumière : Crépuscule' }),
+          keywords: 'lighting_dusk isik alacakaranlik dusk',
+          action: () => onLightChange('dusk'),
+        },
+        {
+          path: '#light-night',
+          label: pickLocaleText({ tr: 'Işık: Gece', en: 'Light: Night', el: 'Φως: Νύχτα', fr: 'Lumière : Nuit' }),
+          keywords: 'lighting_night isik gece night',
+          action: () => onLightChange('night'),
+        },
+        {
+          path: '#light-bridge',
+          label: pickLocaleText({ tr: 'Işık: Köprüüstü gecesi (kırmızı/siyah)', en: 'Light: Bridge night mode (red/black)', el: 'Φως: Νύχτα γέφυρας (κόκκινο/μαύρο)', fr: 'Lumière : Nuit passerelle (rouge/noir)' }),
+          keywords: 'toggle_bridge_night_mode lighting_bridge kopru gece kirmizi bridge red',
+          action: () => onLightChange('bridge'),
+        },
+      ]
+    : [];
+
   const hits = open === 'search'
     ? searchWorld(query, { screens: [
         ...(Object.keys(SCREEN_PATHS) as PrimaryDomainId[]).map((d) => ({ path: SCREEN_PATHS[d], label: label(d) })),
+        ...WORLD_PARITY_SCREENS.map((item) => ({
+          path: item.path,
+          label: pickLocaleText({ tr: item.tr, en: item.en, el: item.el, fr: item.fr }),
+          keywords: item.keywords,
+        })),
         ...[...OPERATIONAL_MODULES_15, ...EXTRA_DRAWERS].map((m) => ({
           path: moduleHref(m.id),
           label: `${'code' in m ? `${m.code} · ` : ''}${pickLocaleText({ tr: m.titleTr, en: m.titleEn })}`,
+          keywords: `${m.id} ${m.titleTr} ${m.titleEn}`,
         })),
+        ...lightQuickActions,
       ], ships, ports })
     : null;
   const pick = (go: () => void) => {
@@ -73,6 +129,7 @@ export function WorldMenu({ ships, ports, onShip, onPort, onFind }: Props) {
     // A ship or port typed by name is what was meant; an empty box means a screen.
     if (ship) pick(() => onShip(ship));
     else if (port) pick(() => onPort(port));
+    else if (screen?.action) pick(screen.action);
     else if (screen) window.location.hash = screen.path;
   };
 
@@ -83,7 +140,16 @@ export function WorldMenu({ ships, ports, onShip, onPort, onFind }: Props) {
       </a>
       {WORLD_MENU.map((heading) => (
         <div key={heading.id} className="ws-menu-group">
-          <button type="button" data-testid={`world-menu-${heading.id}`} aria-expanded={open === heading.id} onClick={() => setOpen((v) => (v === heading.id ? null : heading.id))}>
+          <button
+            ref={(el) => {
+              headingBtnRefs.current[heading.id] = el;
+            }}
+            type="button"
+            data-testid={`world-menu-${heading.id}`}
+            aria-haspopup="true"
+            aria-expanded={open === heading.id}
+            onClick={() => setOpen((v) => (v === heading.id ? null : heading.id))}
+          >
             {copy.headings[heading.id]}
           </button>
           {open === heading.id && (
@@ -100,6 +166,14 @@ export function WorldMenu({ ships, ports, onShip, onPort, onFind }: Props) {
                   <a href={SCREEN_PATHS[domain]}>{label(domain)}</a>
                 </li>
               ))}
+              {heading.id === 'sirket' &&
+                WORLD_UTILITY_LINKS.map((item) => (
+                  <li key={item.id}>
+                    <a data-testid={`world-menu-${item.id}`} href={item.path}>
+                      {pickLocaleText({ tr: item.tr, en: item.en, el: item.el, fr: item.fr })}
+                    </a>
+                  </li>
+                ))}
             </ul>
           )}
         </div>
@@ -107,7 +181,15 @@ export function WorldMenu({ ships, ports, onShip, onPort, onFind }: Props) {
       <a href={SCREEN_PATHS.assistant} className="ws-menu-core" data-testid="world-menu-core">
         {copy.domainLabels.assistant}
       </a>
-      <button type="button" className="ws-menu-search" data-testid="world-menu-search" aria-expanded={open === 'search'} onClick={() => { setQuery(''); setOpen((v) => (v === 'search' ? null : 'search')); }}>
+      <button
+        ref={searchBtnRef}
+        type="button"
+        className="ws-menu-search"
+        data-testid="world-menu-search"
+        aria-haspopup="dialog"
+        aria-expanded={open === 'search'}
+        onClick={() => { setQuery(''); setOpen((v) => (v === 'search' ? null : 'search')); }}
+      >
         {searchLabel} <kbd>Ctrl K</kbd>
       </button>
       {hits && (
@@ -130,7 +212,11 @@ export function WorldMenu({ ships, ports, onShip, onPort, onFind }: Props) {
             ))}
             {hits.screens.map((screen) => (
               <li key={screen.path}>
-                <a href={screen.path}>{screen.label}</a>
+                {screen.action ? (
+                  <button type="button" onClick={() => pick(screen.action!)}>{screen.label}</button>
+                ) : (
+                  <a href={screen.path}>{screen.label}</a>
+                )}
               </li>
             ))}
           </ul>

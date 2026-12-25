@@ -33,6 +33,7 @@ export const CAELUS_FEATURE_FLAGS = [
   'kahin',
   'horizon_frame',
   'horizon_next',
+  'sentinel1_ghost_lights',
 ] as const;
 
 export type CaelusFeatureFlag = (typeof CAELUS_FEATURE_FLAGS)[number];
@@ -96,6 +97,10 @@ export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   horizon_frame: true,
   // Promoted Horizon work pages (K1b step 4 + K5): default-on for all approved pages (Paket E).
   horizon_next: true,
+  // Phase 10 ("Second eye from space"): Sentinel-1 SAR CFAR unmatched radar detections shown as
+  // faint ghost lights at exact scene UTC ("denizde parlak cisim" / "bright object at sea").
+  // Stays off until the owner inspects the human-checked sample & false-alarm rate table.
+  sentinel1_ghost_lights: false,
 };
 
 export function isCaelusFeatureFlag(name: string): name is CaelusFeatureFlag {
