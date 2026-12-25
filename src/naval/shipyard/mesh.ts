@@ -17,8 +17,8 @@ export const SURFACE = {
   card: 6,
 } as const;
 
-export const SOURCE = { official: 0, photo: 1, rule: 2 } as const;
-type Source = (typeof SOURCE)[keyof typeof SOURCE];
+export const SOURCE = { official: 0, photo: 1, rule: 2, sister: 3 } as const;
+export type Source = (typeof SOURCE)[keyof typeof SOURCE];
 
 export class MeshBuilder {
   readonly vertices: number[] = [];

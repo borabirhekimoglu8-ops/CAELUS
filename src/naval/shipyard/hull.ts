@@ -4,6 +4,7 @@ import type { Measurement } from './measure';
 import { SOURCE, SURFACE, type MeshBuilder } from './mesh';
 import type { KindRules } from './rules';
 import type { ShipyardInput } from './types';
+import type { ResolvedViews } from './views';
 
 export const PAINT: Vec3 = [0.8, 0.8, 0.78];
 export const DECK_GREEN: Vec3 = [0.2, 0.27, 0.25];
@@ -28,7 +29,13 @@ export interface HullShape {
 }
 
 /** `fullness` 0..1 is the unknown the tonnage is solved for: how full the hull is above the water. */
-export function hullShape(input: ShipyardInput, o: Measurement, rules: KindRules, fullness: number): HullShape {
+export function hullShape(
+  input: ShipyardInput,
+  o: Measurement,
+  rules: KindRules,
+  fullness: number,
+  views?: ResolvedViews | null,
+): HullShape {
   const { lengthM: L, beamM: B, draftM: T } = input.particulars;
   const cargo = input.kind === 'cargo';
   const trimmed = (points: Measurement['stem']) => {
@@ -38,11 +45,15 @@ export function hullShape(input: ShipyardInput, o: Measurement, rules: KindRules
   const stem = parabola(trimmed(o.stem), L / 2);
   const stern = parabola(trimmed(o.stern), -L / 2);
   const bowX = (y: number) =>
-    y >= 0 ? Math.min(L / 2, stem(Math.min(y, o.bowHeight))) : Math.min(L / 2, stem(0)) - Math.pow(-y / T, 3) * L * 0.03;
+    y >= 0
+      ? Math.min(L / 2, stem(Math.min(y, o.bowHeight)))
+      : cargo
+        ? Math.min(L / 2, stem(0) + Math.sin((-y / T) * Math.PI) * L * 0.012)
+        : Math.min(L / 2, stem(0)) - Math.pow(-y / T, 3) * L * 0.03;
   const sternX = (y: number) =>
     y >= 0
       ? clamp(stern(Math.min(y, o.sternHeight)), -L / 2, -L / 2 + L * 0.05)
-      : mix(-L / 2 + L * 0.03, -L / 2 + L * 0.16, Math.pow(-y / T, 0.8));
+      : mix(-L / 2 + L * (cargo ? 0.015 : 0.03), -L / 2 + L * (cargo ? 0.045 : 0.16), Math.pow(-y / T, 0.8));
 
   let fore = -Infinity;
   let aft = Infinity;
@@ -58,23 +69,39 @@ export function hullShape(input: ShipyardInput, o: Measurement, rules: KindRules
       ? mix(o.sternHeight, o.bowHeight, smooth((x - forecastleEnd + 2) / 4))
       : mix(o.sternHeight, o.bowHeight, smooth((x + L / 2) / L));
 
+  const transomDefault = cargo ? 0.78 : 0.8;
+  const transomBase = views?.stern ? mix(transomDefault, views.stern.hullCrossFullness, 0.7) : transomDefault;
+  const bowPowerBias = views?.bow ? clamp(0.76 / views.bow.hullCrossFullness, 0.88, 1.14) : 1;
+
   const halfBeam = (x: number, y: number) => {
     const v = clamp(y / o.bowHeight, 0, 1);
     const fromBow = bowX(y) - x;
     const fromStern = x - sternX(y);
-    const entrance = L * mix(rules.entrance, rules.entrance * mix(1.05, 0.62, fullness), Math.pow(v, 0.8));
+    const entrance0 = cargo ? rules.entrance * mix(1.12, 0.75, fullness) : rules.entrance;
+    const entrance = L * mix(entrance0, rules.entrance * mix(1.05, 0.62, fullness), Math.pow(v, 0.8));
     const t = clamp(fromBow / entrance, 0, 1);
-    const bow = Math.pow(1 - Math.pow(1 - t, mix(1.9, 2.2, v)), mix(1.12, mix(1.12, 0.8, fullness), v));
+    const bow = Math.pow(1 - Math.pow(1 - t, mix(1.9, 2.2, v)), mix(1.12, mix(1.12, 0.8, fullness) * bowPowerBias, v));
     const tk = clamp(fromStern / (L * rules.run), 0, 1);
-    const transom = mix(cargo ? 0.7 : 0.8, 0.95, Math.pow(v, 0.6));
+    const transom = mix(transomBase, 0.95, Math.pow(v, 0.6));
     const run = transom + (1 - transom) * Math.sin((tk * Math.PI) / 2);
     let b = (B / 2) * bow * run;
     if (y < 0) {
       const m = clamp(1 + y / T, 0, 1);
-      const middle = smooth(fromBow / (L * 0.4)) * smooth(fromStern / (L * 0.38));
-      const n = mix(1.7, 7.5, middle);
-      b *= Math.pow(1 - Math.pow(1 - m, n), (1 / n) * mix(1.5, 1, middle));
-      b *= mix(1, clamp(tk * 1.15 + 0.12, 0, 1), 1 - m);
+      if (cargo) {
+        const foreSpan = mix(0.32, rules.entrance, fullness);
+        const aftSpan = mix(0.3, Math.min(0.2, rules.run), fullness);
+        const middle = smooth(fromBow / (L * foreSpan)) * smooth(fromStern / (L * aftSpan));
+        const n = mix(mix(2.6, 3.6, fullness), mix(9, 16, fullness), middle);
+        const bilge = Math.pow(1 - Math.pow(1 - m, n), (1 / n) * mix(1.12, 1, middle));
+        const flatKeel = middle * mix(0.34, 0.68, fullness);
+        b *= mix(flatKeel, 1, bilge);
+        b *= mix(1, clamp(tk * 1.45 + mix(0.32, 0.44, fullness), 0, 1), (1 - m) * (1 - middle * 0.7));
+      } else {
+        const middle = smooth(fromBow / (L * 0.4)) * smooth(fromStern / (L * 0.38));
+        const n = mix(1.7, 7.5, middle);
+        b *= Math.pow(1 - Math.pow(1 - m, n), (1 / n) * mix(1.5, 1, middle));
+        b *= mix(1, clamp(tk * 1.15 + 0.12, 0, 1), 1 - m);
+      }
     }
     return Math.max(b, 0);
   };
@@ -98,8 +125,11 @@ export function buildHull(
   hull: HullShape,
   photoUv: (p: readonly number[]) => [number, number],
   farSide: (z: number) => number,
+  views?: ResolvedViews | null,
 ): HullVolumes {
   const { lengthM: L, draftM: T } = input.particulars;
+  const primarySource = views?.primarySource ?? SOURCE.photo;
+  const mirroredSource = primarySource === SOURCE.sister ? SOURCE.sister : SOURCE.rule;
   const levels: number[] = [];
   for (let i = 0; i <= 9; i++) levels.push(-T * (1 - Math.pow(i / 9, 0.8)));
   // The upper levels are shares of the side's height there.
@@ -133,11 +163,19 @@ export function buildHull(
         if (i === 0) n = [0.92, 0, 0.39];
         const P = [p[0], p[1], p[2] * z];
         const N = [n[0], n[1], n[2] * z];
-        grid[i].push(
-          p[1] < -0.001
-            ? mesh.vertex(P, N, [0, 0], ANTIFOULING, SURFACE.underwater, SOURCE.rule)
-            : mesh.vertex(P, N, photoUv(P), [1, 1, 1], SURFACE.photo + farSide(P[2]), SOURCE.photo),
-        );
+        const isFar = farSide(P[2]) > 0.25;
+        if (p[1] < -0.001) {
+          grid[i].push(mesh.vertex(P, N, [0, 0], ANTIFOULING, SURFACE.underwater, SOURCE.rule));
+        } else if (views?.bow && p[0] > L * 0.34 && n[0] > 0.42) {
+          const s = views.bow.sample(p[1], P[2]);
+          grid[i].push(mesh.vertex(P, N, [0, 0], s.colour, SURFACE.paint, s.source));
+        } else if (isFar && views?.otherSide) {
+          grid[i].push(mesh.vertex(P, N, views.otherSide.photoUv(P), [1, 1, 1], SURFACE.photo + 0.5, views.otherSide.source));
+        } else {
+          grid[i].push(
+            mesh.vertex(P, N, photoUv(P), [1, 1, 1], SURFACE.photo + farSide(P[2]), isFar ? mirroredSource : primarySource),
+          );
+        }
       }
     }
     for (let i = 0; i < STATIONS; i++) {
@@ -166,8 +204,14 @@ export function buildHull(
       else above += v;
     }
   }
+  if (views?.otherSide) {
+    const nearMean = Math.max(0.5, (o.bowHeight + o.sternHeight) / 2);
+    const farMean = Math.max(0.5, (views.otherSide.measured.bowHeight + views.otherSide.measured.sternHeight) / 2);
+    above *= clamp((nearMean + farMean) / (2 * nearMean), 0.85, 1.15);
+  }
 
-  // The transom is not in the photo: the side's own paint bands run on at the same heights, nothing more.
+  // The transom is not in a side photo: when a stern photo exists it paints the transom directly;
+  // otherwise the side's own paint bands run on at the same heights, nothing more.
   const band = (y: number): Vec3 => {
     const l: [number[], number[], number[]] = [[], [], []];
     for (let u = o.right - (o.right - o.left) * 0.14; u < o.right - 6; u += 2) {
@@ -181,15 +225,34 @@ export function buildHull(
   for (let j = 0; j < last; j++) {
     const a = point(STATIONS, j);
     const b = point(STATIONS, j + 1);
-    const wet = (a[1] + b[1]) / 2 < 0;
-    const colour = wet ? ANTIFOULING : band((a[1] + b[1]) / 2);
-    const [p, q, r, s] = [
-      [a[0], a[1], -a[2]],
-      [a[0], a[1], a[2]],
-      [b[0], b[1], b[2]],
-      [b[0], b[1], -b[2]],
-    ].map((v) => mesh.vertex(v, [-1, 0, 0], [0, 0], colour, wet ? SURFACE.underwater : SURFACE.paint, SOURCE.rule));
-    mesh.quad(p, q, r, s);
+    const ym = (a[1] + b[1]) / 2;
+    const wet = ym < 0;
+    if (!wet && views?.stern) {
+      const strips = 6;
+      for (let k = 0; k < strips; k++) {
+        const t0 = -1 + (2 * k) / strips;
+        const t1 = -1 + (2 * (k + 1)) / strips;
+        const zm = ((t0 + t1) / 2) * ((a[2] + b[2]) / 2);
+        const s = views.stern.sample(ym, zm);
+        const [p, q, r, w] = [
+          [a[0], a[1], a[2] * t0],
+          [a[0], a[1], a[2] * t1],
+          [b[0], b[1], b[2] * t1],
+          [b[0], b[1], b[2] * t0],
+        ].map((v) => mesh.vertex(v, [-1, 0, 0], [0, 0], s.colour, SURFACE.paint, s.source));
+        mesh.quad(p, q, r, w);
+      }
+    } else {
+      const colour = wet ? ANTIFOULING : band(ym);
+      const src = wet ? SOURCE.rule : mirroredSource;
+      const [p, q, r, s] = [
+        [a[0], a[1], -a[2]],
+        [a[0], a[1], a[2]],
+        [b[0], b[1], b[2]],
+        [b[0], b[1], -b[2]],
+      ].map((v) => mesh.vertex(v, [-1, 0, 0], [0, 0], colour, wet ? SURFACE.underwater : SURFACE.paint, src));
+      mesh.quad(p, q, r, s);
+    }
   }
 
   // Main deck, and the inside of the bulwark above it.

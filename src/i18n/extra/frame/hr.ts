@@ -76,6 +76,7 @@ export const frameCopy: FrameCopy = {
     data_status: ['Status podataka', 'Koji je izvor i kada ažuriran'],
     field_mode: ['Terenski način', 'Veliki gumbi za ruke u rukavicama'],
     verification: ['Provjere i popis softvera', 'Zadnji rezultati provjera, potpisani SBOM'],
+    exports: ['Izvoz i komercijalni studio', 'A4, NATO DIANA soba podataka, SBOM i komercijalni studio'],
     design_system: ['Sustav dizajna', 'Boje, tipografija i komponente'],
     settings: ['Postavke', 'Tema, svjetlo, jedinice, vrijeme, valuta, dijagnostika'],
   },

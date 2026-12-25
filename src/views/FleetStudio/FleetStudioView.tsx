@@ -76,6 +76,7 @@ import {
   CanonicalShipPageCard,
   type CanonicalShipSummary,
 } from '../../components/objects/CanonicalShipPageCard';
+import { loadOnboardedShipMeta } from '../../domain/onboarding/firstRunModel';
 import type { CoreScreenContextPayload } from '../../components/ui/AskCoreContextButton';
 import { LivingMaritimeCover } from '../../components/ocean/LivingMaritimeCover';
 
@@ -101,11 +102,11 @@ const PORT_ENTRY_TITLE: Record<string, string> = {
   fr: "Entrée au port : autorisations et certificats",
 };
 
-const STAGE_COPY: Record<string, { engineGenerative: string; generating: string; generativeNote: string; generativeFallback: string; fallbackReasons: Record<string, string>; provGenerated: string; engineDepth: string; aiDownload: string; photoAngle: string; quarterBow: string; quarterStern: string; outlineWarn: string; engineLabel: string; engineTwin: string; enginePhoto: string; provOfficial: string; provMeasured: string; provRule: string; parts: Record<string, string>; t1: string; t2: string; t3: string; t4: string; modelReady: string; modelHint: string; modelling: string; modelFailed: string; otherSide: string; otherSideHint: string; noVesselInPhoto: string; photoUnreadable: string; noVessel: string; chipOfficial: string; chipPhoto: string; chipPhotoSaved: string; planLabel: string }> = {
-  tr: { engineGenerative: 'Yapay zekâ (TRELLIS.2)', generating: 'Gemi, CAELUS GPU sunucusunda TRELLIS.2 ile her yönüyle üretiliyor, 1-2 dakika sürer...', generativeNote: 'Fotoğraftan kesilen gemi görüntüsü yalnızca bu model için CAELUS’un kendi GPU sunucusuna (Modal) gönderilir. Görmediği yüzleri yapay zekâ tahmin eder; boy ve en resmi kayıttan gelir.', generativeFallback: 'Yapay zekâ modeli şu an üretilemedi, derinlik ikizi gösteriliyor: {why}', fallbackReasons: { GENERATIVE_NOT_CONFIGURED: 'GPU sunucusu henüz kurulmadı', GENERATIVE_DAILY_LIMIT: 'bugünkü ücretsiz model sınırı doldu', GENERATIVE_UNAVAILABLE: 'GPU sunucusuna ulaşılamadı', GENERATIVE_TIMEOUT: 'GPU sunucusu zamanında yanıt vermedi', GENERATIVE_FAILED: 'GPU sunucusu bu fotoğrafı modelleyemedi', GENERATIVE_SHAPE_MISMATCH: 'üretilen modelin yan silüeti fotoğraftaki gemiye uymadı' }, provGenerated: 'Yapay zekâ üretti', engineDepth: 'Derinlik ikizi', aiDownload: 'Yapay zekâ modelleri ilk kullanımda bir kez indiriliyor, sonra cihazda saklanıyor...', photoAngle: 'Fotoğraf {deg}° açıyla, {q} omuzluktan çekilmiş; model yan görünüşe düzeltildi.', quarterBow: 'baş', quarterStern: 'kıç', outlineWarn: 'Bu fotoğrafta gövde suyla karışıyor; gövde şekli kesin değil. Gemiyi daha yandan gösteren bir fotoğraf daha iyi sonuç verir.', engineLabel: "Model türü", engineTwin: "Dijital ikiz", enginePhoto: "Fotoğraf kaplama", provOfficial: "Resmi kayıt", provMeasured: "Fotoğraftan ölçüldü", provRule: "Kurala göre tahmin", parts: { hull: "Gövde", superstructure: "Üst yapı", funnel: "Baca", masts: "Direkler", windows: "Pencereler", lifeboats: "Filikalar", containers: "Konteynerler", radar: "Radar", heights: "Yükseklikler", livery: "Boya ve logo", railings: "Korkuluklar", camera: "Çekim açısı" }, otherSide: "Geminin öbür yüzü (isteğe bağlı)", otherSideHint: "Eklerseniz modelin öbür yüzü bu fotoğrafla kaplanır, yazılar doğru okunur.", noVesselInPhoto: "Fotoğrafta gemi seçilemedi. Gemiyi yandan ve tam gösteren bir fotoğraf yükleyin.", photoUnreadable: "Fotoğraf okunamadı. JPG, PNG veya WebP yükleyin.", modelling: "Fotoğraf bu cihazda 3B modele çevriliyor, birkaç saniye sürer...", modelFailed: "Fotoğraf modellenemedi, parametrik gövde gösteriliyor", t1: 'Şirket', t2: 'Gemi (IMO)', t3: 'Fotoğraf', t4: 'Model', modelReady: '3B model hazır', modelHint: 'IMO, resmi bilgi ve fotoğraf tamamlanınca "IMO ile 3B Üret" ile modelleyin. En iyi sonuç gemiyi yandan gösteren fotoğrafla alınır.', noVessel: "Gemi seçilmedi", chipOfficial: "Resmi kayıt", chipPhoto: "Fotoğraf elle yüklendi", chipPhotoSaved: "Fotoğraf elle yüklendi, kayıtlı", planLabel: "Gemi hazırlama adımları" },
-  en: { engineGenerative: 'AI (TRELLIS.2)', generating: 'Generating the whole ship with TRELLIS.2 on the CAELUS GPU server, 1-2 minutes...', generativeNote: 'Only the ship cut out of your photo is sent to CAELUS’s own GPU server (Modal), for this model only. Sides the photo does not show are the AI’s estimate; length and beam come from the official record.', generativeFallback: 'The AI model could not be made right now, showing the depth twin: {why}', fallbackReasons: { GENERATIVE_NOT_CONFIGURED: 'the GPU server is not set up yet', GENERATIVE_DAILY_LIMIT: 'today’s free model limit is used up', GENERATIVE_UNAVAILABLE: 'the GPU server could not be reached', GENERATIVE_TIMEOUT: 'the GPU server did not answer in time', GENERATIVE_FAILED: 'the GPU server could not model this photo', GENERATIVE_SHAPE_MISMATCH: 'the generated model’s side outline did not match the ship in the photo' }, provGenerated: 'AI-generated', engineDepth: 'Depth twin', aiDownload: 'Downloading the AI models once, then they stay on this device...', photoAngle: 'Photo taken {deg}° off the beam from the {q} quarter; the model was corrected to a true side view.', quarterBow: 'bow', quarterStern: 'stern', outlineWarn: 'The hull merges with the water in this photo, so its shape is uncertain. A photo taken more from the side gives a better model.', engineLabel: "Model type", engineTwin: "Digital twin", enginePhoto: "Photo wrap", provOfficial: "Official record", provMeasured: "Measured in the photo", provRule: "Estimated by rule", parts: { hull: "Hull", superstructure: "Superstructure", funnel: "Funnel", masts: "Masts", windows: "Windows", lifeboats: "Lifeboats", containers: "Containers", radar: "Radar", heights: "Heights", livery: "Livery", railings: "Railings", camera: "Camera angle" }, otherSide: "Other side of the ship (optional)", otherSideHint: "Adds the far side from this photo, so names on the hull read correctly.", noVesselInPhoto: "No ship could be picked out in the photo. Upload a photo showing the whole ship from the side.", photoUnreadable: "The photo could not be read. Upload a JPG, PNG or WebP.", modelling: "Turning your photo into a 3D model on this device, a few seconds...", modelFailed: "Photo could not be modelled, showing the parametric hull", t1: 'Company', t2: 'Vessel (IMO)', t3: 'Photo', t4: 'Model', modelReady: '3D model ready', modelHint: 'Once IMO, official details and photo are set, use "Forge 3D from IMO". A side-on photo of the ship gives the best model.', noVessel: "No vessel yet", chipOfficial: "Official record", chipPhoto: "Photo uploaded by you", chipPhotoSaved: "Photo uploaded and saved", planLabel: "Vessel preparation steps" },
-  el: { engineGenerative: 'AI (TRELLIS.2)', generating: 'Το πλοίο δημιουργείται ολόκληρο με TRELLIS.2 στον GPU διακομιστή της CAELUS, 1-2 λεπτά...', generativeNote: 'Μόνο το πλοίο που αποκόπηκε από τη φωτογραφία στέλνεται στον GPU διακομιστή της CAELUS (Modal), μόνο για αυτό το μοντέλο. Τις πλευρές που δεν φαίνονται τις εκτιμά η AI· μήκος και πλάτος από το επίσημο αρχείο.', generativeFallback: 'Το μοντέλο AI δεν δημιουργήθηκε τώρα, εμφανίζεται το δίδυμο βάθους: {why}', fallbackReasons: { GENERATIVE_NOT_CONFIGURED: 'ο GPU διακομιστής δεν έχει ρυθμιστεί ακόμη', GENERATIVE_DAILY_LIMIT: 'εξαντλήθηκε το σημερινό δωρεάν όριο', GENERATIVE_UNAVAILABLE: 'ο GPU διακομιστής δεν είναι προσβάσιμος', GENERATIVE_TIMEOUT: 'ο GPU διακομιστής δεν απάντησε εγκαίρως', GENERATIVE_FAILED: 'ο GPU διακομιστής δεν μοντελοποίησε τη φωτογραφία', GENERATIVE_SHAPE_MISMATCH: 'το πλάγιο περίγραμμα του μοντέλου δεν ταίριαξε με το πλοίο της φωτογραφίας' }, provGenerated: 'Δημιουργία AI', engineDepth: 'Δίδυμο βάθους', aiDownload: 'Τα μοντέλα AI κατεβαίνουν μία φορά και μένουν στη συσκευή...', photoAngle: 'Η φωτογραφία λήφθηκε {deg}° από την εγκάρσια, από την {q}· το μοντέλο διορθώθηκε σε πλάγια όψη.', quarterBow: 'πλώρη', quarterStern: 'πρύμνη', outlineWarn: 'Η γάστρα μπερδεύεται με το νερό σε αυτή τη φωτογραφία, το σχήμα της δεν είναι βέβαιο. Μια πιο πλάγια φωτογραφία δίνει καλύτερο μοντέλο.', engineLabel: "Τύπος μοντέλου", engineTwin: "Ψηφιακό δίδυμο", enginePhoto: "Επένδυση φωτογραφίας", provOfficial: "Επίσημο αρχείο", provMeasured: "Μετρημένο στη φωτογραφία", provRule: "Εκτίμηση με κανόνα", parts: { hull: "Γάστρα", superstructure: "Υπερκατασκευή", funnel: "Φουγάρο", masts: "Ιστοί", windows: "Παράθυρα", lifeboats: "Σωσίβιες λέμβοι", containers: "Εμπορευματοκιβώτια", radar: "Ραντάρ", heights: "Ύψη", livery: "Χρώματα και λογότυπο", railings: "Κιγκλιδώματα", camera: "Γωνία λήψης" }, otherSide: "Η άλλη πλευρά του πλοίου (προαιρετικά)", otherSideHint: "Η άλλη πλευρά του μοντέλου παίρνει αυτή τη φωτογραφία, τα ονόματα διαβάζονται σωστά.", noVesselInPhoto: "Δεν εντοπίστηκε πλοίο στη φωτογραφία. Ανεβάστε πλάγια φωτογραφία ολόκληρου του πλοίου.", photoUnreadable: "Η φωτογραφία δεν διαβάστηκε. Ανεβάστε JPG, PNG ή WebP.", modelling: "Η φωτογραφία γίνεται 3D σε αυτή τη συσκευή, λίγα δευτερόλεπτα...", modelFailed: "Η φωτογραφία δεν μοντελοποιήθηκε, εμφανίζεται παραμετρικό σκάφος", t1: 'Εταιρεία', t2: 'Πλοίο (IMO)', t3: 'Φωτογραφία', t4: 'Μοντέλο', modelReady: 'Το 3D μοντέλο είναι έτοιμο', modelHint: 'Όταν ολοκληρωθούν IMO και φωτογραφία, δημιουργήστε το 3D. Μια πλάγια φωτογραφία δίνει το καλύτερο μοντέλο.', noVessel: "Δεν έχει επιλεγεί πλοίο", chipOfficial: "Επίσημο αρχείο", chipPhoto: "Φωτογραφία από εσάς", chipPhotoSaved: "Φωτογραφία αποθηκεύτηκε", planLabel: "Βήματα προετοιμασίας πλοίου" },
-  fr: { engineGenerative: 'IA (TRELLIS.2)', generating: 'Le navire entier est généré par TRELLIS.2 sur le serveur GPU de CAELUS, 1 à 2 minutes...', generativeNote: 'Seul le navire découpé dans votre photo est envoyé au serveur GPU de CAELUS (Modal), pour ce modèle uniquement. Les côtés invisibles sont estimés par l’IA ; longueur et largeur viennent du registre officiel.', generativeFallback: 'Le modèle IA n’a pas pu être créé, jumeau de profondeur affiché : {why}', fallbackReasons: { GENERATIVE_NOT_CONFIGURED: 'le serveur GPU n’est pas encore installé', GENERATIVE_DAILY_LIMIT: 'la limite gratuite du jour est atteinte', GENERATIVE_UNAVAILABLE: 'le serveur GPU est injoignable', GENERATIVE_TIMEOUT: 'le serveur GPU n’a pas répondu à temps', GENERATIVE_FAILED: 'le serveur GPU n’a pas pu modéliser cette photo', GENERATIVE_SHAPE_MISMATCH: 'le profil du modèle généré ne correspondait pas au navire de la photo' }, provGenerated: 'Généré par IA', engineDepth: 'Jumeau de profondeur', aiDownload: 'Téléchargement unique des modèles d’IA, ensuite conservés sur l’appareil...', photoAngle: 'Photo prise à {deg}° du travers, côté {q} ; le modèle a été redressé en vue de profil.', quarterBow: 'avant', quarterStern: 'arrière', outlineWarn: 'La coque se confond avec l’eau sur cette photo, sa forme est incertaine. Une photo plus de profil donne un meilleur modèle.', engineLabel: "Type de modèle", engineTwin: "Jumeau numérique", enginePhoto: "Habillage photo", provOfficial: "Registre officiel", provMeasured: "Mesuré sur la photo", provRule: "Estimé par règle", parts: { hull: "Coque", superstructure: "Superstructure", funnel: "Cheminée", masts: "Mâts", windows: "Fenêtres", lifeboats: "Canots de sauvetage", containers: "Conteneurs", radar: "Radar", heights: "Hauteurs", livery: "Livrée", railings: "Garde-corps", camera: "Angle de prise de vue" }, otherSide: "Autre côté du navire (facultatif)", otherSideHint: "Habille l’autre flanc avec cette photo, les noms se lisent correctement.", noVesselInPhoto: "Aucun navire détecté sur la photo. Importez une photo du navire entier, de profil.", photoUnreadable: "La photo est illisible. Importez un JPG, PNG ou WebP.", modelling: "Votre photo devient un modèle 3D sur cet appareil, quelques secondes...", modelFailed: "Photo non modélisée, coque paramétrique affichée", t1: 'Compagnie', t2: 'Navire (IMO)', t3: 'Photo', t4: 'Modèle', modelReady: 'Modèle 3D prêt', modelHint: "Une fois l'IMO et la photo prêts, lancez « Forger 3D depuis l'IMO ». Une photo de profil donne le meilleur modèle.", noVessel: "Aucun navire", chipOfficial: "Registre officiel", chipPhoto: "Photo téléversée par vous", chipPhotoSaved: "Photo téléversée et enregistrée", planLabel: "Étapes de préparation du navire" },
+const STAGE_COPY: Record<string, { engineGenerative: string; generating: string; generativeNote: string; generativeFallback: string; fallbackReasons: Record<string, string>; provGenerated: string; engineDepth: string; aiDownload: string; photoAngle: string; quarterBow: string; quarterStern: string; outlineWarn: string; engineLabel: string; engineTwin: string; enginePhoto: string; provOfficial: string; provManual: string; provUnknown: string; provMeasured: string; provRule: string; otherWays: string; otherWaysHint: string; parts: Record<string, string>; t1: string; t2: string; t3: string; t4: string; modelReady: string; modelHint: string; modelling: string; modelFailed: string; otherSide: string; otherSideHint: string; noVesselInPhoto: string; photoUnreadable: string; noVessel: string; chipOfficial: string; chipPhoto: string; chipPhotoSaved: string; planLabel: string }> = {
+  tr: { engineGenerative: 'Yapay zekâ (TRELLIS.2)', generating: 'Gemi, CAELUS GPU sunucusunda TRELLIS.2 ile her yönüyle üretiliyor, 1-2 dakika sürer...', generativeNote: 'Fotoğraftan kesilen gemi görüntüsü yalnızca bu model için CAELUS’un kendi GPU sunucusuna (Modal) gönderilir. Görmediği yüzleri yapay zekâ tahmin eder; boy ve en girilen ölçülerden gelir.', generativeFallback: 'Yapay zekâ modeli şu an üretilemedi, derinlik ikizi gösteriliyor: {why}', fallbackReasons: { GENERATIVE_NOT_CONFIGURED: 'GPU sunucusu henüz kurulmadı', GENERATIVE_DAILY_LIMIT: 'bugünkü ücretsiz model sınırı doldu', GENERATIVE_UNAVAILABLE: 'GPU sunucusuna ulaşılamadı', GENERATIVE_TIMEOUT: 'GPU sunucusu zamanında yanıt vermedi', GENERATIVE_FAILED: 'GPU sunucusu bu fotoğrafı modelleyemedi', GENERATIVE_SHAPE_MISMATCH: 'üretilen modelin yan silüeti fotoğraftaki gemiye uymadı' }, provGenerated: 'Yapay zekâ üretti', engineDepth: 'Derinlik ikizi', aiDownload: 'Yapay zekâ modelleri ilk kullanımda bir kez indiriliyor, sonra cihazda saklanıyor...', photoAngle: 'Fotoğraf {deg}° açıyla, {q} omuzluktan çekilmiş; model yan görünüşe düzeltildi.', quarterBow: 'baş', quarterStern: 'kıç', outlineWarn: 'Bu fotoğrafta gövde suyla karışıyor; gövde şekli kesin değil. Gemiyi daha yandan gösteren bir fotoğraf daha iyi sonuç verir.', engineLabel: "Model türü", engineTwin: "Dijital ikiz", enginePhoto: "Fotoğraf kaplama", provOfficial: "Resmi kayıt", provManual: "Elle girildi", provUnknown: "bilinmiyor", provMeasured: "Fotoğraftan ölçüldü", provRule: "Kurala göre tahmin", otherWays: "Diğer yollar", otherWaysHint: "Eski 3B motorları açıkça seçilmedikçe kendiliğinden başlamaz ve indirme yapmaz.", parts: { hull: "Gövde", superstructure: "Üst yapı", funnel: "Baca", masts: "Direkler", windows: "Pencereler", lifeboats: "Filikalar", containers: "Konteynerler", radar: "Radar", heights: "Yükseklikler", livery: "Boya ve logo", railings: "Korkuluklar", camera: "Çekim açısı" }, otherSide: "Geminin öbür yüzü (isteğe bağlı)", otherSideHint: "Eklerseniz modelin öbür yüzü bu fotoğrafla kaplanır, yazılar doğru okunur.", noVesselInPhoto: "Fotoğrafta gemi seçilemedi. Gemiyi yandan ve tam gösteren bir fotoğraf yükleyin.", photoUnreadable: "Fotoğraf okunamadı. JPG, PNG veya WebP yükleyin.", modelling: "Fotoğraf bu cihazda 3B modele çevriliyor, birkaç saniye sürer...", modelFailed: "Fotoğraf modellenemedi, parametrik gövde gösteriliyor", t1: 'Şirket', t2: 'Gemi (IMO)', t3: 'Fotoğraf', t4: 'Model', modelReady: '3B model hazır', modelHint: 'IMO, ölçü ve fotoğraf tamamlanınca "Diğer yollar" altından bir motor seçin veya "IMO ile 3B Üret" ile modelleyin.', noVessel: "Gemi seçilmedi", chipOfficial: "Resmi kayıt", chipPhoto: "Fotoğraf elle yüklendi", chipPhotoSaved: "Fotoğraf elle yüklendi, kayıtlı", planLabel: "Gemi hazırlama adımları" },
+  en: { engineGenerative: 'AI (TRELLIS.2)', generating: 'Generating the whole ship with TRELLIS.2 on the CAELUS GPU server, 1-2 minutes...', generativeNote: 'Only the ship cut out of your photo is sent to CAELUS’s own GPU server (Modal), for this model only. Sides the photo does not show are the AI’s estimate; length and beam use the entered particulars.', generativeFallback: 'The AI model could not be made right now, showing the depth twin: {why}', fallbackReasons: { GENERATIVE_NOT_CONFIGURED: 'the GPU server is not set up yet', GENERATIVE_DAILY_LIMIT: 'today’s free model limit is used up', GENERATIVE_UNAVAILABLE: 'the GPU server could not be reached', GENERATIVE_TIMEOUT: 'the GPU server did not answer in time', GENERATIVE_FAILED: 'the GPU server could not model this photo', GENERATIVE_SHAPE_MISMATCH: 'the generated model’s side outline did not match the ship in the photo' }, provGenerated: 'AI-generated', engineDepth: 'Depth twin', aiDownload: 'Downloading the AI models once, then they stay on this device...', photoAngle: 'Photo taken {deg}° off the beam from the {q} quarter; the model was corrected to a true side view.', quarterBow: 'bow', quarterStern: 'stern', outlineWarn: 'The hull merges with the water in this photo, so its shape is uncertain. A photo taken more from the side gives a better model.', engineLabel: "Model type", engineTwin: "Digital twin", enginePhoto: "Photo wrap", provOfficial: "Official record", provManual: "Entered by hand", provUnknown: "unknown", provMeasured: "Measured in the photo", provRule: "Estimated by rule", otherWays: "Other ways", otherWaysHint: "Legacy 3D engines never auto-start or download anything until explicitly selected.", parts: { hull: "Hull", superstructure: "Superstructure", funnel: "Funnel", masts: "Masts", windows: "Windows", lifeboats: "Lifeboats", containers: "Containers", radar: "Radar", heights: "Heights", livery: "Livery", railings: "Railings", camera: "Camera angle" }, otherSide: "Other side of the ship (optional)", otherSideHint: "Adds the far side from this photo, so names on the hull read correctly.", noVesselInPhoto: "No ship could be picked out in the photo. Upload a photo showing the whole ship from the side.", photoUnreadable: "The photo could not be read. Upload a JPG, PNG or WebP.", modelling: "Turning your photo into a 3D model on this device, a few seconds...", modelFailed: "Photo could not be modelled, showing the parametric hull", t1: 'Company', t2: 'Vessel (IMO)', t3: 'Photo', t4: 'Model', modelReady: '3D model ready', modelHint: 'Once IMO, particulars and photo are set, select an engine under "Other ways" or use "Forge 3D from IMO".', noVessel: "No vessel yet", chipOfficial: "Official record", chipPhoto: "Photo uploaded by you", chipPhotoSaved: "Photo uploaded and saved", planLabel: "Vessel preparation steps" },
+  el: { engineGenerative: 'AI (TRELLIS.2)', generating: 'Το πλοίο δημιουργείται ολόκληρο με TRELLIS.2 στον GPU διακομιστή της CAELUS, 1-2 λεπτά...', generativeNote: 'Μόνο το πλοίο που αποκόπηκε από τη φωτογραφία στέλνεται στον GPU διακομιστή της CAELUS (Modal), μόνο για αυτό το μοντέλο. Τις πλευρές που δεν φαίνονται τις εκτιμά η AI.', generativeFallback: 'Το μοντέλο AI δεν δημιουργήθηκε τώρα, εμφανίζεται το δίδυμο βάθους: {why}', fallbackReasons: { GENERATIVE_NOT_CONFIGURED: 'ο GPU διακομιστής δεν έχει ρυθμιστεί ακόμη', GENERATIVE_DAILY_LIMIT: 'εξαντλήθηκε το σημερινό δωρεάν όριο', GENERATIVE_UNAVAILABLE: 'ο GPU διακομιστής δεν είναι προσβάσιμος', GENERATIVE_TIMEOUT: 'ο GPU διακομιστής δεν απάντησε εγκαίρως', GENERATIVE_FAILED: 'ο GPU διακομιστής δεν μοντελοποίησε τη φωτογραφία', GENERATIVE_SHAPE_MISMATCH: 'το πλάγιο περίγραμμα του μοντέλου δεν ταίριαξε με το πλοίο της φωτογραφίας' }, provGenerated: 'Δημιουργία AI', engineDepth: 'Δίδυμο βάθους', aiDownload: 'Τα μοντέλα AI κατεβαίνουν μία φορά και μένουν στη συσκευή...', photoAngle: 'Η φωτογραφία λήφθηκε {deg}° από την εγκάρσια, από την {q}· το μοντέλο διορθώθηκε σε πλάγια όψη.', quarterBow: 'πλώρη', quarterStern: 'πρύμνη', outlineWarn: 'Η γάστρα μπερδεύεται με το νερό σε αυτή τη φωτογραφία, το σχήμα της δεν είναι βέβαιο. Μια πιο πλάγια φωτογραφία δίνει καλύτερο μοντέλο.', engineLabel: "Τύπος μοντέλου", engineTwin: "Ψηφιακό δίδυμο", enginePhoto: "Επένδυση φωτογραφίας", provOfficial: "Επίσημο αρχείο", provManual: "Με το χέρι", provUnknown: "άγνωστο", provMeasured: "Μετρημένο στη φωτογραφία", provRule: "Εκτίμηση με κανόνα", otherWays: "Άλλοι τρόποι", otherWaysHint: "Οι παλαιές μηχανές 3D δεν ξεκινούν ούτε κατεβάζουν τίποτα χωρίς ρητή επιλογή.", parts: { hull: "Γάστρα", superstructure: "Υπερκατασκευή", funnel: "Φουγάρο", masts: "Ιστοί", windows: "Παράθυρα", lifeboats: "Σωσίβιες λέμβοι", containers: "Εμπορευματοκιβώτια", radar: "Ραντάρ", heights: "Ύψη", livery: "Χρώματα και λογότυπο", railings: "Κιγκλιδώματα", camera: "Γωνία λήψης" }, otherSide: "Η άλλη πλευρά του πλοίου (προαιρετικά)", otherSideHint: "Η άλλη πλευρά του μοντέλου παίρνει αυτή τη φωτογραφία, τα ονόματα διαβάζονται σωστά.", noVesselInPhoto: "Δεν εντοπίστηκε πλοίο στη φωτογραφία. Ανεβάστε πλάγια φωτογραφία ολόκληρου του πλοίου.", photoUnreadable: "Η φωτογραφία δεν διαβάστηκε. Ανεβάστε JPG, PNG ή WebP.", modelling: "Η φωτογραφία γίνεται 3D σε αυτή τη συσκευή, λίγα δευτερόλεπτα...", modelFailed: "Η φωτογραφία δεν μοντελοποιήθηκε, εμφανίζεται παραμετρικό σκάφος", t1: 'Εταιρεία', t2: 'Πλοίο (IMO)', t3: 'Φωτογραφία', t4: 'Μοντέλο', modelReady: 'Το 3D μοντέλο είναι έτοιμο', modelHint: 'Όταν ολοκληρωθούν IMO και φωτογραφία, επιλέξτε μηχανή στους «Άλλους τρόπους» ή δημιουργήστε το 3D.', noVessel: "Δεν έχει επιλεγεί πλοίο", chipOfficial: "Επίσημο αρχείο", chipPhoto: "Φωτογραφία από εσάς", chipPhotoSaved: "Φωτογραφία αποθηκεύτηκε", planLabel: "Βήματα προετοιμασίας πλοίου" },
+  fr: { engineGenerative: 'IA (TRELLIS.2)', generating: 'Le navire entier est généré par TRELLIS.2 sur le serveur GPU de CAELUS, 1 à 2 minutes...', generativeNote: 'Seul le navire découpé dans votre photo est envoyé au serveur GPU de CAELUS (Modal), pour ce modèle uniquement. Les côtés invisibles sont estimés par l’IA.', generativeFallback: 'Le modèle IA n’a pas pu être créé, jumeau de profondeur affiché : {why}', fallbackReasons: { GENERATIVE_NOT_CONFIGURED: 'le serveur GPU n’est pas encore installé', GENERATIVE_DAILY_LIMIT: 'la limite gratuite du jour est atteinte', GENERATIVE_UNAVAILABLE: 'le serveur GPU est injoignable', GENERATIVE_TIMEOUT: 'le serveur GPU n’a pas répondu à temps', GENERATIVE_FAILED: 'le serveur GPU n’a pas pu modéliser cette photo', GENERATIVE_SHAPE_MISMATCH: 'le profil du modèle généré ne correspondait pas au navire de la photo' }, provGenerated: 'Généré par IA', engineDepth: 'Jumeau de profondeur', aiDownload: 'Téléchargement unique des modèles d’IA, ensuite conservés sur l’appareil...', photoAngle: 'Photo prise à {deg}° du travers, côté {q} ; le modèle a été redressé en vue de profil.', quarterBow: 'avant', quarterStern: 'arrière', outlineWarn: 'La coque se confond avec l’eau sur cette photo, sa forme est incertaine. Une photo plus de profil donne un meilleur modèle.', engineLabel: "Type de modèle", engineTwin: "Jumeau numérique", enginePhoto: "Habillage photo", provOfficial: "Registre officiel", provManual: "Saisi à la main", provUnknown: "inconnu", provMeasured: "Mesuré sur la photo", provRule: "Estimé par règle", otherWays: "Autres moyens", otherWaysHint: "Les anciens moteurs 3D ne démarrent ni ne téléchargent rien sans sélection explicite.", parts: { hull: "Coque", superstructure: "Superstructure", funnel: "Cheminée", masts: "Mâts", windows: "Fenêtres", lifeboats: "Canots de sauvetage", containers: "Conteneurs", radar: "Radar", heights: "Hauteurs", livery: "Livrée", railings: "Garde-corps", camera: "Angle de prise de vue" }, otherSide: "Autre côté du navire (facultatif)", otherSideHint: "Habille l’autre flanc avec cette photo, les noms se lisent correctement.", noVesselInPhoto: "Aucun navire détecté sur la photo. Importez une photo du navire entier, de profil.", photoUnreadable: "La photo est illisible. Importez un JPG, PNG ou WebP.", modelling: "Votre photo devient un modèle 3D sur cet appareil, quelques secondes...", modelFailed: "Photo non modélisée, coque paramétrique affichée", t1: 'Compagnie', t2: 'Navire (IMO)', t3: 'Photo', t4: 'Modèle', modelReady: 'Modèle 3D prêt', modelHint: "Une fois l'IMO et la photo prêts, choisissez un moteur sous « Autres moyens » ou lancez « Forger 3D depuis l'IMO ».", noVessel: "Aucun navire", chipOfficial: "Registre officiel", chipPhoto: "Photo téléversée par vous", chipPhotoSaved: "Photo téléversée et enregistrée", planLabel: "Étapes de préparation du navire" },
 };
 
 const IMO_HARVESTER_COPY: Record<
@@ -342,7 +343,21 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   const [loaMeters, setLoaMeters] = useState<number>(0);
   const [beamMeters, setBeamMeters] = useState<number>(0);
   const [draftMeters, setDraftMeters] = useState<number>(0);
+  const [dimSources, setDimSources] = useState<{
+    loa: 'official' | 'manual' | 'unknown';
+    beam: 'official' | 'manual' | 'unknown';
+    draft: 'official' | 'manual' | 'unknown';
+  }>({ loa: 'unknown', beam: 'unknown', draft: 'unknown' });
   const sizeKnown = loaMeters > 0 && beamMeters > 0 && draftMeters > 0;
+  const overallDimProvenance: 'official' | 'manual' | 'unknown' = !sizeKnown
+    ? 'unknown'
+    : dimSources.loa === 'official' && dimSources.beam === 'official' && dimSources.draft === 'official'
+      ? 'official'
+      : dimSources.loa === 'manual' || dimSources.beam === 'manual' || dimSources.draft === 'manual'
+        ? 'manual'
+        : 'unknown';
+  const currentDimsRef = useRef({ loa: 0, beam: 0, draft: 0 });
+  currentDimsRef.current = { loa: loaMeters, beam: beamMeters, draft: draftMeters };
   const [sizeAsked, setSizeAsked] = useState<boolean>(false);
   const [photoAwaitingSize, setPhotoAwaitingSize] = useState<boolean>(false);
   const [serviceSpeedKnots, setServiceSpeedKnots] = useState<number>(0);
@@ -357,8 +372,9 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [otherSideFile, setOtherSideFile] = useState<File | null>(null);
-  // Digital twin (built from measured parts) is the default; the photo-wrapped model stays available.
-  const [modelEngine, setModelEngine] = useState<VesselModelEngine>('generative');
+  // Legacy 3D engines live behind "Diğer yollar" and stay null until explicitly chosen, so nothing auto-starts or downloads.
+  const [modelEngine, setModelEngine] = useState<VesselModelEngine | null>(null);
+  const [otherWaysOpen, setOtherWaysOpen] = useState<boolean>(false);
   const [generativeFallback, setGenerativeFallback] = useState<string | null>(null);
   const [modelProvenance, setModelProvenance] = useState<TwinPartProvenance[]>([]);
   const [ship3dProvenance, setShip3dProvenance] = useState<StudioShip3dProvenanceState | null>(null);
@@ -410,7 +426,31 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
     setLoaMeters(rec.loaMeters);
     setBeamMeters(rec.beamMeters);
     setDraftMeters(rec.draftMeters);
+    const meta = loadOnboardedShipMeta(rec.imo);
+    const srcOf = (k: 'loaMeters' | 'beamMeters' | 'draftMeters'): 'official' | 'manual' | 'unknown' => {
+      const p = meta?.fieldProvenance?.[k];
+      if (p === 'official' && Boolean(meta?.fieldSources?.[k])) return 'official';
+      if (p === 'manual') return 'manual';
+      return 'unknown';
+    };
+    setDimSources({ loa: srcOf('loaMeters'), beam: srcOf('beamMeters'), draft: srcOf('draftMeters') });
   };
+
+  useEffect(() => {
+    const onSelectWay = (ev: Event) => {
+      const way = (ev as CustomEvent<{ way?: string }>).detail?.way;
+      setOtherWaysOpen(true);
+      if (way === 'cad') {
+        setDropMode('cad');
+        setOpenStage(3);
+      } else if (way === 'generative' || way === 'depth' || way === 'twin' || way === 'photo') {
+        setModelEngine(way);
+        setOpenStage(4);
+      }
+    };
+    window.addEventListener('caelus:select-legacy-3d-way', onSelectWay);
+    return () => window.removeEventListener('caelus:select-legacy-3d-way', onSelectWay);
+  }, []);
 
   // Task 11 PR 3: Hydrate IMO/vessel query when routed from top-center Çekirdek bar
   useEffect(() => {
@@ -630,9 +670,10 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
         }
       );
       let finalResult = result;
+      const chosenEngine: VesselModelEngine = overrideSpec?.engine ?? modelEngine ?? 'twin';
       if (targetPhoto) {
         // The user's own photo is turned into a 3D model inside the app (vessel segmentation, a
-        // silhouette-true hull at the official dimensions, the photo wrapped on it). The parametric
+        // silhouette-true hull at the entered dimensions, the photo wrapped on it). The parametric
         // hull above only supplies the safety gate and is replaced by the photo model.
         setForgeProgressPct(45);
         setForgeStatusMsg(stageCopy.modelling);
@@ -650,7 +691,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
           otherSideFile: overrideSpec?.otherSideFile !== undefined ? overrideSpec.otherSideFile : otherSideFile,
           // both the official ship class and the chosen hull type: either can say catamaran or container ship
           vesselType: [officialIdentity?.shipClass, effArch].filter(Boolean).join(' / '),
-          engine: overrideSpec?.engine ?? modelEngine,
+          engine: chosenEngine,
           onProgress: (stage, fraction) => {
             const base = stage === 'segmenting' ? 45 : stage === 'depth' || stage === 'generating' ? 60 : 80;
             setForgeProgressPct(Math.round(base + fraction * (stage === 'generating' ? 19 : 14)));
@@ -701,7 +742,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
       }
       setForgeProgressPct(100);
       setForgedOutcome(finalResult);
-      const activeEng = overrideSpec?.engine ?? modelEngine;
+      const activeEng: VesselModelEngine = overrideSpec?.engine ?? modelEngine ?? 'twin';
       const inBrowserEngineLabel =
         activeEng === 'twin'
           ? stageCopy.engineTwin
@@ -725,11 +766,11 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
         })
       );
 
-      // Non-blocking two-stage server upgrade: enqueue Blender (Stage 1) + Pixal3D (Stage 2)
-      // when signed in, and swap seamlessly as each completed model passes validation.
+      // Non-blocking two-stage server upgrade: runs ONLY when a legacy photo engine was explicitly requested,
+      // never on pure parametric fallback, and never swaps in a model built for mismatched dimensions.
       const validImoStr = imoNum >= 1_000_000 && validateImoNumber(String(imoNum)) ? String(imoNum) : null;
       const isJsdomEnv = typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
-      if (validImoStr && !isJsdomEnv && typeof fetch === 'function') {
+      if (validImoStr && !forceParametric && targetPhoto && (overrideSpec?.engine ?? modelEngine) !== null && !isJsdomEnv && typeof fetch === 'function') {
         ship3dPollAbortRef.current?.abort();
         const ctrl = new AbortController();
         ship3dPollAbortRef.current = ctrl;
@@ -790,6 +831,12 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
           }
 
           for (let poll = 0; poll < 40 && !ctrl.signal.aborted; poll += 1) {
+            if (
+              Math.abs(currentDimsRef.current.loa - effLoa) > 0.05 ||
+              Math.abs(currentDimsRef.current.beam - effBeam) > 0.05
+            ) {
+              break;
+            }
             const status = await fetchBestShip3dModel(validImoStr, fetch, ctrl.signal);
             if (ctrl.signal.aborted || !status) break;
 
@@ -947,6 +994,13 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
         if (cancelled) return;
         if (!data || !data.ok || !data.found) {
           setIdentityState('none');
+          if (registryImoRef.current !== imo) {
+            setDimSources((prev) => ({
+              loa: prev.loa === 'official' ? 'unknown' : prev.loa,
+              beam: prev.beam === 'official' ? 'unknown' : prev.beam,
+              draft: prev.draft === 'official' ? 'unknown' : prev.draft,
+            }));
+          }
           return;
         }
         setOfficialIdentity(data);
@@ -954,9 +1008,17 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
         // A ship opened from the company fleet keeps the values its members entered.
         if (registryImoRef.current === imo) return;
         if (data.name) setVesselName(data.name);
-        if (data.loaMm && data.loaMm > 5_000) setLoaMeters(Math.round(data.loaMm / 100) / 10);
-        if (data.beamMm && data.beamMm > 2_000) setBeamMeters(Math.round(data.beamMm / 100) / 10);
-        if (data.draftMm && data.draftMm > 500) setDraftMeters(Math.round(data.draftMm / 100) / 10);
+        const hasLoa = Boolean(data.loaMm && data.loaMm > 5_000);
+        const hasBeam = Boolean(data.beamMm && data.beamMm > 2_000);
+        const hasDraft = Boolean(data.draftMm && data.draftMm > 500);
+        if (hasLoa) setLoaMeters(Math.round(data.loaMm! / 100) / 10);
+        if (hasBeam) setBeamMeters(Math.round(data.beamMm! / 100) / 10);
+        if (hasDraft) setDraftMeters(Math.round(data.draftMm! / 100) / 10);
+        setDimSources((prev) => ({
+          loa: hasLoa ? 'official' : prev.loa === 'official' ? 'unknown' : prev.loa,
+          beam: hasBeam ? 'official' : prev.beam === 'official' ? 'unknown' : prev.beam,
+          draft: hasDraft ? 'official' : prev.draft === 'official' ? 'unknown' : prev.draft,
+        }));
       } catch {
         if (!cancelled) setIdentityState('none');
       }
@@ -1018,6 +1080,14 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
     setLoaMeters(loa);
     setBeamMeters(beam);
     setDraftMeters(draft);
+    const fs = s.field_sources ?? {};
+    const mapSrc = (val: number, k: string): 'official' | 'manual' | 'unknown' =>
+      val <= 0 ? 'unknown' : fs[k] === 'official' ? 'official' : fs[k] === 'manual' ? 'manual' : 'unknown';
+    setDimSources({
+      loa: mapSrc(loa, 'loa_m'),
+      beam: mapSrc(beam, 'beam_m'),
+      draft: mapSrc(draft, 'draft_m'),
+    });
     setServiceSpeedKnots(typeof s.service_speed_kn === 'number' ? s.service_speed_kn : 0);
     setPaxCapacity(typeof s.passengers === 'number' ? s.passengers : 0);
     setCarCapacity(typeof s.cars === 'number' ? s.cars : 0);
@@ -1035,15 +1105,18 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
       setPhotoPreviewUrl(URL.createObjectURL(sel.primaryPhoto));
       setPhotoSavedFor(s.imo);
       setOpenStage(4);
-      // Build the model straight away from the company's own photo and the entered dimensions.
-      await runAdaptiveForge(f, false, {
-        imoNumber: Number(s.imo),
-        vesselName: s.name,
-        loaMeters: loa,
-        beamMeters: beam,
-        draftMeters: draft,
-        ...(sel.otherSidePhoto ? { otherSideFile: new File([sel.otherSidePhoto], `${s.name} · 2`, { type: sel.otherSidePhoto.type }) } : {}),
-      });
+      // Legacy 3D engines run only when explicitly chosen under "Diğer yollar".
+      if (modelEngine !== null) {
+        await runAdaptiveForge(f, false, {
+          imoNumber: Number(s.imo),
+          vesselName: s.name,
+          loaMeters: loa,
+          beamMeters: beam,
+          draftMeters: draft,
+          engine: modelEngine,
+          ...(sel.otherSidePhoto ? { otherSideFile: new File([sel.otherSidePhoto], `${s.name} · 2`, { type: sel.otherSidePhoto.type }) } : {}),
+        });
+      }
     } else {
       setPhotoFile(null);
       setPhotoPreviewUrl(null);
@@ -1066,7 +1139,9 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
       }
     };
     reader.readAsDataURL(file);
-    await runAdaptiveForge(file, false);
+    if (modelEngine !== null) {
+      await runAdaptiveForge(file, false, { engine: modelEngine });
+    }
   };
 
   const handleOtherSideSelected = async (file: File | null | undefined) => {
@@ -1075,26 +1150,26 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
     uploadToCompanyFleet(file, 'port');
     setOtherSideFile(file);
     setOtherSidePreviewUrl(URL.createObjectURL(file));
-    if (photoFile) {
+    if (photoFile && modelEngine !== null) {
       await runAdaptiveForge(photoFile, false, {
         otherSideFile: file,
+        engine: modelEngine,
         ...(photoBowSide ? { bowSide: photoBowSide } : {}),
       });
     }
   };
 
   const handleModelEngine = async (engine: VesselModelEngine) => {
-    if (engine === modelEngine) return;
     setModelEngine(engine);
     if (photoFile) {
       await runAdaptiveForge(photoFile, false, { engine, ...(photoBowSide ? { bowSide: photoBowSide } : {}) });
     }
   };
 
-  // The photo arrived before the size: build its model once all three numbers are in and typing has stopped.
+  // The photo arrived before the size: build its model once all three numbers are in and a legacy engine was explicitly selected.
   const buildAwaitingPhotoRef = useRef<() => void>(() => {});
   buildAwaitingPhotoRef.current = () => {
-    void runAdaptiveForge(photoFile, false);
+    if (modelEngine !== null) void runAdaptiveForge(photoFile, false, { engine: modelEngine });
   };
   useEffect(() => {
     if (!photoAwaitingSize || !sizeKnown) return;
@@ -1543,7 +1618,11 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
             ].filter(Boolean)}
             photoUrl={photoPreviewUrl}
             chips={[
-              ...(officialIdentity ? [{ text: `${stageCopy.chipOfficial}: ${officialIdentity.sources.map((x) => x.id).join(' + ')}`, tone: 'verified' as const }] : []),
+              ...(officialIdentity && overallDimProvenance === 'official'
+                ? [{ text: `${stageCopy.chipOfficial}: ${officialIdentity.sources.map((x) => x.id).join(' + ')}`, tone: 'verified' as const }]
+                : sizeKnown
+                  ? [{ text: overallDimProvenance === 'manual' ? stageCopy.provManual : stageCopy.provUnknown, tone: 'manual' as const }]
+                  : []),
               ...(photoFile ? [{ text: photoSavedFor ? stageCopy.chipPhotoSaved : stageCopy.chipPhoto, tone: 'verified' as const }] : []),
             ]}
           />
@@ -1856,7 +1935,11 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
                   className="caelus-input caelus-telemetry-num"
                   value={loaMeters || ''}
                   placeholder="—"
-                  onChange={(e) => setLoaMeters(Number(e.target.value) || 0)}
+                  onChange={(e) => {
+                    const v = Number(e.target.value) || 0;
+                    setLoaMeters(v);
+                    setDimSources((prev) => ({ ...prev, loa: v > 0 ? 'manual' : 'unknown' }));
+                  }}
                   style={{ fontSize: '12px' }}
                 />
               </label>
@@ -1872,7 +1955,11 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
                   className="caelus-input caelus-telemetry-num"
                   value={beamMeters || ''}
                   placeholder="—"
-                  onChange={(e) => setBeamMeters(Number(e.target.value) || 0)}
+                  onChange={(e) => {
+                    const v = Number(e.target.value) || 0;
+                    setBeamMeters(v);
+                    setDimSources((prev) => ({ ...prev, beam: v > 0 ? 'manual' : 'unknown' }));
+                  }}
                   style={{ fontSize: '12px' }}
                 />
               </label>
@@ -1888,7 +1975,11 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
                   className="caelus-input caelus-telemetry-num"
                   value={draftMeters || ''}
                   placeholder="—"
-                  onChange={(e) => setDraftMeters(Number(e.target.value) || 0)}
+                  onChange={(e) => {
+                    const v = Number(e.target.value) || 0;
+                    setDraftMeters(v);
+                    setDimSources((prev) => ({ ...prev, draft: v > 0 ? 'manual' : 'unknown' }));
+                  }}
                   style={{ fontSize: '12px' }}
                 />
               </label>
@@ -2227,30 +2318,41 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
             open={openStage === 4}
             onToggle={() => toggleStage(4)}
           >
-            <div className="fleet-model-engine" role="group" aria-label={stageCopy.engineLabel} data-testid="fleet-model-engine">
-              <span className="fleet-model-engine-label">{stageCopy.engineLabel}</span>
-              {(['generative', 'depth', 'twin', 'photo'] as const).map((eng) => (
-                <button
-                  key={eng}
-                  type="button"
-                  data-testid={`fleet-model-engine-${eng}`}
-                  aria-pressed={modelEngine === eng}
-                  className={`fleet-model-engine-btn${modelEngine === eng ? ' is-active' : ''}`}
-                  disabled={forging}
-                  onClick={() => void handleModelEngine(eng)}
-                >
-                  {eng === 'generative' ? stageCopy.engineGenerative : eng === 'depth' ? stageCopy.engineDepth : eng === 'twin' ? stageCopy.engineTwin : stageCopy.enginePhoto}
-                </button>
-              ))}
-            </div>
-            {modelEngine === 'generative' && (
-              <p data-testid="fleet-model-generative-note" className="fleet-model-engine-note">{stageCopy.generativeNote}</p>
-            )}
-            {modelEngine === 'generative' && generativeFallback && !forging && (
-              <p data-testid="fleet-model-generative-fallback" className="fleet-model-engine-note" style={{ color: '#FBBF24' }}>
-                {stageCopy.generativeFallback.replace('{why}', stageCopy.fallbackReasons[generativeFallback] ?? generativeFallback)}
-              </p>
-            )}
+            <details
+              data-testid="studio-other-ways"
+              open={otherWaysOpen}
+              onToggle={(e) => setOtherWaysOpen((e.currentTarget as HTMLDetailsElement).open)}
+              style={{ marginBottom: '6px' }}
+            >
+              <summary style={{ cursor: 'pointer', fontSize: '12px', fontWeight: 700, color: '#CBD5E1', padding: '4px 0' }}>
+                {stageCopy.otherWays}
+              </summary>
+              <p style={{ margin: '4px 0 6px', fontSize: '12px', color: '#94A3B8' }}>{stageCopy.otherWaysHint}</p>
+              <div className="fleet-model-engine" role="group" aria-label={stageCopy.engineLabel} data-testid="fleet-model-engine">
+                <span className="fleet-model-engine-label">{stageCopy.engineLabel}</span>
+                {(['generative', 'depth', 'twin', 'photo'] as const).map((eng) => (
+                  <button
+                    key={eng}
+                    type="button"
+                    data-testid={`fleet-model-engine-${eng}`}
+                    aria-pressed={modelEngine === eng}
+                    className={`fleet-model-engine-btn${modelEngine === eng ? ' is-active' : ''}`}
+                    disabled={forging}
+                    onClick={() => void handleModelEngine(eng)}
+                  >
+                    {eng === 'generative' ? stageCopy.engineGenerative : eng === 'depth' ? stageCopy.engineDepth : eng === 'twin' ? stageCopy.engineTwin : stageCopy.enginePhoto}
+                  </button>
+                ))}
+              </div>
+              {modelEngine === 'generative' && (
+                <p data-testid="fleet-model-generative-note" className="fleet-model-engine-note">{stageCopy.generativeNote}</p>
+              )}
+              {modelEngine === 'generative' && generativeFallback && !forging && (
+                <p data-testid="fleet-model-generative-fallback" className="fleet-model-engine-note" style={{ color: '#FBBF24' }}>
+                  {stageCopy.generativeFallback.replace('{why}', stageCopy.fallbackReasons[generativeFallback] ?? generativeFallback)}
+                </p>
+              )}
+            </details>
             <div data-testid="fleet-stage-model-status" className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#D4D4D4', display: 'flex', flexDirection: 'column', gap: '4px' }}>
               {forging ? (
                 <span>{`${forgeProgressPct}%`}</span>
@@ -2304,21 +2406,38 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
                             <span className="fleet-twin-provenance-sources">
                               {(['official-record', 'photo-measured', 'naval-rule', 'ai-generated'] as const)
                                 .filter((src) => modelProvenance.some((pv) => pv.part === part && pv.source === src))
-                                .map((src) => (
-                                  <span
-                                    key={src}
-                                    className={`fleet-twin-source fleet-twin-source--${src}`}
-                                    title={modelProvenance.filter((pv) => pv.part === part && pv.source === src).map((pv) => pv.detail).join('; ')}
-                                  >
-                                    {src === 'official-record'
+                                .map((src) => {
+                                  const effectiveKind =
+                                    src !== 'official-record'
+                                      ? src
+                                      : overallDimProvenance === 'official'
+                                        ? 'official-record'
+                                        : overallDimProvenance === 'manual'
+                                          ? 'manual-entry'
+                                          : 'unverified-size';
+                                  const label =
+                                    effectiveKind === 'official-record'
                                       ? stageCopy.provOfficial
-                                      : src === 'photo-measured'
-                                        ? stageCopy.provMeasured
-                                        : src === 'ai-generated'
-                                          ? stageCopy.provGenerated
-                                          : stageCopy.provRule}
-                                  </span>
-                                ))}
+                                      : effectiveKind === 'manual-entry'
+                                        ? stageCopy.provManual
+                                        : effectiveKind === 'unverified-size'
+                                          ? stageCopy.provUnknown
+                                          : effectiveKind === 'photo-measured'
+                                            ? stageCopy.provMeasured
+                                            : effectiveKind === 'ai-generated'
+                                              ? stageCopy.provGenerated
+                                              : stageCopy.provRule;
+                                  return (
+                                    <span
+                                      key={src}
+                                      data-provenance-kind={effectiveKind}
+                                      className={`fleet-twin-source fleet-twin-source--${effectiveKind}`}
+                                      title={modelProvenance.filter((pv) => pv.part === part && pv.source === src).map((pv) => pv.detail).join('; ')}
+                                    >
+                                      {label}
+                                    </span>
+                                  );
+                                })}
                             </span>
                           </li>
                         ))}
@@ -2453,6 +2572,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
         loaMeters={loaMeters}
         beamMeters={beamMeters}
         draftMeters={draftMeters}
+        officialDimsVerified={overallDimProvenance === 'official'}
         berthDepthKnown={knownBerthDepth !== null}
         brandColorHex={activeCompany?.brandColorHex ?? '#38BDF8'}
         flipBowZ={flipBowZ}

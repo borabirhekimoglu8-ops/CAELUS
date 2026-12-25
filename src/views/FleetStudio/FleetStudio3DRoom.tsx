@@ -328,6 +328,8 @@ interface FleetStudio3DRoomProps {
   loaMeters: number;
   beamMeters: number;
   draftMeters: number;
+  /** True only when all three dimensions came from a verified official registry. */
+  officialDimsVerified?: boolean;
   /** False when no port gave a depth: the under-keel figure is then unknown. */
   berthDepthKnown?: boolean;
   brandColorHex: string;
@@ -417,6 +419,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
   loaMeters,
   beamMeters,
   draftMeters,
+  officialDimsVerified = false,
   berthDepthKnown = true,
   brandColorHex,
   flipBowZ,
@@ -1313,7 +1316,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
 
   const provenanceEnvelope: ProvenanceEnvelope = {
     sourceUri: `caelus://fleet-studio/ada-spark/IMO_${imo || 'DRAFT'}`,
-    sourceTier: formalGate.ed25519Status === 'VERIFIED' ? 'USER_VAULT' : 'OFFICIAL_REGISTRY',
+    sourceTier: formalGate.ed25519Status === 'VERIFIED' || !officialDimsVerified ? 'USER_VAULT' : 'OFFICIAL_REGISTRY',
     observedAtIso: formalGate.evaluatedAtIso,
     ttlSeconds: 3600,
     sha256Hex: formalGate.sha256Hex,

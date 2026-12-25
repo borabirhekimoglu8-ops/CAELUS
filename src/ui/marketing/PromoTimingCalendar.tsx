@@ -210,7 +210,7 @@ export const PromoTimingCalendar: React.FC<{
         backdropFilter: 'blur(12px)',
         color: '#F1F5F9',
         border: '1px solid rgba(148, 179, 214, 0.16)',
-        borderRadius: '10px',
+        borderRadius: '0px',
         padding: '16px',
         fontVariantNumeric: 'tabular-nums',
         display: 'flex',
@@ -225,12 +225,12 @@ export const PromoTimingCalendar: React.FC<{
             <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
               {t('ui.promoCalendarTitle')}
             </h3>
-            <div style={{ fontSize: '12px', color: '#94A3B8' }}>
+            <div style={{ fontSize: '14px', color: '#94A3B8' }}>
               {fmtPctDisp(thresholdPct)} {t('ui.belowOccupancyWindowDesc')}
             </div>
           </div>
         </div>
-        <div style={{ textAlign: 'right', fontSize: '12px' }}>
+        <div style={{ textAlign: 'right', fontSize: '14px' }}>
           <div data-testid="promo-flagged-count" style={{ color: '#38BDF8', fontWeight: 700 }}>
             {flaggedCount} {t('ui.campaignOpportunity')}
           </div>
@@ -240,7 +240,7 @@ export const PromoTimingCalendar: React.FC<{
         </div>
       </div>
 
-      <label style={{ fontSize: '12px', color: '#CBD5E1', display: 'flex', alignItems: 'center', gap: '10px' }}>
+      <label style={{ fontSize: '14px', color: '#CBD5E1', display: 'flex', alignItems: 'center', gap: '10px' }}>
         <span>{t('ui.promoTriggerThreshold')} <strong style={{ color: '#F1F5F9' }}>{fmtPctDisp(thresholdPct)}</strong></span>
         <input
           type="range"
@@ -262,11 +262,11 @@ export const PromoTimingCalendar: React.FC<{
               background: 'rgba(11, 20, 38, 0.84)',
               border: `1px solid ${rec.needsPromo ? 'rgba(56, 189, 248, 0.4)' : 'rgba(148, 179, 214, 0.16)'}`,
               borderTop: `3px solid ${rec.needsPromo ? '#F87171' : '#38BDF8'}`,
-              borderRadius: '8px',
+              borderRadius: '0px',
               padding: '9px',
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#94A3B8' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px', color: '#94A3B8' }}>
               <span>{rec.slot.dateIso.slice(5)} ({rec.slot.dayLabelTr})</span>
               <span>{rec.slot.departureTime}</span>
             </div>
@@ -274,11 +274,11 @@ export const PromoTimingCalendar: React.FC<{
               {fmtPctDisp(rec.slot.projectedLoadPct)} {t('ui.occupancyLabel')}
             </div>
             {rec.slot.holidayNameTr && (
-              <div style={{ fontSize: '12px', color: '#38BDF8', marginBottom: '4px' }}>
+              <div style={{ fontSize: '14px', color: '#38BDF8', marginBottom: '4px' }}>
                 ★ {rec.slot.holidayNameTr}
               </div>
             )}
-            <div style={{ fontSize: '12px', color: '#CBD5E1', lineHeight: 1.35 }}>
+            <div style={{ fontSize: '14px', color: '#CBD5E1', lineHeight: 1.35 }}>
               {rec.needsPromo ? (
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                   <Tag size={11} color="#38BDF8" /> {rec.recommendedOfferTypeTr} ({rec.recommendedPromoFareEur} €)

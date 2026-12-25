@@ -45,6 +45,8 @@ const AUDIT_COPY: Record<
     selfTestPass: string;
     selfTestPending: string;
     loadingText: string;
+    unverifiedLabel: string;
+    edgeNotNativeNote: string;
   }
 > = {
   tr: {
@@ -73,6 +75,8 @@ const AUDIT_COPY: Record<
     selfTestPass: 'ML-KEM-768 + X25519 + Ed25519 Öz-Testi BAŞARILI',
     selfTestPending: 'Öz-test çalıştırılmadı',
     loadingText: 'Canlı doğrulama verisi okunuyor...',
+    unverifiedLabel: 'doğrulanmadı',
+    edgeNotNativeNote: 'Yerel SPARK/Lean4 motoru bağlı değil — sabit kenar yanıtı kanıt sayılmaz.',
   },
   en: {
     title: 'Live Formal Verification, Post-Quantum Cryptography & SBOM Audit',
@@ -100,6 +104,8 @@ const AUDIT_COPY: Record<
     selfTestPass: 'ML-KEM-768 + X25519 + Ed25519 Self-Test PASSED',
     selfTestPending: 'Self-test ready',
     loadingText: 'Loading live verification telemetry...',
+    unverifiedLabel: 'unverified',
+    edgeNotNativeNote: 'Local native SPARK/Lean4 daemon is not connected — fixed edge responses are not treated as live proof.',
   },
   el: {
     title: 'Ζωντανή Επαλήθευση, Κρυπτογραφία & Έλεγχος SBOM',
@@ -127,6 +133,8 @@ const AUDIT_COPY: Record<
     selfTestPass: 'Αυτοέλεγχος ML-KEM-768 + Ed25519 ΕΠΙΤΥΧΗΣ',
     selfTestPending: 'Έτοιμο',
     loadingText: 'Φόρτωση ζωντανών δεδομένων...',
+    unverifiedLabel: 'ανεπιβεβαίωτο',
+    edgeNotNativeNote: 'Ο τοπικός δαίμονας SPARK/Lean4 δεν είναι συνδεδεμένος — η απάντηση άκρου δεν θεωρείται ζωντανή απόδειξη.',
   },
   fr: {
     title: 'Vérification Formelle, Cryptographie PQ & Audit SBOM en Direct',
@@ -154,6 +162,8 @@ const AUDIT_COPY: Record<
     selfTestPass: 'Auto-test ML-KEM-768 + X25519 + Ed25519 RÉUSSI',
     selfTestPending: 'Prêt',
     loadingText: 'Chargement des preuves en direct...',
+    unverifiedLabel: 'non vérifié',
+    edgeNotNativeNote: 'Le démon natif SPARK/Lean4 n’est pas connecté — les réponses fixes ne valent pas preuve en direct.',
   },
 };
 
@@ -264,7 +274,7 @@ export const SystemSecurityAuditPanel: React.FC<SystemSecurityAuditPanelProps> =
             alignItems: 'center',
             gap: '5px',
             padding: '4px 9px',
-            fontSize: '12px',
+            fontSize: '14px',
             borderRadius: '0px',
           }}
         >
@@ -276,63 +286,106 @@ export const SystemSecurityAuditPanel: React.FC<SystemSecurityAuditPanelProps> =
       {/* 1. Ada SPARK 2014 + Lean 4 Live Verification */}
       <div
         data-testid="security-spark-lean4-section"
-        style={{ background: '#05080F', border: '1px solid #222222', padding: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}
+        style={{ background: '#05080F', border: '1px solid #222222', padding: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}
       >
-        <div style={{ fontSize: '12px', fontWeight: 700, color: '#7DD3FC', letterSpacing: '0.04em' }}>
+        <div style={{ fontSize: '14px', fontWeight: 700, color: '#7DD3FC', letterSpacing: '0.04em' }}>
           {ui.sparkLeanHeading}
         </div>
         {!invariants ? (
-          <div style={{ fontSize: '12px', color: '#94A3B8' }}>{ui.loadingText}</div>
-        ) : (
-          <>
-            <div className="caelus-telemetry-num" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', fontSize: '12px' }}>
-              <span data-testid="security-spark-native-badge" style={{ padding: '2px 7px', border: '1px solid #10B981', color: '#34D399', fontWeight: 700 }}>
-                {`spark_ada_native: ${String(invariants.spark_ada_native)}`}
-              </span>
-              <span style={{ padding: '2px 7px', border: '1px solid #333333', color: '#E2E8F0' }}>
-                {`${ui.vcLabel}: ${invariants.vc_count} (unproved: ${invariants.unproved_vc_count})`}
-              </span>
-              <span data-testid="security-lean4-verified-badge" style={{ padding: '2px 7px', border: '1px solid #10B981', color: '#34D399', fontWeight: 700 }}>
-                {`lean4_verified: ${String(invariants.lean4_verified)} · ${ui.theoremLabel}: ${invariants.theorem_count} · ${ui.sorryLabel}: ${invariants.sorry_count}`}
-              </span>
-              {invariants.proof_sha256 && (
-                <span style={{ padding: '2px 7px', border: '1px solid #333333', color: '#94A3B8' }}>
-                  {`${ui.proofShaLabel}: ${invariants.proof_sha256.slice(0, 16)}`}
-                </span>
-              )}
-            </div>
-
-            {invariants.gates.length > 0 && (
-              <div style={{ overflowX: 'auto' }}>
-                <table
-                  data-testid="security-spark-gates-table"
-                  style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}
+          <div style={{ fontSize: '14px', color: '#94A3B8' }}>{ui.loadingText}</div>
+        ) : (() => {
+          const nativeVerified =
+            invariants.source === 'daemon' &&
+            invariants.spark_ada_native &&
+            invariants.lean4_verified &&
+            invariants.unproved_vc_count === 0 &&
+            invariants.sorry_count === 0;
+          return (
+            <>
+              <div className="caelus-telemetry-num" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', fontSize: '14px' }}>
+                <span
+                  data-testid="security-spark-native-badge"
+                  style={{
+                    padding: '4px 8px',
+                    border: `1px solid ${nativeVerified ? '#10B981' : '#F59E0B'}`,
+                    color: nativeVerified ? '#34D399' : '#FCD34D',
+                    fontWeight: 700,
+                  }}
                 >
-                  <thead>
-                    <tr style={{ borderBottom: '1px solid #222222', textAlign: 'left', color: '#94A3B8' }}>
-                      <th style={{ padding: '4px 6px' }}>{ui.gateCol}</th>
-                      <th style={{ padding: '4px 6px' }}>{ui.regCol}</th>
-                      <th style={{ padding: '4px 6px' }}>{ui.statusCol}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {invariants.gates.map((g) => (
-                      <tr key={g.id} style={{ borderBottom: '1px solid #141923' }}>
-                        <td className="caelus-telemetry-num" style={{ padding: '4px 6px', fontWeight: 600 }}>{g.id}</td>
-                        <td style={{ padding: '4px 6px', color: '#CBD5E1' }}>
-                          {localizeSparkGateRegulation(g.id, g.regulation, locale)}
-                        </td>
-                        <td className="caelus-telemetry-num" style={{ padding: '4px 6px', fontWeight: 700, color: g.passed ? '#34D399' : '#F87171' }}>
-                          {g.status}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                  {nativeVerified
+                    ? `spark_ada_native: true`
+                    : `spark_ada_native: ${ui.unverifiedLabel}`}
+                </span>
+                {nativeVerified && (
+                  <span style={{ padding: '4px 8px', border: '1px solid #333333', color: '#E2E8F0' }}>
+                    {`${ui.vcLabel}: ${invariants.vc_count} (unproved: ${invariants.unproved_vc_count})`}
+                  </span>
+                )}
+                <span
+                  data-testid="security-lean4-verified-badge"
+                  style={{
+                    padding: '4px 8px',
+                    border: `1px solid ${nativeVerified ? '#10B981' : '#F59E0B'}`,
+                    color: nativeVerified ? '#34D399' : '#FCD34D',
+                    fontWeight: 700,
+                  }}
+                >
+                  {nativeVerified
+                    ? `lean4_verified: true · ${ui.theoremLabel}: ${invariants.theorem_count} · ${ui.sorryLabel}: ${invariants.sorry_count}`
+                    : `lean4_verified: ${ui.unverifiedLabel}`}
+                </span>
+                {nativeVerified && invariants.proof_sha256 && (
+                  <span style={{ padding: '4px 8px', border: '1px solid #333333', color: '#94A3B8' }}>
+                    {`${ui.proofShaLabel}: ${invariants.proof_sha256.slice(0, 16)}`}
+                  </span>
+                )}
               </div>
-            )}
-          </>
-        )}
+
+              {!nativeVerified && (
+                <div data-testid="security-edge-unverified-note" style={{ fontSize: '14px', color: '#FCD34D' }}>
+                  {ui.edgeNotNativeNote}
+                </div>
+              )}
+
+              {invariants.gates.length > 0 && (
+                <div style={{ overflowX: 'auto' }}>
+                  <table
+                    data-testid="security-spark-gates-table"
+                    style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}
+                  >
+                    <thead>
+                      <tr style={{ borderBottom: '1px solid #222222', textAlign: 'left', color: '#94A3B8' }}>
+                        <th style={{ padding: '6px 8px' }}>{ui.gateCol}</th>
+                        <th style={{ padding: '6px 8px' }}>{ui.regCol}</th>
+                        <th style={{ padding: '6px 8px' }}>{ui.statusCol}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {invariants.gates.map((g) => (
+                        <tr key={g.id} style={{ borderBottom: '1px solid #141923' }}>
+                          <td className="caelus-telemetry-num" style={{ padding: '6px 8px', fontWeight: 600 }}>{g.id}</td>
+                          <td style={{ padding: '6px 8px', color: '#CBD5E1' }}>
+                            {localizeSparkGateRegulation(g.id, g.regulation, locale)}
+                          </td>
+                          <td
+                            className="caelus-telemetry-num"
+                            style={{
+                              padding: '6px 8px',
+                              fontWeight: 700,
+                              color: !nativeVerified ? '#FCD34D' : g.passed ? '#34D399' : '#F87171',
+                            }}
+                          >
+                            {nativeVerified ? g.status : ui.unverifiedLabel}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
+          );
+        })()}
       </div>
 
       {/* 2. Ed25519 + NIST FIPS 203 ML-KEM-768 Live Crypto Status & Self-Test */}
@@ -341,7 +394,7 @@ export const SystemSecurityAuditPanel: React.FC<SystemSecurityAuditPanelProps> =
         style={{ background: '#05080F', border: '1px solid #222222', padding: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 700, color: '#FDE68A' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '14px', fontWeight: 700, color: '#FDE68A' }}>
             <Lock size={13} />
             <span>{ui.cryptoHeading}</span>
           </div>
@@ -356,7 +409,7 @@ export const SystemSecurityAuditPanel: React.FC<SystemSecurityAuditPanelProps> =
               border: '1px solid #FFFFFF',
               borderRadius: '0px',
               padding: '4px 10px',
-              fontSize: '12px',
+              fontSize: '14px',
               fontWeight: 700,
               cursor: 'pointer',
             }}
@@ -365,7 +418,7 @@ export const SystemSecurityAuditPanel: React.FC<SystemSecurityAuditPanelProps> =
           </button>
         </div>
 
-        <div className="caelus-telemetry-num" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', fontSize: '12px' }}>
+        <div className="caelus-telemetry-num" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', fontSize: '14px' }}>
           <span data-testid="security-mlkem-badge" style={{ padding: '2px 7px', border: '1px solid #10B981', color: '#34D399', fontWeight: 700 }}>
             {`ML-KEM-768 FIPS 203: ${String(selfTest?.ml_kem_768_fips203 ?? cryptoStatus?.ml_kem_768_fips203 ?? '—')}`}
           </span>
@@ -387,7 +440,7 @@ export const SystemSecurityAuditPanel: React.FC<SystemSecurityAuditPanelProps> =
               padding: '7px 9px',
               background: '#000000',
               border: `1px solid ${selfTest.ok ? '#10B981' : '#EF4444'}`,
-              fontSize: '12px',
+              fontSize: '14px',
               color: selfTest.ok ? '#6EE7B7' : '#FCA5A5',
               display: 'flex',
               flexDirection: 'column',
@@ -410,7 +463,7 @@ export const SystemSecurityAuditPanel: React.FC<SystemSecurityAuditPanelProps> =
         style={{ background: '#05080F', border: '1px solid #222222', padding: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 700, color: '#FFFFFF' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '14px', fontWeight: 700, color: '#FFFFFF' }}>
             <FileCode2 size={13} color="#38BDF8" />
             <span>{ui.sbomHeading}</span>
           </div>
@@ -427,7 +480,7 @@ export const SystemSecurityAuditPanel: React.FC<SystemSecurityAuditPanelProps> =
                   padding: '3px 8px',
                   background: '#FFFFFF',
                   color: '#000000',
-                  fontSize: '12px',
+                  fontSize: '14px',
                   fontWeight: 700,
                   textDecoration: 'none',
                 }}
@@ -447,7 +500,7 @@ export const SystemSecurityAuditPanel: React.FC<SystemSecurityAuditPanelProps> =
                   background: '#00205B',
                   color: '#FFFFFF',
                   border: '1px solid #38BDF8',
-                  fontSize: '12px',
+                  fontSize: '14px',
                   fontWeight: 700,
                   textDecoration: 'none',
                 }}
@@ -460,10 +513,10 @@ export const SystemSecurityAuditPanel: React.FC<SystemSecurityAuditPanelProps> =
         </div>
 
         {!sbom ? (
-          <div style={{ fontSize: '12px', color: '#94A3B8' }}>{ui.loadingText}</div>
+          <div style={{ fontSize: '14px', color: '#94A3B8' }}>{ui.loadingText}</div>
         ) : (
           <>
-            <div className="caelus-telemetry-num" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', fontSize: '12px' }}>
+            <div className="caelus-telemetry-num" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', fontSize: '14px' }}>
               <span data-testid="security-sbom-count-badge" style={{ padding: '2px 7px', border: '1px solid #38BDF8', color: '#7DD3FC', fontWeight: 700 }}>
                 {`CycloneDX ${sbom.specVersion} · ${sbom.component_count} comps · ${sbom.dependency_node_count} deps`}
               </span>
@@ -486,7 +539,7 @@ export const SystemSecurityAuditPanel: React.FC<SystemSecurityAuditPanelProps> =
                 value={sbomSearch}
                 onChange={(e) => setSbomSearch(e.target.value)}
                 placeholder={ui.searchSbomPlaceholder}
-                style={{ flex: 1, minWidth: '160px', fontSize: '12px', padding: '4px 8px', borderRadius: '0px' }}
+                style={{ flex: 1, minWidth: '160px', fontSize: '14px', padding: '4px 8px', borderRadius: '0px' }}
               />
               {(['all', 'npm', 'cargo', 'ada-spark', 'lean4'] as const).map((eco) => (
                 <button
@@ -498,7 +551,7 @@ export const SystemSecurityAuditPanel: React.FC<SystemSecurityAuditPanelProps> =
                     color: ecoFilter === eco ? '#000000' : '#CBD5E1',
                     border: '1px solid #333333',
                     padding: '3px 8px',
-                    fontSize: '12px',
+                    fontSize: '14px',
                     fontWeight: 700,
                     cursor: 'pointer',
                   }}
@@ -514,7 +567,7 @@ export const SystemSecurityAuditPanel: React.FC<SystemSecurityAuditPanelProps> =
               aria-label={ui.sbomHeading}
               style={{ maxHeight: compact ? '140px' : '220px', overflowY: 'auto', border: '1px solid #222222' }}
             >
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
                 <tbody>
                   {filteredComponents.map((c) => (
                     <tr key={c.purl || `${c.ecosystem}:${c.name}:${c.version}`} style={{ borderBottom: '1px solid #141923' }}>
@@ -536,11 +589,11 @@ export const SystemSecurityAuditPanel: React.FC<SystemSecurityAuditPanelProps> =
         data-testid="security-daemon-spine-section"
         style={{ background: '#05080F', border: '1px solid #222222', padding: '8px 10px' }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 700, color: '#CBD5E1', marginBottom: '6px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '14px', fontWeight: 700, color: '#CBD5E1', marginBottom: '6px' }}>
           <Activity size={12} color="#38BDF8" />
           <span>{ui.spineHeading}</span>
         </div>
-        <div className="caelus-telemetry-num" style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', fontSize: '12px' }}>
+        <div className="caelus-telemetry-num" style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', fontSize: '14px' }}>
           {spineEndpoints.map((ep) => (
             <span
               key={ep.path}

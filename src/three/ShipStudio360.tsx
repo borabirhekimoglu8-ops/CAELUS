@@ -1124,6 +1124,14 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
   const handleUploadRealGlb = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !vessel) return;
+    if (!hasRealDims) {
+      setPipelineNote(
+        locale === 'tr'
+          ? 'Ölçüler doğrulanmadı (bilinmiyor): GLB ölçeklenmeden önce gerçek tam boy ve su çekimi gereklidir.'
+          : 'Dimensions unverified (unknown): verified LOA and draught are required before scaling and sealing a GLB.',
+      );
+      return;
+    }
     setBuildingPipeline(true);
     setPipelineNote(sCopy.normalizingGlb);
     try {

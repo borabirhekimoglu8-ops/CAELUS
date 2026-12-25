@@ -2,7 +2,8 @@
 import { encodeRgbaPngStored } from '../inapp3d/glbWriter';
 import { writeMultiPartGlb, type GlbMaterialSpec, type GlbPartSpec } from '../twin/multiPartGlbWriter';
 import type { ShipModel } from './index';
-import { SURFACE, VERTEX_STRIDE } from './mesh';
+import { SOURCE, SURFACE, VERTEX_STRIDE } from './mesh';
+import { sisterTagOf } from './views';
 
 interface Pixels {
   readonly width: number;
@@ -52,25 +53,68 @@ const WHITE = [255, 255, 255, 255];
 const WINDOW_TILE = tile(128, WHITE, [32, 39, 44, 255], [[32, 34, 64, 50]]);
 const RAILING_TILE = tile(64, [255, 255, 255, 0], WHITE, [[0, 0, 64, 3], [0, 22, 64, 3], [0, 43, 64, 3], [30, 0, 4, 64]]);
 
-/** What each surface code of the mesh (see `SURFACE`) becomes in the file. The names say where the look came from. */
-const PARTS = [
-  { name: 'Photo, near side', image: 0, holds: (s: number) => s < 0.25 },
-  { name: 'Photo, mirrored on the far side', image: 1, holds: (s: number) => s < SURFACE.paint - 0.1 },
-  { name: 'Windows, estimated', image: 2, holds: (s: number) => Math.round(s) === SURFACE.glazed },
-  { name: 'Railings, estimated', image: 3, cutOut: 0.4, holds: (s: number) => Math.round(s) === SURFACE.railing },
-  { name: 'Masts, photo', image: 4, cutOut: 0.5, holds: (s: number) => Math.round(s) === SURFACE.card },
-  { name: 'Paint', holds: () => true },
-] as const;
+interface BasePart {
+  readonly name: string;
+  readonly image?: number;
+  readonly cutOut?: number;
+  readonly holds: (s: number) => boolean;
+}
 
-function collect(ship: ShipModel): GlbPartSpec[] {
-  const found = PARTS.map(() => ({ seen: new Map<number, number>(), from: [] as { v: Float32Array; at: number }[], indices: [] as number[] }));
+function baseParts(farFromPhoto: boolean): readonly BasePart[] {
+  return [
+    { name: 'Photo, near side', image: 0, holds: (s: number) => s < 0.25 },
+    { name: farFromPhoto ? 'Photo, far side' : 'Photo, mirrored on the far side', image: 1, holds: (s: number) => s < SURFACE.paint - 0.1 },
+    { name: 'Windows, estimated', image: 2, holds: (s: number) => Math.round(s) === SURFACE.glazed },
+    { name: 'Railings, estimated', image: 3, cutOut: 0.4, holds: (s: number) => Math.round(s) === SURFACE.railing },
+    { name: 'Masts, photo', image: 4, cutOut: 0.5, holds: (s: number) => Math.round(s) === SURFACE.card },
+    { name: 'Paint', holds: () => true },
+  ];
+}
+
+function sisterTagForTriangle(ship: ShipModel, v: Float32Array, at: number, surface: number): string {
+  const origins = ship.surfaceOrigins ?? [];
+  const byRegion = (r: string) => origins.find((o) => o.region === r && o.source === 'sister')?.sisterTag;
+  const nx = v[at + 3];
+  if (surface > 0.25 && surface < SURFACE.paint - 0.1) return byRegion('farSide') ?? byRegion('nearSide') ?? sisterTagOf(ship.sisterShips?.[0] ?? 'sister');
+  if (surface >= SURFACE.paint - 0.1 && Math.round(surface) !== SURFACE.card) {
+    if (nx > 0.4) return byRegion('bow') ?? byRegion('nearSide') ?? sisterTagOf(ship.sisterShips?.[0] ?? 'sister');
+    if (nx < -0.4) return byRegion('stern') ?? byRegion('nearSide') ?? sisterTagOf(ship.sisterShips?.[0] ?? 'sister');
+  }
+  return byRegion('nearSide') ?? sisterTagOf(ship.sisterShips?.[0] ?? 'sister');
+}
+
+function collect(ship: ShipModel): { parts: GlbPartSpec[]; specs: BasePart[] } {
+  const base = baseParts(Boolean(ship.farFromPhoto));
+  const specs: BasePart[] = [...base];
+  const buckets = specs.map(() => ({ seen: new Map<number, number>(), from: [] as { v: Float32Array; at: number }[], indices: [] as number[] }));
+  const sisterIndex = new Map<string, number>();
+
+  const bucketFor = (baseIdx: number, sisterTag: string | null): number => {
+    if (!sisterTag) return baseIdx;
+    const key = `${baseIdx}:${sisterTag}`;
+    const existing = sisterIndex.get(key);
+    if (existing !== undefined) return existing;
+    const b = base[baseIdx];
+    const idx = specs.push({ ...b, name: `${b.name} (${sisterTag})` }) - 1;
+    buckets.push({ seen: new Map<number, number>(), from: [], indices: [] });
+    sisterIndex.set(key, idx);
+    return idx;
+  };
+
   [
     { v: ship.vertices, order: ship.indices, key: 0 },
     { v: ship.cardVertices, order: ship.cardIndices, key: ship.vertices.length },
   ].forEach(({ v, order, key }) => {
     for (let i = 0; i < order.length; i += 3) {
-      const surface = v[order[i + 2] * VERTEX_STRIDE + 11];
-      const part = found[PARTS.findIndex((p) => p.holds(surface))];
+      const rep = order[i + 2] * VERTEX_STRIDE;
+      const surface = v[rep + 11];
+      const isSister =
+        Math.round(v[order[i] * VERTEX_STRIDE + 12]) === SOURCE.sister ||
+        Math.round(v[order[i + 1] * VERTEX_STRIDE + 12]) === SOURCE.sister ||
+        Math.round(v[rep + 12]) === SOURCE.sister;
+      const baseIdx = base.findIndex((p) => p.holds(surface));
+      const tag = isSister ? sisterTagForTriangle(ship, v, rep, surface) : null;
+      const part = buckets[bucketFor(baseIdx, tag)];
       for (let j = 0; j < 3; j++) {
         const at = order[i + j] * VERTEX_STRIDE;
         let n = part.seen.get(key + at);
@@ -82,7 +126,8 @@ function collect(ship: ShipModel): GlbPartSpec[] {
       }
     }
   });
-  return found.map(({ from, indices }, material) => {
+
+  const parts = buckets.map(({ from, indices }, material) => {
     const n = from.length;
     const positions = new Float32Array(n * 3);
     const normals = new Float32Array(n * 3);
@@ -99,8 +144,10 @@ function collect(ship: ShipModel): GlbPartSpec[] {
       uvs[i * 2] = v[at + 6];
       uvs[i * 2 + 1] = v[at + 7];
     });
-    return { name: PARTS[material].name, positions, normals, uvs, colors, indices: new Uint32Array(indices), material };
+    return { name: specs[material].name, positions, normals, uvs, colors, indices: new Uint32Array(indices), material };
   });
+
+  return { parts, specs };
 }
 
 export async function shipToGlb(ship: ShipModel, name: string, encode: EncodeImage = encodeInBrowser): Promise<Uint8Array<ArrayBuffer>> {
@@ -111,19 +158,27 @@ export async function shipToGlb(ship: ShipModel, name: string, encode: EncodeIma
     encode(RAILING_TILE, false),
     encode(skin(ship, ship.texture.near, true), false),
   ]);
-  const materials: GlbMaterialSpec[] = PARTS.map((p) => ({
+  const { parts, specs } = collect(ship);
+  const materials: GlbMaterialSpec[] = specs.map((p) => ({
     name: p.name,
     baseColor: [1, 1, 1, 1],
     metallic: 0,
     roughness: 0.45,
-    ...('image' in p ? { texture: p.image } : {}),
-    ...('cutOut' in p ? { alphaCutoff: p.cutOut, doubleSided: true } : {}),
+    ...(p.image !== undefined ? { texture: p.image } : {}),
+    ...(p.cutOut !== undefined ? { alphaCutoff: p.cutOut, doubleSided: true } : {}),
   }));
   return writeMultiPartGlb({
     name,
-    parts: collect(ship),
+    parts,
     materials,
     images: images.map((image, i) => ({ ...image, repeat: i === 2 || i === 3 })),
-    extras: { builtBy: 'CAELUS Shipyard', lengthM: ship.lengthM, beamM: ship.beamM, draftM: ship.draftM, proof: ship.proof.verdict },
+    extras: {
+      builtBy: 'CAELUS Shipyard',
+      lengthM: ship.lengthM,
+      beamM: ship.beamM,
+      draftM: ship.draftM,
+      proof: ship.proof.verdict,
+      ...(ship.sisterShips?.length ? { sisterShips: ship.sisterShips.map(sisterTagOf) } : {}),
+    },
   });
 }

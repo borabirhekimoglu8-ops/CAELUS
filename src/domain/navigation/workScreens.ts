@@ -29,6 +29,7 @@ export type WorkScreenId =
   | 'data_status'
   | 'field_mode'
   | 'verification'
+  | 'exports'
   | 'design_system'
   | 'settings';
 
@@ -103,6 +104,7 @@ export const WORK_GROUPS: readonly WorkGroup[] = [
       { id: 'data_status' },
       { id: 'field_mode' },
       { id: 'verification' },
+      { id: 'exports' },
       { id: 'design_system' },
     ],
   },
