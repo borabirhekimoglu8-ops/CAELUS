@@ -133,6 +133,22 @@ async function openWorld(
     if (opts.ghostReply === 404) return route.fulfill({ status: 404, json: { ok: false, error: 'NO_IMAGE' } });
     return route.fulfill({ json: opts.ghostReply ?? S1_GHOST_PACK });
   });
+  await page.route('**/api/v1/world/gnss-safety*', (route) =>
+    route.fulfill({
+      json: {
+        ok: true,
+        overall_status: 'normal',
+        stale: false,
+        window_start_utc: '2026-12-25T11:45:00Z',
+        window_end_utc: '2026-12-25T12:00:00Z',
+        fetched_at_utc: new Date().toISOString(),
+        paired_ships: 528,
+        sources: [{ id: 'digitraffic', label: 'Fintraffic Digitraffic AIS', licence: 'CC BY 4.0', url: 'https://meri.digitraffic.fi' }],
+        cells: [],
+        sha256: 'd4126fae00f75552',
+      },
+    })
+  );
 
   const light = opts.light ?? 'day';
   const locale = opts.locale ?? 'en';
@@ -248,11 +264,51 @@ async function auditVisualGeometryAndContrast(page: Page, viewportWidth: number)
 }
 
 test.describe('K6 — World screen day/night parity audit & K7 Phase 10 Ghost Lights', () => {
-  test('never switches the default startup landing page (/) to the world screen', async ({ page }) => {
-    await page.addInitScript(() => sessionStorage.setItem('caelus:ocean_intro_seen_v1', '1'));
-    await page.goto('/');
-    await expect(page.locator('#root > *').first()).toBeVisible({ timeout: 20_000 });
+  test('opens WorldStage as the default startup landing page (/), reaches #/home without looping, and supports ?flags=-world_stage kill-switch', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      if (window.location.origin === 'null') return;
+      sessionStorage.setItem('caelus:ocean_intro_seen_v1', '1');
+      localStorage.setItem('caelus.world.asked.v1', '1');
+    });
+    await page.route('**/api/v1/ais/aegean-marmara', (route) => route.fulfill({ json: AIS }));
+    await page.route('**/api/v1/sea-layers/waves?view=world', (route) => route.fulfill({ json: wavesReply() }));
+    await page.route('**/api/v1/sea-layers/wind?view=world', (route) => route.fulfill({ json: windReply() }));
+    await page.route('**/api/v1/sea-layers/cyclones?view=world', (route) =>
+      route.fulfill({ json: { status: 'ok', stale: false, observed_utc: new Date().toISOString(), data: { version: 1, cyclones: [] } } })
+    );
+    await page.route('**/api/v1/sea-layers/sentinel1-ghost-lights*', (route) => route.fulfill({ status: 404, json: { ok: false, error: 'NO_IMAGE' } }));
+    await page.route('**/api/v1/world/gnss-safety*', (route) =>
+      route.fulfill({ json: { ok: true, overall_status: 'normal', stale: false, paired_ships: 528, sources: [], cells: [], sha256: 'd4126fae00f75552' } })
+    );
+
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+
+    for (const vp of [
+      { width: 360, height: 640 },
+      { width: 390, height: 844 },
+      { width: 1440, height: 900 },
+    ]) {
+      await page.setViewportSize(vp);
+      await page.goto('/');
+      await expect(page.getByTestId('world-stage')).toHaveAttribute('data-ready', 'true', { timeout: 30_000 });
+      const overflowX = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+      expect(overflowX, `bare / overflow at ${vp.width}x${vp.height}`).toBe(false);
+    }
+
+    // Leaving bare / WorldStage to #/home opens the app cleanly without bouncing back to WorldStage.
+    await page.goto('/#/home', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('world-stage')).toHaveCount(0);
+    await expect(page.getByTestId('horizon-frame')).toBeVisible({ timeout: 20_000 });
+
+    // Kill-switch: ?flags=-world_stage restores the app on bare /.
+    await page.goto('about:blank');
+    await page.goto('/?flags=-world_stage', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('world-stage')).toHaveCount(0);
+    await expect(page.getByTestId('horizon-frame')).toBeVisible({ timeout: 20_000 });
+    expect(errors).toEqual([]);
   });
 
   test('audits day & bridge night modes across 360x640, 390x844, and 1440x900 with contrast >= 4.5:1, >= 14px type, 0px corners, and real frame timing', async ({
@@ -386,15 +442,16 @@ test.describe('K6 — World screen day/night parity audit & K7 Phase 10 Ghost Li
     expect(errors).toEqual([]);
   });
 
-  test('Phase 10 Sentinel-1 ghost lights: off by default, honest no-image state, non-accusatory labels, UTC timestamp & false-alarm table when enabled', async ({
+  test('Phase 10 Sentinel-1 ghost lights: on by default with kill-switch (-sentinel1_ghost_lights), honest no-image state, coastal 10m caveat, non-accusatory labels, UTC timestamp & false-alarm table', async ({
     page,
   }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: 1440, height: 900 });
 
-    // 1. Default OFF: zero requests and zero DOM panel.
+    // 1. Kill-switch OFF (-sentinel1_ghost_lights): zero requests and zero DOM panel.
     let ghostRequests = 0;
-    const errDefault = await openWorld(page, {
+    const errOff = await openWorld(page, {
+      flags: 'world_stage,-sentinel1_ghost_lights',
       light: 'day',
       locale: 'tr',
       onGhostRequest: () => {
@@ -404,22 +461,21 @@ test.describe('K6 — World screen day/night parity audit & K7 Phase 10 Ghost Li
     await page.waitForTimeout(500);
     expect(ghostRequests).toBe(0);
     await expect(page.getByTestId('world-stage-ghost-lights')).toHaveCount(0);
-    expect(errDefault).toEqual([]);
+    expect(errOff).toEqual([]);
 
-    // 2. Flag ON with no image: honest no-image state, zero invented detections.
+    // 2. Default ON with no image: honest no-image state, coastal 10m caveat, zero invented detections.
     const errNoImg = await openWorld(page, {
-      flags: 'world_stage,sentinel1_ghost_lights',
       light: 'day',
       locale: 'en',
       ghostReply: 404,
     });
     await expect(page.getByTestId('world-stage-ghost-no-image')).toContainText(/No Sentinel-1 radar image/i);
+    await expect(page.getByTestId('world-stage-ghost-coastal-note')).toContainText(/10m/i);
     await expect(page.getByTestId('world-stage-ghost-list')).toHaveCount(0);
     expect(errNoImg).toEqual([]);
 
-    // 3. Flag ON with real pass output (TR): only unmatched objects, "denizde parlak cisim", exact UTC, non-live notice, list parity & false-alarm table.
+    // 3. Default ON with real pass output (TR): only unmatched objects, "denizde parlak cisim", exact UTC, non-live notice, coastal caveat, list parity & false-alarm table.
     const errLive = await openWorld(page, {
-      flags: 'world_stage,sentinel1_ghost_lights',
       light: 'bridge',
       locale: 'tr',
       ghostReply: S1_GHOST_PACK,
@@ -427,6 +483,7 @@ test.describe('K6 — World screen day/night parity audit & K7 Phase 10 Ghost Li
     const ghostPanel = page.getByTestId('world-stage-ghost-lights');
     await expect(ghostPanel).toBeVisible();
     await expect(page.getByTestId('world-stage-ghost-not-live')).toContainText(/Canlı takip değildir/i);
+    await expect(page.getByTestId('world-stage-ghost-coastal-note')).toContainText(/10m/i);
     await expect(page.getByTestId('world-stage-ghost-utc')).toContainText('2026-12-18 15:58 UTC');
     await expect(page.getByTestId('world-stage-ghost-scene')).toContainText('2 × denizde parlak cisim');
     await expect(page.getByTestId('world-stage-ghost-credit')).toContainText('Copernicus Sentinel');

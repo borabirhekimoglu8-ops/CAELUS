@@ -170,7 +170,7 @@ async function openWithFlag(page: Page) {
   // Only the ships above: the view must not add the real ones.
   await page.route('**/api/v1/world/ships*', (route) => route.fulfill({ status: 503, json: { ok: false } }));
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.goto('/#/home', { waitUntil: 'domcontentloaded' });
   await page.getByTestId('origin-port-trigger').click();
   await page.getByTestId('origin-port-dropdown').locator('button').first().click();
   await page.getByTestId('dest-port-trigger').click();
@@ -188,7 +188,7 @@ test.describe('Track A2 sea twin future view (sea_twin_beta)', () => {
     await page.route('**/api/v1/traffic/live', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(TRAFFIC) }));
     // Only the ships above: the view must not add the real ones.
     await page.route('**/api/v1/world/ships*', (route) => route.fulfill({ status: 503, json: { ok: false } }));
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.goto('/#/home', { waitUntil: 'domcontentloaded' });
     await page.getByTestId('origin-port-trigger').click();
     await page.getByTestId('origin-port-dropdown').locator('button').first().click();
     await page.getByTestId('dest-port-trigger').click();
@@ -203,7 +203,7 @@ test.describe('Track A2 sea twin future view (sea_twin_beta)', () => {
       window.localStorage.setItem('caelus:flags', JSON.stringify({ sea_twin_beta: false }));
       window.sessionStorage.setItem('caelus:ocean_intro_seen_v1', '1');
     });
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.goto('/#/home', { waitUntil: 'domcontentloaded' });
     await page.getByTestId('origin-port-trigger').click();
     await page.getByTestId('origin-port-dropdown').locator('button').first().click();
     await page.getByTestId('dest-port-trigger').click();

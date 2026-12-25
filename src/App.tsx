@@ -365,6 +365,7 @@ const SuspenseFallback: React.FC<{ label?: string; oceanEnabled?: boolean }> = (
 
 const PATH_TO_HOME_TAB: Record<string, HomeHubTab> = {
   '/': 'passage',
+  '/home': 'passage',
   '/fleet': 'fleet_studio',
   '/agencies': 'agencies',
   '/marketplace': 'agencies',
@@ -743,7 +744,7 @@ const AppInner: React.FC = () => {
     if (/^#\/(notary(\/verify)?|wait-killer)($|[/?])/.test(currentHash)) return;
     const isInitialDefaultHome =
       !hasNavigatedRef.current &&
-      !currentHash &&
+      (!currentHash || currentHash === '#/home') &&
       screen === 'home' &&
       homeTab === 'passage' &&
       !guidedDemoActive;
@@ -772,9 +773,10 @@ const AppInner: React.FC = () => {
       targetHash = '#/dossier';
     } else {
       const tabPath = HOME_TAB_TO_PATH[homeTab] ?? '/';
-      const base = tabPath === '/' ? '#/passage' : `#${tabPath}`;
+      const currentBase = currentHash.split('?')[0].replace(/\/+$/, '');
+      const base = tabPath === '/' ? (currentBase === '#/home' ? '#/home' : '#/passage') : `#${tabPath}`;
       targetHash =
-        base === '#/agencies' && currentHash.split('?')[0].replace(/\/+$/, '') === '#/agencies'
+        base === '#/agencies' && currentBase === '#/agencies'
           ? currentHash
           : base;
     }
@@ -815,7 +817,10 @@ const AppInner: React.FC = () => {
     if (typeof window === 'undefined') return;
     const syncFromLocation = () => {
       // Back to the world or a K7 standalone page is the host's to load; reading it here would push a route over its address.
-      if (/^#\/world($|[/?])/.test(window.location.hash) && readBrowserFeatureFlags().world_stage) return;
+      const isBareRoot =
+        (window.location.pathname === '/' || window.location.pathname === '') &&
+        (window.location.hash === '' || window.location.hash === '#' || window.location.hash === '#/');
+      if ((/^#\/world($|[/?])/.test(window.location.hash) || isBareRoot) && readBrowserFeatureFlags().world_stage) return;
       if (/^#\/(notary(\/verify)?|wait-killer)($|[/?])/.test(window.location.hash)) return;
       const page = readWorkPage(window.location.hash, featureFlags.horizon_next);
       setWorkPage(page);

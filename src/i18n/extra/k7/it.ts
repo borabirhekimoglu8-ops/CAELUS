@@ -475,6 +475,8 @@ export const k7Copy: K7ExtraLocaleBundle = {
     objectLabel: 'oggetto luminoso in mare',
     heading: 'Immagine radar Sentinel-1 — oggetto luminoso in mare',
     notLiveNote: 'Non è monitoraggio dal vivo — singola immagine radar dell’istante di passaggio del satellite.',
+    coastalMaskNote:
+      'Nota costiera: la maschera terrestre 10m può tralasciare piccole isole e moli industriali, generando falsi positivi vicino alla costa; le rilevazioni al largo sono più pulite.',
     notMeasured: 'non misurato',
     checkingPass: 'Controllo passaggio Sentinel-1…',
     noImage: 'Nessuna immagine radar Sentinel-1 disponibile per questa vista. Nessun oggetto viene mostrato senza immagine.',
@@ -484,9 +486,9 @@ export const k7Copy: K7ExtraLocaleBundle = {
     acquisitionTimeLabel: 'Ora di acquisizione immagine',
     clearSelection: 'Chiudi selezione',
     showListLabel: (count, objectLabel) => `Mostra elenco: ${count} ${objectLabel}`,
-    reviewSummary: 'Verifica campione e tabella falsi allarmi (revisione proprietario)',
+    reviewSummary: 'Verifica campione e tabella falsi allarmi',
     researchRunNote: (runId, utcStamp) =>
-      `Esecuzione di ricerca misurata #${runId} (${utcStamp}). Precisione e tasso di falsi allarmi non sono ancora stati misurati da controllo umano; il flag resta disattivo fino alla revisione.`,
+      `Esecuzione di ricerca misurata #${runId} (${utcStamp}). Controllo visivo (artefatto 17274729804): la maschera terrestre 10m può produrre falsi positivi vicino a moli e piccole isole, mentre al largo è più pulito. La percentuale numerica resta non misurata fino al conteggio manuale di 50 campioni.`,
     tableCols: ['Area', 'Scena (UTC)', 'Oggetti', 'Richiamo AIS', 'Falsi allarmi'],
     samplePreviewTitle: (count) => `Primi ${count} campioni dal passaggio attivo:`,
     baselineAreas: {

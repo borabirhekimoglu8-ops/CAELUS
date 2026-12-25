@@ -21,7 +21,7 @@ test.describe('Prompt 27 Part A.5 — Company white-label (company_white_label)'
       window.localStorage.setItem('caelus:flags', JSON.stringify({ company_white_label: false }));
     });
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.goto('/#/home', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('header-caelus-logo')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('header-company-cobrand')).toHaveCount(0);
     await expect(page.locator('html')).not.toHaveAttribute('data-company-whitelabel', 'true');
@@ -99,7 +99,7 @@ test.describe('Prompt 27 Part A.5 — Company white-label (company_white_label)'
     });
 
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.goto('/#/home', { waitUntil: 'domcontentloaded' });
 
     // Sacred CAELUS logo must remain present & untouched
     const caelusLogoImg = page.locator('[data-testid="header-caelus-logo"] img');

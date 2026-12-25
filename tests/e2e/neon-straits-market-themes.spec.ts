@@ -27,7 +27,7 @@ test.describe("CAELUS NEON — N2 Themes & Risk Borders + N5b Straits / Market /
 
     // 1. English Home: zero Turkish chars + live Home domain counters
     await page.setViewportSize({ width: 1280, height: 720 });
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.goto("/#/home", { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(700);
     await page.getByTestId("home-more-toggle").click();
     await expect(page.getByTestId("v6-domain-stat-worldmonitor")).toBeVisible({ timeout: 10_000 });

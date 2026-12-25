@@ -63,6 +63,9 @@ export function GhostLightPanel({
       <p data-testid="world-stage-ghost-not-live" style={{ margin: 0, color: 'var(--sea-quiet)' }}>
         {notLiveNote}
       </p>
+      <p data-testid="world-stage-ghost-coastal-note" style={{ margin: 0, color: 'var(--sea-quiet)' }}>
+        {copy.coastalMaskNote}
+      </p>
 
       {feed === null && (
         <p data-testid="world-stage-ghost-status" style={{ margin: 0, color: 'var(--sea-quiet)' }}>

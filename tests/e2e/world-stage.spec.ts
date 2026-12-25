@@ -60,6 +60,12 @@ async function open(page: Page, flags: string, waves: unknown = wavesReply(), ai
       ? route.fulfill({ json: { status: 'ok', stale: false, observed_utc: new Date().toISOString(), data: { version: 1, cyclones: [] } } })
       : route.fulfill({ status: 404, json: { ok: false, error: 'FEATURE_OFF' } })
   );
+  await page.route('**/api/v1/sea-layers/sentinel1-ghost-lights*', (route) =>
+    route.fulfill({ status: 404, json: { ok: false, error: 'NO_IMAGE' } })
+  );
+  await page.route('**/api/v1/world/gnss-safety*', (route) =>
+    route.fulfill({ json: { ok: true, overall_status: 'normal', stale: false, paired_ships: 528, sources: [], cells: [], sha256: 'd4126fae00f75552' } })
+  );
   // The first visit's question has its own test; the others start past it.
   if (asked) await page.addInitScript(() => localStorage.setItem('caelus.world.asked.v1', '1'));
   await page.goto(`/?flags=${flags}#/world`);

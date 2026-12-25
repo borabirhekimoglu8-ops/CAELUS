@@ -475,6 +475,8 @@ export const k7Copy: K7ExtraLocaleBundle = {
     objectLabel: 'helles Objekt auf See',
     heading: 'Sentinel-1-Radarbild — helles Objekt auf See',
     notLiveNote: 'Keine Echtzeitverfolgung — einzelnes Radarbild vom Zeitpunkt des Satellitenüberflugs.',
+    coastalMaskNote:
+      'Küstenhinweis: Die 10m-Landmaske kann kleine Inseln und Industriepiers auslassen und küstennahe Fehlalarme auslösen; Erkennungen auf offener See sind deutlich sauberer.',
     notMeasured: 'nicht gemessen',
     checkingPass: 'Prüfe Sentinel-1-Überflug…',
     noImage: 'Für diese Ansicht liegt kein Sentinel-1-Radarbild vor. Ohne Bild werden keine Objekte angezeigt.',
@@ -484,9 +486,9 @@ export const k7Copy: K7ExtraLocaleBundle = {
     acquisitionTimeLabel: 'Aufnahmezeitpunkt des Bildes',
     clearSelection: 'Auswahl schließen',
     showListLabel: (count, objectLabel) => `Liste anzeigen: ${count} ${objectLabel}`,
-    reviewSummary: 'Stichprobenprüfung & Fehlalarm-Tabelle (Vorabprüfung durch Betreiber)',
+    reviewSummary: 'Stichprobenprüfung & Fehlalarm-Tabelle',
     researchRunNote: (runId, utcStamp) =>
-      `Gemessener Forschungslauf #${runId} (${utcStamp}). Präzision und Fehlalarmrate sind noch nicht manuell gemessen; die Funktion bleibt bis zur Betreiberprüfung deaktiviert.`,
+      `Gemessener Forschungslauf #${runId} (${utcStamp}). Sichtprüfung (Artefakt 17274729804): Die 10m-Landmaske kann an Piers und kleinen Inseln küstennahe Fehlalarme erzeugen, während offene See sauberer bleibt. Die numerische Fehlalarmrate ist bis zur manuellen 50-Stichproben-Zählung nicht gemessen.`,
     tableCols: ['Gebiet', 'Szene (UTC)', 'Objekte', 'AIS-Erfassung', 'Fehlalarmrate'],
     samplePreviewTitle: (count) => `Erste ${count} Stichproben aus dem aktiven Überflug:`,
     baselineAreas: {

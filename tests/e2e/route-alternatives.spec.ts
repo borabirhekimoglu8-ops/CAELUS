@@ -8,7 +8,7 @@ test.describe('Prompt 27 Part A.7 — Route alternatives (route_alternatives)', 
       window.localStorage.setItem('caelus:flags', JSON.stringify({ route_alternatives: false, scenario_simulator: false }));
     });
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.goto('/#/home', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('horizon-frame')).toBeVisible({ timeout: 20_000 });
     await page.getByTestId('frame-menu-btn').click();
     await expect(page.getByTestId('frame-menu')).toBeVisible();
@@ -23,7 +23,7 @@ test.describe('Prompt 27 Part A.7 — Route alternatives (route_alternatives)', 
       window.sessionStorage.setItem('caelus:ocean_intro_seen_v1', '1');
     });
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.goto('/#/home', { waitUntil: 'domcontentloaded' });
     await page.getByTestId('frame-menu-btn').click();
     await expect(page.getByTestId('primary-rail-route_alternatives')).toBeVisible({ timeout: 20_000 });
     await page.getByTestId('primary-rail-route_alternatives').click();

@@ -45,7 +45,19 @@ function renderPublicShowcase(slug: string): void {
 /** `#/world` and what is under it; not `#/worldmonitor`, which is one of the app's own screens. */
 const isWorldHash = (hash: string) => /^#\/world($|[/?])/.test(hash);
 
-/** Tek dünya Phase 1.6: `#/world` is the one-camera world, only while `world_stage` is on. */
+/** Bare root landing (`/` with no hash, `#`, or `#/`), routed to WorldStage when `world_stage` is on. */
+const isBareRootLanding = (pathname: string, hash: string) =>
+  (pathname === '/' || pathname === '') && (hash === '' || hash === '#' || hash === '#/');
+
+function shouldRenderWorldStage(): boolean {
+  if (!readBrowserFeatureFlags().world_stage) return false;
+  const { pathname, hash } = window.location;
+  if (resolveK7Route(pathname, hash) !== null) return false;
+  if (readShowcaseSlugFromHash(hash) !== null) return false;
+  return isWorldHash(hash) || isBareRootLanding(pathname, hash);
+}
+
+/** Tek dünya Phase 1.6 / K6: `/` and `#/world` open the one-camera world while `world_stage` is on. */
 function renderWorldStage(): void {
   const Stage = React.lazy(() => import('./world/ui/WorldStage').then((m) => ({ default: m.WorldStage })));
   ReactDOM.createRoot(document.getElementById('root')!).render(
@@ -57,9 +69,9 @@ function renderWorldStage(): void {
       </I18nProvider>
     </React.StrictMode>
   );
-  // Leaving the stage for any other address loads the app itself.
+  // Leaving the stage for any app address (e.g. `#/home`, `#/fleet`, `#/assistant`) loads the app itself.
   window.addEventListener('hashchange', () => {
-    if (!isWorldHash(window.location.hash)) window.location.reload();
+    if (!shouldRenderWorldStage()) window.location.reload();
   });
 }
 
@@ -69,7 +81,7 @@ function renderApp(): void {
   if (tryRenderK7Route()) {
     return;
   }
-  if (isWorldHash(window.location.hash) && readBrowserFeatureFlags().world_stage) {
+  if (shouldRenderWorldStage()) {
     renderWorldStage();
     return;
   }
@@ -77,7 +89,7 @@ function renderApp(): void {
   window.addEventListener('hashchange', () => {
     if (
       resolveK7Route(window.location.pathname, window.location.hash) !== null ||
-      (isWorldHash(window.location.hash) && readBrowserFeatureFlags().world_stage)
+      shouldRenderWorldStage()
     ) {
       window.location.reload();
     }
@@ -92,8 +104,8 @@ function renderApp(): void {
       <CaelusErrorBoundary
         fallbackTitle="CAELUS OS Startup Guard"
         onResetToHome={() => {
-          if (typeof window !== 'undefined' && window.location.pathname !== '/') {
-            window.history.replaceState(null, '', '/');
+          if (typeof window !== 'undefined') {
+            window.history.replaceState(null, '', '/#/home');
           }
         }}
       >

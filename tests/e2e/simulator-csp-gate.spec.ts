@@ -30,7 +30,7 @@ test.describe("CAELUS OS — Cloudflare _headers CSP, 3D Simulator Viewport & KT
 
     // 1. Open home page under real Cloudflare `public/_headers` CSP & COEP/COOP headers
     await page.setViewportSize({ width: 1280, height: 720 });
-    const rootResponse = await page.goto("/", { waitUntil: "domcontentloaded" });
+    const rootResponse = await page.goto("/#/home", { waitUntil: "domcontentloaded" });
     expect(rootResponse).not.toBeNull();
     expect(rootResponse!.status()).toBe(200);
 

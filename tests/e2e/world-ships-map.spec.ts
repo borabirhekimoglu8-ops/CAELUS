@@ -29,7 +29,7 @@ async function openMap(page: Page, withShips: boolean) {
   await page.route("**/api/v1/traffic/live**", (route) => route.fulfill({ json: NO_TRAFFIC }));
   await page.route("**/api/v1/world/ships*", (route) => route.fulfill({ json: reply(route.request().url(), withShips) }));
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.goto("/#/home", { waitUntil: "domcontentloaded" });
   await page.getByTestId("origin-port-trigger").click();
   await page.getByTestId("origin-port-dropdown").locator("button").first().click();
   await page.getByTestId("dest-port-trigger").click();

@@ -12,7 +12,7 @@ test.describe('Prompt 27 Part A.2 — Compare mode (compare_mode)', () => {
       window.localStorage.setItem('caelus:flags', JSON.stringify({ compare_mode: false }));
     });
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.goto('/#/home', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('horizon-frame')).toBeVisible({ timeout: 20_000 });
     await page.getByTestId('frame-menu-btn').click();
     await expect(page.getByTestId('frame-menu')).toBeVisible();
@@ -81,7 +81,7 @@ test.describe('Prompt 27 Part A.2 — Compare mode (compare_mode)', () => {
     });
 
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.goto('/#/home', { waitUntil: 'domcontentloaded' });
     await page.getByTestId('frame-menu-btn').click();
     await expect(page.getByTestId('primary-rail-compare')).toBeVisible({ timeout: 20_000 });
     await page.getByTestId('primary-rail-compare').click();

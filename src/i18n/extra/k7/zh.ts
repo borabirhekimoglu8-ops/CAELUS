@@ -475,6 +475,8 @@ export const k7Copy: K7ExtraLocaleBundle = {
     objectLabel: '海上亮目标',
     heading: 'Sentinel-1 雷达影像 — 海上亮目标',
     notLiveNote: '非实时跟踪 — 仅为卫星过境瞬间的单次雷达成像。',
+    coastalMaskNote:
+      '近岸提示：Natural Earth 10m 陆地掩膜可能遗漏小岛与工业码头，导致近岸误报；外海检测明显更干净。',
     notMeasured: '未测量',
     checkingPass: '正在检查 Sentinel-1 卫星过境…',
     noImage: '当前视野暂无可用 Sentinel-1 雷达影像。无影像时不显示任何目标。',
@@ -484,9 +486,9 @@ export const k7Copy: K7ExtraLocaleBundle = {
     acquisitionTimeLabel: '影像采集时间',
     clearSelection: '清除选择',
     showListLabel: (count, objectLabel) => `显示列表：${count} 个${objectLabel}`,
-    reviewSummary: '样本抽查与误报率表（发布前负责人审核）',
+    reviewSummary: '样本抽查与误报率表',
     researchRunNote: (runId, utcStamp) =>
-      `实测研究批次 #${runId}（${utcStamp}）。精确率与误报率尚未经人工核查测定；负责人审核前此开关保持关闭。`,
+      `实测研究批次 #${runId}（${utcStamp}）。目视检查（产物 17274729804）：10m 陆地掩膜在码头与小岛附近易产生近岸误报，外海检测更干净。在完成 50 份人工样本统计前，数值误报率仍未测量。`,
     tableCols: ['区域', '影像时间（UTC）', '目标数', 'AIS 召回率', '误报率'],
     samplePreviewTitle: (count) => `当前过境前 ${count} 条样本：`,
     baselineAreas: {

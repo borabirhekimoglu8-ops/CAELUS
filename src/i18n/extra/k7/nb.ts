@@ -475,6 +475,8 @@ export const k7Copy: K7ExtraLocaleBundle = {
     objectLabel: 'lyst objekt til sjøs',
     heading: 'Sentinel-1 radarbilde — lyst objekt til sjøs',
     notLiveNote: 'Ikke sanntidssporing — enkelt radarbilde fra tidspunktet for satellittpasseringen.',
+    coastalMaskNote:
+      'Kystmerknad: 10m-landmasken kan overse små øyer og industrikaier og gi falske utslag nær kysten; deteksjoner til havs er betydelig renere.',
     notMeasured: 'ikke målt',
     checkingPass: 'Kontrollerer Sentinel-1-passering…',
     noImage: 'Ingen Sentinel-1 radarbilder er tilgjengelige for denne visningen. Ingen objekter vises uten bilde.',
@@ -484,9 +486,9 @@ export const k7Copy: K7ExtraLocaleBundle = {
     acquisitionTimeLabel: 'Bildeopptakstidspunkt',
     clearSelection: 'Lukk valg',
     showListLabel: (count, objectLabel) => `Vis liste: ${count} ${objectLabel}`,
-    reviewSummary: 'Stikkprøve og feilalarmtabell (eiergjennomgang før frigivelse)',
+    reviewSummary: 'Stikkprøve og feilalarmtabell',
     researchRunNote: (runId, utcStamp) =>
-      `Målt forskningskjøring #${runId} (${utcStamp}). Presisjon og feilalarmrate er ennå ikke manuelt målt; flagget forblir avslått til eiergjennomgang.`,
+      `Målt forskningskjøring #${runId} (${utcStamp}). Visuell kontroll (artefakt 17274729804): 10m-landmasken kan gi kystnære feilalarmer ved kaier og små øyer, mens åpent hav er renere. Tallfestet feilalarmrate er ikke målt før en manuell gjennomgang av 50 prøver.`,
     tableCols: ['Område', 'Scene (UTC)', 'Objekter', 'AIS-treff', 'Feilalarmrate'],
     samplePreviewTitle: (count) => `Første ${count} prøver fra aktiv passering:`,
     baselineAreas: {

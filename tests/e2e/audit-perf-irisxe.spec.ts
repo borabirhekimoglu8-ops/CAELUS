@@ -197,7 +197,7 @@ export async function runIrisXePerfAudit(): Promise<void> {
         pageErrors.push(String(err?.message || err));
       });
 
-      await page.goto(BASE_URL, { waitUntil: 'commit', timeout: 45_000 });
+      await page.goto(`${BASE_URL.replace(/\/$/, '')}/#/home`, { waitUntil: 'commit', timeout: 45_000 });
       await page.waitForSelector('[data-testid="home-hub-screen"]', { timeout: 30_000 });
 
       // Hızlı rota aç (Ctrl+K -> Sığacık → Samos)

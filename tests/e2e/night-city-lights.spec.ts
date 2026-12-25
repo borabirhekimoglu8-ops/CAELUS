@@ -36,7 +36,7 @@ async function openPassageMap(page: Page, flagOn: boolean, lighting: 'night' | '
     { enabled: flagOn, mode: lighting }
   );
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.goto('/#/home', { waitUntil: 'domcontentloaded' });
   await page.getByTestId('origin-port-trigger').click();
   await page.getByTestId('origin-port-dropdown').locator('button').first().click();
   await page.getByTestId('dest-port-trigger').click();

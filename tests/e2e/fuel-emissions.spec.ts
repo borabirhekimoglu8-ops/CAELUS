@@ -12,7 +12,7 @@ test.describe('Prompt 27 Part A.6 — Fuel and emissions (fuel_emissions)', () =
       window.localStorage.setItem('caelus:flags', JSON.stringify({ fuel_emissions: false }));
     });
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.goto('/#/home', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('horizon-frame')).toBeVisible({ timeout: 20_000 });
     await page.getByTestId('frame-menu-btn').click();
     await expect(page.getByTestId('frame-menu')).toBeVisible();
@@ -30,7 +30,7 @@ test.describe('Prompt 27 Part A.6 — Fuel and emissions (fuel_emissions)', () =
       window.localStorage.setItem('caelus:flags', JSON.stringify({ fuel_emissions: true }));
     });
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.goto('/#/home', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('horizon-frame')).toBeVisible({ timeout: 20_000 });
 
     await page.getByTestId('frame-menu-btn').click();

@@ -475,6 +475,8 @@ export const k7Copy: K7ExtraLocaleBundle = {
     objectLabel: 'jasny obiekt na morzu',
     heading: 'Obraz radarowy Sentinel-1 — jasny obiekt na morzu',
     notLiveNote: 'To nie jest śledzenie na żywo — pojedynczy obraz radarowy z chwili przelotu satelity.',
+    coastalMaskNote:
+      'Uwaga przybrzeżna: maska lądu 10m może pomijać małe wyspy i pirsy przemysłowe, powodując fałszywe alarmy przy brzegu; detekcje na otwartym morzu są wyraźnie czystsze.',
     notMeasured: 'nie zmierzono',
     checkingPass: 'Sprawdzanie przelotu Sentinel-1…',
     noImage: 'Brak obrazu radarowego Sentinel-1 dla tego widoku. Bez obrazu nie wyświetla się obiektów.',
@@ -484,9 +486,9 @@ export const k7Copy: K7ExtraLocaleBundle = {
     acquisitionTimeLabel: 'Czas rejestracji obrazu',
     clearSelection: 'Zamknij wybór',
     showListLabel: (count, objectLabel) => `Pokaż listę: ${count} ${objectLabel}`,
-    reviewSummary: 'Przegląd próbek i tabela fałszywych alarmów (przed publikacją)',
+    reviewSummary: 'Przegląd próbek i tabela fałszywych alarmów',
     researchRunNote: (runId, utcStamp) =>
-      `Zmierzony przebieg badawczy #${runId} (${utcStamp}). Precyzja i odsetek fałszywych alarmów nie zostały jeszcze ręcznie zmierzone; przełącznik pozostaje wyłączony do przeglądu właściciela.`,
+      `Zmierzony przebieg badawczy #${runId} (${utcStamp}). Inspekcja wizualna (artefakt 17274729804): maska lądu 10m może wywoływać fałszywe alarmy przy pirsach i małych wyspach, podczas gdy otwarte morze jest czystsze. Odsetek liczbowy nie został jeszcze zmierzony przed ręczną oceną 50 próbek.`,
     tableCols: ['Obszar', 'Scena (UTC)', 'Obiekty', 'Pokrycie AIS', 'Fałszywe alarmy'],
     samplePreviewTitle: (count) => `Pierwsze ${count} próbek z aktywnego przelotu:`,
     baselineAreas: {

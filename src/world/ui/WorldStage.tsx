@@ -208,8 +208,15 @@ export function WorldStage() {
   const [portShape, setPortShape] = useState<PortShape | null>(null);
   const narrow = window.innerWidth < 760;
   const [more, setMore] = useState(false);
-  // Asked once, on a first visit to the planet; a link to a ship or a port goes straight there.
-  const [finding, setFinding] = useState(() => !wasAsked() && /^#\/world\/?$/.test(window.location.hash));
+  // Asked once, on a first visit to the planet (bare `/` or `#/world`); a link to a ship or a port goes straight there.
+  const [finding, setFinding] = useState(
+    () =>
+      !wasAsked() &&
+      (window.location.hash === '' ||
+        window.location.hash === '#' ||
+        window.location.hash === '#/' ||
+        /^#\/world\/?$/.test(window.location.hash))
+  );
   const closeFind = useCallback(() => {
     keepAsked();
     setFinding(false);
@@ -943,7 +950,7 @@ export function WorldStage() {
               {pickLocaleText({ tr: 'Gezegene dön', en: 'Back to the planet' })}
             </button>
           )}
-          <a href="#/" style={{ ...button, textDecoration: 'none' }}>
+          <a href="#/home" data-testid="world-stage-return-app" style={{ ...button, textDecoration: 'none' }}>
             {pickLocaleText({ tr: 'Uygulamaya dön', en: 'Return to the app' })}
           </a>
         </div>

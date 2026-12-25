@@ -47,7 +47,7 @@ test.describe("CAELUS NEON — Phase A (CARBON-Independent Zero-Fake, Air-Gap & 
     });
 
     await page.setViewportSize({ width: 1280, height: 720 });
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.goto("/#/home", { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(450);
 
     const bodyText = await page.locator("body").innerText();
