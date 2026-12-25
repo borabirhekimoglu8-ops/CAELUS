@@ -33,6 +33,7 @@ describe('deployed Worker routes', () => {
 
   it.each([
     ...previewPaths,
+    '/api/v1/sea-layers/sentinel1-ghost-lights',
     '/api/v1/sea-layers/night-lights/3/2/4',
     '/api/v1/sea-layers/ground/3/2/4',
     '/api/tiles/earth',

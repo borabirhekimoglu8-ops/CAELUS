@@ -81,6 +81,7 @@ import * as v1DesktopSync from '../../functions/api/v1/desktop/sync';
 import * as v1NetworkMyStations from '../../functions/api/v1/network/my-stations';
 import * as v1VoyageEta from '../../functions/api/v1/voyage/eta';
 import * as v1SeaLayers from '../../functions/api/v1/sea-layers/layer';
+import * as v1Sentinel1GhostLights from '../../functions/api/v1/sea-layers/sentinel1-ghost-lights';
 import { handleNightLightsTile } from '../../functions/api/v1/sea-layers/night-lights';
 import { handleGroundTile } from '../../functions/api/v1/sea-layers/ground';
 import * as vessels from '../../functions/api/vessels';
@@ -162,6 +163,13 @@ async function routeApiRequest(
   if (pathname === '/api/v1/flags') {
     if (method === 'GET' || method === 'HEAD') {
       return finishMethodResponse(method, await v1Flags.onRequestGet(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  if (pathname === '/api/v1/sea-layers/sentinel1-ghost-lights') {
+    if (method === 'GET' || method === 'HEAD') {
+      return finishMethodResponse(method, await v1Sentinel1GhostLights.onRequestGet(ctx));
     }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }

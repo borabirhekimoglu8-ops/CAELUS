@@ -1,10 +1,15 @@
-name: Research Sentinel-1 CFAR run (prompt 13 Track B, keyless)
+name: Research Sentinel-1 CFAR run (Phase 10 daily keyless pack)
 
-# Batch prototype only; numpy and rasterio are added here with the user's OK (2026-12-19) and
-# never reach the app. Reads only the area windows of the newest Sentinel-1 IW GRD scenes from
-# Microsoft Planetary Computer with an anonymous token.
+# Daily keyless batch job; numpy and rasterio stay strictly inside this workflow and never
+# reach the app bundle. Reads area windows of the newest Sentinel-1 IW GRD scenes from Microsoft
+# Planetary Computer (anonymous SAS token), masks land with Natural Earth 10m + OSM Overpass
+# coastlines/islands/piers/breakwaters, suppresses collinear SAR azimuth-ambiguity streaks, and
+# atomically publishes `sea-layers-latest/sentinel1_ghost_lights.json` + Cloudflare KV mirror.
+# Failed runs publish nothing so any previously published valid pack stays untouched.
 
 on:
+  schedule:
+    - cron: '15 4 * * *'
   workflow_dispatch:
   pull_request:
     paths:
@@ -13,7 +18,11 @@ on:
       - '.github/workflows/research-s1-cfar.yml'
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: research-s1-cfar
+  cancel-in-progress: false
 
 jobs:
   cfar:
@@ -26,26 +35,91 @@ jobs:
           python-version: '3.12'
       - name: Install numpy and rasterio (batch job only)
         run: python -m pip install -q -r scripts/research/requirements-s1.txt
-      - name: Unit tests (CFAR, labelling, geolocation fit, PNG)
-        run: python tests/research/test_s1_cfar_core.py
+      - name: Unit tests (CFAR, OSM coastline/pier mask, azimuth suppression, pack contract)
+        run: |
+          python tests/research/test_s1_cfar_core.py
+          python -m unittest tests/research/test_s1_cfar_osm_mask.py
       - name: Restore the sea twin AIS fixes (read only, never saved or published)
         uses: actions/cache/restore@v4
         with:
           path: /tmp/sea-twin/state.json.gz
           key: sea-twin-state-none
           restore-keys: sea-twin-state-
-      - name: Measured CFAR run on three straits
+      - name: Measured CFAR run on three straits (OSM coast/pier mask + azimuth filter)
+        id: run_cfar
         env:
           SEA_TWIN_STATE: /tmp/sea-twin/state.json.gz
         run: |
           set -o pipefail
           python scripts/research/s1_cfar.py | tee run.txt
           {
-            echo '### Sentinel-1 CFAR run'
+            echo '### Sentinel-1 CFAR run (OSM coast/pier mask + azimuth suppression)'
             echo '```json'
             cat out/summary.json
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify non-empty atomic pack before publishing
+        id: verify_pack
+        if: github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          if [ ! -f out/sentinel1_ghost_lights.json ]; then
+            echo "valid=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No sentinel1_ghost_lights.json generated; existing sea-layers-latest asset stays untouched."
+            exit 0
+          fi
+          python - <<'PY'
+          import json, sys
+          pack = json.load(open("out/sentinel1_ghost_lights.json", encoding="utf-8"))
+          areas = pack.get("data", {}).get("areas", [])
+          ok = (
+              pack.get("status") == "ok"
+              and isinstance(areas, list)
+              and len(areas) > 0
+              and isinstance(pack.get("sha256"), str)
+              and len(pack["sha256"]) == 64
+          )
+          if not ok:
+              print("Pack failed atomic validation; skipping publish.", file=sys.stderr)
+              sys.exit(1)
+          print(f"Verified pack: areas={len(areas)}, mask={pack.get('land_mask_source')}, sha256={pack['sha256'][:12]}")
+          PY
+          echo "valid=true" >> "$GITHUB_OUTPUT"
+
+      - name: Publish sentinel1_ghost_lights.json atomically (sea-layers-latest)
+        if: github.event_name != 'pull_request' && steps.verify_pack.outputs.valid == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view sea-layers-latest >/dev/null 2>&1; then
+            gh release create sea-layers-latest --title "CAELUS sea layer packs" \
+              --notes "Keyless sea layer packs (Open-Meteo wave/wind grid, GDACS cyclones, and daily Sentinel-1 bright-object-at-sea pack)."
+          fi
+          gh release upload sea-layers-latest out/sentinel1_ghost_lights.json --clobber
+
+      - name: Mirror sentinel1_ghost_lights.json to Cloudflare KV
+        if: github.event_name != 'pull_request' && steps.verify_pack.outputs.valid == 'true'
+        continue-on-error: true
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          KV_NAMESPACE_ID: ${{ vars.CAELUS_KV_NAMESPACE_ID || 'c9aaa113b9934433885fa848c2d7bbe8' }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::notice::Cloudflare secrets not set; KV mirror skipped (Release asset still published)."
+            exit 0
+          fi
+          key="files%3Asea-layers-latest%2Fsentinel1_ghost_lights.json"
+          curl -fsS -X PUT \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces/$KV_NAMESPACE_ID/values/$key" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/octet-stream" \
+            --data-binary @out/sentinel1_ghost_lights.json > /dev/null
+          echo "mirrored sentinel1_ghost_lights.json"
+
       - name: Upload detections and quicklooks for the hand check
         if: always()
         uses: actions/upload-artifact@v4
@@ -55,5 +129,6 @@ jobs:
             out/*.png
             out/*.geojson
             out/summary.json
+            out/sentinel1_ghost_lights.json
           if-no-files-found: ignore
           retention-days: 30
