@@ -41,7 +41,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 custom-protocol = ["tauri/custom-protocol"]
 
 [profile.release]
-opt-level = "s"
+opt-level = "z"
 lto = true
 codegen-units = 1
 strip = true

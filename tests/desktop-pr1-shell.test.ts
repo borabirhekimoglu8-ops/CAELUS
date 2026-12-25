@@ -171,11 +171,22 @@ describe('İlk kullanımda indirilen dosyalar', () => {
     expect(onDemand).toHaveBeenCalledWith(asset);
   });
 
-  it('kurulum paketine konmayan, aylık yenilenen veri klasörlerini canlı siteden ister', () => {
-    const live = ['/data/coastal-places/'];
+  it('kurulum paketine konmayan, aylık/yıllık yenilenen veri klasörlerini canlı siteden ister', () => {
+    const live = ['/data/coastal-places/', '/data/holidays/'];
     const plan = planRequest('/data/coastal-places/index.json', undefined, APP, LOCAL, new Set(), live);
     expect(plan).toMatchObject({ target: 'live-data', liveUrl: `${LIVE_API_ORIGIN}/data/coastal-places/index.json` });
+    expect(planRequest('/data/holidays/TR.json', undefined, APP, LOCAL, new Set(), live)).toMatchObject({
+      target: 'live-data',
+      liveUrl: `${LIVE_API_ORIGIN}/data/holidays/TR.json`,
+    });
     expect(planRequest('/data/ports_index.json', undefined, APP, LOCAL, new Set(), live).target).toBe('native');
+    const onDemandSet = new Set(['/assets/ibl/aegean_daylight.hdr', '/data/wpi_pub150_by_unlocode.json']);
+    expect(planRequest('/assets/ibl/aegean_daylight.hdr', undefined, APP, LOCAL, onDemandSet, live).target).toBe(
+      'on-demand'
+    );
+    expect(planRequest('/data/wpi_pub150_by_unlocode.json', undefined, APP, LOCAL, onDemandSet, live).target).toBe(
+      'on-demand'
+    );
   });
 
   it('canlı veriyi saklar, bağlantı yoksa son alınanı verir, hiç alınmadıysa hata bildirir', async () => {
