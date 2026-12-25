@@ -3,6 +3,8 @@
  * records live in this browser's localStorage only; nothing is fetched or invented.
  */
 import { buildCertificate, type CertificateDraft, type ShipCertificate } from '../domain/portEntry/certificateTracker';
+import { isTauriRuntime } from '../platform/dataAccess';
+import { mirrorCertificatesToDesktop } from '../platform/desktopAlertsBridge';
 
 const KEY = 'caelus.ship-certificates.v1';
 /** Sent on `window` after a change, so that other cards on the page read the list again. */
@@ -34,6 +36,9 @@ function loadAll(store: Store | null): ShipCertificate[] {
 function saveAll(list: ShipCertificate[], store: Store | null): void {
   store?.setItem(KEY, JSON.stringify(list));
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(SHIP_CERTIFICATES_CHANGED));
+  if (isTauriRuntime()) {
+    void mirrorCertificatesToDesktop(list);
+  }
 }
 
 function newId(): string {

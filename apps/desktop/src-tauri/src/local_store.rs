@@ -118,6 +118,13 @@ impl LocalStore {
             .optional()
             .map_err(|e| format!("LOCAL_STORE_READ:{e}"))
     }
+
+    /// WAL günlüğünü ana SQLite dosyasına aktarır ve keser (güncelleme/kapanış öncesi).
+    pub fn checkpoint_wal(&self) -> Result<(), String> {
+        self.conn
+            .execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")
+            .map_err(|e| format!("LOCAL_STORE_WAL_CHECKPOINT:{e}"))
+    }
 }
 
 #[cfg(test)]

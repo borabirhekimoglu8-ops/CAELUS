@@ -82,6 +82,7 @@ export function prepareDesktopDist(repoRoot = path.resolve(path.dirname(fileURLT
     '/models/u2netp.onnx',
     '/assets/ibl/aegean_daylight.hdr',
     '/data/wpi_pub150_by_unlocode.json',
+    '/data/vessels_index.json',
     ...ortWasm,
     ...highsWasm,
     ...ports,

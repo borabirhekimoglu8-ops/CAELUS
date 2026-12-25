@@ -51,7 +51,8 @@
         "X-Content-Type-Options": "nosniff"
       },
       "capabilities": [
-        "main-capability"
+        "main-capability",
+        "bridge-capability"
       ]
     }
   },

@@ -16,7 +16,7 @@ use caelus_station::{
     ForwarderSnapshot, HeardSentence, SeqStore, SourceState, StationError, StationIdentity,
     StationPositionArg, StationSource, DEFAULT_FLUSH_MS, DEFAULT_SERIAL_BAUD, DEFAULT_UDP_ADDR,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use std::future::Future;
 use std::net::SocketAddr;
@@ -27,6 +27,7 @@ use std::time::Duration;
 pub const DEFAULT_ENDPOINT_URL: &str = "https://app.caelusmaritime.dev";
 pub const STATION_KEY_FILE: &str = "station-key.json";
 pub const HEARD_RING_CAPACITY: usize = 250;
+pub const CLOCK_JUMP_RECOVERY_THRESHOLD_SECS: i64 = 30;
 const MAX_FLUSH_MS: u64 = 3_600_000;
 const STOP_TIMEOUT: Duration = Duration::from_secs(3);
 
@@ -113,7 +114,7 @@ fn load_persisted_seq(data_dir: &Path) -> u64 {
         .unwrap_or(1)
 }
 
-#[derive(Debug, Clone, Deserialize, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct StartStationConfig {
     #[serde(default)]
     pub input_mode: Option<String>,
@@ -178,9 +179,33 @@ struct LastRunRecord {
     heard: Vec<HeardSentence>,
 }
 
+#[derive(Debug, Clone, Deserialize, Default)]
+pub struct RecoverStationRequest {
+    #[serde(default)]
+    pub reason: Option<String>,
+    #[serde(default)]
+    pub prev_epoch_secs: Option<i64>,
+    #[serde(default)]
+    pub now_epoch_secs: Option<i64>,
+    #[serde(default)]
+    pub force_restart: bool,
+}
+
+/// Sistem saati 30 saniyeden fazla ileri atladıysa (uyku/hazırda bekletme dönüşü) atlama süresini döner.
+pub fn detect_clock_jump_secs(prev_epoch_secs: i64, now_epoch_secs: i64) -> Option<i64> {
+    let delta = now_epoch_secs.saturating_sub(prev_epoch_secs);
+    if delta > CLOCK_JUMP_RECOVERY_THRESHOLD_SECS {
+        Some(delta)
+    } else {
+        None
+    }
+}
+
 pub struct StationManager {
     active: Option<ActiveRun>,
     last: Option<LastRunRecord>,
+    last_start_config: Option<StartStationConfig>,
+    user_stopped: bool,
 }
 
 impl Default for StationManager {
@@ -194,7 +219,15 @@ impl StationManager {
         Self {
             active: None,
             last: None,
+            last_start_config: None,
+            user_stopped: false,
         }
+    }
+
+    pub fn is_active_running(&self) -> bool {
+        self.active
+            .as_ref()
+            .is_some_and(|a| a.handle.snapshot().source_state != SourceState::Stopped)
     }
 
     fn build_status_value(&self, identity: &StationIdentity, data_dir: &Path) -> Value {
@@ -431,6 +464,8 @@ impl StationManager {
         };
 
         self.active = Some(ActiveRun { handle, meta });
+        self.last_start_config = Some(parsed);
+        self.user_stopped = false;
         respond(200, self.build_status_value(&identity, data_dir))
     }
 
@@ -443,6 +478,7 @@ impl StationManager {
     }
 
     pub fn stop(&mut self, data_dir: &Path) -> LocalApiResponse {
+        self.user_stopped = true;
         let active = self.take_active_for_stop();
         let Some(active) = active else {
             let identity = match load_or_create_identity(data_dir) {
@@ -470,6 +506,151 @@ impl StationManager {
         let resp_body = stopped_response_body(&record, load_persisted_seq(data_dir));
         self.record_stopped(record);
         respond(200, resp_body)
+    }
+
+    /// Uyku/ağ kesintisi dönüşünde etkin istasyonun sağlığını denetler; kaynak koptuysa veya
+    /// saat > 30 sn ileri atladıysa aynı kimlik ve atomik `seq` ile temiz yeniden başlatır.
+    pub fn recover(&mut self, data_dir: &Path, body: Option<&Value>) -> LocalApiResponse {
+        let parsed: RecoverStationRequest = match body {
+            None | Some(Value::Null) => RecoverStationRequest::default(),
+            Some(v) if v.is_object() => match serde_json::from_value(v.clone()) {
+                Ok(req) => req,
+                Err(e) => return err_response(400, "STATION_RECOVER_INVALID", e.to_string()),
+            },
+            Some(_) => {
+                return err_response(
+                    400,
+                    "STATION_RECOVER_INVALID",
+                    "Expected a JSON object for station recover request",
+                )
+            }
+        };
+
+        let reason = parsed
+            .reason
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("wake_or_online")
+            .to_string();
+        let clock_jump_secs = match (parsed.prev_epoch_secs, parsed.now_epoch_secs) {
+            (Some(prev), Some(now)) => detect_clock_jump_secs(prev, now),
+            _ => None,
+        };
+
+        if let Some(active) = &self.active {
+            let snap = active.handle.snapshot();
+            let unhealthy = matches!(
+                snap.source_state,
+                SourceState::Error | SourceState::Disconnected | SourceState::Stopped
+            );
+            if !unhealthy && clock_jump_secs.is_none() && !parsed.force_restart {
+                return respond(
+                    200,
+                    json!({
+                        "ok": true,
+                        "recovered": false,
+                        "restarted": false,
+                        "action": "healthy_noop",
+                        "reason": reason,
+                        "clock_jump_secs": Value::Null,
+                        "running": true,
+                        "station_id": active.meta.station_id,
+                        "seq": snap.next_seq,
+                    }),
+                );
+            }
+
+            let Some(saved_cfg) = self.last_start_config.clone() else {
+                return respond(
+                    200,
+                    json!({
+                        "ok": true,
+                        "recovered": false,
+                        "restarted": false,
+                        "action": "no_saved_config",
+                        "reason": reason,
+                        "clock_jump_secs": clock_jump_secs,
+                        "running": !unhealthy,
+                    }),
+                );
+            };
+            if let Some(old) = self.take_active_for_stop() {
+                let record = finalize_active_run(old);
+                self.record_stopped(record);
+            }
+            let restart_body = serde_json::to_value(saved_cfg).ok();
+            let started = self.start(data_dir, restart_body.as_ref());
+            if started.status != 200 {
+                return started;
+            }
+            return respond(
+                200,
+                json!({
+                    "ok": true,
+                    "recovered": true,
+                    "restarted": true,
+                    "action": "restarted",
+                    "reason": reason,
+                    "clock_jump_secs": clock_jump_secs,
+                    "running": started.body["running"],
+                    "station_id": started.body["station_id"],
+                    "seq": started.body["seq"],
+                    "udp_addr": started.body["udp_addr"],
+                    "source_state": started.body["source_state"],
+                }),
+            );
+        }
+
+        let unexpected_stop = self.last.as_ref().is_some_and(|l| {
+            matches!(
+                l.snapshot.source_state,
+                SourceState::Error | SourceState::Disconnected
+            )
+        });
+        let should_restart_stopped = self.last_start_config.is_some()
+            && (parsed.force_restart
+                || (!self.user_stopped && (clock_jump_secs.is_some() || unexpected_stop)));
+
+        if should_restart_stopped {
+            if let Some(saved_cfg) = self.last_start_config.clone() {
+                let restart_body = serde_json::to_value(saved_cfg).ok();
+                let started = self.start(data_dir, restart_body.as_ref());
+                if started.status != 200 {
+                    return started;
+                }
+                return respond(
+                    200,
+                    json!({
+                        "ok": true,
+                        "recovered": true,
+                        "restarted": true,
+                        "action": "restarted",
+                        "reason": reason,
+                        "clock_jump_secs": clock_jump_secs,
+                        "running": started.body["running"],
+                        "station_id": started.body["station_id"],
+                        "seq": started.body["seq"],
+                        "udp_addr": started.body["udp_addr"],
+                        "source_state": started.body["source_state"],
+                    }),
+                );
+            }
+        }
+
+        respond(
+            200,
+            json!({
+                "ok": true,
+                "recovered": false,
+                "restarted": false,
+                "action": "idle",
+                "reason": reason,
+                "clock_jump_secs": clock_jump_secs,
+                "running": false,
+                "seq": load_persisted_seq(data_dir),
+            }),
+        )
     }
 }
 
@@ -859,11 +1040,41 @@ pub fn start(data_dir: &Path, body: Option<&Value>) -> LocalApiResponse {
     guard.start(data_dir, body)
 }
 
+/// Etkin AIS istasyonunun çalışıp çalışmadığını bildirir (sistem tepsisi kapanış kuralı için).
+pub fn is_running() -> bool {
+    let guard = global_manager().lock().unwrap_or_else(|p| p.into_inner());
+    guard.is_active_running()
+}
+
+/// Uygulama çıkışı veya güncelleme kurulumu öncesinde istasyonu temizce boşaltıp durdurur.
+pub fn stop_for_shutdown(data_dir: &Path) -> bool {
+    let _ = data_dir;
+    let active = {
+        let mut guard = global_manager().lock().unwrap_or_else(|p| p.into_inner());
+        guard.user_stopped = true;
+        guard.take_active_for_stop()
+    };
+    let Some(active) = active else {
+        return false;
+    };
+    let record = finalize_active_run(active);
+    let mut guard = global_manager().lock().unwrap_or_else(|p| p.into_inner());
+    guard.record_stopped(record);
+    true
+}
+
+/// `POST /api/v1/desktop/station/recover`
+pub fn recover(data_dir: &Path, body: Option<&Value>) -> LocalApiResponse {
+    let mut guard = global_manager().lock().unwrap_or_else(|p| p.into_inner());
+    guard.recover(data_dir, body)
+}
+
 /// `POST /api/v1/desktop/station/stop`
 pub fn stop(data_dir: &Path) -> LocalApiResponse {
     // Release mutex across the async flush/stop so concurrent `status`/`heard` calls never stall.
     let active = {
         let mut guard = global_manager().lock().unwrap_or_else(|p| p.into_inner());
+        guard.user_stopped = true;
         guard.take_active_for_stop()
     };
     let Some(active) = active else {
@@ -1336,5 +1547,83 @@ mod tests {
         let stopped_again = mgr.stop(&dir);
         assert_eq!(stopped_again.status, 200);
         assert_eq!(stopped_again.body["stopped"], json!(false));
+    }
+
+    #[test]
+    fn clock_jump_detection_and_wake_recovery_preserve_identity_and_seq() {
+        assert_eq!(detect_clock_jump_secs(1_000, 1_030), None);
+        assert_eq!(detect_clock_jump_secs(1_000, 995), None);
+        assert_eq!(detect_clock_jump_secs(1_000, 1_031), Some(31));
+        assert_eq!(detect_clock_jump_secs(1_000, 5_000), Some(4_000));
+
+        let dir = temp_dir("station-recover");
+        let mut mgr = StationManager::new();
+
+        // Idle recovery does not start anything.
+        let idle = mgr.recover(&dir, Some(&json!({ "reason": "online" })));
+        assert_eq!(idle.status, 200);
+        assert_eq!(idle.body["action"], json!("idle"));
+        assert_eq!(idle.body["restarted"], json!(false));
+
+        let started = mgr.start(
+            &dir,
+            Some(&json!({
+                "input_mode": "udp",
+                "udp_addr": "127.0.0.1:0",
+                "flush_ms": 10_000,
+                "contribute_enabled": false
+            })),
+        );
+        assert_eq!(started.status, 200);
+        assert!(mgr.is_active_running());
+        let orig_station_id = started.body["station_id"].clone();
+        let orig_seq = started.body["seq"].as_u64().expect("seq");
+
+        // Healthy active station without clock jump is left undisturbed.
+        let healthy = mgr.recover(
+            &dir,
+            Some(&json!({
+                "reason": "online",
+                "prev_epoch_secs": 1_000,
+                "now_epoch_secs": 1_010
+            })),
+        );
+        assert_eq!(healthy.status, 200);
+        assert_eq!(healthy.body["action"], json!("healthy_noop"));
+        assert_eq!(healthy.body["restarted"], json!(false));
+
+        // Sleep/wake forward clock jump > 30s cleanly restarts while preserving identity and seq.
+        let recovered = mgr.recover(
+            &dir,
+            Some(&json!({
+                "reason": "system_wake",
+                "prev_epoch_secs": 1_000,
+                "now_epoch_secs": 1_450
+            })),
+        );
+        assert_eq!(recovered.status, 200);
+        assert_eq!(recovered.body["recovered"], json!(true));
+        assert_eq!(recovered.body["restarted"], json!(true));
+        assert_eq!(recovered.body["action"], json!("restarted"));
+        assert_eq!(recovered.body["clock_jump_secs"], json!(450));
+        assert_eq!(recovered.body["station_id"], orig_station_id);
+        assert!(recovered.body["seq"].as_u64().unwrap_or(0) >= orig_seq);
+        assert!(mgr.is_active_running());
+
+        // User-initiated stop must NOT be auto-restarted by a subsequent wake event.
+        let stopped = mgr.stop(&dir);
+        assert_eq!(stopped.status, 200);
+        assert!(!mgr.is_active_running());
+        let after_stop = mgr.recover(
+            &dir,
+            Some(&json!({
+                "reason": "system_wake",
+                "prev_epoch_secs": 2_000,
+                "now_epoch_secs": 2_200
+            })),
+        );
+        assert_eq!(after_stop.status, 200);
+        assert_eq!(after_stop.body["action"], json!("idle"));
+        assert_eq!(after_stop.body["restarted"], json!(false));
     }
 }

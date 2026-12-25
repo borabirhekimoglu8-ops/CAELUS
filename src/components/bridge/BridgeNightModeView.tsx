@@ -18,6 +18,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Compass,
+  ExternalLink,
   Maximize2,
   Minimize2,
   Minus,
@@ -68,12 +69,18 @@ export interface BridgeNightModeViewProps {
   readonly onClose: () => void;
   readonly telemetry: BridgeNightTelemetrySnapshot;
   readonly onNavigateDomain?: (domain: 'globe' | 'fleet' | 'ports_authorities' | 'assistant') => void;
-  /** Task 12 / C2.1 Tauri 2 native window integration hooks (optional on web) */
+  /** Task 12 / C2.1 / C2.2 Tauri 2 native window integration hooks (optional on web) */
   readonly isNativeDesktop?: boolean;
   readonly alwaysOnTop?: boolean;
   readonly onToggleAlwaysOnTop?: (next: boolean) => void;
   readonly isFullscreen?: boolean;
   readonly onToggleFullscreen?: () => void;
+  readonly onOpenSeparateWindow?: () => void;
+  readonly isStandaloneWindow?: boolean;
+  /** Epoch ms of the most recent live telemetry snapshot (shows 60 s staleness banner if exceeded) */
+  readonly telemetryReceivedAtMs?: number | null;
+  /** Optional deterministic current time override in ms for unit testing staleness */
+  readonly nowMsOverride?: number;
   /** Prompt 24 Captain Voice Mode plug-in slot (optional) */
   readonly captainVoiceSlot?: React.ReactNode;
   /** Optional override in milliseconds for deterministic auto-dim testing */
@@ -90,6 +97,10 @@ export const BridgeNightModeView: React.FC<BridgeNightModeViewProps> = ({
   onToggleAlwaysOnTop,
   isFullscreen: isFullscreenProp,
   onToggleFullscreen,
+  onOpenSeparateWindow,
+  isStandaloneWindow = false,
+  telemetryReceivedAtMs = null,
+  nowMsOverride,
   captainVoiceSlot,
   idleTimeoutMs,
 }) => {
@@ -100,10 +111,21 @@ export const BridgeNightModeView: React.FC<BridgeNightModeViewProps> = ({
   const [prefs, setPrefs] = useState<BridgeNightPrefs>(() => readBridgeNightPrefs());
   const [isAutoDimmed, setIsAutoDimmed] = useState(false);
   const [domFullscreen, setDomFullscreen] = useState(false);
+  const [staleClockMs, setStaleClockMs] = useState<number>(() => nowMsOverride ?? Date.now());
   const effectiveFullscreen =
     nativeControlsActive && typeof isFullscreenProp === 'boolean'
       ? isFullscreenProp
       : domFullscreen;
+
+  // Live 1-second staleness check while tracking external telemetry timestamps
+  useEffect(() => {
+    if (!open || typeof telemetryReceivedAtMs !== 'number' || typeof nowMsOverride === 'number') {
+      return;
+    }
+    setStaleClockMs(Date.now());
+    const id = window.setInterval(() => setStaleClockMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [open, telemetryReceivedAtMs, nowMsOverride]);
 
   // Sync html[data-bridge-night="true"] while active
   useEffect(() => {
@@ -250,6 +272,36 @@ export const BridgeNightModeView: React.FC<BridgeNightModeViewProps> = ({
         locale
       );
 
+  const nativeSeparateWindowLabel = pickLocaleText(
+    {
+      tr: 'Ayrı pencerede aç',
+      en: 'Open in separate window',
+      el: 'Άνοιγμα σε ξεχωριστό παράθυρο',
+      fr: 'Ouvrir dans une fenêtre dédiée',
+    },
+    locale
+  );
+
+  const effectiveNowMs = typeof nowMsOverride === 'number' ? nowMsOverride : staleClockMs;
+  const staleElapsedMs =
+    typeof telemetryReceivedAtMs === 'number' && Number.isFinite(telemetryReceivedAtMs)
+      ? Math.max(0, effectiveNowMs - telemetryReceivedAtMs)
+      : null;
+  const staleElapsedSecs = staleElapsedMs !== null ? Math.floor(staleElapsedMs / 1000) : null;
+  const isTelemetryStale = staleElapsedMs !== null && staleElapsedMs > 60_000;
+  const staleWarningText =
+    staleElapsedSecs !== null
+      ? pickLocaleText(
+          {
+            tr: `Telemetri verisi gecikti — son güncelleme ${staleElapsedSecs} sn önce`,
+            en: `Telemetry stale — last update ${staleElapsedSecs}s ago`,
+            el: `Παλαιά τηλεμετρία — τελευταία ενημέρωση πριν ${staleElapsedSecs} δευτ.`,
+            fr: `Télémétrie ancienne — dernière mise à jour il y a ${staleElapsedSecs} s`,
+          },
+          locale
+        )
+      : '';
+
   const nativeControlStyle = (pressed: boolean): React.CSSProperties => ({
     background: pressed ? '#240404' : '#060000',
     color: '#ff6a4d',
@@ -268,6 +320,7 @@ export const BridgeNightModeView: React.FC<BridgeNightModeViewProps> = ({
       data-ecdis-connected={String(BRIDGE_NIGHT_AIRGAP_INVARIANT.connectsToEcdis)}
       data-ot-connected={String(BRIDGE_NIGHT_AIRGAP_INVARIANT.connectsToOtNetwork)}
       data-native-desktop={nativeControlsActive ? 'true' : 'false'}
+      data-standalone-window={isStandaloneWindow ? 'true' : 'false'}
       role="dialog"
       aria-modal="true"
       aria-label={copy.bridgeDialogAria}
@@ -368,6 +421,31 @@ export const BridgeNightModeView: React.FC<BridgeNightModeViewProps> = ({
         </span>
         <span style={{ color: phosphor.secondaryText }}>{copy.bridgeAirgapDetail}</span>
       </div>
+
+      {/* C2.2 60-second telemetry staleness banner */}
+      {isTelemetryStale && staleElapsedSecs !== null && (
+        <div
+          role="status"
+          data-testid="bridge-telemetry-stale"
+          data-stale-secs={String(staleElapsedSecs)}
+          className="caelus-telemetry-num"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '10px 14px',
+            background: '#1C0303',
+            border: '1px solid #FF6A4D',
+            borderRadius: '0px',
+            color: '#FF6A4D',
+            fontSize: '13.5px',
+            fontWeight: 700,
+          }}
+        >
+          <AlertTriangle size={16} />
+          <span>{staleWarningText}</span>
+        </div>
+      )}
 
       {/* Real-Data Bridge Telemetry Grid */}
       <div className="caelus-bridge-night-grid" data-testid="bridge-night-telemetry-grid">
@@ -545,6 +623,20 @@ export const BridgeNightModeView: React.FC<BridgeNightModeViewProps> = ({
             >
               <Pin size={18} />
               <span>{nativeAlwaysOnTopLabel}</span>
+            </button>
+          )}
+
+          {nativeControlsActive && onOpenSeparateWindow && !isStandaloneWindow && (
+            <button
+              type="button"
+              data-testid="bridge-night-open-separate-window-btn"
+              data-native-control="separate-window"
+              className="caelus-bridge-touch-btn"
+              style={nativeControlStyle(false)}
+              onClick={onOpenSeparateWindow}
+            >
+              <ExternalLink size={18} />
+              <span>{nativeSeparateWindowLabel}</span>
             </button>
           )}
         </div>
