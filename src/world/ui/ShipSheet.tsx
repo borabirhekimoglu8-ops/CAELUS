@@ -17,6 +17,7 @@ import { ShipAppearance } from './ShipAppearance';
 const CertificateTracker = lazy(() => import('../../views/PortEntry/CertificateTracker').then((m) => ({ default: m.CertificateTracker })));
 const ShipVoiceForShip = lazy(() => import('../../components/fleet/ShipVoiceForShip').then((m) => ({ default: m.ShipVoiceForShip })));
 const ShipCollabForShip = lazy(() => import('../../components/fleet/ShipCollabForShip').then((m) => ({ default: m.ShipCollabForShip })));
+const WaitKillerWorldPanel = lazy(() => import('../../components/waitKiller/WaitKillerWorldPanel').then((m) => ({ default: m.WaitKillerWorldPanel })));
 
 export function ShipSheet({ mmsi, ship, myShips, model, onModel }: { mmsi: string; ship: StageShip | null; myShips: readonly MyShip[]; model: OwnModel | null; onModel: (model: OwnModel | null) => void }) {
   const flags = useMemo(() => readBrowserFeatureFlags(), []);
@@ -92,6 +93,15 @@ export function ShipSheet({ mmsi, ship, myShips, model, onModel }: { mmsi: strin
           <ShipCollabForShip companyId={mine.companyId} shipId={mine.id} canManageTasks={roleAtLeast(mine.role, 'fleet_manager')} canModerate={roleAtLeast(mine.role, 'admin')} />
         </Part>
       )}
+      <Part id="world-stage-ship-wait-killer" title={pickLocaleText({ tr: 'Bekleme Katili ve tasarruf defteri', en: 'Wait Killer and savings ledger' })}>
+        <WaitKillerWorldPanel
+          shipName={named ?? mine?.name ?? null}
+          imo={imo}
+          sogKn={ship?.sogKn ?? null}
+          lat={ship?.lat ?? null}
+          lon={ship?.lon ?? null}
+        />
+      </Part>
       {imo && (
         <a data-testid="world-stage-ship-page" href={`#/fleet?imo=${imo}`} style={{ color: 'var(--sea-live)' }}>
           {pickLocaleText({ tr: 'Gemi sayfası: belgeler ve diğer işlevler', en: 'Ship page: documents and everything else' })}

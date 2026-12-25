@@ -34,6 +34,7 @@ import { handleCompanyApi } from '../../functions/api/v1/company/router';
 import { handleEntitiesApi } from '../../functions/api/v1/entities/router';
 import { handleMarketplaceApi } from '../../functions/api/v1/marketplace/router';
 import { handleNotaryApi } from '../../functions/api/v1/notary/router';
+import { handleWaitKillerApi } from '../../functions/api/v1/wait-killer/router';
 import {
   handleInboxApi,
   handleInboundCompanyEmail,
@@ -139,6 +140,10 @@ async function routeApiRequest(
   // Port-call Notary: published keys, company-scoped sealed records.
   const notaryResponse = await handleNotaryApi(request, env, pathname);
   if (notaryResponse) return finishMethodResponse(method, notaryResponse);
+
+  // Wait Killer: company-scoped append-only immutable savings ledger.
+  const waitKillerResponse = await handleWaitKillerApi(request, env, pathname);
+  if (waitKillerResponse) return finishMethodResponse(method, waitKillerResponse);
 
   // Inbox-to-company-twin settings, .eml ingest & human review queue.
   const inboxResponse = await handleInboxApi(request, env, pathname);

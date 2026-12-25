@@ -1,0 +1,548 @@
+/* Horizon visual system for K7 Phase 6 (Port-call Notary) and Phase 7 (Wait Killer).
+   Rules enforced:
+   - border-radius: 0px everywhere
+   - minimum font-size >= 14px everywhere
+   - touch targets >= 44px
+   - contrast >= 4.5:1 across day, dusk, night, and red bridge lighting
+   - #e2c68e gold ONLY on the Notary disagreement gap (.k7-gold-gap) or Wait Killer's single draft button (.k7-gold-decision)
+   - zero uppercase small-caps headings */
+
+.k7-root {
+  --k7-x: 40px;
+  --k7-deep: #04101a;
+  --k7-surface: #071826;
+  --k7-ink: #eef3f7;
+  --k7-quiet: #bdd0de;
+  --k7-line: rgba(178, 198, 214, 0.28);
+  --k7-live: #57e0d2;
+  --k7-warn: #f5b34d;
+  --k7-danger: #ff6b61;
+  --k7-danger-bg: rgba(130, 20, 18, 0.34);
+  box-sizing: border-box;
+  min-height: 100vh;
+  width: 100%;
+  overflow-x: hidden;
+  background: var(--k7-deep);
+  color: var(--k7-ink);
+  color-scheme: dark;
+  font: 400 16px/1.5 var(--caelus-font-sans, system-ui, -apple-system, 'Segoe UI', sans-serif);
+}
+
+html[data-bridge-night='true'] .k7-root,
+html[data-lighting='bridge'] .k7-root {
+  --k7-deep: #0b0101;
+  --k7-surface: #140303;
+  --k7-ink: #ff6a52;
+  --k7-quiet: #e05a42;
+  --k7-line: rgba(255, 90, 60, 0.36);
+  --k7-live: #ff6a52;
+  --k7-warn: #ff6a52;
+  --k7-danger: #ff8570;
+  --k7-danger-bg: rgba(90, 10, 10, 0.45);
+}
+
+.k7-root *,
+.k7-root *::before,
+.k7-root *::after {
+  box-sizing: border-box;
+  border-radius: 0 !important;
+}
+
+.k7-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 64px;
+  padding: 0 var(--k7-x);
+  background: rgba(4, 16, 26, 0.92);
+  border-bottom: 1px solid var(--k7-line);
+  backdrop-filter: blur(10px);
+}
+
+.k7-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--k7-ink);
+  text-decoration: none;
+  font-size: 16px;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.k7-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.k7-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--k7-quiet);
+  text-decoration: none;
+  font-size: 15px;
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+}
+
+.k7-nav a[aria-current='page'] {
+  color: var(--k7-ink);
+  font-weight: 500;
+  border-bottom-color: var(--k7-live);
+}
+
+.k7-stage {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: clamp(340px, 48svh, 500px);
+  overflow: hidden;
+}
+
+.k7-stage > .horizon-sea {
+  z-index: -1;
+}
+
+.k7-sky {
+  padding: 24px var(--k7-x) 0;
+  color: #f3f5f8;
+  text-shadow: 0 1px 10px rgba(4, 11, 20, 0.9);
+}
+
+.k7-stage[data-day='true']:has(.horizon-sea canvas) .k7-sky {
+  color: #0a1f30;
+  text-shadow: 0 0 10px rgba(238, 243, 247, 0.88);
+}
+
+.k7-eyebrow {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 500;
+  color: inherit;
+}
+
+.k7-sky h1 {
+  margin: 0;
+  max-width: 24ch;
+  font-weight: 300;
+  font-size: clamp(28px, 4vw, 52px);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
+.k7-water {
+  margin-top: auto;
+  padding: 56px var(--k7-x) 22px;
+  background: linear-gradient(180deg, rgba(4, 16, 26, 0) 0%, rgba(4, 16, 26, 0.84) 44%, var(--k7-deep) 100%);
+}
+
+.k7-lead {
+  max-width: 64ch;
+  margin: 0;
+  font-size: 17px;
+  color: var(--k7-ink);
+}
+
+.k7-sea-note {
+  display: block;
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--k7-quiet);
+}
+
+.k7-body {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 12px var(--k7-x) 72px;
+}
+
+.k7-legal-banner {
+  padding: 16px 18px;
+  margin: 12px 0 20px;
+  border-inline-start: 3px solid var(--k7-live);
+  border-top: 1px solid var(--k7-line);
+  border-bottom: 1px solid var(--k7-line);
+  background: var(--k7-surface);
+}
+
+.k7-legal-banner p {
+  margin: 0 0 6px;
+  font-size: 15px;
+  color: var(--k7-ink);
+}
+
+.k7-legal-banner p:last-child {
+  margin-bottom: 0;
+  color: var(--k7-quiet);
+}
+
+.k7-red-warning {
+  padding: 16px 18px;
+  margin: 14px 0;
+  border: 1px solid var(--k7-danger);
+  border-inline-start: 4px solid var(--k7-danger);
+  background: var(--k7-danger-bg);
+  color: #ffe8e6;
+}
+
+.k7-red-warning strong {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 17px;
+  color: #ffffff;
+}
+
+.k7-red-warning p {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+
+.k7-red-warning p:last-child {
+  margin-bottom: 0;
+}
+
+.k7-section {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  gap: 16px 48px;
+  padding: 28px 0;
+  border-top: 1px solid var(--k7-line);
+}
+
+.k7-section > div {
+  min-width: 0;
+}
+
+.k7-section h2 {
+  margin: 0 0 8px;
+  font-weight: 300;
+  font-size: clamp(22px, 2.3vw, 30px);
+  line-height: 1.2;
+  color: var(--k7-ink);
+}
+
+.k7-section-note {
+  margin: 0;
+  font-size: 15px;
+  color: var(--k7-quiet);
+}
+
+.k7-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 16px 24px;
+}
+
+.k7-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.k7-field > span {
+  font-size: 15px;
+  color: var(--k7-quiet);
+}
+
+.k7-field :is(input, select, textarea) {
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 10px;
+  border: 1px solid var(--k7-quiet);
+  background: var(--k7-deep);
+  color: var(--k7-ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+.k7-field textarea {
+  min-height: 108px;
+  resize: vertical;
+}
+
+.k7-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.k7-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 0 18px;
+  border: 1px solid var(--k7-ink);
+  background: transparent;
+  color: var(--k7-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.k7-btn:hover:not(:disabled) {
+  background: rgba(238, 243, 247, 0.1);
+}
+
+.k7-btn-primary {
+  background: var(--k7-ink);
+  color: var(--k7-deep);
+  border-color: var(--k7-ink);
+}
+
+.k7-btn-primary:hover:not(:disabled) {
+  background: #ffffff;
+}
+
+.k7-btn:disabled,
+.k7-gold-decision:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* Wait Killer ONLY: single gold decision button on the screen (7.5). Never used on Notary screens. */
+.k7-gold-decision {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 24px;
+  border: 0;
+  background: #e2c68e;
+  color: #0a1f30;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.k7-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.k7-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.k7-table th,
+.k7-table td {
+  padding: 10px 12px 10px 0;
+  text-align: start;
+  vertical-align: top;
+  border-bottom: 1px solid var(--k7-line);
+}
+
+.k7-table th {
+  color: var(--k7-quiet);
+  font-weight: 500;
+}
+
+.k7-dl {
+  margin: 0;
+}
+
+.k7-dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px 20px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--k7-line);
+}
+
+.k7-dl dt {
+  color: var(--k7-quiet);
+  font-size: 15px;
+}
+
+.k7-dl dd {
+  margin: 0;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.k7-mono {
+  font-family: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.k7-status-valid {
+  padding: 14px 16px;
+  border-inline-start: 4px solid var(--k7-live);
+  background: rgba(87, 224, 210, 0.1);
+  margin-bottom: 16px;
+}
+
+.k7-status-broken {
+  padding: 14px 16px;
+  border: 1px solid var(--k7-danger);
+  border-inline-start: 4px solid var(--k7-danger);
+  background: var(--k7-danger-bg);
+  color: #ffe8e6;
+  margin-bottom: 16px;
+}
+
+.k7-check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 0;
+  cursor: pointer;
+  font-size: 15px;
+}
+
+.k7-check-row input[type='checkbox'] {
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  flex-shrink: 0;
+  accent-color: var(--k7-live);
+}
+
+.k7-paper {
+  margin: 14px 0;
+  padding: 18px 20px;
+  background: #f4f1ea;
+  color: #12202a;
+  font-size: 15px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+html[data-bridge-night='true'] .k7-paper,
+html[data-lighting='bridge'] .k7-paper {
+  background: transparent;
+  color: var(--k7-ink);
+  border: 1px solid var(--k7-line);
+}
+
+.k7-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.k7-chip {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--k7-quiet);
+  background: transparent;
+  color: var(--k7-ink);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.k7-chip[aria-pressed='true'] {
+  background: var(--k7-ink);
+  color: var(--k7-deep);
+  border-color: var(--k7-ink);
+  font-weight: 500;
+}
+
+.k7-svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  touch-action: pan-y;
+}
+
+.k7-svg text {
+  fill: var(--k7-quiet);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.k7-svg .k7-svg-strong {
+  fill: var(--k7-ink);
+  font-weight: 500;
+}
+
+/* Notary ONLY: the disagreement gap between owner & charterer clocks is the screen's single gold area (#e2c68e). */
+.k7-gold-gap {
+  fill: #e2c68e;
+  fill-opacity: 0.44;
+  stroke: #e2c68e;
+  stroke-width: 1;
+}
+
+.k7-slider {
+  width: 100%;
+  min-height: 44px;
+  accent-color: var(--k7-live);
+}
+
+.k7-dropzone {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+  border: 1px dashed var(--k7-quiet);
+  background: var(--k7-surface);
+}
+
+.k7-root :is(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--k7-live);
+  outline-offset: 2px;
+}
+
+@media (max-width: 759px) {
+  .k7-root {
+    --k7-x: 16px;
+  }
+  .k7-topbar {
+    flex-wrap: wrap;
+    padding: 6px var(--k7-x);
+    gap: 2px 12px;
+  }
+  .k7-brand span.k7-brand-word {
+    font-size: 15px;
+  }
+  .k7-nav {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    gap: 0 10px;
+  }
+  .k7-nav a {
+    padding: 0 4px;
+    font-size: 14px;
+  }
+  .k7-section {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 22px 0;
+  }
+  .k7-actions > .k7-btn,
+  .k7-actions > .k7-gold-decision {
+    width: 100%;
+  }
+}

@@ -16,6 +16,8 @@ import { ShipList } from './ShipList';
 const PortEntryPanel = lazy(() => import('../../views/PortEntry/PortEntryPanel').then((m) => ({ default: m.PortEntryPanel })));
 const AgencySofHub = lazy(() => import('../../components/agency/AgencySofHub').then((m) => ({ default: m.AgencySofHub })));
 const PortCallMarketplaceHub = lazy(() => import('../../components/marketplace/PortCallMarketplaceHub').then((m) => ({ default: m.PortCallMarketplaceHub })));
+const NotaryPortPanel = lazy(() => import('../../components/notary/NotaryPortPanel').then((m) => ({ default: m.NotaryPortPanel })));
+const WaitKillerWorldPanel = lazy(() => import('../../components/waitKiller/WaitKillerWorldPanel').then((m) => ({ default: m.WaitKillerWorldPanel })));
 
 export function PortSheet({ id, port, feed, measured, onShape, onPick }: { id: string; port: Port | null; feed: StageShips | null; measured: boolean; onShape: (shape: PortShape | null) => void; onPick: (ship: StageShip) => void }) {
   // `undefined` while it is on its way.
@@ -57,6 +59,12 @@ export function PortSheet({ id, port, feed, measured, onShape, onPick }: { id: s
       </Part>
       <Part id="world-stage-port-request" title={pickLocaleText({ tr: 'Acente talebi', en: 'Agency request' })}>
         <PortCallMarketplaceHub initialUnlocode={id} />
+      </Part>
+      <Part id="world-stage-port-notary" title={pickLocaleText({ tr: 'Deniz Noteri ve mühür doğrulama', en: 'Port-call Notary and seal check' })}>
+        <NotaryPortPanel unlocode={id} portName={port?.name ?? id} initialImo={imo} />
+      </Part>
+      <Part id="world-stage-port-wait-killer" title={pickLocaleText({ tr: 'Bekleme Katili ve kuyruk kapısı', en: 'Wait Killer and queue gate' })}>
+        <WaitKillerWorldPanel imo={imo || null} lat={port?.lat ?? null} lon={port?.lon ?? null} />
       </Part>
       {/* A port that stands on the map in full needs no drawing. */}
       {!(measured && shape === null) && <span data-testid="world-stage-port-shape" style={{ color: 'var(--sea-quiet)' }}>

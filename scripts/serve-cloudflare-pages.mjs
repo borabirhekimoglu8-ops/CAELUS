@@ -602,14 +602,15 @@ async function handleApiRoute(req, res, reqUrl, distDir) {
     return true;
   }
 
-  // Task 10: Port-call RFQ marketplace & inbox-to-company-twin run directly via the real Edge router
+  // Task 10 & K7: Port-call RFQ marketplace, inbox, notary & wait-killer run directly via the real Edge router
   // BEFORE `tryProxyToLocalDaemon` so live `caelus_daemon` on port 8787 never returns 404.
   const isNotary = pathname.startsWith('/api/v1/notary/');
-  if (isNotary || pathname.startsWith('/api/v1/marketplace') || pathname.startsWith('/api/v1/inbox')) {
+  const isWaitKiller = pathname.startsWith('/api/v1/wait-killer/');
+  if (isNotary || isWaitKiller || pathname.startsWith('/api/v1/marketplace') || pathname.startsWith('/api/v1/inbox')) {
     try {
       const isMarketplace = pathname.startsWith('/api/v1/marketplace');
       const mod = await loadEdgeModule(
-        `functions/api/v1/${isNotary ? 'notary' : isMarketplace ? 'marketplace' : 'inbox'}/router.ts`
+        `functions/api/v1/${isNotary ? 'notary' : isWaitKiller ? 'wait-killer' : isMarketplace ? 'marketplace' : 'inbox'}/router.ts`
       );
       const method = (req.method || 'GET').toUpperCase();
       const rawBody = method === 'POST' || method === 'PUT' || method === 'PATCH' ? await readRawBody(req) : null;
@@ -626,9 +627,11 @@ async function handleApiRoute(req, res, reqUrl, distDir) {
       });
       const resp = isNotary
         ? await mod.handleNotaryApi(webReq, env, pathname)
-        : isMarketplace
-          ? await mod.handleMarketplaceApi(webReq, env, pathname)
-          : await mod.handleInboxApi(webReq, env, pathname);
+        : isWaitKiller
+          ? await mod.handleWaitKillerApi(webReq, env, pathname)
+          : isMarketplace
+            ? await mod.handleMarketplaceApi(webReq, env, pathname)
+            : await mod.handleInboxApi(webReq, env, pathname);
       if (resp) {
         res.statusCode = resp.status;
         resp.headers.forEach((value, key) => res.setHeader(key, value));

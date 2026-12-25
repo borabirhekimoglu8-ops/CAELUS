@@ -41,9 +41,9 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 | 5.4–5.5 | Day and night, parity check, then the world as first screen | in progress (speaking CAELUS PR 304, module search PR 305, back button PR 307 merged; day/night stop check, parity table & opening on world tracked in `handoff-carbon.md` K6) |
 | 6.1, 6.2, 6.4 (core) | Port-call Notary: timeline model, two-sided laytime, record, seal and seal check in `src/domain/notary/`; no screen | done (PR 270) |
 | 6.4 (server) | `/api/v1/notary/*`: published keys, company-scoped seals; the signing key is created by the production build (`scripts/notary-ensure-key.mjs`) | merged (PR 274, PR 275, PR 276) |
-| 6.3, 6.5, 6.6 | Port-call Notary: split view, verification page, PDF and JSON export | todo |
+| 6.3, 6.5, 6.6 | Port-call Notary: split view, verification page, PDF and JSON export | in progress (`feat/pkg-f-k7-notary-waitkiller`) |
 | 7.1–7.6 (core) | Wait Killer: gate, speeds, contract check, Z3 rules, ledger in `src/domain/waitKiller/`; no screen | merged (PR 271) |
-| 7.1–7.6 (screens) | Wait Killer on the world, ledger storage and company access | todo |
+| 7.1–7.6 (screens) | Wait Killer on the world, ledger storage and company access | in progress (`feat/pkg-f-k7-notary-waitkiller`) |
 | Design (living sea, owner 22 Dec) | Wave light to 15 m (PR 282); words without boxes and the phone layout (PR 287); day, dusk, night and bridge light (PR 288); horizon sea engine & CAELUS sea (PR 308, PR 311) | merged |
 | 8.1–8.4 | The screen that draws itself | todo |
 | 9.1–9.3 | Two sides, one room | todo |
