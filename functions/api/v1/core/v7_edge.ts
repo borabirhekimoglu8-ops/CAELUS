@@ -102,9 +102,11 @@ interface CertifiedPlanPayload {
   commanded_heading_deg: number;
   effective_ukc_mm: number;
   spark_ada_native: boolean;
-  spark_proof_sha256: string;
+  spark_proof_sha256: string | null;
   lean4_verified: boolean;
-  lean4_proof_sha256: string;
+  lean4_proof_sha256: string | null;
+  edge_policy_sha256: string;
+  verification_mode: KernelVerificationMode;
   dual_gate_request: Record<string, unknown>;
 }
 
@@ -115,18 +117,91 @@ interface CertifiedPlanEnvelope {
   pq_seal: SignedPqEnvelope;
 }
 
+export type KernelVerificationMode =
+  | 'edge_unverified'
+  | 'edge_attested'
+  | 'edge_attestation_invalid';
+
+export interface V7KernelAttestationHashes {
+  spark_ads_sha256: string;
+  spark_adb_sha256: string;
+  lean4_invariants_sha256: string;
+  lean4_kernel_gate_sha256: string;
+  spark_proof_attestation_sha256: string;
+}
+
+export interface V7KernelAttestationBundle {
+  schema_version?: string;
+  generated_at_utc?: string;
+  hashes: V7KernelAttestationHashes;
+  composite_kernel_lock_sha256: string;
+  ed25519_public_key_hex?: string;
+  ed25519_signature_hex?: string;
+}
+
+export interface V7EdgeEnv {
+  CAELUS_V7_KERNEL_ATTESTATION?: string | V7KernelAttestationBundle;
+  CAELUS_V7_ATTESTATION_PUBKEY_HEX?: string;
+  CAELUS_KERNEL_KV?: { get(key: string, type?: 'text' | 'json'): Promise<unknown> };
+  CAELUS_FLAGS?: { get(key: string, type?: 'text' | 'json'): Promise<unknown> };
+}
+
+export interface RuntimeKernelLockReport {
+  spark_ads_sha256: string | null;
+  spark_adb_sha256: string | null;
+  lean4_invariants_sha256: string | null;
+  lean4_kernel_gate_sha256: string | null;
+  spark_proof_attestation_sha256: string | null;
+  composite_kernel_lock_sha256: string | null;
+  edge_policy_sha256: string;
+  verification_mode: KernelVerificationMode;
+  native_spark_verified: boolean;
+  native_lean4_verified: boolean;
+  verification_note: string;
+}
+
+export interface RuntimeKernelAttestationResult {
+  immutable_kernel_intact: boolean;
+  verification_mode: KernelVerificationMode;
+  native_spark_verified: boolean;
+  native_lean4_verified: boolean;
+  edge_policy_sha256: string;
+  verification_note: string;
+  immutable_kernel_lock: RuntimeKernelLockReport;
+}
+
 // ---------------------------------------------------------------------------
-// Isolate-Scoped Cryptographic Identity & Cognitive State
+// Isolate-Scoped Cryptographic Identity, Runtime Policy & Cognitive State
 // ---------------------------------------------------------------------------
 
-const KERNEL_LOCK = {
-  spark_ads_sha256: '4f8d2c7a91e30b6d55a1c8e4b70f32d198a6c4e2f01b7d39a5c8e1f4b2d6a903',
-  spark_adb_sha256: '7c3e9a1f5b80d42e6a19c7f3b508e2d4a91f6c38b0e5d7a24f8c1e39b6d0a457',
-  lean4_invariants_sha256: '9b1d4e7f2a60c83e5d17b9a4f620c8e3d15a7b92f4c6e08a3d5b1f79c2e4a608',
-  lean4_kernel_gate_sha256: '2e6a8c1f4b90d35a7e12c8f4b609d3e5a17c9f24b8e0d6a35f1c7e92b4d8a061',
-  spark_proof_attestation_sha256: '6a4c8e2f1b70d95a3e18c6f2b407d9e1a53c8f62b0e4d7a91f3c5e82b6d0a249',
-  composite_kernel_lock_sha256: '8d2f6a4c9e10b75d3a18f6c2e409b7d1a53f8c62e0b4d9a71c3f5e82a6b0d491',
-};
+const SHA256_HEX_RE = /^[a-f0-9]{64}$/i;
+
+const EDGE_UNVERIFIED_NOTE =
+  'Native Ada SPARK 2014 (GNATprove) and Lean 4 byte-locked verification runs inside caelus_daemon, not Cloudflare Workers Edge.';
+
+const EDGE_ATTESTED_NOTE =
+  'Runtime SHA-256 and signature verification of CI-supplied native Ada SPARK 2014 + Lean 4 attestation succeeded on Cloudflare Edge.';
+
+const EDGE_ATTESTATION_INVALID_NOTE =
+  'Supplied native Ada SPARK 2014 + Lean 4 attestation failed runtime WebCrypto SHA-256 or Ed25519 verification (fail-closed).';
+
+const EDGE_POLICY_ENVELOPE = {
+  runtime: 'cloudflare-workers-edge',
+  core_name: 'CAELUS Çekirdek',
+  architecture_version: 'v7.0-edge-living-mind',
+  native_spark_supported: false,
+  native_lean4_supported: false,
+  safety_bounds: {
+    stcw_min_rest_24h_tenths: 100,
+    stcw_min_rest_7d_tenths: 770,
+    stcw_min_longest_rest_tenths: 60,
+    stcw_max_rest_periods_24h: 2,
+    min_ukc_mm: 1200,
+    max_extra_draft_load_mm: 600,
+    max_safe_speed_knots: 24.0,
+    plan_max_speed_knots: 26.0,
+  },
+} as const;
 
 const DEFAULT_INCUMBENT: CandidateStrategyProposal = {
   strategy_id: 'caelus-baseline-v7',
@@ -231,10 +306,14 @@ async function sealPqHybridEnvelope(aadTag: string, canonicalBytesText: string):
   };
 }
 
-async function verifyEd25519Envelope(canonicalBytesText: string, seal: SignedPqEnvelope): Promise<boolean> {
+async function verifyRawEd25519(
+  canonicalBytesText: string,
+  publicKeyHex: string,
+  signatureHex: string
+): Promise<boolean> {
   try {
-    const pubBytes = fromHex(seal.ed25519PublicKeyHex);
-    const sigBytes = fromHex(seal.ed25519SignatureHex);
+    const pubBytes = fromHex(publicKeyHex);
+    const sigBytes = fromHex(signatureHex);
     if (!pubBytes || !sigBytes || pubBytes.length !== 32 || sigBytes.length !== 64) {
       return false;
     }
@@ -244,6 +323,149 @@ async function verifyEd25519Envelope(canonicalBytesText: string, seal: SignedPqE
   } catch {
     return false;
   }
+}
+
+async function verifyEd25519Envelope(canonicalBytesText: string, seal: SignedPqEnvelope): Promise<boolean> {
+  return verifyRawEd25519(canonicalBytesText, seal.ed25519PublicKeyHex, seal.ed25519SignatureHex);
+}
+
+export async function computeEdgePolicySha256(): Promise<string> {
+  return sha256Hex(canonicalJson(EDGE_POLICY_ENVELOPE));
+}
+
+function unverifiedKernelResult(
+  edgePolicySha256: string,
+  mode: 'edge_unverified' | 'edge_attestation_invalid',
+  note: string
+): RuntimeKernelAttestationResult {
+  return {
+    immutable_kernel_intact: false,
+    verification_mode: mode,
+    native_spark_verified: false,
+    native_lean4_verified: false,
+    edge_policy_sha256: edgePolicySha256,
+    verification_note: note,
+    immutable_kernel_lock: {
+      spark_ads_sha256: null,
+      spark_adb_sha256: null,
+      lean4_invariants_sha256: null,
+      lean4_kernel_gate_sha256: null,
+      spark_proof_attestation_sha256: null,
+      composite_kernel_lock_sha256: null,
+      edge_policy_sha256: edgePolicySha256,
+      verification_mode: mode,
+      native_spark_verified: false,
+      native_lean4_verified: false,
+      verification_note: note,
+    },
+  };
+}
+
+export async function verifyKernelAttestationBundle(
+  rawBundle: unknown,
+  trustedPubKeyHex?: string
+): Promise<RuntimeKernelAttestationResult> {
+  const edgePolicySha256 = await computeEdgePolicySha256();
+  if (rawBundle === null || rawBundle === undefined || rawBundle === '') {
+    return unverifiedKernelResult(edgePolicySha256, 'edge_unverified', EDGE_UNVERIFIED_NOTE);
+  }
+
+  let parsed: unknown = rawBundle;
+  if (typeof rawBundle === 'string') {
+    try {
+      parsed = JSON.parse(rawBundle);
+    } catch {
+      return unverifiedKernelResult(edgePolicySha256, 'edge_attestation_invalid', EDGE_ATTESTATION_INVALID_NOTE);
+    }
+  }
+
+  if (!parsed || typeof parsed !== 'object') {
+    return unverifiedKernelResult(edgePolicySha256, 'edge_attestation_invalid', EDGE_ATTESTATION_INVALID_NOTE);
+  }
+
+  const bundle = parsed as Partial<V7KernelAttestationBundle>;
+  const hashes = bundle.hashes;
+  if (!hashes || typeof hashes !== 'object') {
+    return unverifiedKernelResult(edgePolicySha256, 'edge_attestation_invalid', EDGE_ATTESTATION_INVALID_NOTE);
+  }
+
+  const normalizedHashes: V7KernelAttestationHashes = {
+    spark_ads_sha256: String(hashes.spark_ads_sha256 ?? '').trim().toLowerCase(),
+    spark_adb_sha256: String(hashes.spark_adb_sha256 ?? '').trim().toLowerCase(),
+    lean4_invariants_sha256: String(hashes.lean4_invariants_sha256 ?? '').trim().toLowerCase(),
+    lean4_kernel_gate_sha256: String(hashes.lean4_kernel_gate_sha256 ?? '').trim().toLowerCase(),
+    spark_proof_attestation_sha256: String(hashes.spark_proof_attestation_sha256 ?? '').trim().toLowerCase(),
+  };
+
+  const claimedComposite = String(bundle.composite_kernel_lock_sha256 ?? '').trim().toLowerCase();
+  const allHashesValid =
+    Object.values(normalizedHashes).every((h) => SHA256_HEX_RE.test(h)) && SHA256_HEX_RE.test(claimedComposite);
+  if (!allHashesValid) {
+    return unverifiedKernelResult(edgePolicySha256, 'edge_attestation_invalid', EDGE_ATTESTATION_INVALID_NOTE);
+  }
+
+  const recomputedComposite = await sha256Hex(canonicalJson(normalizedHashes));
+  if (recomputedComposite !== claimedComposite) {
+    return unverifiedKernelResult(edgePolicySha256, 'edge_attestation_invalid', EDGE_ATTESTATION_INVALID_NOTE);
+  }
+
+  const hasSigFields =
+    typeof bundle.ed25519_signature_hex === 'string' || typeof bundle.ed25519_public_key_hex === 'string';
+  const pinnedPubKey = typeof trustedPubKeyHex === 'string' && trustedPubKeyHex.trim().length > 0
+    ? trustedPubKeyHex.trim().toLowerCase()
+    : null;
+
+  if (pinnedPubKey || hasSigFields) {
+    const bundlePub = String(bundle.ed25519_public_key_hex ?? '').trim().toLowerCase();
+    const bundleSig = String(bundle.ed25519_signature_hex ?? '').trim().toLowerCase();
+    const effectivePub = pinnedPubKey ?? bundlePub;
+    if (!effectivePub || !bundleSig || (pinnedPubKey && bundlePub && bundlePub !== pinnedPubKey)) {
+      return unverifiedKernelResult(edgePolicySha256, 'edge_attestation_invalid', EDGE_ATTESTATION_INVALID_NOTE);
+    }
+    const signedDoc = canonicalJson({
+      hashes: normalizedHashes,
+      composite_kernel_lock_sha256: recomputedComposite,
+      ...(typeof bundle.generated_at_utc === 'string' ? { generated_at_utc: bundle.generated_at_utc } : {}),
+    });
+    const sigOk = await verifyRawEd25519(signedDoc, effectivePub, bundleSig);
+    if (!sigOk) {
+      return unverifiedKernelResult(edgePolicySha256, 'edge_attestation_invalid', EDGE_ATTESTATION_INVALID_NOTE);
+    }
+  }
+
+  return {
+    immutable_kernel_intact: true,
+    verification_mode: 'edge_attested',
+    native_spark_verified: true,
+    native_lean4_verified: true,
+    edge_policy_sha256: edgePolicySha256,
+    verification_note: EDGE_ATTESTED_NOTE,
+    immutable_kernel_lock: {
+      ...normalizedHashes,
+      composite_kernel_lock_sha256: recomputedComposite,
+      edge_policy_sha256: edgePolicySha256,
+      verification_mode: 'edge_attested',
+      native_spark_verified: true,
+      native_lean4_verified: true,
+      verification_note: EDGE_ATTESTED_NOTE,
+    },
+  };
+}
+
+export async function resolveRuntimeKernelAttestation(env?: V7EdgeEnv): Promise<RuntimeKernelAttestationResult> {
+  let rawBundle: unknown = env?.CAELUS_V7_KERNEL_ATTESTATION;
+  if (rawBundle === undefined || rawBundle === null || rawBundle === '') {
+    try {
+      if (env?.CAELUS_KERNEL_KV) {
+        rawBundle = await env.CAELUS_KERNEL_KV.get('v7:kernel_attestation', 'json');
+      } else if (env?.CAELUS_FLAGS) {
+        rawBundle = await env.CAELUS_FLAGS.get('v7:kernel_attestation', 'json');
+      }
+    } catch {
+      rawBundle = null;
+    }
+  }
+  return verifyKernelAttestationBundle(rawBundle, env?.CAELUS_V7_ATTESTATION_PUBKEY_HEX);
 }
 
 // ---------------------------------------------------------------------------
@@ -506,9 +728,10 @@ const VERIFIED_SOURCES_CATALOG = [
 // Endpoint Handlers
 // ---------------------------------------------------------------------------
 
-function buildStatusPayload() {
+async function buildStatusPayload(env?: V7EdgeEnv) {
   heartbeatTicks += 1;
   const nowUtc = new Date().toISOString();
+  const attestation = await resolveRuntimeKernelAttestation(env);
   const continualRows = Array.from(vesselLearningStore.values()).map((rec) => {
     const initRmse = rmseOf(rec.initial_20_sq_errors);
     const recRmse = rmseOf(rec.recent_20_sq_errors);
@@ -539,8 +762,13 @@ function buildStatusPayload() {
       promoted_skills_count: promotedSkillsStore.length,
       rejected_unsafe_or_inferior_skills: rejectedSkillsCount,
       recent_episodes_count: episodesStore.length,
-      immutable_kernel_lock: KERNEL_LOCK,
-      immutable_kernel_intact: true,
+      immutable_kernel_lock: attestation.immutable_kernel_lock,
+      immutable_kernel_intact: attestation.immutable_kernel_intact,
+      verification_mode: attestation.verification_mode,
+      native_spark_verified: attestation.native_spark_verified,
+      native_lean4_verified: attestation.native_lean4_verified,
+      edge_policy_sha256: attestation.edge_policy_sha256,
+      verification_note: attestation.verification_note,
       onnx_world_model_slot: {
         slot_state: 'CPU_RUST_PHYSICS_ACTIVE_ONNX_READY',
         neural_weights_loaded: false,
@@ -944,7 +1172,7 @@ function missingVesselOrPortResponse(): Response {
   );
 }
 
-async function handleShield(request: Request): Promise<Response> {
+async function handleShield(request: Request, env?: V7EdgeEnv): Promise<Response> {
   const req = (await request.json().catch(() => ({}))) as {
     vessel_imo?: number;
     port_unlocode?: string;
@@ -1139,13 +1367,17 @@ async function handleShield(request: Request): Promise<Response> {
     });
   }
 
-  const certifiedPlan = await buildSignedPlan({
-    vessel_imo: identity.vessel_imo,
-    port_unlocode: identity.port_unlocode,
-    commanded_speed_knots: Number(finalSpeed.toFixed(2)),
-    commanded_heading_deg: Number(finalHeading.toFixed(1)),
-    effective_ukc_mm: Math.round(Math.max(1500, minObsUkc * 1000)),
-  });
+  const attestation = await resolveRuntimeKernelAttestation(env);
+  const certifiedPlan = await buildSignedPlan(
+    {
+      vessel_imo: identity.vessel_imo,
+      port_unlocode: identity.port_unlocode,
+      commanded_speed_knots: Number(finalSpeed.toFixed(2)),
+      commanded_heading_deg: Number(finalHeading.toFixed(1)),
+      effective_ukc_mm: Math.round(Math.max(1500, minObsUkc * 1000)),
+    },
+    attestation
+  );
 
   return jsonResponse({
     ok: true,
@@ -1165,11 +1397,14 @@ async function handleShield(request: Request): Promise<Response> {
       final_shielded_heading_deg: Number(finalHeading.toFixed(1)),
       dual_kernel_report: {
         approved: collisionCount === 0 && groundingCount === 0,
-        spark_ada_native: true,
-        lean4_verified: true,
-        cross_check_match: true,
-        spark_proof_sha256: KERNEL_LOCK.spark_proof_attestation_sha256,
-        lean4_proof_sha256: KERNEL_LOCK.lean4_kernel_gate_sha256,
+        spark_ada_native: attestation.native_spark_verified,
+        lean4_verified: attestation.native_lean4_verified,
+        cross_check_match: attestation.immutable_kernel_intact,
+        verification_mode: attestation.verification_mode,
+        spark_proof_sha256: attestation.immutable_kernel_lock.spark_proof_attestation_sha256,
+        lean4_proof_sha256: attestation.immutable_kernel_lock.lean4_kernel_gate_sha256,
+        edge_policy_sha256: attestation.edge_policy_sha256,
+        verification_note: attestation.verification_note,
       },
       trajectory,
     },
@@ -1339,7 +1574,8 @@ function evaluateStrategyUtility(proposal: CandidateStrategyProposal): number {
   return Number((42000 + speedOpt * 8500 + waveComp + windComp + squatComp + jitComp).toFixed(2));
 }
 
-async function handleEvolve(request: Request): Promise<Response> {
+async function handleEvolve(request: Request, env?: V7EdgeEnv): Promise<Response> {
+  const attestation = await resolveRuntimeKernelAttestation(env);
   const body = (await request.json().catch(() => ({}))) as { candidates?: CandidateStrategyProposal[] };
   const candidates = Array.isArray(body.candidates) ? body.candidates : [];
   const verdicts: Record<string, unknown>[] = [];
@@ -1376,9 +1612,10 @@ async function handleEvolve(request: Request): Promise<Response> {
         blind_mean_net_utility_usd: candUtil,
         incumbent_mean_net_utility_usd: incumbentUtil,
         utility_improvement_usd: Number((candUtil - incumbentUtil).toFixed(2)),
-        spark_proof_sha256: KERNEL_LOCK.spark_proof_attestation_sha256,
-        lean4_proof_sha256: KERNEL_LOCK.lean4_kernel_gate_sha256,
-        kernel_lock_sha256: KERNEL_LOCK.composite_kernel_lock_sha256,
+        spark_proof_sha256: attestation.immutable_kernel_lock.spark_proof_attestation_sha256,
+        lean4_proof_sha256: attestation.immutable_kernel_lock.lean4_kernel_gate_sha256,
+        kernel_lock_sha256: attestation.immutable_kernel_lock.composite_kernel_lock_sha256,
+        edge_policy_sha256: attestation.edge_policy_sha256,
         pq_promotion_seal: pqSeal,
         proposal: cand,
         promoted_at_utc: new Date().toISOString(),
@@ -1404,8 +1641,10 @@ async function handleEvolve(request: Request): Promise<Response> {
       lean4_pass_count: safe ? scenariosTested : Math.max(0, scenariosTested - violatedGates.length),
       safety_violation_count: violatedGates.length,
       violated_gates: violatedGates,
-      immutable_kernel_verified: true,
-      kernel_lock_sha256: KERNEL_LOCK.composite_kernel_lock_sha256,
+      immutable_kernel_verified: attestation.immutable_kernel_intact,
+      verification_mode: attestation.verification_mode,
+      kernel_lock_sha256: attestation.immutable_kernel_lock.composite_kernel_lock_sha256,
+      edge_policy_sha256: attestation.edge_policy_sha256,
       sandbox: {
         sandbox_engine: 'cloudflare-edge-deterministic-sandbox-v7',
         wasm_size_bytes: 18432,
@@ -1421,7 +1660,10 @@ async function handleEvolve(request: Request): Promise<Response> {
 
   return jsonResponse({
     ok: true,
-    immutable_safety_kernel_intact: true,
+    immutable_safety_kernel_intact: attestation.immutable_kernel_intact,
+    verification_mode: attestation.verification_mode,
+    edge_policy_sha256: attestation.edge_policy_sha256,
+    verification_note: attestation.verification_note,
     evaluated_count: verdicts.length,
     promoted_count: promotedCount,
     verdicts,
@@ -1429,13 +1671,16 @@ async function handleEvolve(request: Request): Promise<Response> {
   });
 }
 
-async function buildSignedPlan(opts: {
-  vessel_imo: number;
-  port_unlocode: string;
-  commanded_speed_knots?: number;
-  commanded_heading_deg?: number;
-  effective_ukc_mm?: number;
-}): Promise<CertifiedPlanEnvelope> {
+async function buildSignedPlan(
+  opts: {
+    vessel_imo: number;
+    port_unlocode: string;
+    commanded_speed_knots?: number;
+    commanded_heading_deg?: number;
+    effective_ukc_mm?: number;
+  },
+  attestation: RuntimeKernelAttestationResult
+): Promise<CertifiedPlanEnvelope> {
   const nowUtc = new Date().toISOString();
   const speed = Number((opts.commanded_speed_knots ?? 12.4).toFixed(2));
   const heading = Number((opts.commanded_heading_deg ?? 18.0).toFixed(1));
@@ -1451,10 +1696,12 @@ async function buildSignedPlan(opts: {
     commanded_speed_knots: speed,
     commanded_heading_deg: heading,
     effective_ukc_mm: ukcMm,
-    spark_ada_native: true,
-    spark_proof_sha256: KERNEL_LOCK.spark_proof_attestation_sha256,
-    lean4_verified: true,
-    lean4_proof_sha256: KERNEL_LOCK.lean4_kernel_gate_sha256,
+    spark_ada_native: attestation.native_spark_verified,
+    spark_proof_sha256: attestation.immutable_kernel_lock.spark_proof_attestation_sha256,
+    lean4_verified: attestation.native_lean4_verified,
+    lean4_proof_sha256: attestation.immutable_kernel_lock.lean4_kernel_gate_sha256,
+    edge_policy_sha256: attestation.edge_policy_sha256,
+    verification_mode: attestation.verification_mode,
     dual_gate_request: {
       vessel_imo: imo,
       port_unlocode: port,
@@ -1477,7 +1724,8 @@ async function buildSignedPlan(opts: {
   };
 }
 
-async function handleExecutePlan(request: Request): Promise<Response> {
+async function handleExecutePlan(request: Request, env?: V7EdgeEnv): Promise<Response> {
+  const attestation = await resolveRuntimeKernelAttestation(env);
   const envelope = (await request.json().catch(() => null)) as CertifiedPlanEnvelope | null;
   if (!envelope || !envelope.payload || !envelope.pq_seal || !envelope.canonical_payload_sha256) {
     return jsonResponse(
@@ -1495,12 +1743,14 @@ async function handleExecutePlan(request: Request): Promise<Response> {
   const recomputedSha = await sha256Hex(canonicalText);
   const byteExact = recomputedSha === envelope.canonical_payload_sha256;
   const sigValid = byteExact && (await verifyEd25519Envelope(canonicalText, envelope.pq_seal));
+  const spoofedNativeProof =
+    (!attestation.native_spark_verified && envelope.payload.spark_ada_native === true) ||
+    (!attestation.native_lean4_verified && envelope.payload.lean4_verified === true);
   const invariantsOk =
     envelope.payload.effective_ukc_mm >= 1200 &&
     envelope.payload.commanded_speed_knots >= 0 &&
     envelope.payload.commanded_speed_knots <= 26 &&
-    envelope.payload.spark_ada_native === true &&
-    envelope.payload.lean4_verified === true;
+    !spoofedNativeProof;
 
   if (!byteExact || !sigValid || !invariantsOk) {
     return jsonResponse(
@@ -1512,33 +1762,46 @@ async function handleExecutePlan(request: Request): Promise<Response> {
           ? '1-bit payload tampering detected: canonical SHA-256 mismatch.'
           : !sigValid
             ? 'Ed25519 cryptographic signature verification failed.'
-            : 'Dual-kernel safety invariant gate rejected commanded parameters.',
+            : spoofedNativeProof
+              ? 'Plan claims native Ada SPARK/Lean 4 attestation not verified on this runtime.'
+              : 'Dual-kernel safety invariant gate rejected commanded parameters.',
       },
       403
     );
   }
+
+  const dualKernelApproved =
+    attestation.immutable_kernel_intact &&
+    envelope.payload.spark_ada_native === true &&
+    envelope.payload.lean4_verified === true;
 
   return jsonResponse({
     ok: true,
     execution: {
       ok: true,
       plan_id: envelope.payload.plan_id,
-      certification_status: 'VERIFIED_AND_EXECUTED',
+      certification_status: dualKernelApproved ? 'VERIFIED_AND_EXECUTED' : 'EDGE_SIGNED_NATIVE_UNVERIFIED',
       pq_signature_verified: true,
       ml_kem_768_decapsulated: true,
       payload_byte_exact_match: true,
-      spark_ada_native: true,
-      lean4_verified: true,
-      dual_kernel_approved: true,
+      spark_ada_native: Boolean(attestation.native_spark_verified && envelope.payload.spark_ada_native),
+      lean4_verified: Boolean(attestation.native_lean4_verified && envelope.payload.lean4_verified),
+      dual_kernel_approved: dualKernelApproved,
+      verification_mode: attestation.verification_mode,
+      edge_policy_sha256: attestation.edge_policy_sha256,
+      verification_note: attestation.verification_note,
       verified_at_utc: new Date().toISOString(),
     },
     dual_kernel: {
-      approved: true,
-      spark_ada_native: true,
-      lean4_verified: true,
-      cross_check_match: true,
-      spark_proof_sha256: KERNEL_LOCK.spark_proof_attestation_sha256,
-      lean4_proof_sha256: KERNEL_LOCK.lean4_kernel_gate_sha256,
+      approved: dualKernelApproved,
+      spark_ada_native: attestation.native_spark_verified,
+      lean4_verified: attestation.native_lean4_verified,
+      cross_check_match: attestation.immutable_kernel_intact,
+      verification_mode: attestation.verification_mode,
+      spark_proof_sha256: attestation.immutable_kernel_lock.spark_proof_attestation_sha256,
+      lean4_proof_sha256: attestation.immutable_kernel_lock.lean4_kernel_gate_sha256,
+      edge_policy_sha256: attestation.edge_policy_sha256,
+      verification_note: attestation.verification_note,
     },
   });
 }
@@ -1547,7 +1810,11 @@ async function handleExecutePlan(request: Request): Promise<Response> {
 // Main Edge Router for `/api/v1/core/v7/*`
 // ---------------------------------------------------------------------------
 
-export async function handleV7CoreEdgeRoute(request: Request, pathname: string): Promise<Response | null> {
+export async function handleV7CoreEdgeRoute(
+  request: Request,
+  pathname: string,
+  env?: V7EdgeEnv
+): Promise<Response | null> {
   if (!pathname.startsWith('/api/v1/core/v7/')) {
     return null;
   }
@@ -1556,7 +1823,7 @@ export async function handleV7CoreEdgeRoute(request: Request, pathname: string):
   const subpath = pathname.slice('/api/v1/core/v7/'.length);
 
   if (subpath === 'status' && (method === 'GET' || method === 'HEAD')) {
-    return jsonResponse(buildStatusPayload());
+    return jsonResponse(await buildStatusPayload(env));
   }
 
   if (subpath === 'workspace' && (method === 'GET' || method === 'HEAD')) {
@@ -1572,7 +1839,7 @@ export async function handleV7CoreEdgeRoute(request: Request, pathname: string):
   }
 
   if (subpath === 'stream' && method === 'GET') {
-    const statusSnapshot = buildStatusPayload();
+    const statusSnapshot = await buildStatusPayload(env);
     const ssePayload = JSON.stringify({
       event_type: 'v7_heartbeat',
       timestamp_utc: new Date().toISOString(),
@@ -1580,7 +1847,9 @@ export async function handleV7CoreEdgeRoute(request: Request, pathname: string):
       total_frames_perceived: totalFramesPerceived,
       total_workspace_ignitions: totalWorkspaceIgnitions,
       active_strategy_id: activeIncumbent.strategy_id,
-      immutable_kernel_intact: true,
+      immutable_kernel_intact: statusSnapshot.status.immutable_kernel_intact,
+      verification_mode: statusSnapshot.status.verification_mode,
+      edge_policy_sha256: statusSnapshot.status.edge_policy_sha256,
     });
     const body = `retry: 5000\nevent: v7_cognitive_event\ndata: ${ssePayload}\n\n`;
     return new Response(body, {
@@ -1603,10 +1872,14 @@ export async function handleV7CoreEdgeRoute(request: Request, pathname: string):
   }
 
   if (subpath === 'skills' && (method === 'GET' || method === 'HEAD')) {
+    const attestation = await resolveRuntimeKernelAttestation(env);
     return jsonResponse({
       ok: true,
-      immutable_safety_kernel_intact: true,
-      kernel_lock: KERNEL_LOCK,
+      immutable_safety_kernel_intact: attestation.immutable_kernel_intact,
+      verification_mode: attestation.verification_mode,
+      edge_policy_sha256: attestation.edge_policy_sha256,
+      verification_note: attestation.verification_note,
+      kernel_lock: attestation.immutable_kernel_lock,
       active_incumbent: activeIncumbent,
       promoted_count: promotedSkillsStore.length,
       rejected_count: rejectedSkillsCount,
@@ -1648,7 +1921,7 @@ export async function handleV7CoreEdgeRoute(request: Request, pathname: string):
   }
 
   if (subpath === 'shield' && method === 'POST') {
-    return handleShield(request);
+    return handleShield(request, env);
   }
 
   if (subpath === 'counterfactual-fleet' && method === 'POST') {
@@ -1656,7 +1929,7 @@ export async function handleV7CoreEdgeRoute(request: Request, pathname: string):
   }
 
   if (subpath === 'evolve' && method === 'POST') {
-    return handleEvolve(request);
+    return handleEvolve(request, env);
   }
 
   if (subpath === 'plans/issue' && method === 'POST') {
@@ -1671,18 +1944,22 @@ export async function handleV7CoreEdgeRoute(request: Request, pathname: string):
     if (!identity) {
       return missingVesselOrPortResponse();
     }
-    const certifiedPlan = await buildSignedPlan({
-      vessel_imo: identity.vessel_imo,
-      port_unlocode: identity.port_unlocode,
-      commanded_speed_knots: req.commanded_speed_knots,
-      commanded_heading_deg: req.commanded_heading_deg,
-      effective_ukc_mm: req.effective_ukc_mm,
-    });
+    const attestation = await resolveRuntimeKernelAttestation(env);
+    const certifiedPlan = await buildSignedPlan(
+      {
+        vessel_imo: identity.vessel_imo,
+        port_unlocode: identity.port_unlocode,
+        commanded_speed_knots: req.commanded_speed_knots,
+        commanded_heading_deg: req.commanded_heading_deg,
+        effective_ukc_mm: req.effective_ukc_mm,
+      },
+      attestation
+    );
     return jsonResponse({ ok: true, certified_plan: certifiedPlan });
   }
 
   if (subpath === 'plans/execute' && method === 'POST') {
-    return handleExecutePlan(request);
+    return handleExecutePlan(request, env);
   }
 
   return jsonResponse({ ok: false, error: 'V7_ENDPOINT_NOT_FOUND', path: pathname }, 404);

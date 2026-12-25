@@ -33,7 +33,7 @@ import {
   fetchV7Status,
   type AutonomousMindStatusReport,
 } from '../services/v7LivingMindClient';
-import { V7_COPY } from './v7/v7Copy';
+import { V7_COPY, isKernelLockVerified } from './v7/v7Copy';
 import {
   searchMaritimePortsDynamic,
   VERIFIED_MARITIME_PORTS,
@@ -2725,7 +2725,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                       </div>
                       <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#9BA3B0' }}>
                         {v7Status
-                          ? `${v7Copy.metricHeartbeat}: ${v7Status.autonomous_heartbeat_ticks} · ${v7Copy.metricKernelLock}: ${v7Status.immutable_kernel_intact ? v7Copy.metricKernelIntact : v7Copy.metricKernelUnverified} · ${localizeV7OnnxSlotState(v7Status.onnx_world_model_slot.slot_state, locale)}`
+                          ? `${v7Copy.metricHeartbeat}: ${v7Status.autonomous_heartbeat_ticks} · ${v7Copy.metricKernelLock}: ${isKernelLockVerified(v7Status) ? v7Copy.metricKernelIntact : v7Copy.metricKernelUnverified} · ${localizeV7OnnxSlotState(v7Status.onnx_world_model_slot.slot_state, locale)}`
                           : copy.statusWaiting}
                       </div>
                     </div>

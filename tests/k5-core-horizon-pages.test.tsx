@@ -7,6 +7,7 @@ import { V7LivingMindHub } from '../src/components/v7/V7LivingMindHub';
 import {
   FIXED_EDGE_KERNEL_LOCK_HASHES,
   isFixedEdgeKernelHash,
+  isKernelLockVerified,
   isNativeDaemonKernelVerified,
 } from '../src/components/v7/v7Copy';
 import { opensAsPage, readWorkPage } from '../src/domain/navigation/workPage';
@@ -92,6 +93,27 @@ describe('K5.26 · V7LivingMindHub & Verification honesty', () => {
       expect(isFixedEdgeKernelHash(h)).toBe(true);
     }
     expect(isNativeDaemonKernelVerified(makeV7Status())).toBe(false);
+    expect(isKernelLockVerified(makeV7Status())).toBe(false);
+    expect(isKernelLockVerified(makeV7Status({ immutable_kernel_intact: false }))).toBe(false);
+    expect(
+      isKernelLockVerified(
+        makeV7Status({
+          architecture_version: 'caelus-cekirdek-v7-autonomous-living-mind',
+          immutable_kernel_lock: {
+            ...REAL_DAEMON_LOCK,
+            composite_kernel_lock_sha256: 'unverified_on_edge',
+          },
+          onnx_world_model_slot: {
+            slot_state: 'CPU_RUST_PHYSICS_ACTIVE_ONNX_READY',
+            neural_weights_loaded: false,
+            active_predictor_backend: 'rust_ew_rls',
+            staged_onnx_models: [],
+            supported_future_slots: [],
+            checked_at_utc: '2026-12-24T12:00:00Z',
+          },
+        })
+      )
+    ).toBe(false);
     expect(
       isNativeDaemonKernelVerified(
         makeV7Status({
@@ -109,22 +131,20 @@ describe('K5.26 · V7LivingMindHub & Verification honesty', () => {
       )
     ).toBe(false);
 
-    expect(
-      isNativeDaemonKernelVerified(
-        makeV7Status({
-          architecture_version: 'caelus-cekirdek-v7-autonomous-living-mind',
-          immutable_kernel_lock: REAL_DAEMON_LOCK,
-          onnx_world_model_slot: {
-            slot_state: 'CPU_RUST_PHYSICS_ACTIVE_ONNX_READY',
-            neural_weights_loaded: false,
-            active_predictor_backend: 'rust_ew_rls',
-            staged_onnx_models: [],
-            supported_future_slots: [],
-            checked_at_utc: '2026-12-24T12:00:00Z',
-          },
-        })
-      )
-    ).toBe(true);
+    const realNativeStatus = makeV7Status({
+      architecture_version: 'caelus-cekirdek-v7-autonomous-living-mind',
+      immutable_kernel_lock: REAL_DAEMON_LOCK,
+      onnx_world_model_slot: {
+        slot_state: 'CPU_RUST_PHYSICS_ACTIVE_ONNX_READY',
+        neural_weights_loaded: false,
+        active_predictor_backend: 'rust_ew_rls',
+        staged_onnx_models: [],
+        supported_future_slots: [],
+        checked_at_utc: '2026-12-24T12:00:00Z',
+      },
+    });
+    expect(isNativeDaemonKernelVerified(realNativeStatus)).toBe(true);
+    expect(isKernelLockVerified(realNativeStatus)).toBe(true);
   });
 
   it('renders "doğrulanmadı" on V7LivingMindHub for fixed edge lock hashes and requires user IMO/port (zero 9217254/TRIST)', async () => {

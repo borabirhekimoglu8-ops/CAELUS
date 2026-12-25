@@ -7,9 +7,9 @@ import type { CaelusLocale } from '../../i18n';
 import type { AutonomousMindStatusReport, ImmutableSafetyKernelLock } from '../../services/v7LivingMindClient';
 
 /**
- * Hardcoded lock hashes emitted by `functions/api/v1/core/v7_edge.ts` (`KERNEL_LOCK`).
- * These are fixed edge strings — NEVER backed by a live native Ada SPARK / Lean 4 daemon proof —
- * and must always be displayed as unverified (`doğrulanmadı` / `unverified`).
+ * Legacy hardcoded lock hashes formerly emitted by `functions/api/v1/core/v7_edge.ts` (`KERNEL_LOCK`).
+ * Retained as a client-side denylist so cached or legacy fixed edge strings — NEVER backed by a live
+ * native Ada SPARK / Lean 4 daemon proof — are always displayed as unverified (`doğrulanmadı` / `unverified`).
  */
 export const FIXED_EDGE_KERNEL_LOCK_HASHES: ReadonlySet<string> = new Set([
   '4f8d2c7a91e30b6d55a1c8e4b70f32d198a6c4e2f01b7d39a5c8e1f4b2d6a903',
@@ -27,7 +27,9 @@ export function isFixedEdgeKernelHash(hash: string | null | undefined): boolean 
   return FIXED_EDGE_KERNEL_LOCK_HASHES.has(hash.trim().toLowerCase());
 }
 
-export function isKernelLockSetVerified(lock: ImmutableSafetyKernelLock | null | undefined): boolean {
+export function isKernelLockSetVerified(
+  lock: Partial<Record<keyof ImmutableSafetyKernelLock, string | null | undefined>> | null | undefined
+): boolean {
   if (!lock) return false;
   const values = [
     lock.spark_ads_sha256,
@@ -41,10 +43,22 @@ export function isKernelLockSetVerified(lock: ImmutableSafetyKernelLock | null |
 }
 
 export function isNativeDaemonKernelVerified(status: AutonomousMindStatusReport | null | undefined): boolean {
-  if (!status || !status.ok || !status.immutable_kernel_intact) return false;
+  if (!status || !status.ok || status.immutable_kernel_intact !== true) return false;
+  const verificationMode = (status as { verification_mode?: unknown }).verification_mode;
+  if (typeof verificationMode === 'string' && verificationMode !== 'native_daemon') return false;
   if (/edge/i.test(status.architecture_version ?? '')) return false;
   if (/^cloudflare_edge/i.test(status.onnx_world_model_slot?.active_predictor_backend ?? '')) return false;
   return isKernelLockSetVerified(status.immutable_kernel_lock);
+}
+
+/**
+ * Strict kernel lock verifier shared by `HomeHubScreen`, `V7LivingMindHub`, and `VerificationPage`.
+ * Returns `false` for `null`, empty strings, `unverified_on_edge`, legacy fixed edge hashes,
+ * Cloudflare Edge runtimes, or `immutable_kernel_intact !== true`, and `true` ONLY for genuine
+ * native daemon statuses carrying 6 verified 64-hex SHA-256 digests.
+ */
+export function isKernelLockVerified(status: AutonomousMindStatusReport | null | undefined): boolean {
+  return isNativeDaemonKernelVerified(status);
 }
 
 export interface V7LivingMindCopy {

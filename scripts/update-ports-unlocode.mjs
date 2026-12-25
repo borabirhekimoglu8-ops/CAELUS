@@ -314,6 +314,24 @@ export function isPlausibleForCountry(country, lat, lon, peersByCountry) {
   return true;
 }
 
+/**
+ * Audited UN/LOCODE -> NGA World Port Index (Pub 150, U.S. Gov Public Domain) `INDEX_NO`
+ * crosswalk for real seaports whose official NGA WPI feature cannot be matched automatically
+ * solely due to documented upstream UNECE CSV errata or naming conventions.
+ * ZERO coordinates are hardcoded here: coordinates are resolved live from the matching
+ * same-country NGA WPI feature by `INDEX_NO` and verified with `isPlausibleForCountry`.
+ */
+export const VERIFIED_WPI_INDEX_BY_UNLOCODE = Object.freeze({
+  // UNECE `AR.csv` codes San Lorenzo with landlocked subdivision `L` (La Pampa) instead of `S` (Santa Fe).
+  ARSLO: 13610,
+  // Kimberley `WA` coast is sparser than nearby `NT` across the WA/NT border while namesake `AUWYD` (NSW) is 3,250 km away.
+  AUWYN: 54660,
+  // UNECE `IN.csv` has a single coordinated `AN` row (`INSKK` Sikkim, Himalayas) that misplaces the `AN` gazetteer by 1,791 km.
+  INIXZ: 49720,
+  // UNECE lists the BVI capital as "Road Town, Tortola"; NGA WPI's sole `VG` harbor is "ROAD HARBOR" (#11350).
+  VGRAD: 11350,
+});
+
 export function indexWpiFeaturesByCountry(wpiFeatures) {
   const byCountry = new Map();
   for (const f of wpiFeatures || []) {
@@ -322,6 +340,11 @@ export function indexWpiFeaturesByCountry(wpiFeatures) {
     const lat = Number(f?.lat ?? f?.LATITUDE);
     const lon = Number(f?.lon ?? f?.LONGITUDE);
     if (!/^[A-Z]{2}$/.test(country) || !name || !isValidCoord(lat, lon)) continue;
+    // Japanese NGA WPI port names commonly append `KO` (港 = port/harbor, e.g. CHIBA KO, KISARAZU KO, KINUURA KO).
+    const jpKoCandidates =
+      country === 'JP' && /\s+ko$/i.test(name)
+        ? portNameCandidates(name.replace(/\s+ko$/i, '').trim())
+        : new Set();
     const entry = {
       indexNo: Number(f?.indexNo ?? f?.INDEX_NO ?? 0) || null,
       portName: name,
@@ -329,6 +352,7 @@ export function indexWpiFeaturesByCountry(wpiFeatures) {
       lat: Number(lat.toFixed(4)),
       lon: Number(lon.toFixed(4)),
       candidates: portNameCandidates(name),
+      jpKoCandidates,
     };
     const bucket = byCountry.get(country);
     if (bucket) bucket.push(entry);
@@ -351,14 +375,24 @@ export function matchWpiFeature(row, wpiByCountry) {
   ]);
   if (rowNames.size === 0) return null;
 
-  const exactMatches = [];
-  for (const feat of bucket) {
-    for (const tok of rowNames) {
-      if (feat.candidates.has(tok)) {
-        exactMatches.push(feat);
-        break;
+  const collectMatches = (key) => {
+    const hits = [];
+    for (const feat of bucket) {
+      const candSet = feat[key];
+      if (!candSet || candSet.size === 0) continue;
+      for (const tok of rowNames) {
+        if (candSet.has(tok)) {
+          hits.push(feat);
+          break;
+        }
       }
     }
+    return hits;
+  };
+
+  let exactMatches = collectMatches('candidates');
+  if (exactMatches.length === 0 && row.country === 'JP') {
+    exactMatches = collectMatches('jpKoCandidates');
   }
   if (exactMatches.length === 0) return null;
   // Allow multiple WPI features only if they describe the exact same port basin (<= 5 NM apart).
@@ -368,23 +402,47 @@ export function matchWpiFeature(row, wpiByCountry) {
   return { lat: first.lat, lon: first.lon, indexNo: first.indexNo };
 }
 
+function matchVerifiedWpiByIndex(row, wpiByCountry) {
+  const indexNo = VERIFIED_WPI_INDEX_BY_UNLOCODE[row.unlocode];
+  if (!indexNo) return null;
+  const bucket = wpiByCountry?.get(row.country);
+  if (!bucket || bucket.length === 0) return null;
+  const feat = bucket.find((f) => f.indexNo === indexNo);
+  if (!feat) return null;
+  return { lat: feat.lat, lon: feat.lon, indexNo: feat.indexNo };
+}
+
 /** The names the index itself writes for a port: "PUERTO SUCRE (CUMANA)" is both of them. */
-const writtenNames = (portName) =>
-  new Set([portName, portName.replace(/\([^)]*\)/g, ' '), ...portName.split(/[()/]/)].map(foldName).filter(Boolean));
+const writtenNames = (portName, country) => {
+  const variants = [portName, portName.replace(/\([^)]*\)/g, ' '), ...portName.split(/[()/]/)];
+  if (country === 'JP' && /\s+ko$/i.test(portName)) {
+    variants.push(portName.replace(/\s+ko$/i, '').trim());
+  }
+  return new Set(variants.map(foldName).filter(Boolean));
+};
 
 /**
  * One index port places one entry. When several rows ask for the same one, it goes to those whose
  * name the index writes for it; when that does not settle it, to none of them.
  */
-function claimWpiFeatures(rows, wpiByCountry, accepts) {
+function claimWpiFeatures(rows, wpiByCountry, accepts, acceptsVerified) {
   const claims = new Map();
   for (const row of rows) {
-    const wpi = matchWpiFeature(row, wpiByCountry);
-    if (!wpi || !accepts(row, wpi)) continue;
+    const verified = matchVerifiedWpiByIndex(row, wpiByCountry);
+    const wpi = verified && acceptsVerified(row, verified) ? verified : matchWpiFeature(row, wpiByCountry);
+    if (!wpi) continue;
+    if (!verified && !accepts(row, wpi)) continue;
     const key = `${wpi.lat},${wpi.lon}`;
-    const written = wpiByCountry
-      .get(row.country)
-      .some((f) => f.lat === wpi.lat && f.lon === wpi.lon && writtenNames(f.portName).has(foldName(ownName(row.nameWoDiacritics || row.name))));
+    const written =
+      Boolean(verified) ||
+      wpiByCountry
+        .get(row.country)
+        .some(
+          (f) =>
+            f.lat === wpi.lat &&
+            f.lon === wpi.lon &&
+            writtenNames(f.portName, f.country).has(foldName(ownName(row.nameWoDiacritics || row.name)))
+        );
     const claim = { row, wpi, written };
     const had = claims.get(key);
     if (had) had.push(claim);
@@ -452,7 +510,8 @@ export function mergeUnlocodePorts({
     (row, at) => {
       if (!plausible(row, at)) return false;
       return fitsGazetteer(row, at.lat, at.lon, gazetteer);
-    }
+    },
+    (row, at) => plausible(row, at)
   );
   const ownInSearoute = ownSearoutePositions(searoutePorts);
   /** The port area a row names, or the index port of its name, when either says where to look. */
