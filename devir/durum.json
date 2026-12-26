@@ -6,8 +6,14 @@
       "id": "limit-devri-modulu",
       "baslik": "Limit dolunca işi Gemini'ye devreden modül",
       "defter": null,
-      "durum": "sirada",
-      "sahip": null,
+      "durum": "calisiliyor",
+      "sahip": {
+        "kim": "claude",
+        "oturum": "3d8a672a-7d61-5a07-89b8-a2cca7aa5fe3",
+        "yer": "bulut",
+        "alindi": "2026-12-26T00:47:30.667Z",
+        "nabiz": "2026-12-26T00:47:30.667Z"
+      },
       "dal": "claude/gemini-devir-modulu",
       "geminiOlur": false,
       "not": {
@@ -28,6 +34,11 @@
           "zaman": "2026-12-26T00:47:28.913Z",
           "kim": "claude",
           "olay": "eklendi"
+        },
+        {
+          "zaman": "2026-12-26T00:47:30.667Z",
+          "kim": "claude",
+          "olay": "aldı"
         }
       ]
     }
