@@ -289,7 +289,7 @@ export function sinirIhlalleri(degisenler) {
   for (const { yol, tur, baglanti } of degisenler) {
     if (YASAK_YOLLAR.some((k) => k.test(yol))) ihlal.push(`${yol}: Gemini'ye kapalı dosya`);
     else if (baglanti) ihlal.push(`${yol}: sembolik bağlantı eklenemez`);
-    else if (tur === 'D' && /^tests\//.test(yol)) ihlal.push(`${yol}: test silinemez`);
+    else if (tur === 'D' && yol.startsWith('tests/')) ihlal.push(`${yol}: test silinemez`);
   }
   return ihlal;
 }
