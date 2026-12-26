@@ -25,6 +25,8 @@ import { PortField } from './PortField';
 import { PASSAGE_COPY, type PassageCopy } from './passageCopy';
 import { useHorizonWords } from './words';
 
+/** The licence of the coastline the route is drawn around asks for this line, the same in every language. */
+const COAST_CREDIT = '© OpenStreetMap contributors (ODbL)';
 /** Nearer than this the end of the line is the port's own basin or roads. */
 const ASHORE_WORTH_SAYING_NM = 5;
 
@@ -554,8 +556,7 @@ export function PassagePage({
                 },
               ]}
             />
-            {/* The licence of the coastline the route was drawn around asks for this line. */}
-            <small data-testid="passage-coast-source">© OpenStreetMap contributors (ODbL)</small>
+            <small data-testid="passage-coast-source">{COAST_CREDIT}</small>
             <div className="hp-row" style={{ marginTop: '12px' }}>
               <button type="button" className="hp-word" data-testid="passage-open-alternatives" onClick={onOpenAlternatives}>
                 {copy.openAlternatives}
