@@ -77,6 +77,7 @@ import type { VisionModulesContextData } from '../modules/types';
 import type {
   ExecutiveBriefingExportHandlers,
   LockedSpatialEntity,
+  MapReadings,
   SpatialViewportContext,
 } from '../map/MaritimeMapScene';
 import { metresOrUnknown } from '../domain/ports/portLimits';
@@ -201,6 +202,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
   const [playing4d, setPlaying4d] = useState<boolean>(false);
   const [forceVesselPrompt, setForceVesselPrompt] = useState<boolean>(false);
   const [tacticalLayersDrawerOpen, setTacticalLayersDrawerOpen] = useState<boolean>(false);
+  const [mapReadings, setMapReadings] = useState<MapReadings | null>(null);
   const [wave2Layers, setWave2Layers] = useState<Wave2MapLayerFlags>(INITIAL_WAVE2_MAP_LAYERS);
 
   // Section C: Spatial Assistant, Context Lock, Ephemeral Layer, Crisis Triage, CAD & Orbit-Lock
@@ -699,7 +701,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
                       }
                       onChangeProgress={setVoyageProgress}
                     />
-                    {windSpeedKnots === null && (
+                    {(windSpeedKnots ?? mapReadings?.windSpeedKnots ?? null) === null && (
                       <div
                         data-testid="passage-weather-unknown"
                         role="status"
@@ -714,20 +716,21 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
                       >
                         {weatherStatusLabel ??
                           (locale === 'tr'
-                            ? 'Hava verisi yok — rüzgâr ve dalga gözlemi olmadan sakin su tabanı gösterilir.'
+                            ? 'Hava verisi yok — rüzgâr ve dalga ölçümü olmadan hız kaybı ve yakıt hesaplanmaz.'
                             : locale === 'el'
-                              ? 'Χωρίς δεδομένα καιρού — εφαρμόζεται βάση ήρεμης θάλασσας.'
+                              ? 'Χωρίς δεδομένα καιρού — απώλεια ταχύτητας και καύσιμο δεν υπολογίζονται.'
                               : locale === 'fr'
-                                ? 'Pas de données météo — base mer calme affichée.'
-                                : 'No weather data — calm-water baseline shown without wind or wave readings.')}
+                                ? 'Pas de données météo — perte de vitesse et carburant ne sont pas calculés.'
+                                : 'No weather data — speed loss and fuel are not worked out without wind and wave readings.')}
                       </div>
                     )}
                     <TacticalPhysicsOverlaysDrawerLazy
                       route={route}
                       vessel={selectedVessel}
                       voyageProgress={voyageProgress}
-                      windSpeedKnots={windSpeedKnots ?? 0}
-                      windDirectionDeg={windDirectionDeg ?? 0}
+                      windSpeedKnots={windSpeedKnots}
+                      windDirectionDeg={windDirectionDeg}
+                      readings={mapReadings}
                       flags={wave2Layers}
                       onToggleFlag={(key) =>
                         setWave2Layers((prev) => ({ ...prev, [key]: !prev[key] }))
@@ -976,6 +979,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
               }}
               onSelectPortFromMap={onSelectDestinationPort}
               onUpdateViaPoints={onUpdateViaPoints}
+              onMapReadings={setMapReadings}
             />
           )}
           </Suspense>

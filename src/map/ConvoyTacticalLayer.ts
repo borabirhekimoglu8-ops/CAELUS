@@ -15,7 +15,8 @@ export interface ConvoyMemberState {
   slot: ConvoyFormationSlot;
   imo: string;
   vesselName: string;
-  loaMeters: number;
+  /** Null for a slot no real ship was named for. */
+  loaMeters: number | null;
   glbUnderThreeMb: boolean;
   position: [number, number];
   headingDeg: number;
@@ -70,9 +71,9 @@ export function computeSynchronizedConvoyFormation(params: {
   const members: ConvoyMemberState[] = [
     {
       slot: 'lead',
-      imo: params.leadVessel?.imo ?? '9008603',
-      vesselName: params.leadVessel?.name ?? 'Konvoy Sancak Gemisi',
-      loaMeters: leadLoa,
+      imo: params.leadVessel?.imo ?? '',
+      vesselName: params.leadVessel?.name ?? pickLocaleText({ tr: 'Öncü Yeri', en: 'Lead Slot' }),
+      loaMeters: params.leadVessel?.loaMeters ?? null,
       glbUnderThreeMb: true,
       position: p0,
       headingDeg: Number(headingDeg.toFixed(1)),
@@ -80,9 +81,9 @@ export function computeSynchronizedConvoyFormation(params: {
     },
     {
       slot: 'starboard_echelon',
-      imo: escorts[0]?.imo ?? '9208679',
-      vesselName: escorts[0]?.name ?? pickLocaleText({ tr: 'Sancak Kademe Gemisi', en: 'Starboard Echelon Vessel' }),
-      loaMeters: escorts[0]?.loaMeters ?? 125,
+      imo: escorts[0]?.imo ?? '',
+      vesselName: escorts[0]?.name ?? pickLocaleText({ tr: 'Sancak Kademe Yeri', en: 'Starboard Echelon Slot' }),
+      loaMeters: escorts[0]?.loaMeters ?? null,
       glbUnderThreeMb: true,
       position: offsetCoordMeters(p0, (headingDeg + 135) % 360, spacingMeters),
       headingDeg: Number(headingDeg.toFixed(1)),
@@ -90,9 +91,9 @@ export function computeSynchronizedConvoyFormation(params: {
     },
     {
       slot: 'port_echelon',
-      imo: escorts[1]?.imo ?? '9016882',
-      vesselName: escorts[1]?.name ?? pickLocaleText({ tr: 'İskele Kademe Gemisi', en: 'Port Echelon Vessel' }),
-      loaMeters: escorts[1]?.loaMeters ?? 118,
+      imo: escorts[1]?.imo ?? '',
+      vesselName: escorts[1]?.name ?? pickLocaleText({ tr: 'İskele Kademe Yeri', en: 'Port Echelon Slot' }),
+      loaMeters: escorts[1]?.loaMeters ?? null,
       glbUnderThreeMb: true,
       position: offsetCoordMeters(p0, (headingDeg + 225) % 360, spacingMeters),
       headingDeg: Number(headingDeg.toFixed(1)),
@@ -101,8 +102,8 @@ export function computeSynchronizedConvoyFormation(params: {
     {
       slot: 'astern_guard',
       imo: escorts[2]?.imo ?? '',
-      vesselName: escorts[2]?.name ?? pickLocaleText({ tr: 'Artçı Filo Gemisi', en: 'Astern Fleet Guard Vessel' }),
-      loaMeters: escorts[2]?.loaMeters ?? 85,
+      vesselName: escorts[2]?.name ?? pickLocaleText({ tr: 'Artçı Yeri', en: 'Astern Slot' }),
+      loaMeters: escorts[2]?.loaMeters ?? null,
       glbUnderThreeMb: true,
       position: offsetCoordMeters(p0, (headingDeg + 180) % 360, spacingMeters * 1.45),
       headingDeg: Number(headingDeg.toFixed(1)),

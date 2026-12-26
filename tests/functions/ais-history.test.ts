@@ -342,6 +342,34 @@ describe('Prompt 26.1: AIS history store (D1 recorder, cap, retention, coverage)
     expect(history.some((sql) => /departed_utc IS NULL/.test(sql))).toBe(true);
   });
 
+  it('looks up a stored bucket only for a fix older than the ship\'s newest point', async () => {
+    clearAisHistoryPortCacheForTests();
+    const db = createD1();
+    const looked: string[] = [];
+    const spied = {
+      ...db,
+      prepare: (sql: string) => {
+        const st = db.prepare(sql);
+        if (!sql.includes('json_extract(j.value')) return st;
+        return { ...st, bind: (...v: unknown[]) => (looked.push(String(v[0])), st.bind(...v)) };
+      },
+    };
+    const fix = (hhmm: string, lat: number): AisHistoryInputFix => ({
+      mmsi: '271000101', lat, lon: 26.8, sog_kn: 12, cog_deg: 90, nav_status: 0, source: 'openwaters', observed_utc: `2026-12-21T${hhmm}:00.000Z`,
+    });
+    const tick = (hhmm: string, fixes: AisHistoryInputFix[]) =>
+      recordAisHistoryCronTick({ DB: spied }, { nowMs: Date.parse(`2026-12-21T${hhmm}:30.000Z`), ports: SAMPLE_PORTS, fixes });
+
+    expect((await tick('10:01', [fix('10:01', 38.1)])).writtenPoints).toBe(1);
+    // Same bucket again, then a newer one: the ship's newest point already answers both.
+    expect((await tick('10:06', [fix('10:06', 38.2)])).writtenPoints).toBe(0);
+    expect((await tick('10:21', [fix('10:21', 38.3)])).writtenPoints).toBe(1);
+    expect(looked).toEqual([]);
+    // Two late fixes: 10:01's bucket is stored, 10:11's is not.
+    expect((await tick('10:26', [fix('10:02', 38.6), fix('10:11', 38.7)])).writtenPoints).toBe(1);
+    expect(looked).toEqual([JSON.stringify([['271000101', '2026-12-21T10:00:00.000Z'], ['271000101', '2026-12-21T10:10:00.000Z']])]);
+  });
+
   it('counts distinct ships over the whole track table at most once a day per edge', async () => {
     const db = createD1();
     await ensureD1Schema(db);
