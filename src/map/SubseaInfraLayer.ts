@@ -3,11 +3,10 @@ import {
   buildGeodesicSplitMultiLineString,
   shortestDeltaLon,
 } from './antimeridian';
-import { pickLocaleText } from '../i18n/activeLocale';
+import { mapLayerWords, type SubseaLineId } from './mapLayerWords';
 
 export interface SubseaInfrastructureAsset {
-  id: string;
-  nameTr: string;
+  id: SubseaLineId;
   kind: 'fiber_cable' | 'gas_pipeline' | 'power_interconnector';
   operatorOrSystem: string;
   burialDepthMeters: number;
@@ -18,7 +17,6 @@ export interface SubseaInfrastructureAsset {
 export const GLOBAL_SUBSEA_INFRASTRUCTURE: readonly SubseaInfrastructureAsset[] = [
   {
     id: 'cable-seamewe6',
-    nameTr: 'SEA-ME-WE 6 Kıtalararası Denizaltı Fiber Omurgası',
     kind: 'fiber_cable',
     operatorOrSystem: 'Consortium Fiber Trunk',
     burialDepthMeters: 1.5,
@@ -36,7 +34,6 @@ export const GLOBAL_SUBSEA_INFRASTRUCTURE: readonly SubseaInfrastructureAsset[] 
   },
   {
     id: 'cable-mednautilus',
-    nameTr: 'MedNautilus Doğu Akdeniz & Ege Fiber Sistemi',
     kind: 'fiber_cable',
     operatorOrSystem: 'Telecom Italia Sparkle',
     burialDepthMeters: 1.2,
@@ -50,7 +47,6 @@ export const GLOBAL_SUBSEA_INFRASTRUCTURE: readonly SubseaInfrastructureAsset[] 
   },
   {
     id: 'pipe-turkstream',
-    nameTr: 'TürkAkım / Marmara Denizaltı Doğalgaz Boru Hattı',
     kind: 'gas_pipeline',
     operatorOrSystem: 'Offshore Gas Trunkline',
     burialDepthMeters: 2.2,
@@ -64,7 +60,6 @@ export const GLOBAL_SUBSEA_INFRASTRUCTURE: readonly SubseaInfrastructureAsset[] 
   },
   {
     id: 'pipe-europipe2',
-    nameTr: 'Europipe II Kuzey Denizi Doğalgaz Boru Hattı',
     kind: 'gas_pipeline',
     operatorOrSystem: 'Gassco North Sea',
     burialDepthMeters: 1.8,
@@ -77,7 +72,6 @@ export const GLOBAL_SUBSEA_INFRASTRUCTURE: readonly SubseaInfrastructureAsset[] 
   },
   {
     id: 'cable-amitie-tat',
-    nameTr: 'Amitié Kuzey Atlantik Fiber Kablo Hattı',
     kind: 'fiber_cable',
     operatorOrSystem: 'Trans-Atlantic Subsea',
     burialDepthMeters: 1.5,
@@ -92,7 +86,6 @@ export const GLOBAL_SUBSEA_INFRASTRUCTURE: readonly SubseaInfrastructureAsset[] 
   },
   {
     id: 'cable-faster-pacific',
-    nameTr: 'FASTER Trans-Pasifik Denizaltı Fiber Hattı',
     kind: 'fiber_cable',
     operatorOrSystem: 'Pacific Fiber Consortium',
     burialDepthMeters: 1.5,
@@ -185,21 +178,15 @@ export function evaluateSubseaInfrastructureProximity(
     const alertLevel: SubseaProximityHit['alertLevel'] =
       bestDist <= exclRadius ? 'critical' : bestDist <= warnRadius ? 'warning' : 'safe';
 
+    const words = mapLayerWords();
+    const line = words.subseaLines[asset.id];
+    const metres = Math.round(bestDist);
     const warningTr =
       alertLevel === 'critical'
-        ? pickLocaleText({
-            tr: `KRİTİK ALTYAPI UYARISI: ${asset.nameTr} hattına ${bestDist} m mesafedesiniz (yasak koruma sınırı ${exclRadius} m). Demir atmak kesinlikle yasaktır!`,
-            en: `CRITICAL INFRASTRUCTURE WARNING: ${bestDist} m from ${asset.nameTr} (no-anchor protection zone ${exclRadius} m). Anchoring is strictly prohibited!`,
-          })
+        ? words.subseaCritical(line, metres, exclRadius)
         : alertLevel === 'warning'
-          ? pickLocaleText({
-              tr: `DİKKAT: ${asset.nameTr} koruma tampon bölgesine (${bestDist} m) yaklaşıldı; demir tarama riskine karşı mevki izleyin.`,
-              en: `CAUTION: Approaching ${asset.nameTr} protection buffer (${bestDist} m); monitor position against anchor dragging.`,
-            })
-          : pickLocaleText({
-              tr: `${asset.nameTr} hattına emniyetli mesafe (${Math.round(bestDist)} m).`,
-              en: `Safe clearance from ${asset.nameTr} (${Math.round(bestDist)} m).`,
-            });
+          ? words.subseaCaution(line, metres)
+          : words.subseaSafe(line, metres);
 
     hits.push({
       asset,
@@ -225,7 +212,6 @@ export function buildSubseaInfrastructureGeoJson(
     type: 'Feature',
     properties: {
       id: asset.id,
-      nameTr: asset.nameTr,
       kind: asset.kind,
       operatorOrSystem: asset.operatorOrSystem,
       burialDepthMeters: asset.burialDepthMeters,

@@ -2964,7 +2964,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             type: 'FeatureCollection',
             features: hits.map((h) => ({
               type: 'Feature',
-              properties: { alertLevel: h.alertLevel, nameTr: h.asset.nameTr },
+              properties: { alertLevel: h.alertLevel },
               geometry: { type: 'Point', coordinates: h.closestPointOnAsset },
             })),
           });

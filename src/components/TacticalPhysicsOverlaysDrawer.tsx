@@ -7,6 +7,7 @@ import { evaluateHarborTurningBasin } from '../map/TurningBasinLayer';
 import { evaluateGreenBerthSavings } from '../map/GreenCorridorLayer';
 import { evaluateSubseaInfrastructureProximity } from '../map/SubseaInfraLayer';
 import { computeSynchronizedConvoyFormation } from '../map/ConvoyTacticalLayer';
+import { mapLayerWords } from '../map/mapLayerWords';
 import type { MapReadings } from '../map/MaritimeMapScene';
 import { useI18n } from '../i18n';
 import { pickLocaleText } from '../i18n/activeLocale';
@@ -59,7 +60,8 @@ export const TacticalPhysicsOverlaysDrawer: React.FC<TacticalPhysicsOverlaysDraw
   flags,
   onToggleFlag,
 }) => {
-  const { locale, t } = useI18n();
+  const { t } = useI18n();
+  const words = mapLayerWords();
   const loa = vessel && vessel.loaMeters > 0 ? vessel.loaMeters : null;
   const beam = vessel && vessel.beamMeters > 0 ? vessel.beamMeters : null;
   const draft = vessel && hasKnownDraft(vessel) ? vessel.draftMeters : null;
@@ -235,32 +237,26 @@ export const TacticalPhysicsOverlaysDrawer: React.FC<TacticalPhysicsOverlaysDraw
 
   const items: Array<{
     key: keyof Wave2MapLayerFlags;
-    titleTr: string;
     detailTr: string;
   }> = [
     {
       key: 'colregsCpa',
-      titleTr: 'COLREGs Çarpışma Önleme Konileri (CPA / TCPA)',
       detailTr: trafficText(),
     },
     {
       key: 'iso15016WaveLoss',
-      titleTr: 'ISO 15016 Dalga & Rüzgâr Hız Kaybı',
       detailTr: waveLossText(),
     },
     {
       key: 'bathymetryUkc',
-      titleTr: 'Deniz Tabanı Batimetri & Karina Altı Emniyeti',
       detailTr: depthText(),
     },
     {
       key: 'turningBasin',
-      titleTr: '2.5× LOA Dönüş Havzası & Yan Rüzgâr Sürüklenmesi',
       detailTr: basinText(),
     },
     {
       key: 'anchorageHeat',
-      titleTr: pickLocaleText({ tr: 'Demirdeki Gemiler', en: 'Ships at Anchor', el: 'Πλοία σε Αγκυροβολία', fr: 'Navires au mouillage' }),
       detailTr: readings
         ? pickLocaleText({
             tr: `Görünen denizde AIS ile demirde olduğunu bildiren ${readings.shipsAtAnchor} gemi. Bekleme süresi bilinmiyor.`,
@@ -272,24 +268,20 @@ export const TacticalPhysicsOverlaysDrawer: React.FC<TacticalPhysicsOverlaysDraw
     },
     {
       key: 'greenCorridor',
-      titleTr: 'Kıyı Elektriği (OPS) & Yeşil Yakıt İkmal Noktaları',
       detailTr: greenSavings.portHasOps
-        ? `${route.destination.unlocode} kıyı elektriği var. 6 saat ve 420 kW yardımcı güç varsayılırsa -${greenSavings.avoidedCo2Tons} ton CO2`
-        : 'Küresel kıyı elektriği, LNG ve yeşil metanol istasyonları',
+        ? words.shorePowerAt(route.destination.unlocode, greenSavings.avoidedCo2Tons)
+        : words.shorePowerNone,
     },
     {
       key: 'subseaInfra',
-      titleTr: 'Denizaltı Fiber Kablo & Boru Hattı Koruması',
-      detailTr: subseaNearest ? subseaNearest.warningTr : 'Küresel denizaltı altyapı koruma kuşağı',
+      detailTr: subseaNearest ? subseaNearest.warningTr : words.subseaNone,
     },
     {
       key: 'spoofingAnomaly',
-      titleTr: 'Uydu Karıştırma & Sahte Konum Sıçrama Haritası',
-      detailTr: 'Elektronik sinyal karıştırma bölgeleri ve sahte AIS sıçrama okları',
+      detailTr: words.spoofingDetail,
     },
     {
       key: 'convoyTactical',
-      titleTr: 'Çoklu Gemi Filo / Konvoy 3B Operasyon Görünümü',
       detailTr: pickLocaleText({
         tr: `${vessel ? vessel.name : 'Öncü yeri'} çevresinde ${convoySnap.members.length - 1} boş yerli dizilim planı. Yerler gerçek gemi değildir.`,
         en: `Formation plan with ${convoySnap.members.length - 1} empty slots around ${vessel ? vessel.name : 'the lead slot'}. The slots are not real ships.`,
@@ -336,7 +328,7 @@ export const TacticalPhysicsOverlaysDrawer: React.FC<TacticalPhysicsOverlaysDraw
           >
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#F1F5F9' }}>
-                {item.titleTr}
+                {words[item.key]}
               </div>
               <div style={{ fontSize: '12px', color: '#CBD5E1', marginTop: '3px', lineHeight: 1.45 }}>
                 {item.detailTr}
@@ -359,21 +351,7 @@ export const TacticalPhysicsOverlaysDrawer: React.FC<TacticalPhysicsOverlaysDraw
                 whiteSpace: 'nowrap',
               }}
             >
-              {active
-                ? locale === 'tr'
-                  ? 'Açık'
-                  : locale === 'el'
-                    ? 'Ενεργό'
-                    : locale === 'fr'
-                      ? 'Actif'
-                      : 'On'
-                : locale === 'tr'
-                  ? 'Kapalı'
-                  : locale === 'el'
-                    ? 'Ανενεργό'
-                    : locale === 'fr'
-                      ? 'Inactif'
-                      : 'Off'}
+              {active ? words.on : words.off}
             </button>
           </div>
         );
