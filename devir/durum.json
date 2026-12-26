@@ -51,12 +51,12 @@
         "oturum": "e9b038b2-0403-5584-8369-4ba59a877b49",
         "yer": "bulut",
         "alindi": "2026-12-26T21:42:24.919Z",
-        "nabiz": "2026-12-26T21:42:24.919Z"
+        "nabiz": "2026-12-26T21:46:56.494Z"
       },
       "dal": "claude/land-free-routes",
       "geminiOlur": false,
       "not": {
-        "yapildi": "",
+        "yapildi": "Kıyı çizgisi, rota hesabı, uyarı ve testler gönderildi (PR #419).",
         "kalan": "Denetimler yeşil olunca birleştir, canlıda Samos-Volos ve ulaşılamayan bir limanla dene.",
         "kabul": [
           "Denenen rotaların hiçbiri karadan geçmiyor",
