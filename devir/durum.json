@@ -1,0 +1,35 @@
+{
+  "surum": 1,
+  "limit": null,
+  "isler": [
+    {
+      "id": "limit-devri-modulu",
+      "baslik": "Limit dolunca işi Gemini'ye devreden modül",
+      "defter": null,
+      "durum": "sirada",
+      "sahip": null,
+      "dal": "claude/gemini-devir-modulu",
+      "geminiOlur": false,
+      "not": {
+        "yapildi": "scripts/devir yazıldı, tatbikat geçiyor",
+        "kalan": "PR denetimlerini yeşile getir",
+        "kabul": [
+          "Tatbikat Linux ve Windows'ta geçer",
+          "Bütün denetimler yeşil"
+        ],
+        "dosyalar": [],
+        "uyari": ""
+      },
+      "pr": null,
+      "deneme": 0,
+      "neden": null,
+      "gecmis": [
+        {
+          "zaman": "2026-12-26T00:47:28.913Z",
+          "kim": "claude",
+          "olay": "eklendi"
+        }
+      ]
+    }
+  ]
+}
