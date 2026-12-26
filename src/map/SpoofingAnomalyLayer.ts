@@ -1,5 +1,5 @@
 import { PathLayer, PolygonLayer } from './mapLayerDescriptor';
-import { haversineNm } from '../routing/maritimeSeaRouter';
+import { haversineNm } from '../routing/geoMath';
 import {
   classifyMmsi,
   detectAisSpoofing,

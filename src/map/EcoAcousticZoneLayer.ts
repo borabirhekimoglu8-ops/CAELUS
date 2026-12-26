@@ -1,5 +1,5 @@
 import { PolygonLayer } from './mapLayerDescriptor';
-import { pointInPolygon } from '../routing/maritimeSeaRouter';
+import { pointInPolygon } from '../routing/geoMath';
 import { pickLocaleText } from '../i18n/activeLocale';
 
 export interface MarineEcoSensitiveZone {

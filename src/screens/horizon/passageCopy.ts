@@ -8,6 +8,14 @@ export interface PassageCopy {
   readonly askTitle: string;
   readonly askLead: string;
   readonly samePortAlert: string;
+  readonly calculatingTitle: string;
+  readonly calculatingLead: string;
+  readonly noSeaRouteTitle: string;
+  readonly noSeaRouteLead: string;
+  readonly routeFailedTitle: string;
+  readonly routeFailedLead: string;
+  /** A port ashore of the sea by more than the port area itself. */
+  readonly ashoreNote: (nm: string) => string;
   readonly headline: (distanceNm: string, hours: string) => string;
   readonly leadWithUkc: (straits: string, minUkcM: string, weatherText: string) => string;
   readonly leadNoDraft: (straits: string, weatherText: string) => string;
@@ -78,6 +86,13 @@ const tr: PassageCopy = {
   askTitle: 'Hangi iki liman arasındaki rotayı çizelim?',
   askLead: 'Kalkış ve varış limanlarını seçtiğinizde kara kesişimsiz deniz yolu, geçilen boğazlar, derinlik profili ve canlı dalga tahmini burada hesaplanır.',
   samePortAlert: 'Kalkış ve varış için iki farklı liman seçin.',
+  calculatingTitle: 'Deniz yolu hesaplanıyor',
+  calculatingLead: 'Kıyıya değmeyen yol aranıyor. Mesafe ve süre bulununca burada görünür.',
+  noSeaRouteTitle: 'Bu iki liman arasında deniz yolu bulunamadı',
+  noSeaRouteLead: 'Limanlardan birinin denize bağlantısı olmayabilir ya da kayıttaki konumu yanlış olabilir. Mesafe ve süre bu yüzden gösterilmiyor. Başka bir liman seçin.',
+  routeFailedTitle: 'Rota hesaplanamadı',
+  routeFailedLead: 'Hesap tamamlanmadı, bu yüzden mesafe ve süre gösterilmiyor. Limanı yeniden seçerek tekrar deneyin.',
+  ashoreNote: (nm) => `Bir liman kıyıdan içeride. Çizgi en yakın denizde biter; kalan yaklaşık ${nm} NM mesafeye katılmadı.`,
   headline: (nm, h) => `${nm} mil · ${h} saat seyir`,
   leadWithUkc: (straits, ukc, weather) => `${straits}. En dar karina altı su payı: ${ukc} m. Hava: ${weather}.`,
   leadNoDraft: (straits, weather) => `${straits}. Gemi su çekimi kayıtta yok; karina altı su payı hesaplanmadı. Hava: ${weather}.`,
@@ -142,6 +157,13 @@ const en: PassageCopy = {
   askTitle: 'Between which two ports shall we plot the route?',
   askLead: 'Pick departure and arrival ports to compute the land-free sea track, transited straits, seabed profile, and live wave forecast.',
   samePortAlert: 'Choose two different ports for departure and arrival.',
+  calculatingTitle: 'Finding the way by sea',
+  calculatingLead: 'Looking for a way that stays off the land. Distance and time appear here once it is found.',
+  noSeaRouteTitle: 'No way by sea was found between these two ports',
+  noSeaRouteLead: 'One of the ports may have no link to the sea, or its recorded position may be wrong. That is why no distance or time is shown. Choose another port.',
+  routeFailedTitle: 'The route could not be calculated',
+  routeFailedLead: 'The calculation did not finish, so no distance or time is shown. Choose the port again to retry.',
+  ashoreNote: (nm) => `One port lies inland. The line ends at the nearest sea; the remaining ${nm} NM or so is not in the distance.`,
   headline: (nm, h) => `${nm} NM · ${h} h steaming`,
   leadWithUkc: (straits, ukc, weather) => `${straits}. Tightest net under-keel clearance: ${ukc} m. Weather: ${weather}.`,
   leadNoDraft: (straits, weather) => `${straits}. Ship draught is not on record; under-keel clearance is not guessed. Weather: ${weather}.`,
@@ -206,6 +228,13 @@ const el: PassageCopy = {
   askTitle: 'Μεταξύ ποιων δύο λιμένων να χαραχθεί η διαδρομή;',
   askLead: 'Επιλέξτε λιμένα αναχώρησης και άφιξης για υπολογισμό θαλάσσιας πορείας, στενών, προφίλ βάθους και ζωντανής πρόγνωσης κυματισμού.',
   samePortAlert: 'Επιλέξτε δύο διαφορετικούς λιμένες αναχώρησης και άφιξης.',
+  calculatingTitle: 'Υπολογίζεται η θαλάσσια διαδρομή',
+  calculatingLead: 'Αναζητείται πορεία που δεν περνά από στεριά. Η απόσταση και ο χρόνος εμφανίζονται εδώ μόλις βρεθεί.',
+  noSeaRouteTitle: 'Δεν βρέθηκε θαλάσσια διαδρομή μεταξύ των δύο λιμένων',
+  noSeaRouteLead: 'Ένας από τους λιμένες ίσως δεν συνδέεται με τη θάλασσα ή η καταγεγραμμένη θέση του είναι λάθος. Γι’ αυτό δεν εμφανίζονται απόσταση και χρόνος. Επιλέξτε άλλον λιμένα.',
+  routeFailedTitle: 'Η διαδρομή δεν υπολογίστηκε',
+  routeFailedLead: 'Ο υπολογισμός δεν ολοκληρώθηκε, γι’ αυτό δεν εμφανίζονται απόσταση και χρόνος. Επιλέξτε ξανά τον λιμένα για νέα προσπάθεια.',
+  ashoreNote: (nm) => `Ένας λιμένας βρίσκεται στην ενδοχώρα. Η γραμμή τελειώνει στην πλησιέστερη θάλασσα· τα υπόλοιπα περίπου ${nm} NM δεν περιλαμβάνονται στην απόσταση.`,
   headline: (nm, h) => `${nm} NM · ${h} ώρες πλου`,
   leadWithUkc: (straits, ukc, weather) => `${straits}. Ελάχιστο καθαρό περιθώριο UKC: ${ukc} m. Καιρός: ${weather}.`,
   leadNoDraft: (straits, weather) => `${straits}. Δεν υπάρχει καταχωρισμένο βύθισμα· το UKC δεν εικάζεται. Καιρός: ${weather}.`,
@@ -270,6 +299,13 @@ const fr: PassageCopy = {
   askTitle: 'Entre quels deux ports tracer la route ?',
   askLead: 'Choisissez les ports de départ et d’arrivée pour calculer la route maritime sans coupure terrestre, les détroits franchis, le profil de fond et la houle prévue.',
   samePortAlert: 'Choisissez deux ports différents pour le départ et l’arrivée.',
+  calculatingTitle: 'Calcul de la route maritime',
+  calculatingLead: 'Recherche d’une route qui ne coupe pas la terre. La distance et la durée s’affichent ici dès qu’elle est trouvée.',
+  noSeaRouteTitle: 'Aucune route maritime trouvée entre ces deux ports',
+  noSeaRouteLead: 'L’un des ports n’est peut-être pas relié à la mer, ou sa position enregistrée est fausse. C’est pourquoi ni distance ni durée ne sont affichées. Choisissez un autre port.',
+  routeFailedTitle: 'La route n’a pas pu être calculée',
+  routeFailedLead: 'Le calcul n’a pas abouti ; ni distance ni durée ne sont affichées. Choisissez à nouveau le port pour réessayer.',
+  ashoreNote: (nm) => `Un port se trouve à l’intérieur des terres. La ligne s’arrête à la mer la plus proche ; les quelque ${nm} NM restants ne sont pas comptés.`,
   headline: (nm, h) => `${nm} NM · ${h} h de mer`,
   leadWithUkc: (straits, ukc, weather) => `${straits}. Marge nette sous quille minimale : ${ukc} m. Météo : ${weather}.`,
   leadNoDraft: (straits, weather) => `${straits}. Tirant d’eau absent du dossier ; la marge sous quille n’est pas supposée. Météo : ${weather}.`,

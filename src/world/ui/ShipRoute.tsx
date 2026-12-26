@@ -7,13 +7,15 @@ import type maplibregl from 'maplibre-gl';
 import type { WaveGridFile } from '../../domain/seaLayers/grid';
 import { loadClientProjectionContext } from '../../domain/seaTwin/clientRouteContext';
 import type { ProjectionContext } from '../../domain/seaTwin/project';
+import type { SeaRoute } from '../../domain/voyage/seaRoute';
 import { getActiveIntlLocale, getActiveLocale, pickLocaleText } from '../../i18n/activeLocale';
 import { formatFluent } from '../../i18n/fluentEngine';
+import { seaDistanceNmAsync } from '../../routing/seaRouteWorkerBridge';
 import { portLabel, type Port } from '../data/ports';
 import type { SeaGrid } from '../data/seaGrid';
 import type { StageShip } from '../data/ships';
 import { drawRoute } from '../layers/route';
-import { highestOn, shipRoute, type NoRoute, type RoutePoint } from '../route/shipRoute';
+import { highestOn, portAhead, shipRoute, type NoRoute, type RoutePoint } from '../route/shipRoute';
 import type { KahinArrivalPort } from '../../sea/kahinSea';
 import { WaveProfile } from './WaveProfile';
 
@@ -58,7 +60,26 @@ export function ShipRoute({
   }, [wanted]);
 
   const file = waves?.status === 'ok' ? waves.file : null;
-  const route = useMemo(() => (sea === 'failed' || (wanted && !sea) ? null : shipRoute(ship, sea || {}, file)), [ship, sea, wanted, file]);
+  const port = sea === 'failed' || (wanted && !sea) ? null : portAhead(ship, sea || {});
+  const portCode = port && typeof port !== 'string' ? port.unlocode : null;
+  const [found, setFound] = useState<{ readonly key: string; readonly way: SeaRoute | null } | null>(null);
+  const key = `${ship.mmsi}>${portCode}`;
+  useEffect(() => {
+    if (!port || typeof port === 'string') return;
+    let gone = false;
+    seaDistanceNmAsync([ship.lon, ship.lat], [port.lon, port.lat]).then(
+      (line) => !gone && setFound({ key, way: line && { ...line, joinStartNm: 0, joinEndNm: 0, method: 'sea-network', passages: [] } }),
+      () => !gone && setSea('failed')
+    );
+    return () => {
+      gone = true;
+    };
+    // The port's position does not change while its code stays the same.
+  }, [key, ship.lon, ship.lat]);
+  const route = useMemo(
+    () => (!port ? null : typeof port === 'string' ? port : found?.key !== key ? null : shipRoute(ship, { portByLocode: () => port, route: () => found.way }, file)),
+    [ship, port, found, key, file]
+  );
   const way = route !== null && typeof route !== 'string' ? route : null;
   const point: RoutePoint | null = way && chosen !== null ? (way.points[Math.min(chosen, way.points.length - 1)] ?? null) : null;
 

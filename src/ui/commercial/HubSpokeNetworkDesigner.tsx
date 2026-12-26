@@ -24,7 +24,7 @@ import {
   type NetworkLeg,
 } from '../../engines/strategy/hubSpoke';
 import { REL_REFERENCE, calcProv } from '../../screens/commercial/shared';
-import { haversineNm } from '../../routing/maritimeSeaRouter';
+import { haversineNm } from '../../routing/geoMath';
 import { pickLocaleText, useI18n } from '../../i18n';
 import { useFinding, useOnPage } from '../../screens/finding';
 import { COMPANY_FINDINGS } from '../../screens/companyFindings';

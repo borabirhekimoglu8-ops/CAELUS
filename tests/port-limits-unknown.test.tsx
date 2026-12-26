@@ -14,7 +14,6 @@ import { setActiveLocale } from '../src/i18n/activeLocale';
 import { evaluateBathymetryUkcCrossSection } from '../src/map/BathymetryUKCLayer';
 import { computeMaritimeSeaRoute, type ComputedSeaRoute } from '../src/routing/maritimeSeaRouter';
 import { computeRouteSafetySnapshot } from '../src/routing/routeSafetySnapshot';
-import { buildPreliminaryRouteSnapshot } from '../src/routing/seaRouteWorkerBridge';
 import { TEST_HSC_VESSEL } from './fixtures/vesselTestFixtures';
 
 /** The world directory gives a port's name and place only; its depth and length limit must read as unknown. */
@@ -38,13 +37,11 @@ describe('a port whose depth and length limit no source gives', () => {
     expect(tightestLimit(known.maxDepthMeters, found.maxDepthMeters)).toBeNull();
   });
 
-  it('gives a route with a distance but no depth, in the first sketch and in the final one', () => {
-    for (const r of [route, buildPreliminaryRouteSnapshot(known, found, 20)]) {
-      expect(r.totalDistanceNm).toBeGreaterThan(50);
-      expect(r.minChannelDepthMeters).toBeNull();
-      expect(r.bathymetryProfile).toEqual([]);
-      expect(SeaRouteResultSchema.safeParse(r).success).toBe(true);
-    }
+  it('gives a route with a distance but no depth', () => {
+    expect(route.totalDistanceNm).toBeGreaterThan(50);
+    expect(route.minChannelDepthMeters).toBeNull();
+    expect(route.bathymetryProfile).toEqual([]);
+    expect(SeaRouteResultSchema.safeParse(route).success).toBe(true);
   });
 
   it('is never called safe', async () => {

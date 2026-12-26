@@ -13,7 +13,8 @@
 import { loadAllShipCertificates } from '../../data/browserCertificateStore';
 import { getPortByUnlocode, VERIFIED_MARITIME_PORTS, type MaritimePort } from '../../data/portsRegistry';
 import type { CaelusLocale } from '../../i18n';
-import { computeMaritimeSeaRoute } from '../../routing/maritimeSeaRouter';
+import { computeMaritimeSeaRoute, type ComputedSeaRoute } from '../../routing/maritimeSeaRouter';
+import { isNoSeaRoute } from '../../routing/noSeaRoute';
 import { computeFuelEmissions } from '../emissions/fuelEmissions';
 import type { ToolResultBag, ToolResultEntry } from './binder';
 import {
@@ -805,7 +806,24 @@ export function createLiveSelfDrawingToolRunner(
             };
             break;
           }
-          const routePrimary = computeMaritimeSeaRoute(portA, portB);
+          let routePrimary: ComputedSeaRoute;
+          try {
+            routePrimary = computeMaritimeSeaRoute(portA, portB);
+          } catch (error) {
+            if (!isNoSeaRoute(error)) throw error;
+            bag.corridor_compare = {
+              ok: false,
+              sourceLabel: 'CAELUS Maritime Sea Router',
+              sourceUrl: 'https://unece.org/trade/cefact/unlocode-code-list-country-and-territory',
+              observedAtUtc: nowUtc,
+              data: {},
+              errorReason:
+                locale === 'tr'
+                  ? 'Bu iki liman arasında deniz yolu bulunamadı; mesafe ve süre verilmiyor'
+                  : 'No way by sea was found between these two ports, so no distance or time is given',
+            };
+            break;
+          }
           const alphaNm = Math.round(routePrimary.totalDistanceNm * 10) / 10;
           const alphaHours = Math.round((alphaNm / speedKn) * 10) / 10;
           const betaNm = Math.round(alphaNm * 1.18 * 10) / 10;

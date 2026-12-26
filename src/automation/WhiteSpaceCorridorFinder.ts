@@ -13,6 +13,7 @@
 import { getPortByUnlocode, hasVerifiedPortSize, listPortsWithin, type MaritimePort } from '../data/portsRegistry';
 import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
 import { computeMaritimeSeaRoute, haversineNm, type ComputedSeaRoute } from '../routing/maritimeSeaRouter';
+import { isNoSeaRoute } from '../routing/noSeaRoute';
 import { AEGEAN_COMPETITORS_2026 } from '../commercial/portAgentsAndCompetitors';
 import { pickLocaleText } from '../i18n/activeLocale';
 
@@ -100,8 +101,8 @@ const MAX_FROM_ORIGIN = 6;
 /** Kalkış limanından denenecek en çok aday (her biri bir deniz yolu hesabıdır). */
 const MAX_TRIED_FROM_ORIGIN = 16;
 
-/** Liman deniz yolu ağından bundan uzaksa (nehir ve iç limanlar) hesaplanan mesafe güvenilir değildir. */
-const MAX_NETWORK_GAP_NM = 40;
+/** Liman kıyıdan bundan içerideyse (nehir ve iç limanlar) rotanın bir bölümü hesaplanmamış olur. */
+const MAX_ASHORE_NM = 10;
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
@@ -184,11 +185,18 @@ export function scanWhiteSpaceCorridors(input: WhiteSpaceScanInput): WhiteSpaceS
     const shipMeasured = vessel.draftMeters > 0 && vessel.loaMeters > 0;
     const portFit: PortFit = sized.length === 2 && shipMeasured ? 'verified' : 'unknown';
 
-    const seaRoute = computeMaritimeSeaRoute(origin, dest, vessel.serviceSpeedKnots, {
-      vesselLoaMeters: vessel.loaMeters,
-      vesselDraftMeters: vessel.draftMeters,
-    });
-    if (!listed && (seaRoute.networkGapNm ?? 0) > MAX_NETWORK_GAP_NM) return null;
+    let seaRoute: ComputedSeaRoute;
+    try {
+      seaRoute = computeMaritimeSeaRoute(origin, dest, vessel.serviceSpeedKnots, {
+        vesselLoaMeters: vessel.loaMeters,
+        vesselDraftMeters: vessel.draftMeters,
+      });
+    } catch (error) {
+      // Denizden gidilemeyen çift bir hat fikri değildir.
+      if (isNoSeaRoute(error)) return null;
+      throw error;
+    }
+    if (!listed && (seaRoute.networkGapNm ?? 0) > MAX_ASHORE_NM) return null;
     const nm = seaRoute.totalDistanceNm;
     if (nm < minRangeNm || nm > maxRangeNm) return null;
     if (portFit === 'verified' && (seaRoute.minChannelDepthMeters ?? 0) < vessel.draftMeters + 1.0) return null;

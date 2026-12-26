@@ -2,6 +2,7 @@
  * Browser client for live sea state (`/api/v1/sea-state`) and voyage ETA (`/api/v1/voyage/eta`).
  */
 import type { VoyageEtaResponse } from '../../functions/api/v1/voyage/eta';
+import { estimateEta } from '../domain/voyage/eta';
 import type { SeaStateSample, WeatherEvidenceMeta } from '../domain/seaState/seaState';
 
 export type { VoyageEtaResponse };
@@ -41,12 +42,34 @@ export function buildVoyageEtaUrl(p: {
   return `/api/v1/voyage/eta?${q.toString()}`;
 }
 
+/**
+ * The endpoint measures along the coarse lane network, which can cut across a cape or an island. The
+ * distance and the arrival time shown are worked out here again on the line that stays off the land,
+ * the same one the route screens use. With no way over water there is no distance and no time.
+ */
+async function alongTheWater(answer: VoyageEtaResponse): Promise<VoyageEtaResponse> {
+  const { position, destination, route } = answer;
+  if (!position || !destination || !route) return answer;
+  const { seaDistanceNmAsync } = await import('../routing/seaRouteWorkerBridge');
+  const sea = await seaDistanceNmAsync([position.lon, position.lat], [destination.lon, destination.lat]);
+  const eta = estimateEta({ distanceNm: sea?.distanceNm ?? null, speedKn: answer.speed.kn, fromUtc: answer.computedAtUtc });
+  // The port's forecast was read for the endpoint's own arrival hour: keep it only while that still holds.
+  const shiftH = Math.abs(Date.parse(eta.etaUtc ?? '') - Date.parse(answer.eta.etaUtc ?? '')) / 3_600_000;
+  const arrival = eta.reason === answer.eta.reason && !(shiftH > 3) ? answer.arrival : { ...answer.arrival, reason: 'no_eta' as const, forecast: null };
+  return {
+    ...answer,
+    arrival,
+    route: sea && { ...route, distanceNm: sea.distanceNm, coordinates: sea.coordinates, method: 'sea-network', joinStartNm: 0, joinEndNm: 0 },
+    eta,
+  };
+}
+
 export async function fetchVoyageEta(url: string, signal?: AbortSignal): Promise<VoyageEtaResponse | null> {
   try {
     const r = await fetch(url, { headers: { Accept: 'application/json' }, signal });
     if (!r.ok) return null;
     const j = (await r.json()) as VoyageEtaResponse;
-    return j.ok ? j : null;
+    return j.ok ? await alongTheWater(j) : null;
   } catch {
     return null;
   }

@@ -1,9 +1,8 @@
 import type { Passage } from 'searoute-ts';
-import type { BathymetrySample, GlobalPort } from '../contracts';
+import type { GlobalPort } from '../contracts';
 import type { ComputedSeaRoute } from './maritimeSeaRouter';
 import { getActiveLocale } from '../i18n/activeLocale';
-import { tightestLimit } from '../domain/ports/portLimits';
-import { computePortTurningBasinAndDrift } from './sweptPathTurningBasin';
+import { NoSeaRouteError } from './noSeaRoute';
 
 export interface SeaRouteComputeOptions {
   viaPoints?: [number, number][];
@@ -15,112 +14,10 @@ export interface SeaRouteComputeOptions {
   blockedPassages?: Passage[];
 }
 
-const EARTH_RADIUS_M = 6371008.8;
-const METERS_PER_NM = 1852.0;
-
-function quickHaversineNm(a: [number, number], b: [number, number]): number {
-  const toRad = (d: number) => (d * Math.PI) / 180;
-  const dLat = toRad(b[1] - a[1]);
-  const dLon = toRad(b[0] - a[0]);
-  const lat1 = toRad(a[1]);
-  const lat2 = toRad(b[1]);
-  const sinLat = Math.sin(dLat / 2);
-  const sinLon = Math.sin(dLon / 2);
-  const h = sinLat * sinLat + Math.cos(lat1) * Math.cos(lat2) * sinLon * sinLon;
-  return (EARTH_RADIUS_M * 2 * Math.asin(Math.min(1, Math.sqrt(Math.max(0, h))))) / METERS_PER_NM;
-}
-
-function portEndSample(
-  distanceNmFromOrigin: number,
-  progressRatio: number,
-  coord: [number, number],
-  depthMeters: number,
-  draftMeters: number
-): BathymetrySample {
-  const netUkcMeters = Number((depthMeters - draftMeters - 0.25).toFixed(2));
-  return {
-    distanceNmFromOrigin,
-    progressRatio,
-    coord,
-    seabedDepthMeters: depthMeters,
-    dynamicDraftWithSquatMeters: Number((draftMeters + 0.25).toFixed(2)),
-    netUkcMeters,
-    shoalingRisk: netUkcMeters < 1.2 ? 'critical' : 'safe',
-  };
-}
-
-/**
- * Lightweight immediate route placeholder computed in < 0.5 ms with zero `searoute-ts`
- * graph overhead, replaced asynchronously by the Web Worker Marnet route.
- */
-export function buildPreliminaryRouteSnapshot(
-  origin: GlobalPort,
-  destination: GlobalPort,
-  serviceSpeedKnots = 20.0,
-  options?: SeaRouteComputeOptions
-): ComputedSeaRoute {
-  const viaPoints = options?.viaPoints ?? [];
-  const safeSpeed = Math.max(8, serviceSpeedKnots);
-  const vesselLoa = options?.vesselLoaMeters ?? 120.0;
-  const vesselDraft = options?.vesselDraftMeters ?? 5.5;
-  const coords: [number, number][] = [
-    [origin.lon, origin.lat],
-    origin.breakwaterExit,
-    ...viaPoints,
-    destination.breakwaterExit,
-    [destination.lon, destination.lat],
-  ];
-  let totalNm = 0;
-  for (let i = 1; i < coords.length; i++) {
-    totalNm += quickHaversineNm(coords[i - 1], coords[i]);
-  }
-  const distNm = Number(Math.max(0.5, totalNm).toFixed(2));
-  const havNm = Number(Math.max(0.5, quickHaversineNm([origin.lon, origin.lat], [destination.lon, destination.lat])).toFixed(2));
-  const estHours = Number((distNm / safeSpeed).toFixed(2));
-  const minDepth = tightestLimit(origin.maxDepthMeters, destination.maxDepthMeters);
-  const originTurningBasin = computePortTurningBasinAndDrift({
-    port: origin,
-    vesselLoaMeters: vesselLoa,
-    windSpeedKnots: options?.windSpeedKnots,
-    windFromDirectionDeg: options?.windDirectionDeg,
-  });
-  const destinationTurningBasin = computePortTurningBasinAndDrift({
-    port: destination,
-    vesselLoaMeters: vesselLoa,
-    windSpeedKnots: options?.windSpeedKnots,
-    windFromDirectionDeg: options?.windDirectionDeg,
-  });
-  return {
-    origin,
-    destination,
-    viaPoints,
-    pathCoords: coords,
-    timestamps: coords.map((_, i) => Math.round((i / Math.max(1, coords.length - 1)) * estHours * 3600)),
-    totalDistanceNm: distNm,
-    estimatedHours: estHours,
-    minChannelDepthMeters: minDepth,
-    chokepointsTransited: [],
-    bathymetryProfile:
-      origin.maxDepthMeters === null || destination.maxDepthMeters === null
-        ? []
-        : [
-            portEndSample(0, 0, coords[0], origin.maxDepthMeters, vesselDraft),
-            portEndSample(distNm, 1, coords[coords.length - 1], destination.maxDepthMeters, vesselDraft),
-          ],
-    originTurningBasin,
-    destinationTurningBasin,
-    routingEngine: 'marnet-coastal-hybrid',
-    crossesLand: false,
-    waypointsUsed: [],
-    straitNotesTr: [],
-    routeStatus: 'OPTIMAL',
-    haversineDistanceNm: havNm,
-    detourRatio: Number((distNm / Math.max(0.5, havNm)).toFixed(2)),
-  };
-}
-
 let seaRouteWorker: Worker | null = null;
-const pending = new Map<string, { resolve: (r: ComputedSeaRoute) => void; reject: (e: Error) => void }>();
+/** Reading the coastline and the network comes on top of the first route, on a phone several seconds. */
+const WORKER_TIMEOUT_MS = 30_000;
+const pending = new Map<string, { resolve: (r: never) => void; reject: (e: unknown) => void }>();
 const routeCache = new Map<string, ComputedSeaRoute>();
 
 function routeCacheKey(
@@ -161,12 +58,12 @@ function ensureSeaRouteWorker(): Worker | null {
         { type: 'module' }
       );
       seaRouteWorker.onmessage = (ev) => {
-        const { id, ok, result, error } = ev.data || {};
+        const { id, ok, result, error, noSeaRoute } = ev.data || {};
         const item = pending.get(id);
         if (!item) return;
         pending.delete(id);
-        if (ok) item.resolve(result);
-        else item.reject(new Error(error || 'seaRoute worker error'));
+        if (ok) item.resolve(result as never);
+        else item.reject(noSeaRoute ? 'no-sea-route' : new Error(error || 'seaRoute worker error'));
       };
       seaRouteWorker.onerror = () => {
         seaRouteWorker = null;
@@ -178,9 +75,35 @@ function ensureSeaRouteWorker(): Worker | null {
   return seaRouteWorker;
 }
 
+/** Asks the worker; `here` does the same work on this thread when there is no worker or it fails. */
+function ask<T>(message: Record<string, unknown>, here: () => Promise<T>, onNoSeaRoute?: () => Error): Promise<T> {
+  const w = ensureSeaRouteWorker();
+  if (!w) return here();
+  return new Promise<T>((resolve, reject) => {
+    const id = `sr-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const timer = window.setTimeout(() => {
+      if (pending.delete(id)) here().then(resolve, reject);
+    }, WORKER_TIMEOUT_MS);
+    pending.set(id, {
+      resolve: (result) => {
+        window.clearTimeout(timer);
+        resolve(result);
+      },
+      reject: (reason) => {
+        window.clearTimeout(timer);
+        if (reason === 'no-sea-route' && onNoSeaRoute) reject(onNoSeaRoute());
+        else here().then(resolve, reject);
+      },
+    });
+    w.postMessage({ id, ...message });
+  });
+}
+
 /**
- * Computes the full Marnet sea route off the main thread in a dedicated Web Worker,
- * avoiding synchronous 600–800 ms Dijkstra graph construction during React render.
+ * Computes the sea route off the main thread in a dedicated Web Worker, so that reading the network
+ * and the coastline never blocks a React render.
+ *
+ * Rejects with NoSeaRouteError when there is no way over water between the ports.
  */
 export async function computeMaritimeSeaRouteAsync(
   origin: GlobalPort,
@@ -191,46 +114,25 @@ export async function computeMaritimeSeaRouteAsync(
   const key = routeCacheKey(origin, destination, serviceSpeedKnots, options);
   const cached = routeCache.get(key);
   if (cached) return cached;
+  const route = await ask<ComputedSeaRoute>(
+    { origin, destination, serviceSpeedKnots, options, locale: getActiveLocale() },
+    async () => {
+      const { computeMaritimeSeaRoute } = await import('./maritimeSeaRouter');
+      return computeMaritimeSeaRoute(origin, destination, serviceSpeedKnots, options);
+    },
+    () => new NoSeaRouteError(origin.unlocode, destination.unlocode)
+  );
+  routeCache.set(key, route);
+  return route;
+}
 
-  const fallbackLocal = async (): Promise<ComputedSeaRoute> => {
-    const { computeMaritimeSeaRoute } = await import('./maritimeSeaRouter');
-    const res = computeMaritimeSeaRoute(origin, destination, serviceSpeedKnots, options);
-    routeCache.set(key, res);
-    return res;
-  };
-
-  const w = ensureSeaRouteWorker();
-  if (!w) {
-    return fallbackLocal();
-  }
-
-  return new Promise<ComputedSeaRoute>((resolve) => {
-    const id = `sr-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const timer = window.setTimeout(() => {
-      if (!pending.has(id)) return;
-      pending.delete(id);
-      void fallbackLocal().then(resolve);
-    }, 8000);
-
-    pending.set(id, {
-      resolve: (res) => {
-        window.clearTimeout(timer);
-        routeCache.set(key, res);
-        resolve(res);
-      },
-      reject: () => {
-        window.clearTimeout(timer);
-        void fallbackLocal().then(resolve);
-      },
-    });
-
-    w.postMessage({
-      id,
-      origin,
-      destination,
-      serviceSpeedKnots,
-      options,
-      locale: getActiveLocale(),
-    });
+/** Miles by sea between two positions and the line itself, or null when there is no way over water. */
+export function seaDistanceNmAsync(
+  from: [number, number],
+  to: [number, number]
+): Promise<{ distanceNm: number; coordinates: [number, number][] } | null> {
+  return ask({ between: [from, to] }, async () => {
+    const { seaDistanceNm } = await import('./maritimeSeaRouter');
+    return seaDistanceNm(from, to);
   });
 }

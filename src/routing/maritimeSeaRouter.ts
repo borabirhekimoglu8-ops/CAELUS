@@ -1,15 +1,17 @@
-import { seaRoute, seaRouteMulti, type Passage } from 'searoute-ts';
+import { DEFAULT_MARNET, PASSAGE_BBOXES, seaRoute, type Passage } from 'searoute-ts';
 import 'searoute-ts/eca';
 import type { BathymetrySample, GlobalPort, SeaRouteResult } from '../contracts';
+import coastPack from '../domain/coast/coastPack.json';
+import { LandIndex, shortLon, type LonLat } from '../domain/coast/landIndex';
+import { LandFreeRouter, type SeaLanes, type Waterway } from '../domain/voyage/landFreeRoute';
 import { computeBarrassSquatMeters } from './routeSafetySnapshot';
 import { computePortTurningBasinAndDrift } from './sweptPathTurningBasin';
 import { pickLocaleText } from '../i18n/activeLocale';
 import { tightestLimit } from '../domain/ports/portLimits';
+import { haversineNm } from './geoMath';
+import { NoSeaRouteError } from './noSeaRoute';
 
-const MARNET_GEOMETRY_CACHE = new Map<
-  string,
-  { marnetCoords: [number, number][]; passagesHit: string[] }
->();
+export { haversineNm };
 
 export interface SeaWaypoint {
   id: string;
@@ -32,237 +34,84 @@ export type ComputedSeaRoute = SeaRouteResult & {
   searoutePassages?: string[];
 };
 
-const METERS_PER_NM = 1852.0;
-const EARTH_RADIUS_M = 6371008.8;
+let landFreeRouter: LandFreeRouter | null = null;
 
-export function haversineNm(a: [number, number], b: [number, number]): number {
-  const toRad = (d: number) => (d * Math.PI) / 180;
-  const dLat = toRad(b[1] - a[1]);
-  const dLon = toRad(b[0] - a[0]);
-  const lat1 = toRad(a[1]);
-  const lat2 = toRad(b[1]);
-  const sinLat = Math.sin(dLat / 2);
-  const sinLon = Math.sin(dLon / 2);
-  const h = sinLat * sinLat + Math.cos(lat1) * Math.cos(lat2) * sinLon * sinLon;
-  const c = 2 * Math.asin(Math.min(1, Math.sqrt(Math.max(0, h))));
-  return (EARTH_RADIUS_M * c) / METERS_PER_NM;
+/** Built on first use: reading the coastline takes a few tenths of a second. */
+function landFree(): LandFreeRouter {
+  landFreeRouter ??= new LandFreeRouter(new LandIndex(coastPack), CANALS);
+  return landFreeRouter;
 }
 
 /**
- * Küresel Kıta, Yarımada ve Ada İç Kara Poligonları.
- * Açık deniz ve kıyı yaklaşma segmentlerinin hiçbiri bu kara gövdelerini kesemez.
+ * The three canals as the finer Eurostat network draws them (marnet_plus_20km in searoute-ts, EUPL),
+ * with the points of the 100 km network they are joined to. The 100 km network's own lines miss the
+ * canals by up to 30 miles: its Kiel canal comes out at Flensburg.
  */
-const RAW_CONTINENTAL_POLYGONS: ReadonlyArray<{
-  name: { tr: string; en: string };
-  ring: ReadonlyArray<[number, number]>;
-}> = [
+const CANAL_LINES: ReadonlyArray<{ name: Passage; water: LonLat[]; from: LonLat[]; to: LonLat[] }> = [
   {
-    name: { tr: 'Avrasya Kıta İç Kara Gövdesi', en: 'Eurasia Continental Interior Landmass' },
-    ring: [
-      [14.0, 48.0],
-      [112.0, 56.0],
-      [114.0, 28.0],
-      [76.0, 24.0],
-      [44.0, 34.0],
-      [34.0, 39.5],
-      [14.0, 48.0],
-    ],
+    name: 'suez',
+    from: [[34.2525, 27.595], [33.555, 28.145], [32.9275, 29.05875]],
+    water: [[32.576, 29.682], [32.5515, 29.944], [32.56, 30.209], [32.303, 30.566], [32.315, 31.125], [32.38375, 31.33875]],
+    to: [[32.302422, 31.474844]],
   },
   {
-    name: { tr: 'Afrika Kıta İç Kara Gövdesi', en: 'Africa Continental Interior Landmass' },
-    ring: [
-      [-10.0, 28.0],
-      [29.5, 27.0],
-      [36.0, -4.0],
-      [25.0, -28.0],
-      [16.0, -24.0],
-      [12.0, 6.0],
-      [-10.0, 14.0],
-      [-10.0, 28.0],
-    ],
+    name: 'panama',
+    from: [[-79.934219, 9.565]],
+    water: [[-79.922, 9.364375], [-79.863, 9.185], [-79.63, 9.028], [-79.513, 8.8695]],
+    to: [[-79.535625, 8.775]],
   },
   {
-    name: { tr: 'Kuzey Amerika Kıta İç Kara Gövdesi', en: 'North America Continental Interior Landmass' },
-    ring: [
-      [-119.0, 49.0],
-      [-80.0, 46.0],
-      [-84.0, 33.0],
-      [-103.0, 24.0],
-      [-114.0, 35.0],
-      [-119.0, 49.0],
-    ],
-  },
-  {
-    name: { tr: 'Güney Amerika Kıta İç Kara Gövdesi', en: 'South America Continental Interior Landmass' },
-    ring: [
-      [-74.0, 5.0],
-      [-44.0, -6.0],
-      [-50.0, -24.0],
-      [-65.0, -36.0],
-      [-69.0, -16.0],
-      [-74.0, 5.0],
-    ],
-  },
-  {
-    name: { tr: 'Avustralya Kıta İç Kara Gövdesi', en: 'Australia Continental Interior Landmass' },
-    ring: [
-      [118.0, -21.0],
-      [144.0, -20.0],
-      [147.0, -34.0],
-      [122.0, -31.0],
-      [118.0, -21.0],
-    ],
-  },
-  {
-    name: { tr: 'İber Yarımadası İç Kara Gövdesi', en: 'Iberian Peninsula Interior Landmass' },
-    ring: [
-      [-7.4, 41.8],
-      [-1.5, 42.2],
-      [-1.4, 38.4],
-      [-6.2, 37.6],
-      [-7.4, 41.8],
-    ],
-  },
-  {
-    name: { tr: 'Arap Yarımadası İç Kara Gövdesi', en: 'Arabian Peninsula Interior Landmass' },
-    ring: [
-      [38.5, 28.5],
-      [48.0, 27.5],
-      [54.0, 19.5],
-      [44.5, 15.5],
-      [38.5, 28.5],
-    ],
-  },
-  {
-    name: { tr: 'Karaburun ve Çeşme Yarımadası İç Kara Gövdesi', en: 'Karaburun & Cesme Peninsula Interior Landmass' },
-    ring: [
-      [26.34, 38.24],
-      [26.44, 38.63],
-      [26.64, 38.62],
-      [26.69, 38.34],
-      [26.52, 38.19],
-      [26.34, 38.24],
-    ],
-  },
-  {
-    name: { tr: 'Batı Anadolu Kıyı ve Dilek Yarımadası İç Kara Gövdesi', en: 'Western Anatolia & Dilek Peninsula Interior Landmass' },
-    ring: [
-      [27.05, 37.67],
-      [27.28, 37.69],
-      [27.31, 37.82],
-      [27.32, 38.38],
-      [27.75, 38.38],
-      [27.75, 37.45],
-      [27.32, 37.45],
-      [27.05, 37.67],
-    ],
-  },
-  {
-    name: { tr: 'Bodrum Yarımadası İç Kara Gövdesi', en: 'Bodrum Peninsula Interior Landmass' },
-    ring: [
-      [27.26, 37.04],
-      [27.32, 37.14],
-      [27.64, 37.14],
-      [27.64, 37.04],
-      [27.26, 37.04],
-    ],
-  },
-  {
-    name: { tr: 'Samos Adası İç Kara Gövdesi', en: 'Samos Island Interior Landmass' },
-    ring: [
-      [26.64, 37.72],
-      [26.78, 37.79],
-      [26.92, 37.77],
-      [26.945, 37.735],
-      [26.99, 37.735],
-      [27.03, 37.725],
-      [26.92, 37.70],
-      [26.72, 37.69],
-      [26.64, 37.72],
-    ],
-  },
-  {
-    name: { tr: 'Sakız (Chios) Adası İç Kara Gövdesi', en: 'Chios Island Interior Landmass' },
-    ring: [
-      [25.88, 38.20],
-      [25.96, 38.55],
-      [26.11, 38.54],
-      [26.115, 38.22],
-      [25.88, 38.20],
-    ],
-  },
-  {
-    name: { tr: 'Midilli (Lesvos) Adası İç Kara Gövdesi', en: 'Lesvos Island Interior Landmass' },
-    ring: [
-      [25.86, 39.16],
-      [26.22, 39.36],
-      [26.50, 39.24],
-      [26.51, 39.04],
-      [26.10, 39.02],
-      [25.86, 39.16],
-    ],
-  },
-  {
-    name: { tr: 'İstanköy (Kos) Adası İç Kara Gövdesi', en: 'Kos Island Interior Landmass' },
-    ring: [
-      [26.94, 36.71],
-      [27.14, 36.87],
-      [27.265, 36.885],
-      [27.25, 36.81],
-      [27.02, 36.68],
-      [26.94, 36.71],
-    ],
-  },
-  {
-    name: { tr: 'Rodos Adası İç Kara Gövdesi', en: 'Rhodes Island Interior Landmass' },
-    ring: [
-      [27.76, 35.95],
-      [27.92, 36.32],
-      [28.19, 36.42],
-      [28.18, 36.18],
-      [27.90, 35.92],
-      [27.76, 35.95],
-    ],
+    name: 'kiel',
+    from: [[9.068397, 53.784597]],
+    water: [[9.1045, 53.881125], [9.715, 54.324], [10.1745, 54.369625], [10.218484, 54.489812]],
+    to: [[10.791522, 54.781478]],
   },
 ];
 
-export const GLOBAL_CONTINENTAL_INTERIOR_POLYGONS: ReadonlyArray<{
-  name: string;
-  ring: ReadonlyArray<[number, number]>;
-}> = RAW_CONTINENTAL_POLYGONS.map((p) => ({
-  get name(): string {
-    return pickLocaleText(p.name);
-  },
-  ring: p.ring,
-}));
+/** Dug through land, so the coastline shows no water there; the network's line is followed. */
+const CANALS: readonly Waterway[] = CANAL_LINES.map((c) => ({ name: c.name, coordinates: c.water }));
 
-interface IndexedLandPolygon {
-  name: string;
-  ring: ReadonlyArray<[number, number]>;
-  minLon: number;
-  maxLon: number;
-  minLat: number;
-  maxLat: number;
+/** The Eurostat 100 km network with the canals above in place of its own. */
+const LANES: typeof DEFAULT_MARNET = {
+  ...DEFAULT_MARNET,
+  features: [
+    ...DEFAULT_MARNET.features.filter((f) => !CANAL_LINES.some((c) => c.name === f.properties?.pass)),
+    ...CANAL_LINES.flatMap((c) => [
+      lane([...c.from, c.water[0]]),
+      lane(c.water, c.name),
+      lane([c.water[c.water.length - 1], ...c.to]),
+    ]),
+  ],
+};
+
+function lane(coordinates: LonLat[], pass?: Passage): (typeof DEFAULT_MARNET.features)[number] {
+  return { type: 'Feature', properties: pass ? { pass } : {}, geometry: { type: 'LineString', coordinates } };
 }
 
-const INDEXED_LAND_POLYGONS: readonly IndexedLandPolygon[] =
-  GLOBAL_CONTINENTAL_INTERIOR_POLYGONS.map((p) => {
-    let minLon = Infinity;
-    let maxLon = -Infinity;
-    let minLat = Infinity;
-    let maxLat = -Infinity;
-    for (const [lon, lat] of p.ring) {
-      if (lon < minLon) minLon = lon;
-      if (lon > maxLon) maxLon = lon;
-      if (lat < minLat) minLat = lat;
-      if (lat > maxLat) maxLat = lat;
-    }
-    return { ...p, minLon, maxLon, minLat, maxLat };
-  });
+/** 21 m wide and closed to most ships; the arrival estimate leaves it out as well. */
+const NEVER_USED: readonly Passage[] = ['corinth'];
+
+/** Every point of the Eurostat network, except the two Arctic ways that need ice class. */
+const LANE_POINTS: readonly LonLat[] = Array.from(
+  new Map(
+    LANES.features
+      .filter((f) => f.properties?.pass !== 'northwest' && f.properties?.pass !== 'northeast')
+      .flatMap((f) => f.geometry.coordinates as LonLat[])
+      .map((c) => [c.join(), c] as const)
+  ).values()
+);
+
+/**
+ * True when the line touches land on the real coastline (OpenStreetMap, 100 m to 200 m near the
+ * lanes and the ports). The Suez, Panama and Kiel canals count as water.
+ */
+export function segmentCrossesAnyLand(a: [number, number], b: [number, number]): boolean {
+  return landFree().legOnLand(a, b);
+}
 
 /**
  * Yüksek Çözünürlüklü Ege / Doğu Akdeniz / Boğazlar Kıyı ve Ada Geçiş Düğümleri.
- * 20 km kaba Marnet ızgarasının kısa/orta koridorlarda ürettiği V-sapmalarını giderir.
+ * Rota bunların yanından geçiyorsa adları ve boğaz eşikleri sonuca eklenir; rotayı çizen bunlar değildir.
  */
 const HIGH_RES_COASTAL_WAYPOINT_SEEDS: ReadonlyArray<{
   id: string;
@@ -332,57 +181,6 @@ function segmentsProperlyIntersect(
     ((d1 > 1e-9 && d2 < -1e-9) || (d1 < -1e-9 && d2 > 1e-9)) &&
     ((d3 > 1e-9 && d4 < -1e-9) || (d3 < -1e-9 && d4 > 1e-9))
   );
-}
-
-export function pointInPolygon(
-  pt: [number, number],
-  ring: ReadonlyArray<[number, number]>
-): boolean {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const xi = ring[i][0];
-    const yi = ring[i][1];
-    const xj = ring[j][0];
-    const yj = ring[j][1];
-    const intersect =
-      yi > pt[1] !== yj > pt[1] &&
-      pt[0] < ((xj - xi) * (pt[1] - yi)) / (yj - yi + 1e-12) + xi;
-    if (intersect) inside = !inside;
-  }
-  return inside;
-}
-
-export function segmentCrossesAnyLand(a: [number, number], b: [number, number]): boolean {
-  const normLon = (lon: number) => ((((lon + 180) % 360) + 360) % 360) - 180;
-  const na: [number, number] = [normLon(a[0]), a[1]];
-  const nb: [number, number] = [normLon(b[0]), b[1]];
-  if (Math.abs(na[0] - nb[0]) > 170) return false;
-
-  const segMinLon = Math.min(na[0], nb[0]);
-  const segMaxLon = Math.max(na[0], nb[0]);
-  const segMinLat = Math.min(na[1], nb[1]);
-  const segMaxLat = Math.max(na[1], nb[1]);
-  const mid: [number, number] = [(na[0] + nb[0]) * 0.5, (na[1] + nb[1]) * 0.5];
-
-  for (const poly of INDEXED_LAND_POLYGONS) {
-    if (
-      segMaxLon < poly.minLon ||
-      segMinLon > poly.maxLon ||
-      segMaxLat < poly.minLat ||
-      segMinLat > poly.maxLat
-    ) {
-      continue;
-    }
-    if (pointInPolygon(mid, poly.ring)) {
-      return true;
-    }
-    for (let i = 0; i < poly.ring.length - 1; i++) {
-      if (segmentsProperlyIntersect(na, nb, poly.ring[i], poly.ring[i + 1])) {
-        return true;
-      }
-    }
-  }
-  return false;
 }
 
 const PASSAGE_LABELS: Record<string, { tr: string; en: string; minDepthM: number }> = {
@@ -572,254 +370,119 @@ function densifyPathForFluidAnimation(
   return out;
 }
 
-function pointInAnyLand(pt: [number, number]): boolean {
-  for (const poly of INDEXED_LAND_POLYGONS) {
-    if (pt[0] < poly.minLon || pt[0] > poly.maxLon || pt[1] < poly.minLat || pt[1] > poly.maxLat) {
-      continue;
+/** searoute passages whose area a line goes through, in the order it meets them. */
+function passagesAlong(coords: ReadonlyArray<LonLat>): Passage[] {
+  const hits: Passage[] = [];
+  for (let i = 1; i < coords.length; i++) {
+    for (const [name, boxes] of Object.entries(PASSAGE_BBOXES) as Array<[Passage, number[][]]>) {
+      if (name === 'babalmandab' || hits.includes(name)) continue;
+      if (boxes.some((box) => segmentMeetsBox(coords[i - 1], coords[i], box))) hits.push(name);
     }
-    if (pointInPolygon(pt, poly.ring)) return true;
   }
-  return false;
+  return hits;
 }
 
-/**
- * Yüksek çözünürlüklü kıyı/ada deniz grafı üzerinde kara kesişimsiz Dijkstra en kısa yol çözücüsü.
- */
-function solveHighResCoastalGraph(
-  startBw: [number, number],
-  endBw: [number, number]
-): { coords: [number, number][]; waypointsHit: SeaWaypoint[]; distanceNm: number } | null {
-  if (!segmentCrossesAnyLand(startBw, endBw) && haversineNm(startBw, endBw) <= 14) {
-    return {
-      coords: [startBw, endBw],
-      waypointsHit: [],
-      distanceNm: haversineNm(startBw, endBw),
-    };
+/** Liang-Barsky: true when any part of the segment lies in the box [west, south, east, north]. */
+function segmentMeetsBox(a: LonLat, b: LonLat, box: number[]): boolean {
+  // A route written past 180 is compared on the usual -180..180 scale.
+  const turn = Math.round((a[0] + b[0]) / 2 / 360) * 360;
+  const x = a[0] - turn;
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  let from = 0;
+  let to = 1;
+  for (const [p, q] of [[-dx, x - box[0]], [dx, box[2] - x], [-dy, a[1] - box[1]], [dy, box[3] - a[1]]]) {
+    if (p === 0 && q < 0) return false;
+    if (p < 0) from = Math.max(from, q / p);
+    if (p > 0) to = Math.min(to, q / p);
   }
-
-  const minLon = Math.min(startBw[0], endBw[0]) - 3.5;
-  const maxLon = Math.max(startBw[0], endBw[0]) + 3.5;
-  const minLat = Math.min(startBw[1], endBw[1]) - 3.5;
-  const maxLat = Math.max(startBw[1], endBw[1]) + 3.5;
-
-  const activeWaypoints = HIGH_RES_COASTAL_WAYPOINTS.filter(
-    (w) =>
-      w.coord[0] >= minLon &&
-      w.coord[0] <= maxLon &&
-      w.coord[1] >= minLat &&
-      w.coord[1] <= maxLat &&
-      !pointInAnyLand(w.coord)
-  );
-
-  // Poligon köşe ofset adaylarını da ekle (herhangi bir kıyıda tam kapsama için)
-  const extraCoords: [number, number][] = [];
-  for (const poly of INDEXED_LAND_POLYGONS) {
-    if (poly.maxLon < minLon || poly.minLon > maxLon || poly.maxLat < minLat || poly.minLat > maxLat) {
-      continue;
-    }
-    const ringOpen = poly.ring.slice(0, -1);
-    let cx = 0;
-    let cy = 0;
-    for (const [vx, vy] of ringOpen) {
-      cx += vx;
-      cy += vy;
-    }
-    cx /= Math.max(1, ringOpen.length);
-    cy /= Math.max(1, ringOpen.length);
-    for (const [vx, vy] of ringOpen) {
-      const dx = vx - cx;
-      const dy = vy - cy;
-      const len = Math.hypot(dx, dy) || 1;
-      for (const offsetDeg of [0.035, 0.09]) {
-        const cand: [number, number] = [
-          Number((vx + (dx / len) * offsetDeg).toFixed(5)),
-          Number((vy + (dy / len) * offsetDeg).toFixed(5)),
-        ];
-        if (!pointInAnyLand(cand)) extraCoords.push(cand);
-      }
-    }
-  }
-
-  const allNodes: [number, number][] = [
-    startBw,
-    ...activeWaypoints.map((w) => w.coord),
-    ...extraCoords,
-    endBw,
-  ];
-  const n = allNodes.length;
-  const dist = new Float64Array(n).fill(Infinity);
-  const prev = new Int32Array(n).fill(-1);
-  const visited = new Uint8Array(n);
-  dist[0] = 0;
-
-  for (let step = 0; step < n; step++) {
-    let u = -1;
-    let best = Infinity;
-    for (let i = 0; i < n; i++) {
-      if (!visited[i] && dist[i] < best) {
-        best = dist[i];
-        u = i;
-      }
-    }
-    if (u === -1 || u === n - 1) break;
-    visited[u] = 1;
-
-    for (let v = 1; v < n; v++) {
-      if (visited[v] || u === v) continue;
-      const legNm = haversineNm(allNodes[u], allNodes[v]);
-      if (legNm > 95) continue; // Kısa bacaklarla ada/burun etrafından sarma disiplini
-      if (dist[u] + legNm >= dist[v]) continue;
-      if (!segmentCrossesAnyLand(allNodes[u], allNodes[v])) {
-        dist[v] = dist[u] + legNm;
-        prev[v] = u;
-      }
-    }
-  }
-
-  if (prev[n - 1] === -1) return null;
-
-  const indices: number[] = [];
-  let cur = n - 1;
-  while (cur !== -1) {
-    indices.push(cur);
-    cur = prev[cur];
-  }
-  indices.reverse();
-
-  const coords = indices.map((idx) => allNodes[idx]);
-  const waypointsHit: SeaWaypoint[] = [];
-  for (const idx of indices) {
-    if (idx >= 1 && idx <= activeWaypoints.length) {
-      waypointsHit.push(activeWaypoints[idx - 1]);
-    }
-  }
-
-  return { coords, waypointsHit, distanceNm: dist[n - 1] };
+  return from <= to;
 }
 
-function findLandFreeDetourBetween(
-  a: [number, number],
-  b: [number, number]
-): [number, number][] {
-  if (!segmentCrossesAnyLand(a, b)) return [a, b];
-
-  const minLon = Math.min(a[0], b[0]) - 2.5;
-  const maxLon = Math.max(a[0], b[0]) + 2.5;
-  const minLat = Math.min(a[1], b[1]) - 2.5;
-  const maxLat = Math.max(a[1], b[1]) + 2.5;
-
-  const candidates: [number, number][] = [];
-  for (const poly of INDEXED_LAND_POLYGONS) {
-    if (poly.maxLon < minLon - 6 || poly.minLon > maxLon + 6 || poly.maxLat < minLat - 6 || poly.minLat > maxLat + 6) {
-      continue;
-    }
-    const ringOpen = poly.ring.slice(0, -1);
-    let cx = 0;
-    let cy = 0;
-    for (const [vx, vy] of ringOpen) {
-      cx += vx;
-      cy += vy;
-    }
-    cx /= Math.max(1, ringOpen.length);
-    cy /= Math.max(1, ringOpen.length);
-
-    for (const [vx, vy] of ringOpen) {
-      if (vx < minLon - 6 || vx > maxLon + 6 || vy < minLat - 6 || vy > maxLat + 6) {
-        continue;
-      }
-      const dx = vx - cx;
-      const dy = vy - cy;
-      const len = Math.hypot(dx, dy) || 1;
-      for (const offsetDeg of [0.04, 0.11, 0.28]) {
-        const cand: [number, number] = [
-          Number((vx + (dx / len) * offsetDeg).toFixed(5)),
-          Number((vy + (dy / len) * offsetDeg).toFixed(5)),
-        ];
-        if (!pointInAnyLand(cand)) {
-          candidates.push(cand);
-        }
-      }
-    }
+/** Recorded coastal points the line passes within two miles of. */
+function waypointsAlong(coords: ReadonlyArray<LonLat>): SeaWaypoint[] {
+  const hits: Array<{ w: SeaWaypoint; at: number }> = [];
+  for (const w of HIGH_RES_COASTAL_WAYPOINTS) {
+    let near = 2;
+    let at = -1;
+    coords.forEach((c, i) => {
+      const d = haversineNm(c, w.coord);
+      if (d < near) [near, at] = [d, i];
+    });
+    if (at >= 0) hits.push({ w, at });
   }
+  return hits.sort((x, y) => x.at - y.at).map((h) => h.w);
+}
 
-  const nodes: [number, number][] = [a, ...candidates, b];
-  const n = nodes.length;
-  const dist = new Float64Array(n).fill(Infinity);
-  const prev = new Int32Array(n).fill(-1);
-  const visited = new Uint8Array(n);
-  dist[0] = 0;
+interface SeaPath {
+  coordinates: LonLat[];
+  followedLanes: boolean;
+  startAshoreNm: number;
+  endAshoreNm: number;
+}
 
-  for (let step = 0; step < n; step++) {
-    let u = -1;
-    let best = Infinity;
-    for (let i = 0; i < n; i++) {
-      if (!visited[i] && dist[i] < best) {
-        best = dist[i];
-        u = i;
+const SEA_PATH_CACHE = new Map<string, SeaPath | null>();
+
+/** The way over water through all the given points, or null when there is none. */
+function findSeaPath(points: ReadonlyArray<LonLat>, vesselDraftMeters: number | undefined, blocked: readonly Passage[]): SeaPath | null {
+  const key = `${points.map((p) => p.join()).join(';')}|${Math.round(vesselDraftMeters ?? 0)}|${blocked.join()}`;
+  const known = SEA_PATH_CACHE.get(key);
+  if (known !== undefined) return known;
+  const lanes: SeaLanes = {
+    points: LANE_POINTS,
+    between(from, to) {
+      if (from === to) return [from];
+      try {
+        const lane = seaRoute(from, to, { network: LANES, vesselDraftMeters, restrictions: [...NEVER_USED, ...blocked], appendOriginDestination: false, antimeridian: 'unwrap' });
+        return (lane.geometry.coordinates as number[][]).map((c) => [c[0], c[1]] as LonLat);
+      } catch {
+        return null;
       }
+    },
+  };
+  let path: SeaPath | null = null;
+  for (let i = 1; i < points.length; i++) {
+    const start = path ? path.coordinates[path.coordinates.length - 1] : points[0];
+    const leg = landFree().route(start, points[i], lanes, blocked.length > 0);
+    if (!leg) {
+      path = null;
+      break;
     }
-    if (u === -1 || u === n - 1) break;
-    visited[u] = 1;
-
-    for (let v = 1; v < n; v++) {
-      if (visited[v] || u === v) continue;
-      const w = haversineNm(nodes[u], nodes[v]);
-      if (dist[u] + w >= dist[v]) continue;
-      if (!segmentCrossesAnyLand(nodes[u], nodes[v])) {
-        dist[v] = dist[u] + w;
-        prev[v] = u;
-      }
-    }
+    path = path
+      ? { ...path, coordinates: [...path.coordinates, ...leg.coordinates.slice(1)], followedLanes: path.followedLanes || leg.followedLanes, endAshoreNm: leg.endAshoreNm }
+      : { coordinates: leg.coordinates, followedLanes: leg.followedLanes, startAshoreNm: leg.startAshoreNm, endAshoreNm: leg.endAshoreNm };
   }
-
-  if (prev[n - 1] === -1) {
-    return [a, b];
-  }
-
-  const path: [number, number][] = [];
-  let cur = n - 1;
-  while (cur !== -1) {
-    path.push(nodes[cur]);
-    cur = prev[cur];
-  }
-  path.reverse();
+  if (SEA_PATH_CACHE.size > 256) SEA_PATH_CACHE.clear();
+  SEA_PATH_CACHE.set(key, path);
   return path;
 }
 
-function sanitizeCoastalSegmentsAgainstLand(rawCoords: [number, number][]): [number, number][] {
-  if (rawCoords.length <= 2) return rawCoords;
-  const originQuay = rawCoords[0];
-  const destQuay = rawCoords[rawCoords.length - 1];
-  const seaNodes = rawCoords
-    .slice(1, -1)
-    .filter((pt, idx, arr) => idx === 0 || idx === arr.length - 1 || !pointInAnyLand(pt));
-
-  if (seaNodes.length === 0) return [originQuay, destQuay];
-
-  const cleanSea: [number, number][] = [seaNodes[0]];
-  for (let i = 0; i < seaNodes.length - 1; i++) {
-    const start = cleanSea[cleanSea.length - 1];
-    const target = seaNodes[i + 1];
-    const sub = findLandFreeDetourBetween(start, target);
-    for (let k = 1; k < sub.length; k++) {
-      cleanSea.push(sub[k]);
-    }
-  }
-
-  return [originQuay, ...cleanSea, destQuay];
+/** The berth is joined to its breakwater exit where water lies between them; otherwise the line stays at sea. */
+function withQuays(origin: GlobalPort, path: LonLat[], destination: GlobalPort): LonLat[] {
+  const last = path[path.length - 1];
+  const start: LonLat = [origin.lon, origin.lat];
+  const end: LonLat = [last[0] + shortLon(destination.lon - last[0]), destination.lat];
+  const joins = (quay: LonLat, water: LonLat): boolean =>
+    haversineNm(quay, water) > 0.01 && haversineNm(quay, water) < 15 && !segmentCrossesAnyLand(quay, water);
+  return [...(joins(start, path[0]) ? [start] : []), ...path, ...(joins(end, last) ? [end] : [])];
 }
 
-function polylineLengthNm(coords: readonly [number, number][]): number {
-  let sum = 0;
-  for (let i = 1; i < coords.length; i++) {
-    sum += haversineNm(coords[i - 1], coords[i]);
-  }
-  return sum;
+/** Miles by sea between two positions, on the same line the route screens draw; null when there is no way. */
+export function seaDistanceNm(from: LonLat, to: LonLat): { distanceNm: number; coordinates: LonLat[] } | null {
+  const path = findSeaPath([from, to], undefined, []);
+  if (!path) return null;
+  const coordinates = densifyPathForFluidAnimation(path.coordinates, 180);
+  let nm = 0;
+  for (let i = 1; i < coordinates.length; i++) nm += haversineNm(coordinates[i - 1], coordinates[i]);
+  return { distanceNm: Number(nm.toFixed(1)), coordinates };
 }
 
 /**
- * Eurostat Marnet (küresel okyanus ağı) + Yüksek Çözünürlüklü Kıyı/Ada Grafı +
- * Fiziksel Akıl Süzgeci (`routeNm > haversineNm * 2.2` V-sapma koruması) tabanlı deniz rota motoru.
+ * Sea route between two ports that never touches land on the real coastline. Ocean ways come from the
+ * Eurostat Marnet network; near the coast and on short routes the water itself is searched
+ * (src/domain/voyage/landFreeRoute.ts).
+ *
+ * @throws {NoSeaRouteError} when no way over water is found. There is then no distance to show.
  */
 export function computeMaritimeSeaRoute(
   origin: GlobalPort,
@@ -895,114 +558,16 @@ export function computeMaritimeSeaRoute(
   }
 
   const directHaversineNm = haversineNm([origin.lon, origin.lat], [destination.lon, destination.lat]);
-  const bwHaversineNm = haversineNm(origin.breakwaterExit, destination.breakwaterExit);
   const directCrossesLand = segmentCrossesAnyLand(origin.breakwaterExit, destination.breakwaterExit);
+  const blockedPassages = options?.blockedPassages ?? [];
+  const seaPath = findSeaPath([origin.breakwaterExit, ...viaPoints, destination.breakwaterExit], vesselDraft, blockedPassages);
+  if (!seaPath) throw new NoSeaRouteError(origin.unlocode, destination.unlocode);
 
-  let rawCoords: [number, number][] = [];
-  let passagesHit: string[] = [];
-  let coastalWaypointsUsed: SeaWaypoint[] = [];
-  let engineUsed: SeaRouteResult['routingEngine'] = 'eurostat-marnet';
-  let marnetSucceeded = false;
-  let networkGapNm = 0;
+  const engineUsed: SeaRouteResult['routingEngine'] = seaPath.followedLanes ? 'eurostat-marnet' : 'marnet-coastal-hybrid';
+  const denseCoords = densifyPathForFluidAnimation(withQuays(origin, seaPath.coordinates, destination), 180);
 
-  try {
-    const viaKey = viaPoints.map((p) => `${p[0].toFixed(3)},${p[1].toFixed(3)}`).join(';');
-    const blockKey = (options?.blockedPassages || []).join(',');
-    const cacheKey = `${origin.breakwaterExit[0]},${origin.breakwaterExit[1]}->${destination.breakwaterExit[0]},${destination.breakwaterExit[1]}|${viaKey}|${Math.round(vesselDraft)}|${blockKey}`;
-    const cached = MARNET_GEOMETRY_CACHE.get(cacheKey);
-
-    let marnetCoords: [number, number][];
-    if (cached) {
-      marnetCoords = cached.marnetCoords;
-      passagesHit = cached.passagesHit;
-    } else {
-      const routeOptions = {
-        units: 'nauticalmiles' as const,
-        speedKnots: safeSpeed,
-        vesselDraftMeters: vesselDraft,
-        returnPassages: true,
-        appendOriginDestination: false,
-        antimeridian: 'unwrap' as const,
-        restrictions: options?.blockedPassages,
-      };
-
-      const feature =
-        viaPoints.length > 0
-          ? seaRouteMulti(
-              [origin.breakwaterExit, ...viaPoints, destination.breakwaterExit],
-              routeOptions
-            )
-          : seaRoute(origin.breakwaterExit, destination.breakwaterExit, routeOptions);
-
-      marnetCoords = (feature.geometry.coordinates || []).map(
-        (c) => [Number(c[0]), Number(c[1])] as [number, number]
-      );
-      passagesHit = (feature.properties.passages || []).map(String);
-      if (MARNET_GEOMETRY_CACHE.size > 256) {
-        MARNET_GEOMETRY_CACHE.clear();
-      }
-      MARNET_GEOMETRY_CACHE.set(cacheKey, { marnetCoords, passagesHit });
-    }
-
-    rawCoords = [
-      [origin.lon, origin.lat],
-      origin.breakwaterExit,
-      ...marnetCoords,
-      destination.breakwaterExit,
-      [destination.lon, destination.lat],
-    ];
-    marnetSucceeded = true;
-    if (marnetCoords.length > 0) {
-      networkGapNm = Math.max(
-        haversineNm(origin.breakwaterExit, marnetCoords[0]),
-        haversineNm(destination.breakwaterExit, marnetCoords[marnetCoords.length - 1])
-      );
-    }
-  } catch {
-    marnetSucceeded = false;
-  }
-
-  const marnetCandidateNm = marnetSucceeded ? polylineLengthNm(rawCoords) : Infinity;
-
-  // Fiziksel Akıl Süzgeci & Kısa/Orta Koridor Yüksek Çözünürlüklü Kıyı Ağı:
-  // Marnet düğüm yakalama hatası (routeNm > haversineNm * 2.2 veya <= 165 NM kıyı/ada hattı) tespit edilirse
-  // yüksek çözünürlüklü kıyı deniz grafından yeniden hesaplanır.
-  const shouldEvaluateCoastalGraph =
-    viaPoints.length === 0 &&
-    !(options?.blockedPassages && options.blockedPassages.length > 0) &&
-    (!marnetSucceeded || bwHaversineNm <= 165 || marnetCandidateNm > directHaversineNm * 2.2);
-
-  if (shouldEvaluateCoastalGraph) {
-    const coastalSol = solveHighResCoastalGraph(origin.breakwaterExit, destination.breakwaterExit);
-    if (coastalSol) {
-      const candidateCoords: [number, number][] = [
-        [origin.lon, origin.lat],
-        ...coastalSol.coords,
-        [destination.lon, destination.lat],
-      ];
-      const coastalTotalNm = polylineLengthNm(candidateCoords);
-      if (!marnetSucceeded || coastalTotalNm < marnetCandidateNm * 0.92) {
-        rawCoords = candidateCoords;
-        coastalWaypointsUsed = coastalSol.waypointsHit;
-        passagesHit = [];
-        engineUsed = 'marnet-coastal-hybrid';
-      }
-    }
-  }
-
-  if (rawCoords.length === 0) {
-    rawCoords = [
-      [origin.lon, origin.lat],
-      origin.breakwaterExit,
-      ...viaPoints,
-      destination.breakwaterExit,
-      [destination.lon, destination.lat],
-    ];
-    engineUsed = 'marnet-coastal-hybrid';
-  }
-
-  const landFreeCoords = sanitizeCoastalSegmentsAgainstLand(rawCoords);
-  const denseCoords = densifyPathForFluidAnimation(landFreeCoords, 180);
+  const passagesHit = passagesAlong(denseCoords);
+  const coastalWaypointsUsed = waypointsAlong(denseCoords);
 
   let cumulativeNm = 0;
   const timestamps: number[] = [0];
@@ -1014,7 +579,7 @@ export function computeMaritimeSeaRoute(
 
   const detourRatio = Number((cumulativeNm / Math.max(0.5, directHaversineNm)).toFixed(3));
   let routeStatus: RouteSanityStatus = 'OPTIMAL';
-  if (viaPoints.length === 0 && !(options?.blockedPassages && options.blockedPassages.length > 0)) {
+  if (viaPoints.length === 0 && blockedPassages.length === 0) {
     if (detourRatio > 2.2) {
       routeStatus = directCrossesLand ? 'LAND_DETOUR_VERIFIED' : 'ROUTE_DEGRADED';
     }
@@ -1117,7 +682,7 @@ export function computeMaritimeSeaRoute(
     totalDistanceNm: Number(cumulativeNm.toFixed(1)),
     estimatedHours: Number((cumulativeNm / safeSpeed).toFixed(2)),
     minChannelDepthMeters,
-    networkGapNm: Number(networkGapNm.toFixed(1)),
+    networkGapNm: Number(Math.max(seaPath.startAshoreNm, seaPath.endAshoreNm).toFixed(1)),
     chokepointsTransited,
     bathymetryProfile,
     originTurningBasin,
@@ -1129,6 +694,6 @@ export function computeMaritimeSeaRoute(
     routeStatus,
     haversineDistanceNm: Number(directHaversineNm.toFixed(2)),
     detourRatio,
-    searoutePassages: engineUsed === 'eurostat-marnet' ? [...passagesHit] : [],
+    searoutePassages: engineUsed === 'eurostat-marnet' ? passagesHit : [],
   };
 }
