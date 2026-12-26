@@ -78,7 +78,8 @@ import {
   buildSubseaInfrastructureGeoJson,
   evaluateSubseaInfrastructureProximity,
 } from './SubseaInfraLayer';
-import { GLOBAL_GNSS_JAMMING_ZONES } from './SpoofingAnomalyLayer';
+import { buildLiveGnssSpoofingFeatureCollection } from './SpoofingAnomalyLayer';
+import { fetchGnssSafetyFeed, type GnssSafetyFeedState } from '../world/data/gnssSafety';
 import { computeSynchronizedConvoyFormation } from './ConvoyTacticalLayer';
 import {
   DEFAULT_WAVE2_MAP_LAYERS,
@@ -1166,6 +1167,8 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
   const seaLayersEnabled = useMemo(() => readBrowserFeatureFlags().sea_layers, []);
   const nightCityLightsEnabled = useMemo(() => readBrowserFeatureFlags().night_city_lights, []);
   const seaTwinEnabled = useMemo(() => readBrowserFeatureFlags().sea_twin_beta, []);
+  const gnssSafetyEnabled = useMemo(() => readBrowserFeatureFlags().gnss_safety_warning, []);
+  const [gnssSafetyFeed, setGnssSafetyFeed] = useState<GnssSafetyFeedState | null>(null);
   const seaLayersEnabledRef = useRef(seaLayersEnabled);
   const oceanCopy = OCEAN_INTRO_COPY[locale] ?? OCEAN_INTRO_COPY.en;
   const [portApproachOpen, setPortApproachOpen] = useState<boolean>(false);
@@ -1192,6 +1195,26 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
   useEffect(() => {
     setLocalGlobeOverride(null);
   }, [globeMode]);
+
+  // Live K8 GNSS safety feed for the route map overlay (only when enabled; zero static fallback zones)
+  useEffect(() => {
+    if (!wave2Layers.spoofingAnomaly || !gnssSafetyEnabled) {
+      setGnssSafetyFeed(null);
+      return;
+    }
+    const abort = new AbortController();
+    const load = () => {
+      void fetchGnssSafetyFeed(abort.signal).then((next) => {
+        if (!abort.signal.aborted) setGnssSafetyFeed(next);
+      });
+    };
+    load();
+    const every = setInterval(load, 15 * 60_000);
+    return () => {
+      abort.abort();
+      clearInterval(every);
+    };
+  }, [wave2Layers.spoofingAnomaly, gnssSafetyEnabled]);
 
   // Live AIS polling from `/api/v1/traffic/live` (zero static demo vessels when offline)
   useEffect(() => {
@@ -3014,24 +3037,6 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           setVis('turning-basins-line', false);
         }
 
-        // 5. GNSS Spoofing / Jamming 3D Restricted Corridor Volumes
-        if (wave2Layers.spoofingAnomaly) {
-          setSourceData('caelus-spoofing', {
-            type: 'FeatureCollection',
-            features: GLOBAL_GNSS_JAMMING_ZONES.map((z) => ({
-              type: 'Feature',
-              properties: { id: z.id, severity: z.severity },
-              geometry: { type: 'Polygon', coordinates: [z.polygonRing] },
-            })),
-          });
-          setVis('spoofing-jamming-volume', true);
-          setVis('spoofing-jamming-line', true);
-        } else {
-          setSourceData('caelus-spoofing', EMPTY_FC);
-          setVis('spoofing-jamming-volume', false);
-          setVis('spoofing-jamming-line', false);
-        }
-
         // 7. Green Corridor Ports
         if (wave2Layers.greenCorridor) {
           setSourceData('caelus-green-ports', {
@@ -3351,6 +3356,38 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     mapSeaVersion,
     styleReadyVersion,
   ]);
+
+  // Live K8 GNSS verified warning cells for `'caelus-spoofing'` (zero fabricated zones when offline/empty)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || (!styleReadyRef.current && !map.isStyleLoaded())) return;
+    const liveFc =
+      wave2Layers.spoofingAnomaly && gnssSafetyEnabled && gnssSafetyFeed && !gnssSafetyFeed.stale
+        ? buildLiveGnssSpoofingFeatureCollection(gnssSafetyFeed.verifiedCells)
+        : EMPTY_FC;
+    const hasVerifiedZones = liveFc.features.length > 0;
+    try {
+      (map.getSource('caelus-spoofing') as maplibregl.GeoJSONSource | undefined)?.setData(
+        hasVerifiedZones ? liveFc : EMPTY_FC
+      );
+      if (map.getLayer('spoofing-jamming-volume')) {
+        map.setLayoutProperty(
+          'spoofing-jamming-volume',
+          'visibility',
+          hasVerifiedZones ? 'visible' : 'none'
+        );
+      }
+      if (map.getLayer('spoofing-jamming-line')) {
+        map.setLayoutProperty(
+          'spoofing-jamming-line',
+          'visibility',
+          hasVerifiedZones ? 'visible' : 'none'
+        );
+      }
+    } catch {
+      // style transitioning
+    }
+  }, [wave2Layers.spoofingAnomaly, gnssSafetyEnabled, gnssSafetyFeed, styleReadyVersion]);
 
   return (
     <div

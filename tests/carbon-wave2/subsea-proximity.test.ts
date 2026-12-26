@@ -74,6 +74,8 @@ describe('CARBON DALGA 2 — Denizaltı Kablo/Boru Koruması, Spoofing, Demirlem
 
     const layers = buildSpoofingAnomalyLayers({ jumpEvents: jumps, nightMode: true });
     expect(layers).toHaveLength(2);
+    expect(layers[0].props.data).toEqual([]);
+    expect(layers[1].props.data).toHaveLength(1);
   });
 
   it('3. Demirleme ısı sütunları, Kıyı Elektriği (OPS) tasarrufu, Batimetri UKC, 2.5× LOA ve 4 gemili Konvoy <120 drawCall bütçesini korur', () => {

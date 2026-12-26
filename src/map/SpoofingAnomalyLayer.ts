@@ -7,6 +7,7 @@ import {
   type SpoofDetectionResult,
 } from '../domain/sync/ais-spoofing-detector';
 import { pickLocaleText } from '../i18n/activeLocale';
+import type { GnssSafetyCell } from '../domain/gnss';
 
 export interface AisPositionReport {
   mmsi: string;
@@ -34,68 +35,108 @@ export interface GnssJammingZone {
   radiusNm: number;
   polygonRing: [number, number][];
   guidanceTr: string;
+  cellId?: string;
+  confirmedShips?: number;
+  pairedShips?: number;
+  verifiedCommercialShips?: number;
+  windowStartUtc?: string | null;
+  windowEndUtc?: string | null;
+  sha256?: string;
 }
 
-function buildZonePolygon(center: [number, number], radiusNm: number): [number, number][] {
-  const cosLat = Math.max(0.15, Math.cos((center[1] * Math.PI) / 180));
-  const pts: [number, number][] = [];
-  const steps = 32;
-  for (let i = 0; i <= steps; i++) {
-    const rad = (i / steps) * Math.PI * 2;
-    const dLon = (Math.cos(rad) * radiusNm) / (60 * cosLat);
-    const dLat = (Math.sin(rad) * radiusNm) / 60;
-    pts.push([Number((center[0] + dLon).toFixed(4)), Number((center[1] + dLat).toFixed(4))]);
+function classifyVerifiedCellSeverity(cell: GnssSafetyCell): GnssJammingZone['severity'] {
+  if (cell.anomalousShips >= 6 || cell.signals.length >= 2) return 'severe';
+  if (cell.anomalousShips >= 4) return 'high';
+  return 'moderate';
+}
+
+/**
+ * Converts live K8 GNSS safety cells (`src/world/data/gnssSafety.ts`) into map jamming zones.
+ * Strictly includes ONLY non-stale `verified_warning` cells with valid `[west, south, east, north]`
+ * bounding boxes. Never invents static polygons when the feed is empty or offline.
+ */
+export function gnssSafetyCellsToJammingZones(
+  cells: readonly GnssSafetyCell[]
+): GnssJammingZone[] {
+  const zones: GnssJammingZone[] = [];
+  for (const cell of cells) {
+    if (cell.status !== 'verified_warning' || cell.stale) continue;
+    const [west, south, east, north] = cell.bbox;
+    if (
+      !Number.isFinite(west) ||
+      !Number.isFinite(south) ||
+      !Number.isFinite(east) ||
+      !Number.isFinite(north) ||
+      west >= east ||
+      south >= north
+    ) {
+      continue;
+    }
+
+    const polygonRing: [number, number][] = [
+      [west, south],
+      [east, south],
+      [east, north],
+      [west, north],
+      [west, south],
+    ];
+    const centerLon = Number.isFinite(cell.centerLon) ? cell.centerLon : (west + east) / 2;
+    const centerLat = Number.isFinite(cell.centerLat) ? cell.centerLat : (south + north) / 2;
+    const radiusNm = Number((haversineNm([west, south], [east, north]) / 2).toFixed(1));
+
+    zones.push({
+      id: cell.cellId,
+      cellId: cell.cellId,
+      regionNameTr: cell.cellId,
+      severity: classifyVerifiedCellSeverity(cell),
+      center: [centerLon, centerLat],
+      radiusNm,
+      polygonRing,
+      confirmedShips: cell.anomalousShips,
+      pairedShips: cell.pairedShips,
+      verifiedCommercialShips: cell.verifiedCommercialShips,
+      windowStartUtc: cell.windowStartUtc,
+      windowEndUtc: cell.windowEndUtc,
+      sha256: cell.sha256,
+      guidanceTr: pickLocaleText({
+        tr: 'Konumu görsel kerteriz, radar paralel indeks ve derinlik konturu ile çapraz doğrulayın.',
+        en: 'Cross-check position with visual bearings, radar parallel indexing, and depth contours.',
+      }),
+    });
   }
-  return pts;
+  return zones;
 }
 
-export const GLOBAL_GNSS_JAMMING_ZONES: readonly GnssJammingZone[] = [
-  {
-    id: 'gnss-eastmed',
-    regionNameTr: 'Eastern Mediterranean & Cyprus Offshore GNSS Jamming Zone',
-    severity: 'severe',
-    center: [33.8, 34.6],
-    radiusNm: 95,
-    polygonRing: buildZonePolygon([33.8, 34.6], 95),
-    guidanceTr: 'Cross-verification via inertial navigation, radar bearings, and echo sounder is mandatory.',
-  },
-  {
-    id: 'gnss-blacksea',
-    regionNameTr: 'Black Sea Approach Electronic Jamming Belt',
-    severity: 'high',
-    center: [31.6, 43.2],
-    radiusNm: 85,
-    polygonRing: buildZonePolygon([31.6, 43.2], 85),
-    guidanceTr: 'Reinforce optical and radar watchkeeping against false AIS position jumps.',
-  },
-  {
-    id: 'gnss-redsea',
-    regionNameTr: 'Southern Red Sea & Bab el-Mandeb Signal Anomaly',
-    severity: 'severe',
-    center: [42.8, 13.9],
-    radiusNm: 75,
-    polygonRing: buildZonePolygon([42.8, 13.9], 75),
-    guidanceTr: 'Disconnect autopilot GNSS feed and switch to gyrocompass and radar ranging.',
-  },
-  {
-    id: 'gnss-hormuz',
-    regionNameTr: 'Strait of Hormuz GNSS Spoofing Corridor',
-    severity: 'high',
-    center: [56.25, 26.55],
-    radiusNm: 55,
-    polygonRing: buildZonePolygon([56.25, 26.55], 55),
-    guidanceTr: 'Rely on shore-based radar beacons (RACON) within the traffic separation scheme.',
-  },
-  {
-    id: 'gnss-baltic',
-    regionNameTr: 'Southeastern Baltic GNSS Degradation Zone',
-    severity: 'moderate',
-    center: [19.8, 55.2],
-    radiusNm: 65,
-    polygonRing: buildZonePolygon([19.8, 55.2], 65),
-    guidanceTr: 'Keep multi-constellation GNSS receiver discrepancy alarms active.',
-  },
-];
+/**
+ * Builds the GeoJSON Polygon FeatureCollection for the route map `'caelus-spoofing'` source
+ * directly from live verified K8 GNSS cells. Returns 0 features when no verified live cells exist.
+ */
+export function buildLiveGnssSpoofingFeatureCollection(
+  cells: readonly GnssSafetyCell[]
+): GeoJSON.FeatureCollection<GeoJSON.Polygon> {
+  const zones = gnssSafetyCellsToJammingZones(cells);
+  return {
+    type: 'FeatureCollection',
+    features: zones.map((zone) => ({
+      type: 'Feature',
+      properties: {
+        id: zone.id,
+        cellId: zone.cellId ?? zone.id,
+        severity: zone.severity,
+        confirmedShips: zone.confirmedShips ?? 0,
+        pairedShips: zone.pairedShips ?? 0,
+        verifiedCommercialShips: zone.verifiedCommercialShips ?? 0,
+        windowStartUtc: zone.windowStartUtc ?? null,
+        windowEndUtc: zone.windowEndUtc ?? null,
+        sha256: zone.sha256 ?? null,
+      },
+      geometry: {
+        type: 'Polygon',
+        coordinates: [zone.polygonRing],
+      },
+    })),
+  };
+}
 
 /**
  * Opus 5.5 veya canlı AIS akışından gelen ardışık konum raporlarında fiziksel olarak imkânsız
@@ -208,7 +249,7 @@ export function buildSpoofingAnomalyLayers(params: {
   jumpEvents?: readonly SpoofingJumpEvent[];
   nightMode?: boolean;
 }): any[] {
-  const zones = params.zones ?? GLOBAL_GNSS_JAMMING_ZONES;
+  const zones = params.zones ?? [];
   const jumps = params.jumpEvents ?? [];
   const night = Boolean(params.nightMode);
 
