@@ -13,6 +13,7 @@ import { getPortByUnlocode, searchMaritimePortsDynamic, type MaritimePort } from
 import type { WaveGridFile, WindGridFile } from '../../domain/seaLayers/grid';
 import { useI18n } from '../../i18n';
 import type { ComputedSeaRoute } from '../../routing/maritimeSeaRouter';
+import type { RouteState } from '../../routing/noSeaRoute';
 import { positionLabel, type SeaPlace } from '../../sea/useSeaHere';
 import { fetchWaveGrid, fetchWindGrid } from '../../world/data/seaGrid';
 import { sampleRouteForecastProfile } from '../../world/route/routeForecastProfile';
@@ -23,6 +24,11 @@ import { HorizonPage, PageField, PageRows, PageSection } from './HorizonPage';
 import { PortField } from './PortField';
 import { PASSAGE_COPY, type PassageCopy } from './passageCopy';
 import { useHorizonWords } from './words';
+
+/** The licence of the coastline the route is drawn around asks for this line, the same in every language. */
+const COAST_CREDIT = '© OpenStreetMap contributors (ODbL)';
+/** Nearer than this the end of the line is the port's own basin or roads. */
+const ASHORE_WORTH_SAYING_NM = 5;
 
 async function resolvePort(code: string): Promise<MaritimePort | null> {
   return (
@@ -103,6 +109,7 @@ export function PassagePage({
   origin,
   destination,
   route,
+  routeState = 'ready',
   vessel,
   fleet,
   speedKnots,
@@ -127,6 +134,7 @@ export function PassagePage({
   readonly origin: MaritimePort | null;
   readonly destination: MaritimePort | null;
   readonly route: ComputedSeaRoute | null;
+  readonly routeState?: RouteState;
   readonly vessel: VerifiedImoVessel | null;
   readonly fleet: readonly VerifiedImoVessel[];
   readonly speedKnots: number;
@@ -181,7 +189,8 @@ export function PassagePage({
   }, [offlineMode]);
 
   const samePort = Boolean(origin && destination && origin.unlocode === destination.unlocode);
-  const routed = Boolean(route && origin && destination && !samePort);
+  const ports = Boolean(origin && destination && !samePort);
+  const routed = Boolean(route) && ports;
   const draftKnown = hasKnownDraft(vessel);
   const loaKnown = Boolean(vessel && vessel.loaMeters > 5);
 
@@ -248,7 +257,9 @@ export function PassagePage({
   const title =
     routed && route
       ? copy.headline(n(route.totalDistanceNm, 1), n(route.estimatedHours, 1))
-      : copy.askTitle;
+      : ports && routeState !== 'ready'
+        ? { calculating: copy.calculatingTitle, 'no-sea-route': copy.noSeaRouteTitle, failed: copy.routeFailedTitle }[routeState]
+        : copy.askTitle;
 
   const leadText =
     routed && route
@@ -257,7 +268,11 @@ export function PassagePage({
         : draftKnown && route.bathymetryProfile.length === 0
           ? copy.leadNoDepth(straitsText, weather.statusText)
           : copy.leadNoDraft(straitsText, weather.statusText)
-      : copy.askLead;
+      : ports && routeState !== 'ready'
+        ? { calculating: copy.calculatingLead, 'no-sea-route': copy.noSeaRouteLead, failed: copy.routeFailedLead }[routeState]
+        : copy.askLead;
+  const warnsOfRoute = ports && !routed && (routeState === 'no-sea-route' || routeState === 'failed');
+  const ashoreNm = routed && route ? (route.networkGapNm ?? 0) : 0;
 
   const handlePortPick = (which: 'origin' | 'dest', code: string) => {
     void resolvePort(code).then((p) => {
@@ -290,7 +305,10 @@ export function PassagePage({
       onBack={onBack}
       lead={
         <>
-          <p data-testid="passage-lead">{leadText}</p>
+          <p data-testid="passage-lead" role={warnsOfRoute ? 'alert' : undefined}>
+            {leadText}
+          </p>
+          {ashoreNm > ASHORE_WORTH_SAYING_NM && <p data-testid="passage-ashore">{copy.ashoreNote(n(ashoreNm, 0))}</p>}
           <div className="hp-row">
             <button
               type="button"
@@ -538,6 +556,7 @@ export function PassagePage({
                 },
               ]}
             />
+            <small data-testid="passage-coast-source">{COAST_CREDIT}</small>
             <div className="hp-row" style={{ marginTop: '12px' }}>
               <button type="button" className="hp-word" data-testid="passage-open-alternatives" onClick={onOpenAlternatives}>
                 {copy.openAlternatives}

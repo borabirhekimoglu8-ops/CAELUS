@@ -1,4 +1,4 @@
-import { haversineNm } from '../routing/maritimeSeaRouter';
+import { haversineNm } from '../routing/geoMath';
 import { caelusEventBus } from '../contracts/events';
 
 export interface RouteDragEditorState {

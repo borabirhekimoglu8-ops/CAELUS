@@ -8,7 +8,7 @@
  *    compresses every embedded asset with brotli, which packs the raw binary far smaller than
  *    gzip does. The loader in `src/core/z3RouteSolver.ts` already accepts both forms.
  * 2. The photo-to-3D vessel mask model (`models/u2netp.onnx`), the ONNX Runtime WebAssembly, the
- *    HiGHS optimizer WebAssembly and the measured ports (`ports/`: model and air photo) are left out of the installer. The app downloads them from
+ *    HiGHS optimizer WebAssembly, the world coastline for sea routes (`geo/coast-pack.json`) and the measured ports (`ports/`: model and air photo) are left out of the installer. The app downloads them from
  *    https://app.caelusmaritime.dev the first time they are used, checks each against the SHA-256
  *    recorded here and keeps them in the app's cache (see `src/platform/dataAccess.ts`). Workers
  *    ask the main window for them (`src/platform/workerWasmAsset.ts`).
@@ -83,6 +83,7 @@ export function prepareDesktopDist(repoRoot = path.resolve(path.dirname(fileURLT
     '/assets/ibl/aegean_daylight.hdr',
     '/data/wpi_pub150_by_unlocode.json',
     '/data/vessels_index.json',
+    '/geo/coast-pack.json',
     ...ortWasm,
     ...highsWasm,
     ...ports,

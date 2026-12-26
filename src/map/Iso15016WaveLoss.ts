@@ -1,5 +1,5 @@
 import { PathLayer } from './mapLayerDescriptor';
-import { haversineNm } from '../routing/maritimeSeaRouter';
+import { haversineNm } from '../routing/geoMath';
 import { pickLocaleText } from '../i18n/activeLocale';
 
 export interface Iso15016Input {

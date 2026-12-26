@@ -149,7 +149,7 @@ describe('FAZ 1 — Modern Denizcilik SaaS Kabuğu, Harita & 360° Gemi Çekirde
     expect(webglBudgetGuard.getSnapshot().activeCount).toBe(0);
   });
 
-  it('6. Ana Ekran sıfır örnek hat kartı ve sıfır varsayılan gemi ile açılır; PASSAGE >=%85 açık sahne sunar ve sıfır jargon içerir', () => {
+  it('6. Ana Ekran sıfır örnek hat kartı ve sıfır varsayılan gemi ile açılır; PASSAGE >=%85 açık sahne sunar ve sıfır jargon içerir', async () => {
     const { container } = render(<App />);
     expect(screen.getByTestId('home-hub-screen')).toBeInTheDocument();
 
@@ -173,7 +173,8 @@ describe('FAZ 1 — Modern Denizcilik SaaS Kabuğu, Harita & 360° Gemi Çekirde
     fireEvent.click(launchBtn);
 
     // PASSAGE simülatörüne geçiş: 56px sol çubuk, kapalı çekmece, sıfır varsayılan gemi
-    expect(screen.getByTestId('passage-simulator-shell')).toBeInTheDocument();
+    // The scene opens once the way over water is known; no straight line is drawn meanwhile.
+    expect(await screen.findByTestId('passage-simulator-shell', undefined, { timeout: 6000 })).toBeInTheDocument();
     expect(screen.getByTestId('left-56px-rail')).toBeInTheDocument();
     expect(screen.queryByTestId('passage-single-drawer')).toBeNull();
     expect(screen.getByText('Choose a ship')).toBeInTheDocument();

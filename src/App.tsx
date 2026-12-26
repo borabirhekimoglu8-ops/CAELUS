@@ -82,9 +82,9 @@ import {
 import { applyHonestWaveClause, useRouteWeather } from './world/route/routeWeather';
 import type { ComputedSeaRoute } from './routing/maritimeSeaRouter';
 import {
-  buildPreliminaryRouteSnapshot,
   computeMaritimeSeaRouteAsync,
 } from './routing/seaRouteWorkerBridge';
+import { isNoSeaRoute, type RouteState } from './routing/noSeaRoute';
 import {
   emptySpeedCostReport,
   evaluateOntologyImpactGraph,
@@ -1326,22 +1326,24 @@ const AppInner: React.FC = () => {
     [viaPoints, selectedVessel?.loaMeters, selectedVessel?.draftMeters, engineWindKnots, chosenWindDirDeg]
   );
 
-  const preliminaryRoute = useMemo<ComputedSeaRoute | null>(() => {
-    if (!originPort || !destinationPort) return null;
-    return buildPreliminaryRouteSnapshot(originPort, destinationPort, effectiveSpeedKnots, routeOptions);
-  }, [originPort, destinationPort, effectiveSpeedKnots, routeOptions]);
-
   const [computedRoute, setComputedRoute] = useState<ComputedSeaRoute | null>(null);
+  const [routeProblem, setRouteProblem] = useState<'none' | 'no-sea-route' | 'failed'>('none');
 
   useEffect(() => {
     let active = true;
+    setRouteProblem('none');
     if (!originPort || !destinationPort) {
       setComputedRoute(null);
       return;
     }
-    void computeMaritimeSeaRouteAsync(originPort, destinationPort, effectiveSpeedKnots, routeOptions).then(
+    computeMaritimeSeaRouteAsync(originPort, destinationPort, effectiveSpeedKnots, routeOptions).then(
       (res) => {
         if (active) setComputedRoute(res);
+      },
+      (error: unknown) => {
+        if (!active) return;
+        setComputedRoute(null);
+        setRouteProblem(isNoSeaRoute(error) ? 'no-sea-route' : 'failed');
       }
     );
     return () => {
@@ -1349,6 +1351,7 @@ const AppInner: React.FC = () => {
     };
   }, [originPort, destinationPort, effectiveSpeedKnots, routeOptions, locale]);
 
+  // Until the way over water is known there is no route: a straight line would show miles across land.
   const activeRoute =
     computedRoute &&
     originPort &&
@@ -1356,7 +1359,9 @@ const AppInner: React.FC = () => {
     computedRoute.origin.unlocode === originPort.unlocode &&
     computedRoute.destination.unlocode === destinationPort.unlocode
       ? computedRoute
-      : preliminaryRoute;
+      : null;
+  const routeState: RouteState =
+    routeProblem !== 'none' ? routeProblem : originPort && destinationPort && !activeRoute ? 'calculating' : 'ready';
 
   const watchlistWeatherSimulated =
     shockScenario !== 'nominal' ||
@@ -2352,7 +2357,11 @@ const AppInner: React.FC = () => {
   const renderWorkPage = (id: WorkPageId) => {
     const port = destinationPort ?? originPort;
     const place = port ? { lat: port.lat, lon: port.lon, name: port.name } : null;
-    const back = () => setWorkPage(null);
+    const back = () => {
+      // A route page shown in place of the map, for want of a route, goes back to the sea.
+      if (!workPage) setScreen('home');
+      setWorkPage(null);
+    };
     return (
       <CaelusErrorBoundary
         key={id}
@@ -2438,6 +2447,7 @@ const AppInner: React.FC = () => {
               origin={originPort}
               destination={destinationPort}
               route={activeRoute}
+              routeState={routeState}
               vessel={selectedVessel}
               fleet={allFleetVessels}
               speedKnots={effectiveSpeedKnots}
@@ -3206,6 +3216,10 @@ const AppInner: React.FC = () => {
           <div className="caelus-workspace-main">
             {workPage ? (
               renderWorkPage(workPage)
+            ) : screen === 'passage' && routeState === 'calculating' ? (
+              <SuspenseFallback oceanEnabled={featureFlags.ocean_intro} />
+            ) : screen === 'passage' && !activeRoute && routeState !== 'ready' ? (
+              renderWorkPage('globe')
             ) : screen === 'passage' && activeRoute ? (
               <CaelusErrorBoundary
                 fallbackTitle={locale === 'tr' ? '3B Sefer Sahnesi Yüklenemedi' : '3D Passage Scene Failed to Load'}

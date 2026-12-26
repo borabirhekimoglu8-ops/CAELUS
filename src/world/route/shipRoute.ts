@@ -4,7 +4,7 @@
  * is a planning estimate, not for navigation. What is not known stays `null`.
  */
 import type { WaveGridFile } from '../../domain/seaLayers/grid';
-import { parseDestinationLocode, type ProjectionContext } from '../../domain/seaTwin/project';
+import { parseDestinationLocode, type PortPoint, type ProjectionContext } from '../../domain/seaTwin/project';
 import { greatCircleNm } from '../../domain/voyage/seaRoute';
 import { stepNear, waveHeightAt } from '../data/seaGrid';
 import type { StageShip } from '../data/ships';
@@ -107,22 +107,28 @@ function along(line: ReadonlyArray<readonly [number, number]>): Array<{ lon: num
   return points;
 }
 
+/** The port a ship under way is heading for, or why no way to it can be drawn. */
+export function portAhead(ship: Pick<StageShip, 'sogKn' | 'destination'>, sea: ProjectionContext): PortPoint | NoRoute {
+  if (!ship.destination) return 'no_destination';
+  if (ship.sogKn === null) return 'speed_unknown';
+  if (ship.sogKn < WAITING_BELOW_KN) return 'not_moving';
+  const code = destinationCode(ship.destination, (c) => sea.portByLocode?.(c) !== undefined);
+  return (code && sea.portByLocode?.(code)) || 'port_not_read';
+}
+
 export function shipRoute(
   ship: Pick<StageShip, 'lat' | 'lon' | 'sogKn' | 'destination' | 'reportedAt'>,
   sea: ProjectionContext,
   waves: WaveGridFile | null
 ): ShipRoute | NoRoute {
-  if (!ship.destination) return 'no_destination';
-  if (ship.sogKn === null) return 'speed_unknown';
-  if (ship.sogKn < WAITING_BELOW_KN) return 'not_moving';
-  const code = destinationCode(ship.destination, (c) => sea.portByLocode?.(c) !== undefined);
-  const port = code ? sea.portByLocode?.(code) : undefined;
-  if (!port) return 'port_not_read';
+  const port = portAhead(ship, sea);
+  if (typeof port === 'string') return port;
   const startMs = Date.parse(ship.reportedAt);
   const way = sea.route?.({ lat: ship.lat, lon: ship.lon }, { lat: port.lat, lon: port.lon });
   if (!way || way.coordinates.length < 2 || way.joinStartNm > JOIN_MAX_NM || way.joinEndNm > JOIN_MAX_NM || !Number.isFinite(startMs)) return 'no_sea_way';
-  const knots = ship.sogKn;
-  const points = along(joinAhead(way.coordinates)).map((p): RoutePoint => {
+  const knots = ship.sogKn!;
+  // A line that already starts at the ship is kept whole: a short cut to a later stretch could cross land.
+  const points = along(way.joinStartNm > 0 ? joinAhead(way.coordinates) : way.coordinates).map((p): RoutePoint => {
     const atMs = startMs + (p.nm / knots) * HOUR_MS;
     return { ...p, atMs, waveM: waves ? waveAt(waves, p.lon, p.lat, atMs) : null };
   });

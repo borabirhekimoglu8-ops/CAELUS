@@ -19,10 +19,12 @@ import {
   type ClassificationSocietyId,
   type VerifiedImoVessel,
 } from '../data/imoVesselsRegistry';
+import { readCoastline } from '../domain/coast/coastline';
 import {
   computeMaritimeSeaRoute,
   type ComputedSeaRoute,
 } from '../routing/maritimeSeaRouter';
+import { isNoSeaRoute } from '../routing/noSeaRoute';
 import {
   evaluateClassAndMaintenanceCosts,
   FIVE_CLASS_SOCIETIES,
@@ -1150,11 +1152,33 @@ async function executeDualBrainCommandInner(params: {
   if (toolCall.toolName === 'open_route') {
     const orig = getPortByUnlocode(String(toolCall.args.originCode || '')) || VERIFIED_MARITIME_PORTS[0];
     const dest = getPortByUnlocode(String(toolCall.args.destinationCode || '')) || VERIFIED_MARITIME_PORTS[1];
-    const computed = computeMaritimeSeaRoute(
-      orig,
-      dest,
-      context.speedOverrideKnots ?? context.vessel?.serviceSpeedKnots ?? 28.5
-    );
+    let computed: ComputedSeaRoute;
+    try {
+      await readCoastline();
+      computed = computeMaritimeSeaRoute(orig, dest, context.speedOverrideKnots ?? context.vessel?.serviceSpeedKnots ?? 28.5);
+    } catch (error) {
+      if (!isNoSeaRoute(error)) throw error;
+      const text = pickLocaleText(
+        {
+          tr: `${orig.name} (${orig.unlocode}) ile ${dest.name} (${dest.unlocode}) arasında deniz yolu bulunamadı. Bu yüzden mesafe ve süre veremiyorum.`,
+          en: `No way by sea was found between ${orig.name} (${orig.unlocode}) and ${dest.name} (${dest.unlocode}), so I give no distance or time.`,
+          el: `Δεν βρέθηκε θαλάσσια διαδρομή μεταξύ ${orig.name} (${orig.unlocode}) και ${dest.name} (${dest.unlocode}), γι’ αυτό δεν δίνω απόσταση ή χρόνο.`,
+          fr: `Aucune route maritime trouvée entre ${orig.name} (${orig.unlocode}) et ${dest.name} (${dest.unlocode}) ; je ne donne donc ni distance ni durée.`,
+        },
+        language
+      );
+      return {
+        language,
+        answerText: text,
+        spokenText: text,
+        citations: [],
+        toolCall,
+        actionSummaryTr: text,
+        is90sBriefing: false,
+        estimatedSpeechSeconds: 8,
+        contextSnapshotTr,
+      };
+    }
     dispatchers?.onOpenRoute?.(orig, dest);
 
     const answerMap: Record<AssistantLocale, string> = {
@@ -1204,6 +1228,7 @@ async function executeDualBrainCommandInner(params: {
     let recalcNoteFr = '';
 
     if (context.route) {
+      await readCoastline();
       const freshRoute = computeMaritimeSeaRoute(context.route.origin, context.route.destination, speedKn);
       const freshEval = await evaluateDeterministicQuadCore({
         route: freshRoute,
@@ -1369,6 +1394,7 @@ async function executeDualBrainCommandInner(params: {
 
   // 5. 90 Saniyelik Yönetici Sesli Brifingi
   if (toolCall.toolName === 'executive_audio_briefing_90s') {
+    if (!context.route) await readCoastline();
     const briefing = build90SecondExecutiveBriefing(context, language);
     return {
       language,

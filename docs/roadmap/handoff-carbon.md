@@ -196,3 +196,9 @@ Neon waits until a screen's line below is updated to `- screen <id>: redesign me
 - Local native Ada SPARK (`gnatprove` / `gprbuild`), Lean 4 (`lake build`), Z3-linked `caelus_daemon` build, and live-daemon Playwright E2E on Windows (`gnatprove`, `gprbuild`, and `lake` are absent on this host; verified green on `origin/main` `d2d664ee` in GitHub Actions run `51347372372` and executed by CI on the `K0` PR).
 - Real phone frame rate, Safari, and iOS speech synthesis.
 - `core:eval` was intentionally **not** run locally so zero shared daily Workers AI allowance was spent.
+
+## Sea routes stay off the land (26 December 2026)
+
+- **What was wrong:** the land check held some fifteen hand-drawn shapes and `crossesLand: false` was written by hand, so nearly every route in the Aegean ran over land (Samos to Volos: 292 miles). Until the worker answered, the screen showed a straight line's miles.
+- **Now:** every route is checked against the OpenStreetMap coastline and drawn around it (`src/domain/voyage/landFreeRoute.ts`, `src/domain/coast/`); see `docs/data-sources.md` section 10. The arrival estimate and a ship's way ahead use the same line. Without a way over water the route page warns and shows no distance or time.
+- **Still open:** `corridor_compare` in `liveToolAdapter.ts` gives a second corridor that is only the first one times 1.18, with no source; its `voyage_eta` reads `speed.knots`, which the endpoint does not send (it sends `speed.kn`), so it always says there is no position; the sea twin's future view and the tour of the day still follow the raw lane network.

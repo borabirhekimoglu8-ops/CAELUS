@@ -1,5 +1,5 @@
 import { PathLayer, PolygonLayer, ScatterplotLayer } from './mapLayerDescriptor';
-import { haversineNm } from '../routing/maritimeSeaRouter';
+import { haversineNm } from '../routing/geoMath';
 import { pickLocaleText } from '../i18n/activeLocale';
 
 export type MarineRadarBand = 'X_BAND_3CM' | 'S_BAND_10CM';
