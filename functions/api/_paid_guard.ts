@@ -14,8 +14,8 @@ import { isDesktopAppOrigin } from './_desktop_origin';
 //      functions/api/_ai_guard.ts (AI_RATE_LIMITER), so this guard only adds the daily budget.
 //   3. Daily budget for the whole site: one D1 row per endpoint group per UTC day. Once the cap
 //      is reached the endpoint answers 429 until midnight UTC, so a flood of requests from many
-//      IPs can cost at most one day's cap. If D1 errors, the most expensive groups (BUDGET_FAIL_CLOSED)
-//      answer 503 instead of running without a cap; the other groups keep working.
+//      IPs can cost at most one day's cap. If D1 errors twice in a row, every
+//      group answers 503 instead of running without a cap.
 //
 // When a binding is missing (local dev, Vitest, the E2E preview server) its check is skipped.
 // ---------------------------------------------------------------------------
@@ -32,12 +32,6 @@ export const DAILY_CAPS: Record<PaidKind, number> = {
   // The GPU service itself stops at 40 jobs a day; counting here keeps one visitor from using them all.
   ship3d: 40,
 };
-
-/**
- * Groups that stop (503) rather than run uncapped when the daily budget cannot be read from D1.
- * The GPU 3D jobs cost the most per call, so a D1 outage must not lift their daily cap.
- */
-export const BUDGET_FAIL_CLOSED: ReadonlySet<PaidKind> = new Set<PaidKind>(['image3d', 'ship3d']);
 
 /**
  * Per-IP limits are set in the `ratelimits` list of wrangler.jsonc and
@@ -144,17 +138,16 @@ export async function checkPaidCall(context: PagesContext, kind: PaidKind, now =
 
   if (env?.DB) {
     try {
-      const calls = await countDailyCall(env.DB, kind, now);
+      // One more try, so a single dropped database call does not turn a visitor away.
+      const db = env.DB;
+      const calls = await countDailyCall(db, kind, now).catch(() => countDailyCall(db, kind, now));
       if (calls > DAILY_CAPS[kind]) {
         return { ok: false, status: 429, error: 'DAILY_BUDGET_REACHED', retryAfterSeconds: secondsToUtcMidnight(now) };
       }
     } catch (err) {
       console.error(JSON.stringify({ level: 'error', event: 'caelus_paid_budget_error', kind, message: String(err) }));
-      // The costliest groups stop while the budget cannot be checked; the others keep working
-      // and still have the per-IP limit.
-      if (BUDGET_FAIL_CLOSED.has(kind)) {
-        return { ok: false, status: 503, error: 'BUDGET_UNAVAILABLE', retryAfterSeconds: 60 };
-      }
+      // A call that cannot be counted does not run: the daily cap holds while D1 is down too.
+      return { ok: false, status: 503, error: 'BUDGET_UNAVAILABLE', retryAfterSeconds: 60 };
     }
   }
 
