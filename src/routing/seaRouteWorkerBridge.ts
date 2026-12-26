@@ -133,6 +133,8 @@ function routeCacheKey(
   return [
     origin.unlocode,
     destination.unlocode,
+    // Without a record these are the user's figures, and those can change.
+    [origin.maxDepthMeters, origin.maxLoaMeters, destination.maxDepthMeters, destination.maxLoaMeters].join(','),
     speed.toFixed(1),
     via,
     (options?.vesselLoaMeters ?? 120).toFixed(1),

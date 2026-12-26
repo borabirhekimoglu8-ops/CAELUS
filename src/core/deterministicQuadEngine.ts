@@ -6,6 +6,7 @@ import { getActiveIntlLocale, pickLocaleText } from '../i18n/activeLocale';
 import { solveRouteSafetyWithZ3, type RouteZ3Verdict } from './z3RouteSolver';
 import { computeEuEtsScopeRatio } from '../engines/commercial/whatif';
 import { emscriptenWasmOptions, fetchWasmBytes } from '../platform/workerWasmAsset';
+import type { GlobalPort } from '../contracts';
 import { tightestLimit } from '../domain/ports/portLimits';
 
 export interface SafetyClauseResult {
@@ -173,8 +174,14 @@ async function getHighsInstance(): Promise<any | null> {
 }
 
 /** Without the depth and length limit of both ports there is nothing to prove: no figure, and never "safe". */
-function portLimitsUnknownReport(portNames: readonly string[]): SafetyProofReport {
-  const names = portNames.join(', ');
+function portLimitsUnknownReport(ports: readonly GlobalPort[]): SafetyProofReport {
+  const depthWord = pickLocaleText({ tr: 'derinlik', en: 'depth', el: 'βάθος', fr: 'profondeur' });
+  const lengthWord = pickLocaleText({ tr: 'boy sınırı', en: 'length limit', el: 'όριο μήκους', fr: 'longueur limite' });
+  const names = ports
+    .map((p) => [p, [p.maxDepthMeters === null && depthWord, p.maxLoaMeters === null && lengthWord].filter(Boolean)] as const)
+    .filter(([, missing]) => missing.length > 0)
+    .map(([p, missing]) => `${p.name} (${missing.join(', ')})`)
+    .join(', ');
   return {
     status: 'BLOCKED_MISSING_DATA',
     overallSafe: false,
@@ -208,10 +215,10 @@ function portLimitsUnknownReport(portNames: readonly string[]): SafetyProofRepor
       },
     ],
     executiveSummaryTr: pickLocaleText({
-      tr: `Derinliği ve boy sınırı bilinmeyen liman: ${names}. Karina altı açıklık ve iskele uygunluğu bu yüzden hesaplanmadı; liman otoritesine sorun.`,
-      en: `Port with unknown depth and length limit: ${names}. Under-keel clearance and berth fit were therefore not calculated; ask the port authority.`,
-      el: `Λιμένας με άγνωστο βάθος και όριο μήκους: ${names}. Η απόσταση τρόπιδας και η καταλληλότητα προβλήτας δεν υπολογίστηκαν· ρωτήστε τη λιμενική αρχή.`,
-      fr: `Port dont la profondeur et la longueur limite sont inconnues : ${names}. Le pied de pilote et la compatibilité du poste n'ont donc pas été calculés ; demandez à l'autorité portuaire.`,
+      tr: `Bilinmeyen liman bilgisi: ${names}. Karina altı açıklık ve iskele uygunluğu bu yüzden hesaplanmadı; liman otoritesine sorun.`,
+      en: `Unknown port figures: ${names}. Under-keel clearance and berth fit were therefore not calculated; ask the port authority.`,
+      el: `Άγνωστα στοιχεία λιμένα: ${names}. Η απόσταση τρόπιδας και η καταλληλότητα προβλήτας δεν υπολογίστηκαν· ρωτήστε τη λιμενική αρχή.`,
+      fr: `Données portuaires inconnues : ${names}. Le pied de pilote et la compatibilité du poste n'ont donc pas été calculés ; demandez à l'autorité portuaire.`,
     }),
   };
 }
@@ -322,9 +329,7 @@ export async function proveMaritimeSafetyRules(
   const channelDepthMeters = route.minChannelDepthMeters;
   const berthLoaMeters = tightestLimit(origin.maxLoaMeters, destination.maxLoaMeters);
   if (channelDepthMeters === null || berthLoaMeters === null || origin.maxLoaMeters === null || destination.maxLoaMeters === null) {
-    return portLimitsUnknownReport(
-      [origin, destination].filter((p) => p.maxDepthMeters === null || p.maxLoaMeters === null).map((p) => p.name)
-    );
+    return portLimitsUnknownReport([origin, destination]);
   }
   const blockCoeff = vessel.hullType === 'catamaran_hsc' ? 0.44 : 0.62;
 
