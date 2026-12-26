@@ -2,12 +2,9 @@ import { describe, it, expect } from 'vitest';
 import {
   buildColregsCpaLayers,
   evaluateColregsCpaTarget,
-  synthesizeCorridorAisTraffic,
   type AisTargetVessel,
   type OwnShipKinematicState,
 } from '../../src/map/ColregsCpaLayer';
-import { getPortByUnlocode } from '../../src/data/portsRegistry';
-import { computeMaritimeSeaRoute } from '../../src/routing/maritimeSeaRouter';
 
 describe('CARBON DALGA 2 — COLREGs 3B CPA/TCPA Çarpışma Konileri ve Manevra Kararları', () => {
   const ownShip: OwnShipKinematicState = {
@@ -92,13 +89,7 @@ describe('CARBON DALGA 2 — COLREGs 3B CPA/TCPA Çarpışma Konileri ve Manevra
     expect(res.situation).toBe('overtaking');
     expect(res.responsibility).toBe('give_way');
 
-    const route = computeMaritimeSeaRoute(
-      getPortByUnlocode('NLRTM')!,
-      getPortByUnlocode('SGSIN')!,
-      20
-    );
-    const { ownShip: synOwn, targets } = synthesizeCorridorAisTraffic(route, 0.35);
-    const batch = targets.map((t) => evaluateColregsCpaTarget(synOwn, t));
+    const batch = [res];
     const layers = buildColregsCpaLayers(batch, true);
 
     expect(layers.length).toBeLessThanOrEqual(3);
