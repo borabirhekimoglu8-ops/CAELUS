@@ -1,7 +1,8 @@
 // @vitest-environment node
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import {
   GEMINI_AYARLARI,
@@ -21,6 +22,7 @@ import {
 } from '../../scripts/devir/cekirdek.mjs';
 import { temizOrtam } from '../../scripts/devir/gemini.mjs';
 
+const execFileAsync = promisify(execFile);
 const T0 = Date.UTC(2026, 11, 26, 3, 0);
 const DK = 60_000;
 const NOT = { yapildi: 'a', kalan: 'b', kabul: ['c'] };
@@ -122,6 +124,22 @@ describe("limit devri: Gemini'nin sınırları", () => {
     expect(m('tests/a.test.ts')).toBe(0);
   });
 
+  it('SPARK çekirdeğini, tüm logo dosyalarını, MANIFEST.sha256 ve knip.json dosyalarını korur', () => {
+    const m = (yol: string, tur = 'M') => sinirIhlalleri([{ yol, tur }]).length;
+    for (const yol of [
+      'crates/caelus_spark_gate/src/lib.rs',
+      'design-canon/symbols/caelus_symbols_sprite.svg',
+      'public/brand/caelus-logo.svg',
+      'public/brand/caelus-logo-day.svg',
+      'MANIFEST.sha256',
+      'knip.json',
+    ]) {
+      expect(m(yol), yol).toBe(1);
+    }
+    expect(m('src/components/route/RouteMapTools.tsx')).toBe(0);
+    expect(m('crates/caelus_core/src/lib.rs')).toBe(0);
+  });
+
   it('komut, ağ ve MCP kapalı; ücretli kredi kapalı; anahtarlar geçmez', () => {
     expect(GEMINI_AYARLARI.permissions).toEqual({ allow: [], ask: [], deny: ['command(*)', 'read_url(*)', 'mcp(*)'] });
     expect(GEMINI_AYARLARI.useG1Credits).toBe(false);
@@ -144,10 +162,10 @@ describe("limit devri: Gemini'nin sınırları", () => {
 });
 
 describe('limit devri: uçtan uca', () => {
-  it('tatbikat sahte limit ve sahte Gemini ile geçer', () => {
-    const cikti = execFileSync(process.execPath, [path.join(process.cwd(), 'scripts/devir/devir.mjs'), 'tatbikat'], { encoding: 'utf8' });
-    expect(cikti).toContain('Tatbikat geçti');
-  }, 120_000);
+  it('tatbikat sahte limit ve sahte Gemini ile geçer', async () => {
+    const { stdout } = await execFileAsync(process.execPath, [path.join(process.cwd(), 'scripts/devir/devir.mjs'), 'tatbikat'], { encoding: 'utf8' });
+    expect(stdout).toContain('Tatbikat geçti');
+  }, process.platform === 'win32' ? 240_000 : 120_000);
 
   it('kancaları depoya gömmez: yalnız kullanıcı kurar', () => {
     const ortak = path.join(process.cwd(), '.claude/settings.json');

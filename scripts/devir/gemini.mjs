@@ -270,15 +270,16 @@ async function isiYurut(kok, ayar, is, oturum, yaz) {
     if (!bizdeMi()) return { sonuc: 'bırakıldı', neden: 'İşi başkası aldı; hiçbir şey gönderilmedi.' };
     g(['commit', '--quiet', '--no-verify', '-m', `devir(${is.id}): ${is.baslik}\n\nYazan: Gemini (Antigravity CLI). İnceleme bekliyor.`]);
     g(['push', '--quiet', '--no-verify', 'origin', `HEAD:refs/heads/${agac.dal}`]);
-    const ozet = gizliBul(r.yanit.ozet + r.yanit.kalan).length ? { ozet: '(özet gizlendi)', kalan: '' } : r.yanit;
-    const pr = ayar.pr === false ? null : prAc(kok, agac, is, ozet, tip);
+    const ozet = gizliBul(`${r.yanit.ozet ?? ''}\n${r.yanit.kalan ?? ''}`).length ? { ozet: '(özet gizlendi)', kalan: '' } : r.yanit;
     const temizle = (x) => String(x ?? '').replace(/\S+@\S+/g, '(adres)').slice(0, 1500);
+    const temizOzet = { ozet: temizle(ozet.ozet), kalan: temizle(ozet.kalan) };
+    const pr = ayar.pr === false ? null : prAc(kok, agac, is, temizOzet, tip);
     kapat('pr', {
       pr,
       dal: agac.dal,
       not: {
-        yapildi: `${is.not.yapildi}\n\nGemini: ${temizle(ozet.ozet)}`.trim().slice(-4000),
-        kalan: temizle(ozet.kalan) || 'İncele, denetimler yeşilse birleştir.',
+        yapildi: `${is.not.yapildi}\n\nGemini: ${temizOzet.ozet}`.trim().slice(-4000),
+        kalan: temizOzet.kalan || 'İncele, denetimler yeşilse birleştir.',
         uyari: `Tip denetimi: ${tip.durum}. Gemini "bitti" dedi mi: ${r.yanit.bitti ? 'evet' : 'hayır'}.`,
       },
     });
