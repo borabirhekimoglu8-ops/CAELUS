@@ -47,6 +47,7 @@ Gemini Neon ran out of its limit; the owner asked Claude to take the queue over 
 | N2g | Extra port agent lists. Barcelona: its open data ship list (CC BY-SA 4.0, owner approved 24 December 2026) read live through `data/lineups/ESBCN.json`. Melbourne left out: the port's agents page says "All rights reserved", so the CC BY noted here before is not confirmed. NSW excluded (reuse forbidden) | merged | #359 |
 | N3 | CAELUS answers in the 10 new languages (`es`, `de`, `it`, `pl`, `nb`, `hr`, `ru`, `uk`, `zh`, `ar`): 14-locale Worker Core (`_locales.ts`, `chat.ts`, `_stream.ts`, `_entry_docs.ts`, `_planner.ts`, `_corridor_ranking.ts`), browser UI-locale forwarding (`activeLocale.ts`, `src/i18n/index.tsx`, `dualBrainAssistant.ts`, `offlineCore.ts`, `localModel.ts`), deterministic unit tests with injected fakes (zero live model calls); ask owner before merging (merging triggers `core-eval.yml`) | merged | #334 |
 | N4 | Translate remaining screens into all 14 languages via lazy chunks (`words/<lang>.ts` + `extra/frame/*.ts` + `extra/portEntry/*.ts`) with strict missing-key, untranslated-English, and plural-rule gates | merged (Part 1 #370; Part 2 #375) | #370, #375 |
+| N5 | D1 row reads: the AIS recorder, strait clean-up and agent totals read by key instead of walking whole tables (4.2 million reads on 25 Dec 2026, 84% of the free day). Still to do: read the new daily total from Cloudflare after one full UTC day and write it into `docs/free-plan-limits.md` section 2 | in progress (`claude/d1-reads`) | |
 
 ## Owner Decisions (23 December 2026)
 

@@ -24,7 +24,7 @@ CAELUS implements every agent against the identical `CaelusAgent` interface (`fu
 | **Worker Invocations (Cron)** | 100,000 req/day | **288 cron ticks/day** (staggered 5-min slots) | **0.29%** |
 | **Durable Objects (SQLite)** | 100,000 req/day · 13,000 GB-s/day · 5 GB | **0 req/day · 0 GB-s/day · 0 B** | **0.0%** |
 | **D1 Rows Written / Day** | 100,000 rows/day | **~7,900–11,500 rows/day** (breakdown below) | **~8–11.5%** |
-| **D1 Rows Read / Day** | 5,000,000 rows/day | **~35,000–60,000 rows/day** | **~1.0%** |
+| **D1 Rows Read / Day** | 5,000,000 rows/day | **~4.2 million on 25 Dec 2026** (Cloudflare's own notice: 84%), before the cut in section 9. The earlier figure here, 35,000–60,000, was an estimate that left the AIS recorder out. | **84%**, next figure to be measured |
 | **D1 Queries / Invocation** | 50 queries/invocation | **8–24 queries/cron tick** (staggered slots + batched DDL) | **16–48%** |
 | **D1 Storage** | 500 MB / database | **< 15 MB** (7-day strait pruning + idempotent `evidence_hash` writes) | **< 3%** |
 | **Workers AI Neurons / Day** | 10,000 neurons/day | **Agents: 0–1,500 neurons/day** (`regulation` hard-capped; 6 other agents = 0) · **8,500 neurons/day reserved for interactive `CAELUS Çekirdek` chat** | **≤ 15% (agents)** |
@@ -124,3 +124,19 @@ CAELUS accumulates its own observed AIS history in D1 (`caelus-db`, migration `d
 | **Port calls** | Arrival = first point with SOG `< 0.5 kn` inside port polygon or `≤ 1.5 NM` of port (`ports_index.json`); departure = first point outside | Counts against the same 35,000 writes/day budget. |
 | **Retention** | `ais_track_points`: **21 days** · `ais_port_calls`: **400 days** | Pruned in every cron run (one `DELETE ... WHERE bucket_utc < ?` and one `DELETE ... WHERE arrived_utc < ?`), keeping D1 storage under the 500 MB free cap: 35,000 rows × 21 days × at most ~470 bytes ≈ 350 MB in the worst case (Dec 22 2026: 11 MB file, 23,606 points, about 25,600 points/day). |
 | **Coverage API** | `GET /api/v1/ais/history/coverage` | Reads aggregated `ais_history_coverage` counters (0 writes). The distinct-ship count scans the track table, so it runs once a day for all edge locations and is kept in KV. |
+
+---
+
+## 9. Where the row reads come from
+
+D1 bills every row a statement walks, not the rows it returns. A question that walks a table that grows with time gets more expensive every day, so each of these goes through a key or an index (`tests/functions/d1-row-reads.test.ts` and `tests/functions/ais-history.test.ts` check the query plans):
+
+| Statement | Runs | Read before | Reads now |
+|---|---|---|---|
+| Stored ten-minute buckets of every ship in the feed (`_ais_history.ts`) | every 5 min | up to 12 rows per ship (the last two hours) | only fixes older than the ship's newest point, one row each |
+| Old strait samples (`_strait_history_store.ts`) | every 5 min | the whole table (1,599 rows on 26 Dec 2026) | only the rows it deletes |
+| Today's neuron total (`getNeuronsUsedToday`) | every home page brief and agent page | the whole run history (5,256 rows on 26 Dec 2026, about 1,000 more a day) | today's runs |
+| Latest run per agent and today's totals (`registry.ts`) | agent page | the whole run history, twice | one row per agent, and today's runs |
+| Fresh and stale facts (`getSeaMemoryOverview`) | home page brief and agent page | all facts (4,580 rows on 26 Dec 2026) | agent page only |
+
+Table sizes were counted on the live database on 26 Dec 2026. The daily total after the change has to be read from Cloudflare's D1 metrics once a full UTC day has passed; until then no new total is written here.
