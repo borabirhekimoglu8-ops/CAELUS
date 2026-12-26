@@ -1151,13 +1151,13 @@
                 <span class="t-en" lang="en">Evidence &amp; SBOM</span>
               </a>
               <a class="btn-secondary" href="#desktop-download">
-                <span class="t-tr">Masaüstü İndir</span>
-                <span class="t-en" lang="en">Desktop Download</span>
+                <span class="t-tr">Masaüstü Uygulaması</span>
+                <span class="t-en" lang="en">Desktop App</span>
               </a>
             </div>
             <ul class="principle-list" aria-label="Temel mühendislik ilkeleri / Core engineering principles">
-              <li><span class="t-tr">Sıfır Sahte Veri (Fail-Closed)</span><span class="t-en" lang="en">Zero-Fake Data
-                  (Fail-Closed)</span></li>
+              <li><span class="t-tr">Kaynağı Olmayan Değer Boş Kalır</span><span class="t-en" lang="en">No Source,
+                  No Figure</span></li>
               <li><span class="t-tr">Çevrimdışı Öncelikli (Air-Gap)</span><span class="t-en" lang="en">Offline-First
                   (Air-Gap)</span></li>
               <li><span class="t-tr">RFC 8785 JCS + SHA-256 Kanıt</span><span class="t-en" lang="en">RFC 8785 JCS +
@@ -1213,12 +1213,12 @@
             </div>
             <p class="spec-footnote">
               <span class="t-tr">
-                Doğrulanmamış veya eksik teknik alanlar uydurma değerlerle doldurulmaz; arayüzde tutarlı biçimde
-                <span class="mono">—</span> ile gösterilir.
+                Kaynağı olmayan gemi bilgisi <span class="mono">—</span> ya da "bilinmiyor" olarak gösterilir.
+                Limanlar arasındaki derinlik, yakıt ve hız kaybı gibi hesaplanan değerler ölçüm değil tahmindir.
               </span>
               <span class="t-en" lang="en">
-                Unverified or missing technical attributes are never fabricated; every absent metric renders
-                consistently as <span class="mono">—</span>.
+                Ship data without a source shows as <span class="mono">—</span> or "unknown". Calculated values,
+                such as depth between ports, fuel and speed loss, are estimates, not measurements.
               </span>
             </p>
           </aside>
@@ -1277,8 +1277,8 @@
                 <span class="t-en" lang="en">Fleet Studio GLB + .usda/.usdz Pipeline</span>
               </h3>
               <p>
-                <span class="t-tr">360° gemi ikizi, <span class="mono">gltfpack</span> sıkıştırması, su hattı <span class="mono">y=0</span> hizalama, Apple/Pixar OpenUSD (<span class="mono">.usda/.usdz</span>) dışa aktarımı ve opsiyonel yerel TRELLIS.2 / Hunyuan3D-2 / TripoSR köprüsü.</span>
-                <span class="t-en" lang="en">360° vessel twin, <span class="mono">gltfpack</span> compression, waterline <span class="mono">y=0</span> alignment, OpenUSD (<span class="mono">.usda/.usdz</span>) export, and optional local TRELLIS.2 / Hunyuan3D-2 / TripoSR bridge.</span>
+                <span class="t-tr">360° gemi ikizi, <span class="mono">gltfpack</span> sıkıştırması, su hattı <span class="mono">y=0</span> hizalama, Apple/Pixar OpenUSD (<span class="mono">.usda/.usdz</span>) dışa aktarımı ve ölçülerden gövde kuran yerel gemi motoru.</span>
+                <span class="t-en" lang="en">360° vessel twin, <span class="mono">gltfpack</span> compression, waterline <span class="mono">y=0</span> alignment, OpenUSD (<span class="mono">.usda/.usdz</span>) export, and a local engine that builds the hull from the ship's dimensions.</span>
               </p>
               <a class="card-link" href="https://app.caelusmaritime.dev/#/fleet" rel="noopener">
                 <span><span class="t-tr">Filo Stüdyosunu Aç</span><span class="t-en" lang="en">Open Fleet Studio</span></span>
@@ -2371,8 +2371,7 @@
               <div class="gate-head">
                 <span class="gate-name"><span class="t-tr">Sıfır-Sahte Veri AST Kapısı</span><span class="t-en"
                     lang="en">Zero-Fake AST Gate</span></span>
-                <span class="gate-badge"><span class="t-tr">305 DOSYA</span><span class="t-en" lang="en">305
-                    FILES</span></span>
+                <span class="gate-badge"><span class="t-tr">HER DEĞİŞİKLİKTE</span><span class="t-en" lang="en">EVERY CHANGE</span></span>
               </div>
               <p>
                 <span class="t-tr">Kaynak kodda uydurma metrik, sahte yer tutucu veya yasaklı kalıp taraması; sıfır
@@ -2503,7 +2502,7 @@
             <p>
               <span class="t-tr">
                 Yerel şifreli SQLite + ML-KEM-768/X25519 kasa, cihaz içi Z3 kural doğrulaması ve çevrimdışı CRDT
-                eşitleme tek masaüstü uygulamasında çalışır. İsteğe bağlı yerel dil modeli kurulum paketine dahil
+                eşitleme tek masaüstü uygulamasında çalışacak. İsteğe bağlı yerel dil modeli kurulum paketine dahil
                 edilmez; kullanıcı isterse uygulama içinden SHA-256 doğrulamasıyla ayrıca indirir.
               </span>
               <span class="t-en" lang="en">
@@ -2514,14 +2513,22 @@
             </p>
           </div>
 
-          <div class="desktop-actions">
-            <a class="btn-primary" href="https://github.com/borabirhekimoglu8-ops/CAELUS/releases/tag/desktop-stable" rel="noopener noreferrer" data-testid="link-desktop-stable">
-              <span class="t-tr">Kararlı Masaüstü Sürümü (desktop-stable)</span>
-              <span class="t-en" lang="en">Download Stable Release (desktop-stable)</span>
-            </a>
-            <a class="btn-secondary" href="https://github.com/borabirhekimoglu8-ops/CAELUS/releases" rel="noopener noreferrer" data-testid="link-desktop-releases">
-              <span class="t-tr">Tüm Sürümler &amp; SHA256SUMS.txt</span>
-              <span class="t-en" lang="en">All Releases &amp; SHA256SUMS.txt</span>
+          <!-- When the desktop-stable release exists, its link comes back here (docs/desktop-signing-and-install.md, step 4). -->
+          <div class="desktop-notice" data-testid="desktop-not-released">
+            <h3>
+              <span class="t-tr">Masaüstü sürümü henüz yayımlanmadı</span>
+              <span class="t-en" lang="en">The desktop version is not published yet</span>
+            </h3>
+            <p>
+              <span class="t-tr">İndirilebilir kurulum dosyası yok. Uygulama bugün tarayıcıda çalışır. Aşağıdakiler, ilk sürüm yayımlandığında verilecek paketlerdir.</span>
+              <span class="t-en" lang="en">There is no installer to download. The app runs in the browser today. Below are the packages the first release will bring.</span>
+            </p>
+          </div>
+
+          <div class="desktop-actions" style="margin-top: 18px">
+            <a class="btn-primary" href="https://app.caelusmaritime.dev/" rel="noopener" data-testid="link-open-web-app">
+              <span class="t-tr">Tarayıcıda Aç</span>
+              <span class="t-en" lang="en">Open in the Browser</span>
             </a>
           </div>
 
@@ -2536,18 +2543,14 @@
                 <span class="t-tr">
                   Bireysel kullanıcılar için 25 MB sınırının altında tutulan NSIS kurulum dosyası
                   (<span class="mono">*-setup.exe</span>) ve kurumsal BT/GPO dağıtımları için MSI paketi
-                  (<span class="mono">*.msi</span>) GitHub Releases üzerinden yayımlanır.
+                  (<span class="mono">*.msi</span>) GitHub Releases üzerinden yayımlanacak.
                 </span>
                 <span class="t-en" lang="en">
-                  Published on GitHub Releases as a user NSIS installer (<span class="mono">*-setup.exe</span>,
+                  To be published on GitHub Releases as a user NSIS installer (<span class="mono">*-setup.exe</span>,
                   strictly capped under 25 MB) and an enterprise MSI package (<span class="mono">*.msi</span>)
                   for managed IT deployment.
                 </span>
               </p>
-              <a class="card-link" href="https://github.com/borabirhekimoglu8-ops/CAELUS/releases/tag/desktop-stable" rel="noopener noreferrer">
-                <span><span class="t-tr">desktop-stable Sürümüne Git</span><span class="t-en" lang="en">Open desktop-stable Release</span></span>
-                <span>GitHub Releases &rarr;</span>
-              </a>
             </article>
 
             <article class="card">
@@ -2560,18 +2563,14 @@
                 <span class="t-tr">
                   Ubuntu 22.04+ / Debian 12+ sistemler için <span class="mono">.deb</span> paketi ve doğrudan
                   çalıştırılabilir <span class="mono">.AppImage</span> arşivi, kriptografik
-                  <span class="mono">.sig</span> imzaları ve <span class="mono">SHA256SUMS.txt</span> ile sunulur.
+                  <span class="mono">.sig</span> imzaları ve <span class="mono">SHA256SUMS.txt</span> ile sunulacak.
                 </span>
                 <span class="t-en" lang="en">
-                  Provided as a <span class="mono">.deb</span> package for Ubuntu 22.04+ / Debian 12+ and a
+                  To be provided as a <span class="mono">.deb</span> package for Ubuntu 22.04+ / Debian 12+ and a
                   portable <span class="mono">.AppImage</span> archive accompanied by minisign
                   <span class="mono">.sig</span> signatures and <span class="mono">SHA256SUMS.txt</span>.
                 </span>
               </p>
-              <a class="card-link" href="https://github.com/borabirhekimoglu8-ops/CAELUS/releases" rel="noopener noreferrer">
-                <span><span class="t-tr">Tüm Sürüm Paketlerini Gör</span><span class="t-en" lang="en">View All Release Packages</span></span>
-                <span>GitHub Releases &rarr;</span>
-              </a>
             </article>
           </div>
 

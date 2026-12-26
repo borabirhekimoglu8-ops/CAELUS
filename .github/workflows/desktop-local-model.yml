@@ -167,6 +167,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           pattern: caelus-local-model-*
@@ -180,6 +181,9 @@ jobs:
           cd out
           cat *.sha256 > SHA256SUMS
           rm -f *.sha256
+          # Uygulamanın okuyacağı liste, dosyaların kendisinden ölçülerek dolar. Bir PR ile
+          # apps/desktop/src-tauri/local-model-runtime.json üzerine konur.
+          node ../scripts/fill-local-model-runtime.mjs . local-model-runtime.json
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "CAELUS cihaz modeli çalışma ortamı ($TAG)" \
             --notes "Uygulamanın isteğe bağlı cihaz modelini çalıştıran caelus-local-model (llama.cpp, MIT). Kurulum paketine girmez; uygulama SHA-256 ile doğrulayarak indirir. Model dosyası burada değildir." \
             ./*

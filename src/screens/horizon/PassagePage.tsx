@@ -17,6 +17,8 @@ import { positionLabel, type SeaPlace } from '../../sea/useSeaHere';
 import { fetchWaveGrid, fetchWindGrid } from '../../world/data/seaGrid';
 import { sampleRouteForecastProfile } from '../../world/route/routeForecastProfile';
 import type { RouteWeatherReading } from '../../world/route/routeWeather';
+import { takesOwnLimits, type OwnPortLimits } from '../../domain/ports/ownPortLimits';
+import { PortLimitsForm } from './PortLimitsForm';
 import { HorizonPage, PageField, PageRows, PageSection } from './HorizonPage';
 import { PortField } from './PortField';
 import { PASSAGE_COPY, type PassageCopy } from './passageCopy';
@@ -109,6 +111,7 @@ export function PassagePage({
   offlineMode,
   onSelectOrigin,
   onSelectDestination,
+  onPortLimits,
   onSelectVessel,
   onChangeSpeed,
   onChangeWindOverride,
@@ -132,6 +135,8 @@ export function PassagePage({
   readonly offlineMode: boolean;
   readonly onSelectOrigin: (port: MaritimePort) => void;
   readonly onSelectDestination: (port: MaritimePort) => void;
+  /** Keeps, or with `null` forgets, the limits the user wrote for a port without a record. */
+  readonly onPortLimits: (unlocode: string, limits: OwnPortLimits | null) => void;
   readonly onSelectVessel: (vessel: VerifiedImoVessel | null) => void;
   readonly onChangeSpeed: (knots: number | null) => void;
   readonly onChangeWindOverride: (knots: number | null) => void;
@@ -411,6 +416,19 @@ export function PassagePage({
             </button>
           )}
         </div>
+        {[origin, destination === origin ? null : destination].map(
+          (port) =>
+            port &&
+            takesOwnLimits(port) && (
+              <PortLimitsForm
+                key={port.unlocode}
+                port={port}
+                copy={copy.ownPort}
+                metres={(m) => n(m, 1)}
+                onSave={(limits) => onPortLimits(port.unlocode, limits)}
+              />
+            )
+        )}
       </PageSection>
 
       {routed && route && (

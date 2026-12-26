@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../../i18n';
 import type { FleetDraft, FleetDraftCandidate } from '../../contracts/fleetDrafts';
-import { prepareFleetDrafts, type AisSighting, type DraftShip } from '../../domain/fleet/fleetDrafts';
+import { prepareFleetDrafts, type AisSighting, type DraftShip, type PortCall } from '../../domain/fleet/fleetDrafts';
 import { FLEET_DRAFTS_COPY } from '../../domain/fleet/fleetDraftsCopy';
 import { certificateKind, daysBetween, type ShipCertificate } from '../../domain/portEntry/certificateTracker';
 import { requestAgencyPrefill } from '../../domain/marketplace/agencyRequestPrefill';
+import { SCREEN_PATHS } from '../../world/menu';
 import { roleAtLeast, type CompanyRole } from '../../domain/company/shipFields';
 
 /** Everything the panel reads or writes, so tests and stories can pass their own. */
@@ -15,6 +16,7 @@ export interface FleetDraftsApi {
   readonly ships: () => Promise<DraftShip[]>;
   readonly certificates: () => ShipCertificate[];
   readonly sightings: () => Promise<AisSighting[]>;
+  readonly portCalls: () => Promise<PortCall[]>;
   readonly knownPorts: () => Promise<ReadonlySet<string>>;
 }
 
@@ -47,12 +49,13 @@ export const FleetDraftsPanel: React.FC<FleetDraftsPanelProps> = ({ api, role, t
     setBusy(true);
     setNote(null);
     try {
-      const [ships, sightings, knownPorts] = await Promise.all([
+      const [ships, sightings, portCalls, knownPorts] = await Promise.all([
         api.ships(),
         api.sightings().catch(() => [] as AisSighting[]),
+        api.portCalls().catch(() => [] as PortCall[]),
         api.knownPorts().catch(() => new Set<string>()),
       ]);
-      const candidates = prepareFleetDrafts({ ships, certificates: api.certificates(), sightings, knownPorts, todayUtc: today });
+      const candidates = prepareFleetDrafts({ ships, certificates: api.certificates(), sightings, portCalls, knownPorts, todayUtc: today });
       if (candidates.length === 0) {
         setNote(copy.addedNone);
         return;
@@ -106,6 +109,10 @@ export const FleetDraftsPanel: React.FC<FleetDraftsPanelProps> = ({ api, role, t
         const port = String(d.payload.port_unlocode ?? '');
         requestAgencyPrefill({ unlocode: port, shipImo: d.ship_imo });
         setNote(copy.agencyApproved(port));
+      } else if (decision === 'approve' && d.kind === 'route_proposal') {
+        const leg = { origin: String(d.payload.origin_unlocode ?? ''), dest: String(d.payload.destination_unlocode ?? '') };
+        window.location.hash = `${SCREEN_PATHS.globe}?${new URLSearchParams(leg)}`;
+        setNote(copy.routeOpened);
       } else if (decision === 'approve') {
         setNote(copy.taskAdded);
       }
@@ -143,8 +150,20 @@ export const FleetDraftsPanel: React.FC<FleetDraftsPanelProps> = ({ api, role, t
         basis: copy.certBasis,
       };
     }
-    const reported = String(d.payload.reported_at ?? '');
-    const when = Number.isNaN(Date.parse(reported)) ? reported : df.format(new Date(reported));
+    const time = (raw: string) => (Number.isNaN(Date.parse(raw)) ? raw : df.format(new Date(raw)));
+    if (d.kind === 'route_proposal') {
+      const from = String(d.payload.origin_unlocode ?? '');
+      const to = String(d.payload.destination_unlocode ?? '');
+      const when = time(String(d.payload.last_call_at ?? ''));
+      const times = Number(d.payload.times_sailed ?? 0);
+      const legs = Number(d.payload.legs_from_origin ?? 0);
+      const body =
+        d.payload.basis === 'own_calls'
+          ? copy.routeFromCalls(from, to, when, times, legs)
+          : `${copy.routeFromAis(from, to, when)}${times > 0 ? ` ${copy.routeSailed(times, legs)}` : ''}`;
+      return { title: copy.routeTitle(from, to, shipName(d)), body, basis: copy.routeBasis };
+    }
+    const when = time(String(d.payload.reported_at ?? ''));
     return {
       title: copy.agencyTitle(String(d.payload.port_unlocode ?? ''), shipName(d)),
       body: copy.agencyBody(String(d.payload.ais_destination ?? ''), when, String(d.payload.source ?? '')),

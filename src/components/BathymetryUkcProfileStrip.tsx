@@ -1,6 +1,6 @@
 import React from 'react';
 import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
-import { metresOrUnknown } from '../domain/ports/portLimits';
+import { metresOrUnknown, yourFigureMark } from '../domain/ports/portLimits';
 import { useI18n } from '../i18n';
 import { routeMapCopy } from './route/routeMapCopy';
 
@@ -97,7 +97,7 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
           {activeSample?.distanceNmFromOrigin ?? Number((route.totalDistanceNm * voyageProgress).toFixed(1))} / {route.totalDistanceNm} {t('ui.unitNm')}
         </span>
         <span className="rm-strip-depth">
-          {t('ui.seabedLabel')} <strong>{metresOrUnknown(activeSample?.seabedDepthMeters, t('ui.unitMeter'))}</strong> {t('ui.netUkcBullet')}{' '}
+          {t('ui.seabedLabel')} <strong>{metresOrUnknown(activeSample?.seabedDepthMeters, t('ui.unitMeter'))}</strong>{yourFigureMark(route.origin, route.destination)} {t('ui.netUkcBullet')}{' '}
           {ukcReliable ? (
             <strong className={activeIsCritical ? 'rm-late' : undefined}>
               {metresOrUnknown(activeSample?.netUkcMeters, t('ui.unitMeter'))}

@@ -104,12 +104,14 @@ describe('C3.4 — Honest Desktop Download Section (site/index.html)', () => {
   const html = readUtf8('site/index.html');
   const sectionMatch = /<section id="desktop-download"[\s\S]*?<\/section>/.exec(html);
 
-  it('renders #desktop-download with real GitHub Release links, bilingual TR/EN copy, SmartScreen notice, and SHA-256 snippet', () => {
+  it('says that no desktop release is published yet, with bilingual TR/EN copy, SmartScreen notice, and SHA-256 snippet', () => {
     expect(sectionMatch).not.toBeNull();
     const section = sectionMatch![0];
 
-    expect(section).toContain('https://github.com/borabirhekimoglu8-ops/CAELUS/releases/tag/desktop-stable');
-    expect(section).toContain('https://github.com/borabirhekimoglu8-ops/CAELUS/releases');
+    // No desktop release is published, so the page says so and links to none. Put the link back with the first release.
+    expect(section).toContain('data-testid="desktop-not-released"');
+    expect(section).not.toMatch(/href="https:\/\/github\.com\/[^"]*\/releases/);
+    expect(section).toContain('href="https://app.caelusmaritime.dev/"');
     expect(section).toContain('class="t-tr"');
     expect(section).toContain('class="t-en"');
     expect(section).toContain('NSIS');

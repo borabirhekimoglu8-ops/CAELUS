@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { handleCompanyApi } from '../../functions/api/v1/company/router';
-import { FleetDraftsReplySchema } from '../../src/contracts/fleetDrafts';
+import { FleetDraftsReplySchema, PortCallsReplySchema } from '../../src/contracts/fleetDrafts';
+import { D1_MIGRATIONS, ensureD1Schema, migrationStatements } from '../../functions/api/_d1_migrate';
 import { createD1, createKv } from '../helpers/d1Sqlite';
 
 const ORIGIN = 'https://app.caelusmaritime.dev';
@@ -33,7 +34,7 @@ async function setup() {
   await viewer('POST', '/api/v1/auth/register', { email: 'viewer@x.dev', password: 'viewer password long', display_name: 'Viewer' });
   await viewer('POST', '/api/v1/invites/accept', { code: inv.body.invite.code });
   await outsider('POST', '/api/v1/auth/register', { email: 'out@x.dev', password: 'outsider password', display_name: 'Out' });
-  return { owner, viewer, outsider, cid, sid, base: `/api/v1/companies/${cid}/drafts` };
+  return { env, owner, viewer, outsider, cid, sid, base: `/api/v1/companies/${cid}/drafts` };
 }
 
 const CERT = (sid: string) => ({ kind: 'cert_renewal', ship_id: sid, payload: { certificate_kind: 'smc', certificate_title: null, expires_on: '2026-12-30' } });
@@ -94,5 +95,40 @@ describe('Prompt 27 B.2 / 24.2: fleet draft review list', () => {
     expect((await owner('POST', base, { drafts: [CERT(sid)] })).body.added).toBe(0);
     expect((await owner('DELETE', `/api/v1/companies/${cid}/ships/${sid}`)).status).toBe(200);
     expect(FleetDraftsReplySchema.parse((await owner('GET', base)).body).drafts).toEqual([]);
+  });
+
+  it("gives a member the recorded port calls of the company's own ships only, and keeps a route proposal", async () => {
+    const { env, owner, viewer, outsider, cid, sid, base } = await setup();
+    await owner('PATCH', `/api/v1/companies/${cid}/ships/${sid}`, { mmsi: '271000777' });
+    await ensureD1Schema(env.DB);
+    const add = env.DB.raw.prepare("INSERT INTO ais_port_calls (mmsi, imo, ship_type, unlocode, arrived_utc, source) VALUES (?, ?, 60, ?, ?, 'test')");
+    add.run('271000777', '9074729', 'TRIST', '2026-12-20T06:00:00Z');
+    add.run('271000777', '9176187', 'TRMER', '2026-12-01T06:00:00Z'); // the same MMSI on another ship
+    add.run('271000999', '9176187', 'GRPIR', '2026-12-20T06:00:00Z');
+    const url = `/api/v1/companies/${cid}/port-calls`;
+    expect(PortCallsReplySchema.parse((await viewer('GET', url)).body).calls).toEqual([
+      { mmsi: '271000777', unlocode: 'TRIST', arrived_utc: '2026-12-20T06:00:00Z', departed_utc: null },
+    ]);
+    expect((await outsider('GET', url)).status).toBe(404);
+
+    const route = {
+      kind: 'route_proposal',
+      ship_id: sid,
+      payload: { origin_unlocode: 'TRIST', destination_unlocode: 'GRPIR', last_call_at: '2026-12-20T06:00:00Z', basis: 'own_calls', times_sailed: 2, legs_from_origin: 3 },
+    };
+    const kept = FleetDraftsReplySchema.parse((await owner('POST', base, { drafts: [route] })).body);
+    expect(kept.drafts.map((d) => d.kind)).toEqual(['route_proposal']);
+    const approved = await owner('POST', `${base}/${kept.drafts[0].id}/approve`, {});
+    expect(approved.body.drafts[0]).toMatchObject({ status: 'approved', task_id: null });
+  });
+
+  it('the migration that adds route proposals keeps the drafts already stored', async () => {
+    const db = createD1();
+    const at = D1_MIGRATIONS.findIndex((m) => m.name === '0022_fleet_draft_routes.sql');
+    for (const m of D1_MIGRATIONS.slice(0, at)) db.raw.exec(migrationStatements(m.sql).join(';\n') + ';');
+    db.raw.exec('PRAGMA foreign_keys = OFF');
+    db.raw.exec("INSERT INTO fleet_drafts VALUES ('drf_old1', 'cmp_1', 'shp_1', 'cert_renewal', 'k', '{}', 'pending', 'usr_1', '2026-12-22T00:00:00Z', NULL, NULL, NULL)");
+    await ensureD1Schema(db);
+    expect(db.raw.prepare('SELECT id, kind, status FROM fleet_drafts').all()).toEqual([{ id: 'drf_old1', kind: 'cert_renewal', status: 'pending' }]);
   });
 });

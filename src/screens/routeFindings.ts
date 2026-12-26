@@ -9,6 +9,7 @@ interface RouteFindings {
     readonly under: Say<[metres: string]>;
     readonly over: string;
     readonly need: Say<[metres: string]>;
+    readonly ownDepth: Say<[ports: string]>;
     readonly draught: Say<[metres: string]>;
     readonly sinks: Say<[metres: string]>;
     readonly bed: Say<[metres: string]>;
@@ -33,6 +34,7 @@ export const ROUTE_FINDINGS: Record<CaelusLocale, RouteFindings> = {
       ask: 'Omurganın altında ne kadar su var?',
       under: (m) => `Omurganın altında ${m} m su kalıyor`,
       over: 'Bu haliyle emniyet sınırı aşılıyor',
+      ownDepth: (p) => `${p} için derinlik sizin yazdığınız değerdir, resmî kayıt değildir.`,
       need: (m) => `En az ${m} m gerekir. Liman kaydındaki derinlikle bir ön hesaptır, seyir haritasının yerini tutmaz.`,
       draught: (m) => `Su çekimi ${m} m`,
       sinks: (m) => `Hızla çökme ve dalga payı ${m} m`,
@@ -60,6 +62,7 @@ export const ROUTE_FINDINGS: Record<CaelusLocale, RouteFindings> = {
       ask: 'How much water is under the keel?',
       under: (m) => `${m} m of water under the keel`,
       over: 'As it stands, a safety limit is passed',
+      ownDepth: (p) => `The depth of ${p} is the figure you wrote, not an official record.`,
       need: (m) => `At least ${m} m is needed. A first check with the depth on the port’s record; it does not replace a chart.`,
       draught: (m) => `Draught ${m} m`,
       sinks: (m) => `Squat and wave margin ${m} m`,
@@ -87,6 +90,7 @@ export const ROUTE_FINDINGS: Record<CaelusLocale, RouteFindings> = {
       ask: 'Πόσο νερό υπάρχει κάτω από την καρένα;',
       under: (m) => `Μένουν ${m} μ. νερού κάτω από την καρένα`,
       over: 'Έτσι όπως είναι, ξεπερνιέται όριο ασφαλείας',
+      ownDepth: (p) => `Το βάθος για ${p} είναι η τιμή που γράψατε, όχι επίσημο στοιχείο.`,
       need: (m) => `Χρειάζονται τουλάχιστον ${m} μ. Πρώτος έλεγχος με το βάθος του λιμανιού, δεν αντικαθιστά τον ναυτικό χάρτη.`,
       draught: (m) => `Βύθισμα ${m} μ.`,
       sinks: (m) => `Καθίζηση και περιθώριο κύματος ${m} μ.`,
@@ -114,6 +118,7 @@ export const ROUTE_FINDINGS: Record<CaelusLocale, RouteFindings> = {
       ask: 'Combien d’eau sous la quille ?',
       under: (m) => `Il reste ${m} m d’eau sous la quille`,
       over: 'En l’état, une limite de sécurité est dépassée',
+      ownDepth: (p) => `La profondeur de ${p} est la valeur que vous avez saisie, pas une donnée officielle.`,
       need: (m) => `Il faut au moins ${m} m. Premier contrôle avec la profondeur du port, il ne remplace pas la carte marine.`,
       draught: (m) => `Tirant d’eau ${m} m`,
       sinks: (m) => `Enfoncement et marge de houle ${m} m`,

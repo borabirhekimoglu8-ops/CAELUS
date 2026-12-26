@@ -31,6 +31,7 @@ export function SafetyScreen({ shock, onShock }: { readonly shock: Shock; readon
   const prov = calcProv(ctx, say.source);
   const bed = ctx.route.minChannelDepthMeters;
   const sinks = Math.max(0, (bed ?? 0) - draught - safety.effectiveUkcMeters);
+  const ownDepthPorts = [ctx.route.origin, ctx.route.destination].filter((p) => p.ownLimits).map((p) => p.name);
   const noSpeed = isOptimizationUnconfigured(opt);
   return (
     <ScreenRoot testId="screen-safety">
@@ -46,6 +47,7 @@ export function SafetyScreen({ shock, onShock }: { readonly shock: Shock; readon
           />
         )}
         <Note>{safety.executiveSummaryTr}</Note>
+        {ownDepthPorts.length > 0 && <Note>{say.ownDepth(ownDepthPorts.join(', '))}</Note>}
         {safety.clauses.length > 0 && (
           <DataTable
             testId="safety-clauses"

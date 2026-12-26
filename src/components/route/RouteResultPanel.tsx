@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import type { ComputedSeaRoute } from '../../routing/maritimeSeaRouter';
 import { useI18n } from '../../i18n';
-import { unknownWord } from '../../domain/ports/portLimits';
+import { unknownWord, yourFigureMark } from '../../domain/ports/portLimits';
 import { summarizeRoute } from './routeSummary';
 
 interface RouteResultPanelProps {
@@ -96,7 +96,7 @@ export const RouteResultPanel: React.FC<RouteResultPanelProps> = ({ route, vesse
             value={
               !ukcReliable || !margin
                 ? needText
-                : tf('route-panel-margin-value', { m: nf(margin.meters, 1), nm: nf(margin.distanceNm, 0) })
+                : tf('route-panel-margin-value', { m: nf(margin.meters, 1), nm: nf(margin.distanceNm, 0) }) + yourFigureMark(route.origin, route.destination)
             }
             why={tf('route-panel-margin-why')}
           />

@@ -2,7 +2,6 @@ import fs from 'node:fs';
 import nodePath from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  BUDGET_FAIL_CLOSED,
   DAILY_CAPS,
   checkPaidCall,
   countDailyCall,
@@ -37,6 +36,19 @@ function limiter(success: boolean): RateLimiterLike & { keys: string[] } {
     async limit({ key }) {
       keys.push(key);
       return { success };
+    },
+  };
+}
+
+/** A database whose first `failures` calls throw. */
+function failingDb(failures: number): D1DatabaseLike {
+  const db = fakeDb();
+  let left = failures;
+  return {
+    ...db,
+    prepare(sql: string) {
+      if (left-- > 0) throw new Error('D1 down');
+      return db.prepare(sql);
     },
   };
 }
@@ -159,44 +171,23 @@ describe('paid call guard', () => {
     expect(db.deletes).toEqual(['2026-12-04', '2026-12-05']);
   });
 
-  it('keeps working if the usage table cannot be written', async () => {
-    const broken: D1DatabaseLike = {
-      prepare() {
-        throw new Error('D1 down');
-      },
-      async batch() {
-        return [];
-      },
-    };
+  it('stops every group with 503 when the daily budget cannot be counted', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(await checkPaidCall(ctx(req('/api/x'), { DB: broken }), 'chat')).toEqual({ ok: true });
-  });
-
-  it('stops the GPU 3D groups with 503 when the daily budget cannot be read', async () => {
-    const broken: D1DatabaseLike = {
-      prepare() {
-        throw new Error('D1 down');
-      },
-      async batch() {
-        return [];
-      },
-    };
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    for (const kind of ['image3d', 'ship3d'] as const) {
-      expect(BUDGET_FAIL_CLOSED.has(kind)).toBe(true);
-      expect(await checkPaidCall(ctx(req('/api/x'), { DB: broken }), kind)).toEqual({
+    for (const kind of Object.keys(DAILY_CAPS) as Array<keyof typeof DAILY_CAPS>) {
+      expect(await checkPaidCall(ctx(req('/api/x'), { DB: failingDb(Infinity) }), kind), kind).toEqual({
         ok: false,
         status: 503,
         error: 'BUDGET_UNAVAILABLE',
         retryAfterSeconds: 60,
       });
     }
-    const res = await guardPaidEndpoint(ctx(req('/api/x'), { DB: broken }), 'ship3d');
+    const res = await guardPaidEndpoint(ctx(req('/api/x'), { DB: failingDb(Infinity) }), 'ship3d');
     expect(res?.status).toBe(503);
     expect(res?.headers.get('Retry-After')).toBe('60');
-    for (const kind of ['chat', 'translate', 'fleet', 'vision'] as const) {
-      expect(BUDGET_FAIL_CLOSED.has(kind)).toBe(false);
-    }
+  });
+
+  it('tries the database once more before turning a visitor away', async () => {
+    expect(await checkPaidCall(ctx(req('/api/x'), { DB: failingDb(1) }), 'chat')).toEqual({ ok: true });
   });
 });
 
@@ -214,6 +205,20 @@ describe('endpoints use the guard', () => {
     const res = await chatPost(ctx(req('/api/v1/core/chat', {}, { query: 'SOLAS nedir?' }), { AI: { run }, DB: db }));
     expect(res.status).toBe(429);
     expect(await res.json()).toMatchObject({ error: 'DAILY_BUDGET_REACHED' });
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('chat and translation do not call the model while the budget cannot be counted', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const run = vi.fn();
+    const env = { AI: { run }, DB: failingDb(Infinity) };
+    const chat = await chatPost(ctx(req('/api/v1/core/chat', {}, { query: 'SOLAS nedir?' }), env));
+    expect(chat.status).toBe(503);
+    const translated = await translatePost(
+      ctx(req('/api/slm-translate', {}, { mode: 'correspondence', rawText: 'Subject: Berth\nDear Sir, please send the manifest.' }), env)
+    );
+    expect(translated.status).toBe(200);
+    expect(await translated.json()).toMatchObject({ engine: 'cloudflare_edge' });
     expect(run).not.toHaveBeenCalled();
   });
 
