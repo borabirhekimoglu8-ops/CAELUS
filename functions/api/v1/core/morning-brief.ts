@@ -20,7 +20,7 @@ import {
   finishAgentRun,
   FREE_PLAN_DAILY_NEURON_LIMIT,
   getLatestFact,
-  getSeaMemoryOverview,
+  getNeuronsUsedToday,
   listRecentEvents,
   writeFact,
 } from '../agents/_sea_memory';
@@ -448,8 +448,8 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
   const scopeKey = await resolveScopeKey(callerScope, url.searchParams.get('userKey'));
   const subjectId = buildCacheSubjectId(scopeKey, role, locale, dateUtc);
 
-  const [overview, watchAlerts, cachedBrief] = await Promise.all([
-    getSeaMemoryOverview(db, nowMs),
+  const [neuronsUsedToday, watchAlerts, cachedBrief] = await Promise.all([
+    db ? getNeuronsUsedToday(db, undefined, nowMs) : 0,
     loadScopedWatchAlerts(db, callerScope),
     readCachedBrief(context, subjectId, nowMs),
   ]);
@@ -460,8 +460,8 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
       date_utc: dateUtc,
       watch_alerts: watchAlerts,
       cached_brief: cachedBrief,
-      neurons_used_today: overview.neurons_used_today,
-      daily_neuron_limit: overview.daily_neuron_limit || FREE_PLAN_DAILY_NEURON_LIMIT,
+      neurons_used_today: neuronsUsedToday,
+      daily_neuron_limit: FREE_PLAN_DAILY_NEURON_LIMIT,
     },
     200,
     { Vary: 'Cookie' }
@@ -490,8 +490,8 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
   const scopeKey = await resolveScopeKey(callerScope, body.userKey);
   const subjectId = buildCacheSubjectId(scopeKey, role, locale, dateUtc);
 
-  const [overview, watchAlerts, existing] = await Promise.all([
-    getSeaMemoryOverview(db, nowMs),
+  const [neuronsUsedToday, watchAlerts, existing] = await Promise.all([
+    db ? getNeuronsUsedToday(db, undefined, nowMs) : 0,
     loadScopedWatchAlerts(db, callerScope),
     readCachedBrief(context, subjectId, nowMs),
   ]);
@@ -503,8 +503,8 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
         ok: true,
         cached: true,
         neurons_used: 0,
-        neurons_used_today: overview.neurons_used_today,
-        daily_neuron_limit: overview.daily_neuron_limit || FREE_PLAN_DAILY_NEURON_LIMIT,
+        neurons_used_today: neuronsUsedToday,
+        daily_neuron_limit: FREE_PLAN_DAILY_NEURON_LIMIT,
         watch_alerts: watchAlerts,
         brief: existing,
       },
@@ -524,7 +524,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       ? body.weatherSummary.trim().slice(0, 120)
       : null;
 
-  const quotaAvailable = overview.neurons_used_today < MORNING_BRIEF_DAILY_NEURON_CEILING;
+  const quotaAvailable = neuronsUsedToday < MORNING_BRIEF_DAILY_NEURON_CEILING;
   let aiText: string | null = null;
   let neuronsUsed = 0;
 
@@ -580,8 +580,8 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       ok: true,
       cached: false,
       neurons_used: neuronsUsed,
-      neurons_used_today: overview.neurons_used_today + neuronsUsed,
-      daily_neuron_limit: overview.daily_neuron_limit || FREE_PLAN_DAILY_NEURON_LIMIT,
+      neurons_used_today: neuronsUsedToday + neuronsUsed,
+      daily_neuron_limit: FREE_PLAN_DAILY_NEURON_LIMIT,
       watch_alerts: watchAlerts,
       brief: record,
     },

@@ -402,34 +402,35 @@ async function countShipsNewToday(
   return Number(row?.n ?? 0);
 }
 
+/**
+ * Which of `fixes` already have a point in their own ten-minute bucket. A fix at or after its ship's
+ * newest point is settled by that point, so only late fixes are looked up, each by its full key.
+ * Reading every bucket of the last two hours for every ship was the largest part of D1's daily row reads.
+ */
 async function fetchExistingBuckets(
   db: D1DatabaseLike,
-  mmsis: readonly string[],
-  minBucketUtc: string
+  fixes: readonly NormalizedFix[],
+  latest: ReadonlyMap<string, LatestTrackRow>
 ): Promise<Set<string>> {
   const existing = new Set<string>();
-  if (mmsis.length === 0) return existing;
-  const queries: Array<Promise<{ results: Array<{ mmsi: string; bucket_utc: string }> }>> = [];
-  for (let i = 0; i < mmsis.length; i += QUERY_CHUNK_SIZE) {
-    const chunk = mmsis.slice(i, i + QUERY_CHUNK_SIZE);
-    const placeholders = chunk.map(() => '?').join(',');
-    queries.push(
-      db
-        .prepare(
-          `SELECT mmsi, bucket_utc
-           FROM ais_track_points
-           WHERE bucket_utc >= ? AND mmsi IN (${placeholders})`
-        )
-        .bind(minBucketUtc, ...chunk)
-        .all<{ mmsi: string; bucket_utc: string }>()
-    );
+  const late: Array<[string, string]> = [];
+  for (const fix of fixes) {
+    const newest = latest.get(fix.mmsi)?.bucket_utc;
+    if (newest === undefined || fix.bucket_utc > newest) continue;
+    if (fix.bucket_utc === newest) existing.add(`${fix.mmsi}|${newest}`);
+    else late.push([fix.mmsi, fix.bucket_utc]);
   }
-  const chunks = await Promise.all(queries);
-  for (const res of chunks) {
-    for (const r of res.results ?? []) {
-      existing.add(`${r.mmsi}|${r.bucket_utc}`);
-    }
-  }
+  if (late.length === 0) return existing;
+  const res = await db
+    .prepare(
+      `SELECT t.mmsi, t.bucket_utc
+       FROM json_each(?) j
+       CROSS JOIN ais_track_points t
+       WHERE t.mmsi = json_extract(j.value, '$[0]') AND t.bucket_utc = json_extract(j.value, '$[1]')`
+    )
+    .bind(JSON.stringify(late))
+    .all<{ mmsi: string; bucket_utc: string }>();
+  for (const row of res.results ?? []) existing.add(`${row.mmsi}|${row.bucket_utc}`);
   return existing;
 }
 
@@ -619,13 +620,12 @@ export async function recordAisHistoryCronTick(
   }
 
   const uniqueMmsis = [...new Set(candidates.map((c) => c.mmsi))];
-  const minBucketUtc = candidates[0].bucket_utc;
-  const [latestMap, existingBuckets, openCallsMap, portIndex] = await Promise.all([
+  const [latestMap, openCallsMap, portIndex] = await Promise.all([
     fetchLatestTrackPoints(db, uniqueMmsis),
-    fetchExistingBuckets(db, uniqueMmsis, minBucketUtc),
     fetchOpenPortCalls(db, uniqueMmsis),
     loadPortSpatialIndex(env, options.ports),
   ]);
+  const existingBuckets = await fetchExistingBuckets(db, candidates, latestMap);
 
   const statements: D1PreparedStatementLike[] = [];
   const insertedBySourceDay = new Map<string, { source: AisHistorySourceId; day: string; count: number; mmsis: Set<string> }>();

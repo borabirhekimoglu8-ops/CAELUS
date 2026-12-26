@@ -204,14 +204,14 @@ export async function getAgentDashboardSnapshot(
     const [latestRes, todayRes] = await Promise.all([
       db
         .prepare(
+          // One index lookup per agent: grouping the table read every run ever recorded.
           `SELECT r.*
-           FROM agent_runs r
-           INNER JOIN (
-             SELECT agent_id, MAX(started_utc) AS max_started
-             FROM agent_runs
-             GROUP BY agent_id
-           ) m ON r.agent_id = m.agent_id AND r.started_utc = m.max_started`
+           FROM json_each(?) j
+           CROSS JOIN agent_runs r
+           WHERE r.agent_id = j.value
+             AND r.started_utc = (SELECT MAX(l.started_utc) FROM agent_runs l WHERE l.agent_id = j.value)`
         )
+        .bind(JSON.stringify(CAELUS_AGENTS.map((a) => a.id)))
         .all<AgentRunRow>(),
       db
         .prepare(
@@ -220,6 +220,7 @@ export async function getAgentDashboardSnapshot(
                   COALESCE(SUM(items_written), 0) AS items_today,
                   COALESCE(SUM(neurons_used), 0) AS neurons_today
            FROM agent_runs
+           INDEXED BY idx_agent_runs_started
            WHERE started_utc >= ?
            GROUP BY agent_id`
         )
