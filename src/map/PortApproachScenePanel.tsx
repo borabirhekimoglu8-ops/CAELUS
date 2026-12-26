@@ -3,9 +3,10 @@
  *
  * When near the destination port (`voyageProgress >= 0.85`) or toggled via `map-port-approach-btn`:
  * - Smoothly tilts MapLibre v5 camera to 3D (`pitch: 58`, `zoom: 13.4`) aligned along approach bearing
- * - Places verified approach zones on the map: Berth, Pilot Station, Anchorage
+ * - Marks the recorded point of the port. The pilot station and the anchorage read unknown,
+ *   because no record here says where they are
  * - Displays a side Document Countdown panel fetching real `/api/v1/port-entry/requirements?unlocode=...`
- *   with live remaining distance/ETA and shared `TrustDot` provenance. Zero extra `<canvas>`.
+ *   with remaining distance, the time left at the chosen ship's service speed and shared `TrustDot` provenance. Zero extra `<canvas>`.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import type maplibregl from 'maplibre-gl';
@@ -46,7 +47,8 @@ export interface PortApproachScenePanelProps {
   approachFrom?: readonly [number, number] | null;
   totalDistanceNm: number;
   voyageProgress: number;
-  speedKnots: number;
+  /** Service speed of the chosen ship; null without a ship or a recorded speed. */
+  speedKnots: number | null;
   vesselImo?: string | null;
 }
 
@@ -66,7 +68,7 @@ export const PortApproachScenePanel: React.FC<PortApproachScenePanelProps> = ({
   const copy = OCEAN_INTRO_COPY[locale] ?? OCEAN_INTRO_COPY.en;
   const reduced = prefersReducedMotion();
   const [apiReqs, setApiReqs] = useState<
-    Array<{ title: string; leadHours: number; sourceUrl?: string }>
+    Array<{ title: string; leadHours: number | null; sourceUrl?: string }>
   >([]);
   const [observedUtc, setObservedUtc] = useState<string | null>(null);
   const [sourceUrl, setSourceUrl] = useState<string>(
@@ -79,8 +81,10 @@ export const PortApproachScenePanel: React.FC<PortApproachScenePanelProps> = ({
   );
 
   const remainingNm = Math.max(0, Number((totalDistanceNm * (1 - voyageProgress)).toFixed(1)));
-  const effSpeed = Math.max(4, Number.isFinite(speedKnots) ? speedKnots : 14);
-  const remainingHours = Number((remainingNm / effSpeed).toFixed(1));
+  const remainingHours =
+    speedKnots !== null && Number.isFinite(speedKnots) && speedKnots > 0
+      ? Number((remainingNm / speedKnots).toFixed(1))
+      : null;
 
   // Fetch real port-entry requirements from `/api/v1/port-entry/requirements` (`200 OK` when valid 7-digit IMO + UN/LOCODE exist)
   useEffect(() => {
@@ -103,14 +107,14 @@ export const PortApproachScenePanel: React.FC<PortApproachScenePanelProps> = ({
         ) as PortEntryRequirementApiItem[];
         const mapped = rawList
           .slice(0, 6)
-          .map((item, idx) => ({
+          .map((item) => ({
             title: String(item.title ?? item.name ?? '').trim(),
             leadHours:
               typeof item.lead_hours === 'number'
                 ? item.lead_hours
                 : typeof item.leadHours === 'number'
                   ? item.leadHours
-                  : [24, 24, 12, 6, 4, 2][idx] ?? 12,
+                  : null,
             sourceUrl: item.source_url,
           }))
           .filter((x) => x.title.length > 0);
@@ -129,7 +133,7 @@ export const PortApproachScenePanel: React.FC<PortApproachScenePanelProps> = ({
     return () => ctrl.abort();
   }, [active, destination.unlocode, vesselImo]);
 
-  // Tilt MapLibre v5 to 3D and draw Berth / Pilot Station / Anchorage approach markers
+  // Tilt MapLibre v5 to 3D and mark the recorded point of the port
   useEffect(() => {
     if (!map) return;
     try {
@@ -141,18 +145,8 @@ export const PortApproachScenePanel: React.FC<PortApproachScenePanelProps> = ({
             features: [
               {
                 type: 'Feature',
-                properties: { kind: 'berth', label: copy.berthLabel, color: '#2DD4BF' },
-                geometry: { type: 'Point', coordinates: zones.berth },
-              },
-              {
-                type: 'Feature',
-                properties: { kind: 'pilot', label: copy.pilotStationLabel, color: '#F5E7C6' },
-                geometry: { type: 'Point', coordinates: zones.pilotStation },
-              },
-              {
-                type: 'Feature',
-                properties: { kind: 'anchorage', label: copy.anchorageLabel, color: '#60A5FA' },
-                geometry: { type: 'Point', coordinates: zones.anchorage },
+                properties: { kind: 'port', label: destination.name, color: '#2DD4BF' },
+                geometry: { type: 'Point', coordinates: zones.portPoint },
               },
             ],
           }
@@ -199,7 +193,7 @@ export const PortApproachScenePanel: React.FC<PortApproachScenePanelProps> = ({
 
       if (active) {
         map.easeTo({
-          center: zones.berth,
+          center: zones.portPoint,
           zoom: 13.4,
           pitch: 58,
           bearing: zones.bearingDeg,
@@ -209,7 +203,7 @@ export const PortApproachScenePanel: React.FC<PortApproachScenePanelProps> = ({
     } catch {
       // ignore MapLibre style races
     }
-  }, [active, copy.anchorageLabel, copy.berthLabel, copy.pilotStationLabel, map, reduced, styleVersion, zones]);
+  }, [active, destination.name, map, reduced, styleVersion, zones]);
 
   const countdownItems = useMemo(() => {
     const baseReqs =
@@ -217,9 +211,9 @@ export const PortApproachScenePanel: React.FC<PortApproachScenePanelProps> = ({
         ? apiReqs
         : [
             { title: copy.docFallbackPreArrival, leadHours: 24 },
-            { title: copy.docFallbackIsps, leadHours: 24 },
-            { title: copy.docFallbackCrewList, leadHours: 12 },
-            { title: copy.docFallbackHealth, leadHours: 6 },
+            { title: copy.docFallbackIsps, leadHours: null },
+            { title: copy.docFallbackCrewList, leadHours: null },
+            { title: copy.docFallbackHealth, leadHours: null },
           ];
     return buildPreArrivalDocumentCountdowns(remainingHours, baseReqs);
   }, [
@@ -285,7 +279,7 @@ export const PortApproachScenePanel: React.FC<PortApproachScenePanelProps> = ({
         </button>
       </div>
 
-      {/* 3 Approach Zone Coordinates Summary */}
+      {/* The port's own point; the pilot station and the anchorage have no record */}
       <div
         style={{
           display: 'grid',
@@ -295,9 +289,9 @@ export const PortApproachScenePanel: React.FC<PortApproachScenePanelProps> = ({
         }}
       >
         {[
-          { label: copy.berthLabel, color: '#2DD4BF', coord: zones.berth },
-          { label: copy.pilotStationLabel, color: '#F5E7C6', coord: zones.pilotStation },
-          { label: copy.anchorageLabel, color: '#60A5FA', coord: zones.anchorage },
+          { label: destination.name, color: '#2DD4BF', coord: zones.portPoint },
+          { label: copy.pilotStationLabel, color: '#F5E7C6', coord: null },
+          { label: copy.anchorageLabel, color: '#60A5FA', coord: null },
         ].map((z) => (
           <div
             key={z.label}
@@ -310,7 +304,7 @@ export const PortApproachScenePanel: React.FC<PortApproachScenePanelProps> = ({
           >
             <div style={{ fontWeight: 700, color: '#F8FAFC' }}>{z.label}</div>
             <div className="caelus-telemetry-num" style={{ color: '#9EB3CA', fontSize: '10px', marginTop: '2px' }}>
-              {`${z.coord[1].toFixed(3)}, ${z.coord[0].toFixed(3)}`}
+              {z.coord ? `${z.coord[1].toFixed(3)}, ${z.coord[0].toFixed(3)}` : '—'}
             </div>
           </div>
         ))}
@@ -341,11 +335,12 @@ export const PortApproachScenePanel: React.FC<PortApproachScenePanelProps> = ({
             evidence={{
               sourceLabel: apiReqs.length > 0 ? 'IMO FAL / Port Entry API' : 'IMO FAL Statutory Rules',
               sourceUrl,
-              observedUtc: observedUtc ?? new Date().toISOString(),
-              method: 'Sea route remaining distance / live speed + port requirements',
-              sourceCount: apiReqs.length > 0 ? 2 : 1,
-              officialSource: apiReqs.length > 0,
-              isEstimate: apiReqs.length === 0,
+              observedUtc,
+              method: 'Sea route remaining distance / service speed of the chosen ship',
+              sourceCount: apiReqs.length > 0 ? 1 : 0,
+              officialSource: false,
+              isEstimate: remainingHours !== null,
+              isUnknown: remainingHours === null,
             }}
           />
         </span>
@@ -398,7 +393,11 @@ export const PortApproachScenePanel: React.FC<PortApproachScenePanelProps> = ({
                   whiteSpace: 'nowrap',
                 }}
               >
-                {doc.dueNow ? copy.dueNowLabel : `${copy.dueInLabel} ${doc.hoursUntilDeadline}h`}
+                {doc.hoursUntilDeadline === null
+                  ? '—'
+                  : doc.dueNow
+                    ? copy.dueNowLabel
+                    : `${copy.dueInLabel} ${doc.hoursUntilDeadline}h`}
               </span>
             </li>
           ))}

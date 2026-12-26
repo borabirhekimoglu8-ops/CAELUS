@@ -67,20 +67,6 @@ export function classifyShipStatusRing(input: {
   return { level, color };
 }
 
-function destinationPointNm(
-  lon: number,
-  lat: number,
-  bearingDeg: number,
-  distanceNm: number
-): [number, number] {
-  const latRad = (lat * Math.PI) / 180;
-  const brng = (bearingDeg * Math.PI) / 180;
-  const dLat = (distanceNm / 60) * Math.cos(brng);
-  const cosLat = Math.max(0.15, Math.cos(latRad));
-  const dLon = (distanceNm / (60 * cosLat)) * Math.sin(brng);
-  return [Number((lon + dLon).toFixed(5)), Number((lat + dLat).toFixed(5))];
-}
-
 /**
  * Builds fading 3-tier (`head` / `mid` / `tail`) 24-hour trails strictly from recorded AIS
  * points returned by `/api/v1/ais/track/:mmsi`. Never back-projects or invents a wake when a
@@ -194,9 +180,8 @@ export function buildShipStatusRingsGeoJson(
 
 export interface PortApproachZones {
   readonly bearingDeg: number;
-  readonly berth: [number, number];
-  readonly pilotStation: [number, number];
-  readonly anchorage: [number, number];
+  /** The recorded point of the port. No record says where its pilot station or anchorage is. */
+  readonly portPoint: [number, number];
 }
 
 export function computePortApproachZones(
@@ -215,46 +200,40 @@ export function computePortApproachZones(
       bearingDeg = ((rad * 180) / Math.PI + 360) % 360;
     }
   }
-  const seawardBearing = (bearingDeg + 180) % 360;
-  const berth: [number, number] = [destination.lon, destination.lat];
-  const pilotStation = destinationPointNm(destination.lon, destination.lat, seawardBearing, 1.6);
-  const anchorage = destinationPointNm(
-    destination.lon,
-    destination.lat,
-    (seawardBearing + 38) % 360,
-    1.15
-  );
   return {
     bearingDeg: Number(bearingDeg.toFixed(1)),
-    berth,
-    pilotStation,
-    anchorage,
+    portPoint: [destination.lon, destination.lat],
   };
 }
 
 export interface PreArrivalDocItem {
   readonly title: string;
-  readonly leadHours: number;
-  readonly hoursUntilDeadline: number;
+  /** Hours left to send the document, or null when the lead time or the arrival time is unknown. */
+  readonly hoursUntilDeadline: number | null;
   readonly dueNow: boolean;
   readonly sourceUrl?: string;
 }
 
 export function buildPreArrivalDocumentCountdowns(
-  remainingHours: number,
-  requirements: ReadonlyArray<{ readonly title: string; readonly leadHours: number; readonly sourceUrl?: string }>
+  remainingHours: number | null,
+  requirements: ReadonlyArray<{
+    readonly title: string;
+    readonly leadHours: number | null;
+    readonly sourceUrl?: string;
+  }>
 ): readonly PreArrivalDocItem[] {
-  const safeRem = Math.max(0, Number.isFinite(remainingHours) ? remainingHours : 0);
   return requirements
     .map((req) => {
-      const hoursUntilDeadline = Number((safeRem - req.leadHours).toFixed(1));
+      const hours =
+        remainingHours === null || req.leadHours === null
+          ? null
+          : Number((remainingHours - req.leadHours).toFixed(1));
       return {
         title: req.title,
-        leadHours: req.leadHours,
-        hoursUntilDeadline: Math.max(0, hoursUntilDeadline),
-        dueNow: hoursUntilDeadline <= 0,
+        hoursUntilDeadline: hours === null ? null : Math.max(0, hours),
+        dueNow: hours !== null && hours <= 0,
         sourceUrl: req.sourceUrl,
       };
     })
-    .sort((a, b) => a.hoursUntilDeadline - b.hoursUntilDeadline);
+    .sort((a, b) => (a.hoursUntilDeadline ?? Infinity) - (b.hoursUntilDeadline ?? Infinity) || 0);
 }

@@ -33,7 +33,6 @@ export interface OceanIntroCopy {
   readonly portApproachBtn: string;
   readonly portApproachExitBtn: string;
   readonly portApproachTitle: string;
-  readonly berthLabel: string;
   readonly pilotStationLabel: string;
   readonly anchorageLabel: string;
   readonly docCountdownTitle: string;
@@ -77,7 +76,6 @@ export const OCEAN_INTRO_COPY: Readonly<Record<CaelusLocale, OceanIntroCopy>> = 
     portApproachBtn: 'Liman Yaklaşımı 3B',
     portApproachExitBtn: 'Yaklaşımdan Çık',
     portApproachTitle: '3B Liman Yaklaşımı',
-    berthLabel: 'Rıhtım',
     pilotStationLabel: 'Kılavuz İstasyonu',
     anchorageLabel: 'Demir Sahası',
     docCountdownTitle: 'Varış Öncesi Evrak Sayacı',
@@ -119,7 +117,6 @@ export const OCEAN_INTRO_COPY: Readonly<Record<CaelusLocale, OceanIntroCopy>> = 
     portApproachBtn: '3D Port Approach',
     portApproachExitBtn: 'Exit Approach',
     portApproachTitle: '3D Port Approach',
-    berthLabel: 'Berth',
     pilotStationLabel: 'Pilot Station',
     anchorageLabel: 'Anchorage',
     docCountdownTitle: 'Pre-Arrival Document Countdown',
@@ -161,7 +158,6 @@ export const OCEAN_INTRO_COPY: Readonly<Record<CaelusLocale, OceanIntroCopy>> = 
     portApproachBtn: 'Προσέγγιση Λιμένα 3D',
     portApproachExitBtn: 'Έξοδος Προσέγγισης',
     portApproachTitle: 'Προσέγγιση Λιμένα 3D',
-    berthLabel: 'Προβλήτα',
     pilotStationLabel: 'Σταθμός Πλοηγού',
     anchorageLabel: 'Αγκυροβόλιο',
     docCountdownTitle: 'Αντίστροφη Μέτρηση Εγγράφων Άφιξης',
@@ -203,7 +199,6 @@ export const OCEAN_INTRO_COPY: Readonly<Record<CaelusLocale, OceanIntroCopy>> = 
     portApproachBtn: 'Approche Portuaire 3D',
     portApproachExitBtn: 'Quitter l’Approche',
     portApproachTitle: 'Approche Portuaire 3D',
-    berthLabel: 'Quai',
     pilotStationLabel: 'Station de Pilotage',
     anchorageLabel: 'Mouillage',
     docCountdownTitle: 'Compte à Rebours Documents d’Arrivée',
