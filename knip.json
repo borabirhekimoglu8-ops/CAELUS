@@ -10,7 +10,6 @@
   ],
   "ignoreBinaries": [
     "rustc",
-    "kaggle",
     "wasm-bindgen"
   ],
   "project": [

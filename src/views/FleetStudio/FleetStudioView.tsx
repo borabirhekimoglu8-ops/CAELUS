@@ -66,7 +66,7 @@ import { carbonDaemonStore } from '../../modules/carbonDaemonStore';
 import { packOpenUsdUsdzPackage } from '../../contracts/fleetStudioIpc';
 import { saveImoVesselGlbToVault } from '../../three/glbVault';
 import {
-  downloadAndValidateServerShip3dGlb,
+  downloadServerShip3dGlb,
   enqueueShip3dJob,
   fetchBestShip3dModel,
   formatShip3dTimestampUtc,
@@ -755,8 +755,6 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
         engineLabel: inBrowserEngineLabel,
         createdUtc: inBrowserTs,
         blenderStatus: null,
-        pixal3dStatus: null,
-        rejectionReason: null,
       });
       setForgeStatusMsg(
         tf('studio-forge-ready', {
@@ -766,7 +764,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
         })
       );
 
-      // Non-blocking two-stage server upgrade: runs ONLY when a legacy photo engine was explicitly requested,
+      // Non-blocking server upgrade: runs ONLY when a legacy photo engine was explicitly requested,
       // never on pure parametric fallback, and never swaps in a model built for mismatched dimensions.
       const validImoStr = imoNum >= 1_000_000 && validateImoNumber(String(imoNum)) ? String(imoNum) : null;
       const isJsdomEnv = typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
@@ -796,10 +794,9 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
         };
 
         void (async () => {
-          let appliedStage: 'none' | 'blender' | 'pixal3d' = 'none';
-          let rejectedPixalJobId: string | null = null;
+          let applied = false;
 
-          // Enqueue Blender + Pixal3D jobs when signed into a company with a real photo.
+          // Enqueue a Blender job when signed into a company with a real photo.
           if (companyCtx && targetPhoto) {
             const enq = await enqueueShip3dJob(
               {
@@ -823,7 +820,6 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
                   ? {
                       ...prev,
                       blenderStatus: enq.jobs.blender?.status ?? prev.blenderStatus,
-                      pixal3dStatus: enq.jobs.pixal3d?.status ?? prev.pixal3dStatus,
                     }
                   : prev
               );
@@ -841,95 +837,33 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
             if (ctrl.signal.aborted || !status) break;
 
             const blenderJob = status.jobs.blender;
-            const pixalJob = status.jobs.pixal3d;
             setShip3dProvenance((prev) =>
               prev
                 ? {
                     ...prev,
                     blenderStatus: blenderJob?.status ?? null,
-                    pixal3dStatus: pixalJob?.status ?? null,
-                    rejectionReason:
-                      prev.rejectionReason ??
-                      (pixalJob?.status === 'failed' && pixalJob.error?.startsWith('PHOTO_PROFILE_MISMATCH:')
-                        ? pixalJob.error.slice('PHOTO_PROFILE_MISMATCH:'.length)
-                        : null),
                   }
                 : prev
             );
 
-            // Stage 1: swap to Blender base model as soon as ready
-            if (blenderJob?.status === 'done' && appliedStage === 'none') {
-              const dl = await downloadAndValidateServerShip3dGlb({
-                imo: validImoStr,
-                stage: 'blender',
-                jobId: blenderJob.id,
-                dims: { loaMeters: effLoa, beamMeters: effBeam },
-                vesselType: shipTypeStr || null,
-                signal: ctrl.signal,
-              });
+            // Swap to the Blender base model as soon as it is ready
+            if (blenderJob?.status === 'done' && !applied) {
+              const dl = await downloadServerShip3dGlb(validImoStr, fetch, ctrl.signal);
               if (!ctrl.signal.aborted && dl.ok) {
-                appliedStage = 'blender';
+                applied = true;
                 void saveImoVesselGlbToVault(validImoStr, dl.glbBytes).catch(() => undefined);
                 const upgraded = withNeuralPhotoMesh(baseForSwap, dl.glbBytes, swapInputSpec, swapOpts);
                 setForgedOutcome(upgraded);
-                setShip3dProvenance((prev) => ({
+                setShip3dProvenance({
                   provenance: 'blender-base',
                   engineLabel: 'blender-base',
                   createdUtc: dl.createdUtc ?? blenderJob.updated_utc,
                   blenderStatus: blenderJob.status,
-                  pixal3dStatus: pixalJob?.status ?? prev?.pixal3dStatus ?? null,
-                  rejectionReason: prev?.rejectionReason ?? null,
-                }));
+                });
               }
             }
 
-            // Stage 2: swap to Pixal3D upgrade if done AND passes photoProfileCheck.ts
-            if (pixalJob?.status === 'done' && appliedStage !== 'pixal3d' && rejectedPixalJobId !== pixalJob.id) {
-              const dl = await downloadAndValidateServerShip3dGlb({
-                imo: validImoStr,
-                stage: 'pixal3d',
-                jobId: pixalJob.id,
-                dims: { loaMeters: effLoa, beamMeters: effBeam },
-                vesselType: shipTypeStr || null,
-                bowSide: overrideSpec?.bowSide ?? 'auto',
-                photoBlob: targetPhoto,
-                signal: ctrl.signal,
-              });
-              if (!ctrl.signal.aborted) {
-                if (dl.ok) {
-                  appliedStage = 'pixal3d';
-                  void saveImoVesselGlbToVault(validImoStr, dl.glbBytes).catch(() => undefined);
-                  const upgraded = withNeuralPhotoMesh(baseForSwap, dl.glbBytes, swapInputSpec, swapOpts);
-                  setForgedOutcome(upgraded);
-                  setShip3dProvenance({
-                    provenance: 'pixal3d',
-                    engineLabel: 'pixal3d',
-                    createdUtc: dl.createdUtc ?? pixalJob.updated_utc,
-                    blenderStatus: blenderJob?.status ?? 'done',
-                    pixal3dStatus: 'done',
-                    rejectionReason: null,
-                  });
-                } else if (dl.rejectedByProfileCheck) {
-                  // Keep previous model (`blender-base` or in-browser twin) and record why
-                  rejectedPixalJobId = pixalJob.id;
-                  setShip3dProvenance((prev) =>
-                    prev
-                      ? {
-                          ...prev,
-                          pixal3dStatus: 'failed',
-                          rejectionReason: dl.reason,
-                        }
-                      : prev
-                  );
-                }
-              }
-            }
-
-            const stillPending =
-              blenderJob?.status === 'queued' ||
-              blenderJob?.status === 'running' ||
-              pixalJob?.status === 'queued' ||
-              pixalJob?.status === 'running';
+            const stillPending = blenderJob?.status === 'queued' || blenderJob?.status === 'running';
             if (!stillPending) break;
 
             await new Promise<void>((resolve) => {
@@ -2375,14 +2309,11 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
                         fontSize: '11px',
                       }}
                     >
-                      <strong style={{ color: ship3dProvenance.provenance === 'pixal3d' ? '#34D399' : ship3dProvenance.provenance === 'blender-base' ? '#38BDF8' : '#E2E8F0' }}>
+                      <strong style={{ color: ship3dProvenance.provenance === 'blender-base' ? '#38BDF8' : '#E2E8F0' }}>
                         {ship3dProvenance.provenance === 'in-browser' ? ship3dProvenance.engineLabel : ship3dProvenance.provenance}
                       </strong>
                       {ship3dProvenance.createdUtc && (
                         <span style={{ color: '#94A3B8' }}>{formatShip3dTimestampUtc(ship3dProvenance.createdUtc)}</span>
-                      )}
-                      {ship3dProvenance.rejectionReason && (
-                        <span style={{ color: '#FBBF24' }}>{ship3dProvenance.rejectionReason}</span>
                       )}
                     </div>
                   )}

@@ -125,7 +125,7 @@ describe('Prompt 26.5 (18.2): shared Zod contracts for agencies and fleet endpoi
         idempotent: false,
         imo: '9074729',
         photo_hash: 'a'.repeat(64),
-        jobs: { blender: null, pixal3d: null },
+        jobs: { blender: null },
       }).success
     ).toBe(true);
   });

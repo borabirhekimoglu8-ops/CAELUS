@@ -55,12 +55,8 @@ async function buildSampleRawHullGlb(): Promise<Uint8Array> {
 }
 
 describe('FAZ 4 — Otomatik Fotoğraf -> .GLB 3B Üretim, Sıkıştırma ve Su Hattı Ölçekleme Hattı', () => {
-  it('1. TRELLIS.2, Hunyuan3D-2 ve TripoSR motor tanımlarını ve gltfpack (-cc -tw -si 0.35) bayraklarını içerir', () => {
-    expect(PHOTO_TO_3D_ENGINES.map((e) => e.id)).toEqual([
-      'trellis2',
-      'hunyuan3d2',
-      'triposr',
-    ]);
+  it('1. TRELLIS.2 motor tanımını ve gltfpack (-cc -tw -si 0.35) bayraklarını içerir', () => {
+    expect(PHOTO_TO_3D_ENGINES.map((e) => e.id)).toEqual(['trellis2']);
     expect(GLTFPACK_STANDARD_FLAGS).toEqual(['-cc', '-tw', '-si', '0.35']);
   });
 

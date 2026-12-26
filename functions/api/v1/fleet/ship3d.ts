@@ -2,14 +2,13 @@
  * CAELUS 3D ship model API (`/api/v1/fleet/ship3d*`).
  *
  * Keeps the existing Modal TRELLIS.2 proxy (`POST /api/v1/fleet/ship3d`, `GET /api/v1/fleet/ship3d?job=<id>`)
- * intact when `CAELUS_SHIP3D_URL` is configured, and adds the two-stage free job queue backed by D1 + KV:
+ * intact when `CAELUS_SHIP3D_URL` is configured, and adds the free Blender job queue backed by D1 + KV:
  *
- *  - `POST /api/v1/fleet/ship3d/jobs`              (signed-in company member) enqueue Blender + Pixal3D jobs (idempotent per IMO + photo hash)
+ *  - `POST /api/v1/fleet/ship3d/jobs`              (signed-in company member) enqueue a Blender job (idempotent per IMO + photo hash)
  *  - `GET  /api/v1/fleet/ship3d/jobs/next?stage=`  (GitHub Actions OIDC, aud `caelus-ship3d`) lease next queued job
  *  - `GET  /api/v1/fleet/ship3d/jobs/:id/photo`    (GitHub Actions OIDC) fetch job's real photo bytes from KV
  *  - `POST /api/v1/fleet/ship3d/jobs/:id/result`   (GitHub Actions OIDC) upload `< 5 MB` GLB or record failure
- *  - `POST /api/v1/fleet/ship3d/jobs/:id/reject`   (signed-in company member) record client photo-profile mismatch on Pixal3D upgrade
- *  - `GET  /api/v1/fleet/ship3d/:imo`              best available model metadata (`pixal3d` | `blender-base` | `in-browser`) + `created_utc`
+ *  - `GET  /api/v1/fleet/ship3d/:imo`              best available model metadata (`blender-base` | `in-browser`) + `created_utc`
  *  - `GET  /api/v1/fleet/ship3d/:imo?format=glb`   (or `/api/v1/fleet/ship3d/:imo/model.glb`) stream best GLB binary from KV
  */
 import { jsonResponse, type D1DatabaseLike, type KvNamespaceLike, type PagesContext, type PagesEnv } from '../../_shared';
@@ -25,9 +24,7 @@ import {
 import { isValidImo } from '../../../../src/domain/company/shipFields';
 import {
   EnqueueShip3dJobBodySchema,
-  RejectShip3dJobBodySchema,
   type EnqueueShip3dJobReply,
-  type RejectShip3dJobReply,
   type Ship3dModelStatusReply,
 } from '../../../../src/contracts/fleet';
 import { ensureShip3dSchema } from './_ship3d_schema';
@@ -39,13 +36,13 @@ const MAX_GLB_BYTES = 5 * 1024 * 1024; // 5 MB target limit (KV limit is 25 MiB)
 const STALE_RUNNING_MS = 30 * 60 * 1000;
 const MAX_JOB_ATTEMPTS = 3;
 const JOB_ID = /^fc-[A-Za-z0-9]{8,60}$/;
-const QUEUE_JOB_ID = /^s3d_(blender|pixal3d)_\d{7}_[a-f0-9]{16}$/;
+const QUEUE_JOB_ID = /^s3d_blender_\d{7}_[a-f0-9]{16}$/;
 const PNG_BASE64_PREFIX = 'iVBORw0KGgo';
 const GLB_MAGIC = 0x46546c67;
 
-export type Ship3dStage = 'blender' | 'pixal3d';
+export type Ship3dStage = 'blender';
 export type Ship3dStatus = 'queued' | 'running' | 'done' | 'failed';
-export type Ship3dProvenance = 'pixal3d' | 'blender-base' | 'in-browser';
+export type Ship3dProvenance = 'blender-base' | 'in-browser';
 
 export interface Ship3dJobRow {
   id: string;
@@ -143,7 +140,7 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
 }
 
 // ---------------------------------------------------------------------------
-// Two-stage D1 + KV queue helpers
+// D1 + KV queue helpers
 // ---------------------------------------------------------------------------
 
 function sniffImageContentType(b: Uint8Array): 'image/jpeg' | 'image/png' | 'image/webp' | null {
@@ -208,7 +205,6 @@ function summarizeJob(row: Ship3dJobRow | null) {
 }
 
 function stageToProvenance(stage: Ship3dStage | null): Ship3dProvenance {
-  if (stage === 'pixal3d') return 'pixal3d';
   if (stage === 'blender') return 'blender-base';
   return 'in-browser';
 }
@@ -355,10 +351,7 @@ async function enqueueShip3dJobs(request: Request, env: PagesEnv): Promise<Respo
     throw new HttpError(422, 'PHOTO_REQUIRED_FOR_IMO');
   }
 
-  const requestedStages: Ship3dStage[] = Array.isArray(body.stages)
-    ? body.stages.filter((s): s is Ship3dStage => s === 'blender' || s === 'pixal3d')
-    : ['blender', 'pixal3d'];
-  const stages: Ship3dStage[] = requestedStages.length > 0 ? Array.from(new Set(requestedStages)) : ['blender', 'pixal3d'];
+  const stages: Ship3dStage[] = ['blender'];
 
   const idemHash = (await sha256Hex(`${imo}:${primaryPhotoSha}`)).slice(0, 16);
   const nowUtc = new Date().toISOString();
@@ -380,7 +373,7 @@ async function enqueueShip3dJobs(request: Request, env: PagesEnv): Promise<Respo
   const photoKeysJson = JSON.stringify(resolvedPhotoKeys);
 
   let createdAny = false;
-  const outJobs: Record<Ship3dStage, ReturnType<typeof summarizeJob>> = { blender: null, pixal3d: null };
+  const outJobs: Record<Ship3dStage, ReturnType<typeof summarizeJob>> = { blender: null };
 
   for (const stage of stages) {
     const jobId = `s3d_${stage}_${imo}_${idemHash}`;
@@ -389,7 +382,7 @@ async function enqueueShip3dJobs(request: Request, env: PagesEnv): Promise<Respo
       .bind(jobId)
       .first<Ship3dJobRow>();
     if (existing) {
-      if (existing.status === 'failed' && existing.attempts < MAX_JOB_ATTEMPTS && !existing.error?.startsWith('PHOTO_PROFILE_MISMATCH')) {
+      if (existing.status === 'failed' && existing.attempts < MAX_JOB_ATTEMPTS) {
         await db
           .prepare(
             "UPDATE ship3d_jobs SET status = 'queued', error = NULL, input_json = ?, photo_keys = ?, updated_utc = ? WHERE id = ?"
@@ -452,7 +445,7 @@ async function leaseNextShip3dJob(
   if (!auth.ok) return jsonResponse({ ok: false, error: auth.code }, auth.status);
 
   const stage = new URL(request.url).searchParams.get('stage');
-  if (stage !== 'blender' && stage !== 'pixal3d') {
+  if (stage !== 'blender') {
     throw new HttpError(400, 'INVALID_STAGE');
   }
 
@@ -656,55 +649,6 @@ async function postShip3dJobResult(
   });
 }
 
-async function rejectShip3dJob(request: Request, env: PagesEnv, jobId: string): Promise<Response> {
-  assertSameOrigin(request);
-  const db = await requireDb(env);
-  await ensureShip3dSchema(db);
-  const user = await requireUser(db, request);
-
-  const job = await db
-    .prepare('SELECT * FROM ship3d_jobs WHERE id = ?')
-    .bind(jobId)
-    .first<Ship3dJobRow>();
-  if (!job) throw new HttpError(404, 'JOB_NOT_FOUND');
-
-  // Verify user belongs to a company (matching enqueue permission).
-  await resolveCompanyForUser(db, user, null);
-
-  let rawReject: unknown = {};
-  try {
-    rawReject = await request.json();
-  } catch {
-    rawReject = {};
-  }
-  const parsedReject = RejectShip3dJobBodySchema.safeParse(rawReject);
-  if (!parsedReject.success) {
-    throw new HttpError(422, 'INVALID_REJECT_REASON');
-  }
-  const rawReason = String(parsedReject.data.reason ?? 'photo profile check failed').trim().slice(0, 420);
-  const errText = rawReason.startsWith('PHOTO_PROFILE_MISMATCH:')
-    ? rawReason
-    : `PHOTO_PROFILE_MISMATCH:${rawReason}`;
-  const nowUtc = new Date().toISOString();
-
-  await db
-    .prepare("UPDATE ship3d_jobs SET status = 'failed', error = ?, updated_utc = ? WHERE id = ?")
-    .bind(errText, nowUtc, job.id)
-    .run();
-
-  const rejectReply = {
-    ok: true,
-    id: job.id,
-    imo: job.imo,
-    stage: job.stage,
-    status: 'failed',
-    error: errText,
-    updated_utc: nowUtc,
-  } satisfies RejectShip3dJobReply;
-
-  return jsonResponse(rejectReply);
-}
-
 async function getBestShip3dForImo(
   request: Request,
   env: PagesEnv,
@@ -717,7 +661,6 @@ async function getBestShip3dForImo(
     forceBinary ||
     url.searchParams.get('format') === 'glb' ||
     (request.headers.get('Accept') || '').toLowerCase().includes('model/gltf-binary');
-  const stageFilter = url.searchParams.get('stage');
 
   if (!env.DB || !env.SHIP_PHOTOS) {
     if (wantsBinary) return jsonResponse({ ok: false, error: 'SHIP3D_MODEL_NOT_AVAILABLE' }, 404);
@@ -732,7 +675,7 @@ async function getBestShip3dForImo(
       bytes: null,
       glb_url: null,
       storage_configured: false,
-      jobs: { blender: null, pixal3d: null },
+      jobs: { blender: null },
     } satisfies Ship3dModelStatusReply;
     return jsonResponse(unconfiguredReply);
   }
@@ -744,30 +687,12 @@ async function getBestShip3dForImo(
     .prepare("SELECT * FROM ship3d_jobs WHERE imo = ? AND stage = 'blender' ORDER BY updated_utc DESC LIMIT 1")
     .bind(imo)
     .first<Ship3dJobRow>();
-  const latestPixal = await db
-    .prepare("SELECT * FROM ship3d_jobs WHERE imo = ? AND stage = 'pixal3d' ORDER BY updated_utc DESC LIMIT 1")
-    .bind(imo)
-    .first<Ship3dJobRow>();
-
-  const donePixal = await db
-    .prepare(
-      "SELECT * FROM ship3d_jobs WHERE imo = ? AND stage = 'pixal3d' AND status = 'done' AND result_key IS NOT NULL ORDER BY updated_utc DESC LIMIT 1"
-    )
-    .bind(imo)
-    .first<Ship3dJobRow>();
-  const doneBlender = await db
+  const selected = await db
     .prepare(
       "SELECT * FROM ship3d_jobs WHERE imo = ? AND stage = 'blender' AND status = 'done' AND result_key IS NOT NULL ORDER BY updated_utc DESC LIMIT 1"
     )
     .bind(imo)
     .first<Ship3dJobRow>();
-
-  const selected: Ship3dJobRow | null =
-    stageFilter === 'blender'
-      ? doneBlender
-      : stageFilter === 'pixal3d'
-        ? donePixal
-        : donePixal ?? doneBlender ?? null;
 
   if (wantsBinary) {
     if (!selected || !selected.result_key) {
@@ -820,7 +745,6 @@ async function getBestShip3dForImo(
     storage_configured: true,
     jobs: {
       blender: summarizeJob(latestBlender),
-      pixal3d: summarizeJob(latestPixal),
     },
   } satisfies Ship3dModelStatusReply;
 
@@ -873,14 +797,6 @@ export async function handleShip3dApi(
       const jobId = decodeURIComponent(m[1]);
       if (!QUEUE_JOB_ID.test(jobId)) throw new HttpError(400, 'INVALID_JOB_ID');
       if (method === 'POST') return await postShip3dJobResult(request, env, jobId, oidcOpts);
-      return jsonResponse({ ok: false, error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
-    }
-
-    m = /^\/api\/v1\/fleet\/ship3d\/jobs\/([^/]+)\/reject$/.exec(pathname);
-    if (m) {
-      const jobId = decodeURIComponent(m[1]);
-      if (!QUEUE_JOB_ID.test(jobId)) throw new HttpError(400, 'INVALID_JOB_ID');
-      if (method === 'POST') return await rejectShip3dJob(request, env, jobId);
       return jsonResponse({ ok: false, error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
     }
 

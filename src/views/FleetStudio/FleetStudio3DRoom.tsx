@@ -358,7 +358,7 @@ interface FleetStudio3DRoomProps {
   vaultRecords?: readonly SealedFleetVesselRecord[];
   /** Puts a ship from the strip on the stage. */
   onOpenFleetShip?: (ship: StudioFleetShip) => void;
-  /** Active 3D model provenance (`blender-base` / `pixal3d` / in-browser) and build timestamp. */
+  /** Active 3D model provenance (`blender-base` / in-browser) and build timestamp. */
   ship3dProvenance?: StudioShip3dProvenanceState | null;
   /** Task 11 PR 5 (`ocean_intro`): deep-ocean studio backdrop & ship rising from depth. */
   oceanIntroEnabled?: boolean;
@@ -1483,11 +1483,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
                     padding: '4px 8px',
                     borderRadius: '0px',
                     border: `1px solid ${
-                      ship3dProvenance.provenance === 'pixal3d'
-                        ? '#34D399'
-                        : ship3dProvenance.provenance === 'blender-base'
-                          ? '#38BDF8'
-                          : 'rgba(148, 163, 184, 0.35)'
+                      ship3dProvenance.provenance === 'blender-base' ? '#38BDF8' : 'rgba(148, 163, 184, 0.35)'
                     }`,
                     background: 'rgba(5, 8, 15, 0.86)',
                     color: '#E2E8F0',
@@ -1501,12 +1497,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
                   <strong
                     data-testid="studio-ship3d-provenance-label"
                     style={{
-                      color:
-                        ship3dProvenance.provenance === 'pixal3d'
-                          ? '#34D399'
-                          : ship3dProvenance.provenance === 'blender-base'
-                            ? '#38BDF8'
-                            : '#CBD5E1',
+                      color: ship3dProvenance.provenance === 'blender-base' ? '#38BDF8' : '#CBD5E1',
                     }}
                   >
                     {ship3dProvenance.provenance === 'in-browser'
@@ -1521,19 +1512,6 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
                   {(ship3dProvenance.blenderStatus === 'queued' || ship3dProvenance.blenderStatus === 'running') && (
                     <span style={{ color: '#38BDF8' }}>
                       {locale === 'tr' ? `Blender: ${ship3dProvenance.blenderStatus}` : `Blender: ${ship3dProvenance.blenderStatus}`}
-                    </span>
-                  )}
-                  {(ship3dProvenance.pixal3dStatus === 'queued' || ship3dProvenance.pixal3dStatus === 'running') && (
-                    <span style={{ color: '#A7F3D0' }}>
-                      {locale === 'tr' ? `Pixal3D: ${ship3dProvenance.pixal3dStatus}` : `Pixal3D: ${ship3dProvenance.pixal3dStatus}`}
-                    </span>
-                  )}
-                  {ship3dProvenance.rejectionReason && (
-                    <span
-                      data-testid="studio-ship3d-rejection-reason"
-                      style={{ color: '#FBBF24', flexBasis: '100%' }}
-                    >
-                      {ship3dProvenance.rejectionReason}
                     </span>
                   )}
                 </div>

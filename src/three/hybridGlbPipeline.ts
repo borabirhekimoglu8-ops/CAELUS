@@ -348,7 +348,7 @@ export async function resolveOrSynthesizeVesselGlb(
 
 /**
  * Tier 2 (Optional AI Upgrade): Non-blockingly invokes `/api/glb-pipeline` to poll local
- * TRELLIS.2 / Hunyuan3D-2 / TripoSR endpoints (`7860/7861/7862`). If an external high-polygon
+ * TRELLIS.2 endpoint (`7860`). If an external high-polygon
  * `.glb` is produced, normalizes LOA & y=0 waterline and upgrades the vault entry seamlessly;
  * otherwise preserves/ensures Tier 1 offline parametric `.glb` without blocking UI.
  */
@@ -357,7 +357,7 @@ export async function runHybridGlbBuildOrAiUpgrade(
   opts?: { preferredEngine?: Photo3DEngineId; allowManualLocalGpuProbe?: boolean }
 ): Promise<{ result: HybridGlbResolutionResult; aiUpgraded: boolean; message: string }> {
   // 1) Önce `photoToGlbBridge` üzerinden CARBON daemon (/api/fleet/forge-glb, /api/v1/plugins/glb-forge/run)
-  //    ve isteğe bağlı yerel GPU servisi (TRELLIS.2 / Hunyuan3D-2 / TripoSR) dene
+  //    ve isteğe bağlı yerel GPU servisi (TRELLIS.2) dene
   try {
     const bridged = await checkVaultOrRunPhotoPipeline({
       imo: vessel.imo,

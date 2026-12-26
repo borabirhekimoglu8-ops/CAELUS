@@ -5,8 +5,6 @@ import {
   type GlbSourceEngine,
 } from '../../src/contracts/glb';
 import { generateGlbViaTrellis2 } from './trellis-adapter';
-import { generateGlbViaHunyuan3D2 } from './hunyuan-adapter';
-import { generateGlbViaTripoSR } from './triposr-adapter';
 import { calibrateGlbWaterlineAndLoa, createCalibratedWebIO } from './calibrate-glb';
 import { runGltfpackCompression } from './gltfpack-runner';
 
@@ -27,7 +25,7 @@ export interface VesselToGlbPipelineOutput {
 
 /**
  * Uçtan Uca Otomatik Gemi Fotoğrafı / Ham Model -> Kalibreli `< 3 MB` `.GLB` Boru Hattı:
- * `TRELLIS.2 -> Hunyuan3D-2 -> TripoSR -> glTF-Transform (y=0, +Z, LOA) -> gltfpack (-cc -tw -si 0.35)`.
+ * `TRELLIS.2 -> glTF-Transform (y=0, +Z, LOA) -> gltfpack (-cc -tw -si 0.35)`.
  */
 export async function executeVesselToGlbPipeline(
   input: VesselToGlbPipelineInput
@@ -43,28 +41,12 @@ export async function executeVesselToGlbPipeline(
     if (trellis.ok && trellis.glbBytes) {
       sourceBytes = trellis.glbBytes;
       sourceEngine = 'trellis2';
-    } else {
-      const hunyuan = await generateGlbViaHunyuan3D2({
-        photoSourceUrlOrBase64: input.photoUrlOrBase64,
-      });
-      if (hunyuan.ok && hunyuan.glbBytes) {
-        sourceBytes = hunyuan.glbBytes;
-        sourceEngine = 'hunyuan3d2';
-      } else {
-        const triposr = await generateGlbViaTripoSR({
-          photoSourceUrlOrBase64: input.photoUrlOrBase64,
-        });
-        if (triposr.ok && triposr.glbBytes) {
-          sourceBytes = triposr.glbBytes;
-          sourceEngine = 'triposr';
-        }
-      }
     }
   }
 
   if (!sourceBytes) {
     throw new Error(
-      'Yerel 3B üretim servisleri (TRELLIS.2 / Hunyuan3D-2 / TripoSR) kapalı ve ham .GLB sağlanmadı.'
+      'Yerel 3B üretim servisi (TRELLIS.2) kapalı ve ham .GLB sağlanmadı.'
     );
   }
 

@@ -4,7 +4,7 @@ export async function onRequestGet(): Promise<Response> {
   return jsonResponse({
     ok: true,
     mode: 'cloudflare_edge_tier1_browser_synthesis',
-    engines: ['trellis2', 'hunyuan3d', 'triposr'],
+    engines: ['trellis2'],
     waterlinePivotY: 0,
     maxBudgetBytes: 3 * 1024 * 1024,
     localGpuRequiredForTier2: true,

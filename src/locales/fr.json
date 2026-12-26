@@ -870,7 +870,7 @@
                "sampleShortCodePh":  "AEGF",
                "labelSha":  "SHA",
                "gpuGlbBadge":  "3D GPU / GLB",
-               "gpuProvidersLabel":  "TRELLIS.2 / Hunyuan3D-2 / TripoSR • y=0.00 m",
+               "gpuProvidersLabel":  "TRELLIS.2 • y=0.00 m",
                "daemonGpuBtn":  "Démon / GPU",
                "glbWaterlineBtn":  ".GLB → y=0",
                "sampleVesselNamePh":  "M/V AEGEAN EXPRESS",

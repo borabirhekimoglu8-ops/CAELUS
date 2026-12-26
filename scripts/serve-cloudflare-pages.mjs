@@ -700,7 +700,7 @@ async function handleApiRoute(req, res, reqUrl, distDir) {
       bytes: null,
       glb_url: null,
       storage_configured: false,
-      jobs: { blender: null, pixal3d: null },
+      jobs: { blender: null },
     });
     return true;
   }
@@ -982,7 +982,7 @@ async function handleApiRoute(req, res, reqUrl, distDir) {
     sendJson(res, {
       ok: true,
       mode: 'cloudflare_edge_tier1_browser_synthesis',
-      engines: ['trellis2', 'hunyuan3d', 'triposr'],
+      engines: ['trellis2'],
       waterlinePivotY: 0,
       maxBudgetBytes: 3 * 1024 * 1024,
       localGpuRequiredForTier2: true,

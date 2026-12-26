@@ -118,7 +118,7 @@ function caelusEdgeFunctionsPlugin(): Plugin {
               bytes: null,
               glb_url: null,
               storage_configured: false,
-              jobs: { blender: null, pixal3d: null },
+              jobs: { blender: null },
             })
           );
           return;

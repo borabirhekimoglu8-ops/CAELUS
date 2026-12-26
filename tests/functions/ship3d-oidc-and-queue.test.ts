@@ -14,10 +14,8 @@ import {
   verifyGitHubOidcJwt,
   type OidcVerifyOptions,
 } from '../../functions/api/v1/fleet/_oidc';
-import { downloadAndValidateServerShip3dGlb } from '../../src/data/ship3dQueueClient';
+import { downloadServerShip3dGlb } from '../../src/data/ship3dQueueClient';
 import { writeGlb } from '../../src/naval/gen3d/generativeGlbFit';
-import { meshSideProfile } from '../../src/naval/gen3d/photoProfileCheck';
-import { isKaggleConfigured, runKaggleOrchestrator } from '../../services/ship3d-kaggle/orchestrate.mjs';
 
 const ORIGIN = 'https://app.caelusmaritime.dev';
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]);
@@ -62,28 +60,16 @@ async function createTestOidcKeypair(kid = 'caelus-test-kid-1') {
   return { pair, jwks: { keys: [pubJwk] }, signJwt };
 }
 
-function buildSyntheticGlb(kind: 'ship' | 'tower'): Uint8Array {
+function buildSyntheticGlb(): Uint8Array {
   const pts: number[] = [];
-  if (kind === 'ship') {
-    const L = 1, B = 0.2, H = 0.25;
-    for (let i = 0; i <= 50; i++) {
-      const t = i / 50; // 0 stern .. 1 bow
-      const half = (B / 2) * (t > 0.7 ? Math.max(0.03, (1 - t) / 0.3) : 1);
-      const topH = H * (t < 0.28 ? 1.0 : 0.38);
-      for (let j = 0; j <= 5; j++) {
-        const y = (j / 5) * topH;
-        for (const z of [-half, half]) pts.push((t - 0.5) * L, y, z);
-      }
-    }
-  } else {
-    // Tall central spire (completely different side profile from a ship with aft superstructure)
-    for (let i = 0; i <= 50; i++) {
-      const t = i / 50;
-      const topH = Math.abs(t - 0.5) < 0.08 ? 1.0 : 0.05;
-      for (let j = 0; j <= 5; j++) {
-        const y = (j / 5) * topH;
-        for (const z of [-0.1, 0.1]) pts.push(t - 0.5, y, z);
-      }
+  const L = 1, B = 0.2, H = 0.25;
+  for (let i = 0; i <= 50; i++) {
+    const t = i / 50; // 0 stern .. 1 bow
+    const half = (B / 2) * (t > 0.7 ? Math.max(0.03, (1 - t) / 0.3) : 1);
+    const topH = H * (t < 0.28 ? 1.0 : 0.38);
+    for (let j = 0; j <= 5; j++) {
+      const y = (j / 5) * topH;
+      for (const z of [-half, half]) pts.push((t - 0.5) * L, y, z);
     }
   }
   const pos = new Float32Array(pts);
@@ -213,7 +199,7 @@ describe('Ship 3D two-stage D1 queue, worker OIDC upload, and best-model resolut
     clearOidcJwksCache();
   });
 
-  it('enqueues idempotently, runs Stage 1 Blender & Stage 2 Pixal3D via OIDC, enforces 5 MB cap, and keeps previous model on profile rejection', async () => {
+  it('enqueues idempotently, runs the Blender job via OIDC, enforces the 5 MB cap and serves the model', async () => {
     const env = { DB: createD1(), SHIP_PHOTOS: createKv() };
     const { jwks, signJwt } = await createTestOidcKeypair();
     const nowMs = () => 1_800_000_000_000;
@@ -291,7 +277,7 @@ describe('Ship 3D two-stage D1 queue, worker OIDC upload, and best-model resolut
     expect(initial.status).toBe(200);
     expect(initial.body).toMatchObject({ ok: true, available: false, provenance: 'in-browser' });
 
-    // Enqueue Stage 1 (blender) + Stage 2 (pixal3d) using the ship's real photo in D1
+    // Enqueue the Blender job using the ship's real photo in D1
     const enq1 = await call('POST', '/api/v1/fleet/ship3d/jobs', {
       company_id: cid,
       imo: '9016882',
@@ -303,7 +289,7 @@ describe('Ship 3D two-stage D1 queue, worker OIDC upload, and best-model resolut
     expect(enq1.status).toBe(202);
     expect(enq1.body.idempotent).toBe(false);
     const blenderJobId = enq1.body.jobs.blender.id as string;
-    const pixalJobId = enq1.body.jobs.pixal3d.id as string;
+    expect(Object.keys(enq1.body.jobs)).toEqual(['blender']);
 
     // Idempotent re-enqueue returns identical job IDs without creating duplicates
     const enq2 = await call('POST', '/api/v1/fleet/ship3d/jobs', {
@@ -317,7 +303,6 @@ describe('Ship 3D two-stage D1 queue, worker OIDC upload, and best-model resolut
     expect(enq2.status).toBe(200);
     expect(enq2.body.idempotent).toBe(true);
     expect(enq2.body.jobs.blender.id).toBe(blenderJobId);
-    expect(enq2.body.jobs.pixal3d.id).toBe(pixalJobId);
 
     // Worker without OIDC token is refused
     const noOidc = await call('GET', '/api/v1/fleet/ship3d/jobs/next?stage=blender');
@@ -348,7 +333,7 @@ describe('Ship 3D two-stage D1 queue, worker OIDC upload, and best-model resolut
     expect(tooBig.status).toBe(413);
 
     // Valid Blender GLB upload succeeds
-    const shipGlb = buildSyntheticGlb('ship');
+    const shipGlb = buildSyntheticGlb();
     const upBlender = await call('POST', `/api/v1/fleet/ship3d/jobs/${blenderJobId}/result`, shipGlb, {
       Authorization: `Bearer ${workerJwt}`,
       'Content-Type': 'model/gltf-binary',
@@ -371,82 +356,24 @@ describe('Ship 3D two-stage D1 queue, worker OIDC upload, and best-model resolut
     expect(glbBin.headers.get('X-Caelus-3D-Provenance')).toBe('blender-base');
     expect((glbBin.body as Uint8Array).byteLength).toBe(shipGlb.byteLength);
 
-    // Stage 2 (Pixal3D) uploads a mismatched tower GLB -> client profile check rejects it & keeps blender-base!
-    const leasePixal = await call('GET', '/api/v1/fleet/ship3d/jobs/next?stage=pixal3d', undefined, {
-      Authorization: `Bearer ${workerJwt}`,
-    });
-    expect(leasePixal.body.job.id).toBe(pixalJobId);
-
-    const towerGlb = buildSyntheticGlb('tower');
-    const upPixal = await call('POST', `/api/v1/fleet/ship3d/jobs/${pixalJobId}/result`, towerGlb, {
-      Authorization: `Bearer ${workerJwt}`,
-      'Content-Type': 'model/gltf-binary',
-    });
-    expect(upPixal.status).toBe(200);
-    expect((await call('GET', '/api/v1/fleet/ship3d/9016882')).body.provenance).toBe('pixal3d');
-
-    // Compute realistic ship photo side profile from shipGlb vertices (including waterline y = 0)
-    const shipAlong: number[] = [];
-    const shipUp: number[] = [];
-    for (let i = 0; i <= 50; i++) {
-      const t = i / 50;
-      shipAlong.push(t - 0.5, t - 0.5);
-      shipUp.push(0, t < 0.28 ? 0.25 : 0.095);
-    }
-    const shipProfile = meshSideProfile(shipAlong, shipUp);
-
-    // Client downloads Pixal3D tower GLB -> photoProfileCheck rejects it and calls /reject!
+    // The browser client downloads the same file
     const clientFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = typeof input === 'string' ? input : input.toString();
-      const method = (init?.method || 'GET').toUpperCase();
-      const fullUrl = url.startsWith('http') ? url : `${ORIGIN}${url}`;
-      const hdrs = new Headers(init?.headers);
-      if (cookie) hdrs.set('Cookie', cookie);
-      const req = new Request(fullUrl, { method, headers: hdrs, body: init?.body });
-      const pathname = new URL(fullUrl).pathname;
-      return (await handleShip3dApi(req, env as never, pathname, oidcOpts))!;
+      const p = String(input);
+      const req = new Request(ORIGIN + p, { method: init?.method, headers: init?.headers });
+      return (await handleShip3dApi(req, env as never, p.split('?')[0], oidcOpts))!;
     }) as typeof fetch;
-
-    const badUpgrade = await downloadAndValidateServerShip3dGlb({
-      imo: '9016882',
-      stage: 'pixal3d',
-      jobId: pixalJobId,
-      dims: { loaMeters: 99.95, beamMeters: 16.53 },
-      vesselType: 'chemical tanker',
-      photoSide: { profile: shipProfile, bowRightScore: 1.0 },
-      fetchImpl: clientFetch,
-    });
-    expect(badUpgrade.ok).toBe(false);
-    if (!badUpgrade.ok) {
-      expect(badUpgrade.rejectedByProfileCheck).toBe(true);
-      expect(badUpgrade.reason).toContain('keeping previous model');
+    const dl = await downloadServerShip3dGlb('9016882', clientFetch);
+    expect(dl.ok).toBe(true);
+    if (dl.ok) {
+      expect(dl.glbBytes.byteLength).toBe(shipGlb.byteLength);
+      expect(dl.createdUtc).toBe(afterBlender.body.created_utc);
     }
 
-    // Server automatically reverted to blender-base and recorded the rejection reason!
-    const afterReject = await call('GET', '/api/v1/fleet/ship3d/9016882');
-    expect(afterReject.body.provenance).toBe('blender-base');
-    expect(afterReject.body.jobs.pixal3d.status).toBe('failed');
-    expect(afterReject.body.jobs.pixal3d.error).toContain('PHOTO_PROFILE_MISMATCH:');
-
-    // Uploading a matching ship-shaped Pixal3D GLB passes profile check and fits LOA/beam!
-    await call('POST', `/api/v1/fleet/ship3d/jobs/${pixalJobId}/result`, shipGlb, {
+    // Blender is the only stage: no worker can lease another one
+    const otherStage = await call('GET', '/api/v1/fleet/ship3d/jobs/next?stage=other', undefined, {
       Authorization: `Bearer ${workerJwt}`,
-      'Content-Type': 'model/gltf-binary',
     });
-    const goodUpgrade = await downloadAndValidateServerShip3dGlb({
-      imo: '9016882',
-      stage: 'pixal3d',
-      jobId: pixalJobId,
-      dims: { loaMeters: 99.95, beamMeters: 16.53 },
-      vesselType: 'chemical tanker',
-      photoSide: { profile: shipProfile, bowRightScore: 1.0 },
-      fetchImpl: clientFetch,
-    });
-    expect(goodUpgrade.ok).toBe(true);
-    if (goodUpgrade.ok) {
-      expect(goodUpgrade.provenance).toBe('pixal3d');
-      expect(goodUpgrade.profileAgreement).toBeGreaterThanOrEqual(0.7);
-    }
+    expect(otherStage.status).toBe(400);
 
     // Verify photo_base64 direct upload also works cleanly for a second IMO (Venta Maersk)
     const direct = await call('POST', '/api/v1/fleet/ship3d/jobs', {
@@ -461,18 +388,5 @@ describe('Ship 3D two-stage D1 queue, worker OIDC upload, and best-model resolut
     });
     expect(direct.status).toBe(202);
     expect(direct.body.jobs.blender.status).toBe('queued');
-  });
-});
-
-describe('Kaggle Stage 2 graceful gating when secrets are missing', () => {
-  it('logs "Kaggle not configured" and exits cleanly with 0 processed jobs', async () => {
-    expect(isKaggleConfigured({})).toBe(false);
-    expect(isKaggleConfigured({ KAGGLE_USERNAME: 'u' })).toBe(false);
-    expect(isKaggleConfigured({ KAGGLE_USERNAME: 'u', KAGGLE_KEY: 'k' })).toBe(true);
-
-    const logs: string[] = [];
-    const res = await runKaggleOrchestrator({ env: {}, log: (m: string) => logs.push(m) });
-    expect(res).toEqual({ configured: false, processed: 0 });
-    expect(logs).toContain('Kaggle not configured');
   });
 });

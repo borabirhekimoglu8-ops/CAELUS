@@ -441,6 +441,6 @@ describe('CAELUS NEON — Final Integration & Zero-Fake Suite', () => {
     expect(syncRes.mode).toBe('local_offline_crdt');
 
     expect(MAX_GLB_BUDGET_BYTES).toBe(3 * 1024 * 1024);
-    expect(PHOTO_TO_3D_ENGINES.map((e) => e.id)).toEqual(['trellis2', 'hunyuan3d2', 'triposr']);
+    expect(PHOTO_TO_3D_ENGINES.map((e) => e.id)).toEqual(['trellis2']);
   });
 });

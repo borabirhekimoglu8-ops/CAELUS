@@ -41,7 +41,7 @@ The small checkpoint (0.42 GB) is a pretrained atmosphere model, not the wave mo
 - Runtime of a 24 h forecast for two basins: **ölçülemedi**.
 - Error compared with the current source (Open-Meteo / Track 0, ECMWF and GFS-Wave): **ölçülemedi**.
 
-This repository's Kaggle stage (`ship3d-kaggle.yml`) shows the Kaggle secrets are set, so a run is technically possible once you OK the new package.
+The Kaggle secrets are set in this repository, so a run is technically possible once you OK the new package.
 
 ## Comparison plan once run
 
@@ -99,4 +99,3 @@ Caveats:
 
 - The old `KAGGLE_USERNAME`/`KAGGLE_KEY` pair is refused by kaggle 2.2.5 for uploads and kernel pushes.
 - The user added a `KAGGLE_API_TOKEN` secret on 20 Dec 2026, and the push worked with it.
-- `ship3d-kaggle.yml` still uses the old pair, so it will probably be refused the same way when it next has jobs.
