@@ -238,6 +238,7 @@ test.describe("CAELUS v6 — Complete Live Verification & Visual Proof Gate (144
     await page.getByText("Samos (Vathy)").click();
     await page.getByTestId("launch-passage-btn").click();
 
+    await page.getByTestId("map-controls-toggle").click({ timeout: 15_000 });
     await expect(page.getByTestId("map-v5-controls-bar")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("map-projection-toggle-btn")).toBeVisible();
     await expect(page.getByTestId("map-layer-tss-toggle")).toBeVisible();

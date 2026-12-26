@@ -109,6 +109,9 @@ html[data-lighting='day'] .hf-root:has(:is(.caelus-sea.is-day, .fl-stage[data-da
   }
   .hf-places button { height: 56px; border-block-end: 0; border-block-start: 3px solid var(--hf-line); overflow: hidden; text-overflow: ellipsis; }
   .hf-places button[aria-current] { color: var(--hf-ink); border-block-start-color: currentColor; }
+  /* The mobile bottom tab bar already provides direct access to Core; keep the floating pill off the nav tabs. */
+  .hf-root .caelus-floating-core-trigger { display: none !important; }
+  .hf-root .caelus-floating-core-panel { inset-block-end: calc(var(--hf-tabs-h, 56px) + 8px) !important; inset-inline-end: 12px !important; max-height: calc(100svh - 140px) !important; }
 }
 @media (max-width: 359px) {
   .hf-bar { padding: 0 14px; font-size: 15px; gap: 10px; }

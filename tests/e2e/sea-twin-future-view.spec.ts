@@ -177,6 +177,7 @@ async function openWithFlag(page: Page) {
   await page.getByTestId('dest-port-dropdown').locator('button').nth(1).click();
   await page.getByTestId('launch-passage-btn').click();
   await expect(page.getByTestId('passage-map-canvas')).toBeVisible({ timeout: 20_000 });
+  await page.getByTestId('map-controls-toggle').click();
   await expect(page.getByTestId('sea-twin-toggle')).toBeVisible({ timeout: 20_000 });
   await page.getByTestId('sea-twin-toggle').click();
   await expect(page.getByTestId('sea-twin-drawer')).toBeVisible();
@@ -195,7 +196,8 @@ test.describe('Track A2 sea twin future view (sea_twin_beta)', () => {
     await page.getByTestId('dest-port-dropdown').locator('button').nth(1).click();
     await page.getByTestId('launch-passage-btn').click();
     await expect(page.getByTestId('passage-map-canvas')).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByTestId('sea-twin-toggle')).toBeVisible({ timeout: 20_000 });
+    await page.getByTestId('map-controls-toggle').click();
+  await expect(page.getByTestId('sea-twin-toggle')).toBeVisible({ timeout: 20_000 });
   });
 
   test('is hidden when the flag is switched off', async ({ page }) => {

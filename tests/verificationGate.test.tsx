@@ -110,10 +110,10 @@ describe('NİHAİ DOĞRULAMA KAPISI (CAELUS v25 Uçtan Uca Denetim)', () => {
     // 3. >=%85 açık sahne, 56px sol çubuk, üstte sıfır çift hap bar, sıfır varsayılan gemi
     expect(screen.getByTestId('left-56px-rail')).toBeInTheDocument();
     expect(computeOpenSceneViewportRatio(1920, 1080, false)).toBeGreaterThanOrEqual(0.85);
-    expect(screen.getByText('Select Vessel (IMO Registered)')).toBeInTheDocument();
+    expect(screen.getByText('Choose a ship')).toBeInTheDocument();
 
     // 4. Sağ üstten gerçek /api/vessels aramasıyla IMO 8607933 (İDO EGE) seç
-    fireEvent.click(screen.getByText('Select Vessel (IMO Registered)'));
+    fireEvent.click(screen.getByText('Choose a ship'));
     fireEvent.change(screen.getByTestId('vessel-search-input'), {
       target: { value: '8607933' },
     });

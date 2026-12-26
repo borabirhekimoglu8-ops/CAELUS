@@ -209,11 +209,13 @@ export async function runIrisXePerfAudit(): Promise<void> {
 
       // Çekirdek sahne + Wave 2 çekmece + Seyir Defteri + 360° Gemi Stüdyosu ısınma (JIT + tek seferlik önbellek)
       for (let w = 0; w < 2; w++) {
+        await page.click('[data-testid="route-map-tools-btn"]');
         await page.click('[data-testid="rail-btn-autonomous_wave2"]');
         await page.waitForSelector('[data-testid="autonomous-wave2-drawer"]', { timeout: 10_000 });
         await page.click('[data-testid="wave2-tab-whitespace"]');
         await page.click('[data-testid="wave2-tab-eod_variance"]');
         await page.click('[data-testid="drawer-close-btn"]');
+        await page.click('[data-testid="route-map-tools-btn"]');
         await page.click('[data-testid="rail-btn-deck_logbook"]');
         await page.waitForSelector('[data-testid="deck-logbook-drawer"]', { timeout: 10_000 });
         await page.click('[data-testid="drawer-close-btn"]');
@@ -283,6 +285,7 @@ export async function runIrisXePerfAudit(): Promise<void> {
       let cycle = 1;
       while ((Date.now() - startMs) / 1000 < targetDurationSec) {
         // 1. Otonom Zeka (Kırmızı Takım -> Boş Hat -> Gün Sonu)
+        await page.click('[data-testid="route-map-tools-btn"]');
         await page.click('[data-testid="rail-btn-autonomous_wave2"]');
         await page.waitForSelector('[data-testid="autonomous-wave2-drawer"]', { timeout: 8000 });
         await page.click('[data-testid="wave2-tab-red_team"]');
@@ -291,6 +294,7 @@ export async function runIrisXePerfAudit(): Promise<void> {
         await page.click('[data-testid="drawer-close-btn"]');
 
         // 2. Ed25519 Seyir Defteri
+        await page.click('[data-testid="route-map-tools-btn"]');
         await page.click('[data-testid="rail-btn-deck_logbook"]');
         await page.waitForSelector('[data-testid="deck-logbook-drawer"]', { timeout: 8000 });
         await page.click('[data-testid="drawer-close-btn"]');

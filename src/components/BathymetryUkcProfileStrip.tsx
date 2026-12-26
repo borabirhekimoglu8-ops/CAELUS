@@ -1,8 +1,8 @@
 import React from 'react';
-import { Play, Pause, AlertTriangle, RotateCcw } from 'lucide-react';
 import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
 import { metresOrUnknown, yourFigureMark } from '../domain/ports/portLimits';
 import { useI18n } from '../i18n';
+import { routeMapCopy } from './route/routeMapCopy';
 
 interface BathymetryUkcProfileStripProps {
   route: ComputedSeaRoute;
@@ -25,7 +25,7 @@ interface BathymetryUkcProfileStripProps {
 
 /**
  * 4B Sefer Zaman Kaydırıcısı + Deniz Tabanı Batimetri ve Karina Altı Emniyet (UKC) Kesiti.
- * WCAG AA (>= 4.5:1) kontrast ve Swiss kurumsal açık tema ile tasarlanmıştır.
+ * Haritanın altında boydan boya durur.
  */
 export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps> = ({
   route,
@@ -37,7 +37,8 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
   vesselSelected = true,
   draftKnown = true,
 }) => {
-  const { locale, t, tf } = useI18n();
+  const { t, tf } = useI18n();
+  const copy = routeMapCopy();
   const samples = route.bathymetryProfile;
   const maxDepth = Math.max(25, ...samples.map((s) => s.seabedDepthMeters));
   const currentIdx = Math.min(
@@ -84,188 +85,61 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
   const cursorX = Number((voyageProgress * W).toFixed(1));
 
   return (
-    <div
-      data-testid="voyage-4d-ukc-strip"
-      className="no-print"
-      style={{
-        position: 'absolute',
-        bottom: '14px',
-        left: '50%',
-        transform: 'translateX(-50%)',
-        width: 'min(860px, calc(100% - 210px))',
-        background: 'rgba(15, 25, 45, 0.84)',
-        backdropFilter: 'blur(12px)',
-        border: `1px solid ${
-          activeIsCritical ? '#F87171' : 'rgba(148, 179, 214, 0.18)'
-        }`,
-        borderRadius: '6px',
-        padding: '10px 14px',
-        zIndex: 20,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '8px',
-        color: '#F1F5F9',
-      }}
-    >
-      {/* Üst Satır: 4B Sefer Zaman Kontrolleri ve Anlık UKC Okuması */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '12px',
-          fontSize: '12px',
-          fontVariantNumeric: 'tabular-nums',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+    <div data-testid="voyage-4d-ukc-strip" className="rm-strip no-print" data-critical={activeIsCritical || undefined}>
+      <div className="rm-strip-line">
+        <button type="button" className="rm-word" data-testid="voyage-4d-play-btn" aria-pressed={playing4d} onClick={onTogglePlay}>
+          {playing4d ? copy.pause : copy.play}
+        </button>
+        <span>
+          {t('ui.prefixTPlus')}{elapsedHours} {t('ui.unitHoursSlash')} {route.estimatedHours} {t('ui.unitHours')}
+        </span>
+        <span>
+          {activeSample?.distanceNmFromOrigin ?? Number((route.totalDistanceNm * voyageProgress).toFixed(1))} / {route.totalDistanceNm} {t('ui.unitNm')}
+        </span>
+        <span className="rm-strip-depth">
+          {t('ui.seabedLabel')} <strong>{metresOrUnknown(activeSample?.seabedDepthMeters, t('ui.unitMeter'))}</strong>{yourFigureMark(route.origin, route.destination)} {t('ui.netUkcBullet')}{' '}
+          {ukcReliable ? (
+            <strong className={activeIsCritical ? 'rm-late' : undefined}>
+              {metresOrUnknown(activeSample?.netUkcMeters, t('ui.unitMeter'))}
+            </strong>
+          ) : vesselSelected ? (
+            <span data-testid="ukc-needs-draft">{tf('route-panel-need-draft')}</span>
+          ) : (
+            <span data-testid="ukc-needs-vessel">{tf('route-panel-need-vessel')}</span>
+          )}
+        </span>
+        {hasCriticalShoal && worstShoal && (
           <button
             type="button"
-            data-testid="voyage-4d-play-btn"
-            onClick={onTogglePlay}
-            aria-label={
-              playing4d
-                ? locale === 'tr'
-                  ? 'Sefer canlandırmasını duraklat'
-                  : 'Pause voyage animation'
-                : locale === 'tr'
-                  ? '4B seferi oynat'
-                  : 'Play 4D voyage'
-            }
-            style={{
-              width: '30px',
-              height: '30px',
-              borderRadius: '6px',
-              border: '1px solid rgba(56, 189, 248, 0.45)',
-              background: 'var(--caelus-accent-btn-gradient)',
-              color: '#F8FAFC',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-            }}
+            className="rm-word rm-late"
+            data-testid="route-shoal-warning"
+            onClick={() => onChangeProgress(worstShoalIdx / Math.max(1, samples.length - 1))}
+            title={tf('route-shoal-jump')}
           >
-            {playing4d ? <Pause size={14} strokeWidth={2.2} /> : <Play size={14} strokeWidth={2.2} />}
+            {tf('route-shoal-where', {
+              nm: String(worstShoal.distanceNmFromOrigin),
+              ukc: worstShoal.netUkcMeters.toFixed(1),
+            })}
           </button>
-
-          <span className="caelus-mono-num" style={{ color: '#F1F5F9', fontWeight: 700 }}>
-            {t('ui.prefixTPlus')}{elapsedHours} {t('ui.unitHoursSlash')} {route.estimatedHours} {t('ui.unitHours')}
-          </span>
-          <span className="caelus-mono-num" style={{ color: '#94A3B8' }}>
-            • {activeSample?.distanceNmFromOrigin ?? Number((route.totalDistanceNm * voyageProgress).toFixed(1))} / {route.totalDistanceNm} {t('ui.unitNm')}
-          </span>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          {hasCriticalShoal && worstShoal && (
-            <button
-              type="button"
-              data-testid="route-shoal-warning"
-              onClick={() => onChangeProgress(worstShoalIdx / Math.max(1, samples.length - 1))}
-              title={tf('route-shoal-jump')}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-                color: '#FCA5A5',
-                background: 'rgba(239, 68, 68, 0.16)',
-                border: '1px solid rgba(248, 113, 113, 0.45)',
-                padding: '2px 8px',
-                borderRadius: '4px',
-                fontSize: '12px',
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
-            >
-              <AlertTriangle size={12} color="#F87171" />
-              {tf('route-shoal-where', {
-                nm: String(worstShoal.distanceNmFromOrigin),
-                ukc: worstShoal.netUkcMeters.toFixed(1),
-              })}
-            </button>
-          )}
-
-          <span className="caelus-mono-num" style={{ color: '#CBD5E1' }}>
-            {t('ui.seabedLabel')} <strong style={{ color: '#F1F5F9' }}>{metresOrUnknown(activeSample?.seabedDepthMeters, t('ui.unitMeter'))}</strong>{yourFigureMark(route.origin, route.destination)} {t('ui.netUkcBullet')}{' '}
-            {ukcReliable ? (
-              <strong
-                style={{
-                  color: activeIsCritical ? '#F87171' : '#38BDF8',
-                }}
-              >
-                {metresOrUnknown(activeSample?.netUkcMeters, t('ui.unitMeter'))}
-              </strong>
-            ) : vesselSelected ? (
-              <span data-testid="ukc-needs-draft" style={{ color: '#94A3B8' }}>
-                {tf('route-panel-need-draft')}
-              </span>
-            ) : (
-              <span data-testid="ukc-needs-vessel" style={{ color: '#94A3B8' }}>
-                {tf('route-panel-need-vessel')}
-              </span>
-            )}
-          </span>
-
-          {route.viaPoints.length > 0 && onResetBentRoute && (
-            <button
-              type="button"
-              onClick={onResetBentRoute}
-              title={t('ui.resetBentRouteTitle')}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-                background: 'rgba(11, 20, 38, 0.84)',
-                border: '1px solid var(--caelus-border-strong)',
-                color: '#F1F5F9',
-                borderRadius: '6px',
-                padding: '4px 8px',
-                fontSize: '12px',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              <RotateCcw size={11} />
-              <span>{t('ui.resetRouteOpenParen')}{route.viaPoints.length})</span>
-            </button>
-          )}
-        </div>
+        )}
+        {route.viaPoints.length > 0 && onResetBentRoute && (
+          <button type="button" className="rm-word" onClick={onResetBentRoute} title={t('ui.resetBentRouteTitle')}>
+            {t('ui.resetRouteOpenParen')}{route.viaPoints.length})
+          </button>
+        )}
       </div>
 
-      {/* Alt Satır: Etkileşimli Deniz Tabanı Batimetri Kesiti ve 4B Kaydırıcı */}
-      <div style={{ position: 'relative', height: `${H}px`, width: '100%' }}>
-        <svg
-          viewBox={`0 0 ${W} ${H}`}
-          preserveAspectRatio="none"
-          style={{
-            width: '100%',
-            height: '100%',
-            borderRadius: '6px',
-            background: '#091121',
-            border: '1px solid rgba(148, 179, 214, 0.16)',
-            display: 'block',
-          }}
-        >
-          <line x1={0} y1={5} x2={W} y2={5} stroke="#38BDF8" strokeWidth="1.2" />
+      {/* The seabed under the whole route; drawing a finger along it moves the ship. */}
+      <div className="rm-strip-sea">
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+          <line className="rm-surface" x1={0} y1={5} x2={W} y2={5} />
+          <polygon className="rm-seabed" points={seabedPolygonPoints} />
+          <polyline className="rm-seabed-line" points={seabedLinePoints} />
           {ukcReliable && activeSample && (
-            <line
-              x1={0}
-              y1={keelY}
-              x2={W}
-              y2={keelY}
-              stroke="#F87171"
-              strokeWidth="1.2"
-              strokeDasharray="4 3"
-            />
+            <line className="rm-keel" x1={0} y1={keelY} x2={W} y2={keelY} />
           )}
-          <polygon points={seabedPolygonPoints} fill="rgba(56, 189, 248, 0.18)" />
-          <polyline points={seabedLinePoints} fill="none" stroke="#94A3B8" strokeWidth="1.5" />
-          <line x1={cursorX} y1={0} x2={cursorX} y2={H} stroke="#38BDF8" strokeWidth="2" />
-          {ukcReliable && activeSample && (
-            <circle cx={cursorX} cy={keelY} r={3.5} fill="#38BDF8" stroke="#070D19" strokeWidth="1.2" />
-          )}
+          <line className="rm-now" x1={cursorX} y1={0} x2={cursorX} y2={H} />
         </svg>
-
         <input
           type="range"
           aria-label={t('ui.voyageSliderAria')}
@@ -274,15 +148,6 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
           step={5}
           value={Math.round(voyageProgress * 1000)}
           onChange={(e) => onChangeProgress(Number(e.target.value) / 1000)}
-          style={{
-            position: 'absolute',
-            inset: 0,
-            width: '100%',
-            height: '100%',
-            opacity: 0,
-            cursor: 'ew-resize',
-            margin: 0,
-          }}
         />
       </div>
     </div>

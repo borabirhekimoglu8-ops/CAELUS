@@ -98,7 +98,7 @@ describe('NEON Kural #1 — Sıfır Örnek Gemi, Gerçek /api/vessels Araması &
     );
 
     // Açıldığında sıfır örnek gemi: yalnızca arama çağrısı görünür
-    fireEvent.click(screen.getByText('Select Vessel (IMO Registered)'));
+    fireEvent.click(screen.getByText('Choose a ship'));
     expect(screen.getByTestId('vessel-search-prompt')).toBeInTheDocument();
     expect(screen.queryByTestId('vessel-option-8607933')).not.toBeInTheDocument();
 

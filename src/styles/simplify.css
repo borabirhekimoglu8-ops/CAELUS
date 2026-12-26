@@ -124,10 +124,6 @@ html[data-theme-mode="mono-dark"] .caelus-primary-rail-item[data-rail-tier="seco
 /* --- Siyah beyaz modlar: kabuktaki lacivert vurgu yerine siyah/beyaz; durum renkleri dokunulmaz --- */
 html[data-theme-mode="mono-light"] .caelus-primary-rail-item[aria-current="page"],
 html[data-theme-mode="mono-dark"] .caelus-primary-rail-item[aria-current="page"],
-html[data-theme-mode="mono-light"] .caelus-rail-btn.active,
-html[data-theme-mode="mono-dark"] .caelus-rail-btn.active,
-html[data-theme-mode="mono-light"] .caelus-mode-switch button.active,
-html[data-theme-mode="mono-dark"] .caelus-mode-switch button.active,
 html[data-theme-mode="mono-light"] .cx-seg button[aria-selected='true'],
 html[data-theme-mode="mono-dark"] .cx-seg button[aria-selected='true'],
 html[data-theme-mode="mono-light"] .cx-seg button[aria-pressed='true'],

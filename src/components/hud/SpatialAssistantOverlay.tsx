@@ -1,19 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  AlertTriangle,
-  Camera,
-  ChevronDown,
-  Clock,
-  Crosshair,
-  Download,
-  HelpCircle,
-  Layers,
-  Lock,
-  ShieldAlert,
-  Unlock,
-  X,
-} from 'lucide-react';
-import {
   formatIntentIdShort,
   formatLedgerSealShort,
   type EphemeralSpatialLayerRecord,
@@ -24,6 +10,7 @@ import { fixedBytesToHex } from '../../contracts/ipcArrowContract';
 import type { ComputedSeaRoute } from '../../routing/maritimeSeaRouter';
 import type { VerifiedImoVessel } from '../../data/imoVesselsRegistry';
 import { useI18n } from '../../i18n';
+import { routeMapCopy } from '../route/routeMapCopy';
 import { metresOrUnknown } from '../../domain/ports/portLimits';
 
 interface SpatialAssistantOverlayProps {
@@ -47,18 +34,8 @@ interface SpatialAssistantOverlayProps {
   onToggleOrbitLock: () => void;
 }
 
-const FROSTED_SURFACE: React.CSSProperties = {
-  background: 'rgba(15, 25, 45, 0.84)',
-  backdropFilter: 'blur(12px)',
-  WebkitBackdropFilter: 'blur(12px)',
-  border: '1px solid rgba(148, 179, 214, 0.16)',
-  borderRadius: '0px',
-  color: '#F1F5F9',
-};
-
 /**
- * CAELUS NEON — Section C Spatial Assistant Bar, Crisis Triage Card & One-Click "Why?" Drawer
- * Synchronized Deep Maritime Obsidian Frosted Navy HUD (WCAG AA/AAA).
+ * The chart's own line to ask in, the emergency sheet and the "Why?" sheet.
  */
 export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = ({
   route,
@@ -81,10 +58,12 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
   onToggleOrbitLock,
 }) => {
   const { locale, t } = useI18n();
+  const copy = routeMapCopy();
   const [queryInput, setQueryInput] = useState('');
   const [whyOpen, setWhyOpen] = useState(false);
   // Toolbar menus: View (CAD, temporary layer) and Export (PNG, PDF).
   // Menu items stay mounted (hidden when closed) so every action keeps its test id.
+  const [wordsOpen, setWordsOpen] = useState(false);
   const [openToolbarMenu, setOpenToolbarMenu] = useState<null | 'view' | 'export'>(null);
 
   useEffect(() => {
@@ -111,33 +90,6 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
     locale === 'tr' ? 'Dışa aktar' : locale === 'el' ? 'Εξαγωγή' : locale === 'fr' ? 'Exporter' : 'Export';
   const viewMenuActive = blueprintCadMode || Boolean(activeEphemeralLayer);
 
-  const toolbarMenuTriggerStyle = (open: boolean, active: boolean): React.CSSProperties => ({
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '3px',
-    padding: '2px 6px',
-    borderRadius: '0px',
-    border: `1px solid ${open || active ? 'rgba(56, 189, 248, 0.45)' : 'rgba(148, 179, 214, 0.2)'}`,
-    background: active ? 'var(--caelus-accent-btn-gradient)' : 'rgba(15, 25, 45, 0.72)',
-    color: active ? '#F8FAFC' : '#CBD5E1',
-    fontSize: '14px',
-    fontWeight: 600,
-    cursor: 'pointer',
-  });
-
-  const toolbarMenuPanelStyle = (open: boolean): React.CSSProperties => ({
-    ...FROSTED_SURFACE,
-    position: 'absolute',
-    top: 'calc(100% + 4px)',
-    left: 0,
-    zIndex: 30,
-    minWidth: '150px',
-    padding: '6px',
-    display: open ? 'flex' : 'none',
-    flexDirection: 'column',
-    alignItems: 'stretch',
-    gap: '4px',
-  });
   const [noticeCopied, setNoticeCopied] = useState(false);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -169,197 +121,68 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
 
   return (
     <>
-      {/* Item 60: Crisis Mode — Calm Zero-Clutter Triage Overlay */}
+      {/* An emergency: only what is needed now. */}
       {crisisMode && (
         <aside
           data-testid="crisis-triage-panel"
           role="region"
           aria-label={t('ui.crisisTriagePanelAria')}
-          className="no-print"
-          style={{
-            ...FROSTED_SURFACE,
-            position: 'absolute',
-            top: '14px',
-            left: '14px',
-            zIndex: 28,
-            width: '360px',
-            maxWidth: 'calc(100% - 28px)',
-            borderColor: 'rgba(248, 113, 113, 0.55)',
-            padding: '12px 14px',
-          }}
+          className="rm-panel rm-side no-print"
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <ShieldAlert size={15} color="#F87171" />
-              <span style={{ fontSize: '14px', fontWeight: 700, color: '#F87171', letterSpacing: '0.04em' }}>
-                {t('ui.crisisTriageBanner')}
-              </span>
-            </div>
-            <button
-              type="button"
-              data-testid="crisis-mode-exit-btn"
-              onClick={onToggleCrisisMode}
-              className="caelus-btn-ghost"
-              style={{ padding: '2px 7px', fontSize: '14px' }}
-            >
+          <header>
+            <h2 className="rm-late">{t('ui.crisisTriageBanner')}</h2>
+            <button type="button" data-testid="crisis-mode-exit-btn" onClick={onToggleCrisisMode}>
               {t('ui.exitCaps')}
             </button>
-          </div>
+          </header>
+          <dl className="rm-rows">
+            <div>
+              <dt>{t('ui.activeCorridorCaps')}</dt>
+              <dd>{route.origin.unlocode} → {route.destination.unlocode}</dd>
+            </div>
+            <div>
+              <dt>{t('ui.minUkcCaps')}</dt>
+              <dd className={minUkcMeters !== null && minUkcMeters < 1.2 ? 'rm-late' : undefined}>
+                {minUkcMeters !== null ? `${minUkcMeters} m` : `${channelText} ${locale === 'tr' ? 'kanal' : 'channel'}`}
+              </dd>
+            </div>
+          </dl>
 
-          <div
-            className="caelus-mono-num"
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
-              gap: '8px',
-              marginTop: '10px',
-              fontSize: '14px',
-            }}
-          >
-            <div style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid rgba(148, 179, 214, 0.16)', borderRadius: '4px', padding: '7px' }}>
-              <div style={{ fontSize: '14px', color: '#94A3B8' }}>{t('ui.activeCorridorCaps')}</div>
-              <div style={{ fontWeight: 700, color: '#F1F5F9', marginTop: '2px' }}>
-                {route.origin.unlocode} → {route.destination.unlocode}
-              </div>
-            </div>
-            <div style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid rgba(148, 179, 214, 0.16)', borderRadius: '4px', padding: '7px' }}>
-              <div style={{ fontSize: '14px', color: '#94A3B8' }}>{t('ui.minUkcCaps')}</div>
-              <div
-                style={{
-                  fontWeight: 700,
-                  marginTop: '2px',
-                  color: minUkcMeters === null ? '#94A3B8' : minUkcMeters < 1.2 ? '#F87171' : '#34D399',
-                }}
-              >
-                {minUkcMeters !== null ? `${minUkcMeters} m` : `${channelText} ${locale === 'tr' ? 'KANAL' : 'CHANNEL'}`}
-              </div>
-            </div>
-          </div>
-
-          {/* Item 60: Top 3 Prioritized Crisis Actions */}
-          <div style={{ fontSize: '14px', fontWeight: 700, color: '#94A3B8', marginTop: '10px', letterSpacing: '0.06em' }}>
-            {t('ui.top3ActionsCaps')}
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', marginTop: '5px' }}>
-            <div style={{ display: 'flex', gap: '6px' }}>
-              <button
-                type="button"
-                data-testid="crisis-show-cpa-btn"
-                onClick={() => onSubmitQuery(locale === 'tr' ? 'CPA vektörleri' : 'CPA vectors')}
-                style={{
-                  flex: 1,
-                  padding: '6px 8px',
-                  borderRadius: '0px',
-                  border: '1px solid rgba(248, 113, 113, 0.5)',
-                  background: '#991B1B',
-                  color: '#F8FAFC',
-                  fontSize: '14px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-              >
-                {t('ui.action1FocusCpa')}
-              </button>
-              <button
-                type="button"
-                data-testid="crisis-open-sopep-btn"
-                onClick={onOpenEmergencyCards}
-                className="caelus-btn-ghost"
-                style={{
-                  flex: 1,
-                  padding: '6px 8px',
-                  borderRadius: '0px',
-                  fontSize: '14px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-              >
-                {t('ui.action2SopepSar')}
-              </button>
-            </div>
+          <h3>{t('ui.top3ActionsCaps')}</h3>
+          <div className="rm-lines">
+            <button
+              type="button"
+              data-testid="crisis-show-cpa-btn"
+              onClick={() => onSubmitQuery(locale === 'tr' ? 'CPA vektörleri' : 'CPA vectors')}
+            >
+              {t('ui.action1FocusCpa')}
+            </button>
+            <button type="button" data-testid="crisis-open-sopep-btn" onClick={onOpenEmergencyCards}>
+              {t('ui.action2SopepSar')}
+            </button>
             <button
               type="button"
               data-testid="crisis-export-briefing-btn"
               onClick={onExportExecutiveBriefingPdf ?? onExportExecutiveBriefing}
-              className="caelus-btn-ghost"
-              style={{
-                width: '100%',
-                padding: '6px 8px',
-                borderRadius: '0px',
-                borderColor: 'rgba(56, 189, 248, 0.4)',
-                color: '#7DD3FC',
-                fontSize: '14px',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
             >
               {t('ui.action3DownloadCrisis')}
             </button>
           </div>
 
-          {/* Item 60: Draft Emergency Notice (VTS / NAVTEX / Coastal Safety) */}
-          <div
-            data-testid="crisis-draft-notice"
-            style={{
-              marginTop: '9px',
-              background: 'rgba(11, 20, 38, 0.84)',
-              border: '1px solid rgba(148, 179, 214, 0.16)',
-              borderRadius: '0px',
-              padding: '7px 8px',
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-              <span style={{ fontSize: '14px', fontWeight: 700, color: '#F1F5F9', letterSpacing: '0.05em' }}>
-                {t('ui.draftVtsNavtexCaps')}
-              </span>
-              <button
-                type="button"
-                data-testid="crisis-copy-notice-btn"
-                onClick={handleCopyDraftNotice}
-                className="caelus-btn-ghost"
-                style={{
-                  padding: '1px 6px',
-                  fontSize: '14px',
-                  fontWeight: 600,
-                  borderRadius: '0px',
-                  color: '#38BDF8',
-                  cursor: 'pointer',
-                }}
-              >
-                {noticeCopied ? (locale === 'tr' ? 'Kopyalandı' : 'Copied') : locale === 'tr' ? 'Metni Kopyala' : 'Copy Notice'}
-              </button>
-            </div>
-            <div
-              className="caelus-mono-num"
-              style={{ fontSize: '14px', color: '#CBD5E1', lineHeight: 1.4, whiteSpace: 'normal' }}
-            >
-              {draftNoticeText}
-            </div>
+          <div data-testid="crisis-draft-notice">
+            <h3>{t('ui.draftVtsNavtexCaps')}</h3>
+            <p>{draftNoticeText}</p>
+            <button type="button" className="rm-word" data-testid="crisis-copy-notice-btn" onClick={handleCopyDraftNotice}>
+              {noticeCopied ? (locale === 'tr' ? 'Kopyalandı' : 'Copied') : locale === 'tr' ? 'Metni kopyala' : 'Copy notice'}
+            </button>
           </div>
         </aside>
       )}
 
-      {/* Items 55, 56, 57, 58, 59, 61: Compact Frosted Navy Spatial Assistant Bar */}
+      {/* One line to ask the chart, and what else it can do as words after it. */}
       {!crisisMode && (
-        <div
-          data-testid="spatial-assistant-bar"
-          className="no-print"
-          style={{
-            ...FROSTED_SURFACE,
-            position: 'absolute',
-            top: '12px',
-            left: '14px',
-            zIndex: 21,
-            width: '408px',
-            maxWidth: 'calc(100% - 460px)',
-            padding: '7px 9px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '6px',
-          }}
-        >
-          <form onSubmit={handleSubmit} style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-            <Clock size={13} color="#38BDF8" style={{ flexShrink: 0 }} />
+        <div data-testid="spatial-assistant-bar" className="rm-ask no-print" data-more={wordsOpen || undefined}>
+          <form onSubmit={handleSubmit}>
             <input
               type="text"
               data-testid="spatial-nl-scrub-input"
@@ -367,107 +190,46 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
               value={queryInput}
               onChange={(e) => setQueryInput(e.target.value)}
               placeholder={t('ui.spatialCommandPlaceholder')}
-              className="caelus-input"
-              style={{
-                flex: 1,
-                minWidth: 0,
-                padding: '4px 7px',
-                fontSize: '14px',
-              }}
             />
+            <button type="submit" data-testid="spatial-nl-submit-btn" className="rm-word">{t('ui.applyLabel')}</button>
             <button
-              type="submit"
-              data-testid="spatial-nl-submit-btn"
-              className="caelus-btn-primary"
-              style={{
-                borderRadius: '0px',
-                padding: '4px 8px',
-                fontSize: '14px',
-                fontWeight: 600,
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-              }}
+              type="button"
+              className="rm-word rm-more"
+              data-testid="spatial-more-btn"
+              aria-expanded={wordsOpen}
+              onClick={() => setWordsOpen((v) => !v)}
             >
-              {t('ui.applyLabel')}
+              {wordsOpen ? copy.close : copy.more}
             </button>
           </form>
 
-          {/* Compact Action Chips */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px' }}>
+          <div className="rm-words">
             <button
               type="button"
+              className="rm-word"
               data-testid="spatial-context-lock-btn"
               aria-pressed={contextLock.locked}
               onClick={onToggleContextLock}
               title={t('ui.lockSpatialContextTitle')}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '3px',
-                padding: '2px 6px',
-                borderRadius: '0px',
-                border: `1px solid ${contextLock.locked ? 'rgba(56, 189, 248, 0.45)' : 'rgba(148, 179, 214, 0.2)'}`,
-                background: contextLock.locked ? 'var(--caelus-accent-btn-gradient)' : 'rgba(15, 25, 45, 0.72)',
-                color: contextLock.locked ? '#F8FAFC' : '#CBD5E1',
-                fontSize: '14px',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
             >
-              {contextLock.locked ? <Lock size={10} /> : <Unlock size={10} />}
-              <span>
-                {contextLock.locked
-                  ? locale === 'en'
-                    ? 'Context Locked'
-                    : locale === 'el'
-                      ? 'Πλαίσιο Κλειδωμένο'
-                      : locale === 'fr'
-                        ? 'Contexte Verrouillé'
-                        : 'Bağlam Kilitli'
-                  : locale === 'en'
-                    ? 'Context'
-                    : locale === 'el'
-                      ? 'Πλαίσιο'
-                      : locale === 'fr'
-                        ? 'Contexte'
-                        : 'Bağlam'}
-              </span>
+              {contextLock.locked
+                ? locale === 'tr' ? 'Bağlam kilitli' : locale === 'el' ? 'Πλαίσιο κλειδωμένο' : locale === 'fr' ? 'Contexte verrouillé' : 'Context locked'
+                : locale === 'tr' ? 'Bağlam' : locale === 'el' ? 'Πλαίσιο' : locale === 'fr' ? 'Contexte' : 'Context'}
+            </button>
+            <button type="button" className="rm-word" data-testid="map-orbit-lock-btn" aria-pressed={orbitLock} onClick={onToggleOrbitLock}>
+              {t('ui.followLabel')}
             </button>
 
-            <button
-              type="button"
-              data-testid="map-orbit-lock-btn"
-              aria-pressed={orbitLock}
-              onClick={onToggleOrbitLock}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '3px',
-                padding: '2px 6px',
-                borderRadius: '0px',
-                border: `1px solid ${orbitLock ? 'rgba(52, 211, 153, 0.45)' : 'rgba(148, 179, 214, 0.2)'}`,
-                background: orbitLock ? 'rgba(16, 185, 129, 0.22)' : 'rgba(15, 25, 45, 0.72)',
-                color: orbitLock ? '#34D399' : '#CBD5E1',
-                fontSize: '14px',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              <Crosshair size={10} />
-              <span>{t('ui.followLabel')}</span>
-            </button>
-
-            <span data-spatial-toolbar-menu="view" style={{ position: 'relative', display: 'inline-flex' }}>
+            <span data-spatial-toolbar-menu="view" className="rm-menu">
               <button
                 type="button"
+                className="rm-word"
                 data-testid="spatial-view-menu-btn"
+                data-on={viewMenuActive || undefined}
                 aria-expanded={openToolbarMenu === 'view'}
                 onClick={() => setOpenToolbarMenu((m) => (m === 'view' ? null : 'view'))}
-                style={toolbarMenuTriggerStyle(openToolbarMenu === 'view', viewMenuActive)}
               >
-                <Layers size={10} />
-                <span>{viewMenuLabel}</span>
-                <ChevronDown size={10} />
+                {viewMenuLabel}
               </button>
               <div
                 role="group"
@@ -475,104 +237,36 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                 data-testid="spatial-view-menu"
                 hidden={openToolbarMenu !== 'view'}
                 onClick={() => setOpenToolbarMenu(null)}
-                style={toolbarMenuPanelStyle(openToolbarMenu === 'view')}
               >
-                <button
-                  type="button"
-                  data-testid="map-cad-mode-btn"
-                  aria-pressed={blueprintCadMode}
-                  onClick={onToggleBlueprintCad}
-                  style={{
-                    padding: '2px 6px',
-                    borderRadius: '0px',
-                    border: `1px solid ${blueprintCadMode ? 'rgba(56, 189, 248, 0.45)' : 'rgba(148, 179, 214, 0.2)'}`,
-                    background: blueprintCadMode ? 'var(--caelus-accent-btn-gradient)' : 'rgba(15, 25, 45, 0.72)',
-                    color: blueprintCadMode ? '#F8FAFC' : '#CBD5E1',
-                    fontSize: '14px',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
-                >
+                <button type="button" className="rm-word" data-testid="map-cad-mode-btn" aria-pressed={blueprintCadMode} onClick={onToggleBlueprintCad}>
                   {t('ui.cadLabel')}
                 </button>
-
                 <button
                   type="button"
+                  className="rm-word"
                   data-testid="spatial-ephemeral-layer-btn"
                   onClick={() =>
                     activeEphemeralLayer
                       ? onClearEphemeralLayer()
                       : onSubmitQuery(locale === 'tr' ? 'geçici emniyet koridoru katmanı' : 'ephemeral safety corridor layer')
                   }
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '3px',
-                    padding: '2px 6px',
-                    borderRadius: '0px',
-                    border: `1px solid ${activeEphemeralLayer ? 'rgba(56, 189, 248, 0.45)' : 'rgba(148, 179, 214, 0.2)'}`,
-                    background: activeEphemeralLayer ? 'var(--caelus-accent-btn-gradient)' : 'rgba(15, 25, 45, 0.72)',
-                    color: activeEphemeralLayer ? '#F8FAFC' : '#CBD5E1',
-                    fontSize: '14px',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
                 >
-                  <Layers size={10} />
-                  <span>
-                    {activeEphemeralLayer
-                      ? locale === 'en'
-                        ? 'Clear Layer'
-                        : locale === 'el'
-                          ? 'Αφαίρεση Επιπέδου'
-                          : locale === 'fr'
-                            ? 'Masquer Calque'
-                            : 'Katmanı Kaldır'
-                      : locale === 'en'
-                        ? 'Safety Corridor Layer'
-                        : locale === 'el'
-                          ? 'Επίπεδο Διαδρόμου Ασφαλείας'
-                          : locale === 'fr'
-                            ? 'Calque Couloir de Sécurité'
-                            : 'Emniyet Koridoru Katmanı'}
-                  </span>
+                  {activeEphemeralLayer
+                    ? locale === 'tr' ? 'Katmanı kaldır' : locale === 'el' ? 'Αφαίρεση επιπέδου' : locale === 'fr' ? 'Masquer le calque' : 'Clear layer'
+                    : locale === 'tr' ? 'Emniyet koridoru katmanı' : locale === 'el' ? 'Επίπεδο διαδρόμου ασφαλείας' : locale === 'fr' ? 'Calque couloir de sécurité' : 'Safety corridor layer'}
                 </button>
               </div>
             </span>
 
-            <button
-              type="button"
-              data-testid="spatial-crisis-toggle-btn"
-              onClick={onToggleCrisisMode}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '3px',
-                padding: '2px 6px',
-                borderRadius: '0px',
-                border: '1px solid rgba(248, 113, 113, 0.45)',
-                background: 'rgba(239, 68, 68, 0.14)',
-                color: '#F87171',
-                fontSize: '14px',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              <AlertTriangle size={10} />
-              <span>{t('ui.crisisLabel')}</span>
-            </button>
-
-            <span data-spatial-toolbar-menu="export" style={{ position: 'relative', display: 'inline-flex' }}>
+            <span data-spatial-toolbar-menu="export" className="rm-menu">
               <button
                 type="button"
+                className="rm-word"
                 data-testid="spatial-export-menu-btn"
                 aria-expanded={openToolbarMenu === 'export'}
                 onClick={() => setOpenToolbarMenu((m) => (m === 'export' ? null : 'export'))}
-                style={toolbarMenuTriggerStyle(openToolbarMenu === 'export', false)}
               >
-                <Download size={10} />
-                <span>{exportMenuLabel}</span>
-                <ChevronDown size={10} />
+                {exportMenuLabel}
               </button>
               <div
                 role="group"
@@ -580,336 +274,112 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                 data-testid="spatial-export-menu"
                 hidden={openToolbarMenu !== 'export'}
                 onClick={() => setOpenToolbarMenu(null)}
-                style={toolbarMenuPanelStyle(openToolbarMenu === 'export')}
               >
-                <button
-                  type="button"
-                  data-testid="executive-briefing-export-btn"
-                  onClick={onExportExecutiveBriefing}
-                  title={t('ui.exportPngTitle')}
-                  className="caelus-btn-ghost"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '3px',
-                    padding: '2px 6px',
-                    borderRadius: '0px',
-                    fontSize: '14px',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
-                >
-                  <Camera size={10} />
-                  <span>{t('ui.pngLabel')}</span>
+                <button type="button" className="rm-word" data-testid="executive-briefing-export-btn" onClick={onExportExecutiveBriefing} title={t('ui.exportPngTitle')}>
+                  {t('ui.pngLabel')}
                 </button>
-
                 {onExportExecutiveBriefingPdf && (
-                  <button
-                    type="button"
-                    data-testid="executive-briefing-export-pdf-btn"
-                    onClick={onExportExecutiveBriefingPdf}
-                    title={t('ui.exportPdfTitle')}
-                    className="caelus-btn-ghost"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '3px',
-                      padding: '2px 6px',
-                      borderRadius: '0px',
-                      fontSize: '14px',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <span>{t('ui.pdfLabel')}</span>
+                  <button type="button" className="rm-word" data-testid="executive-briefing-export-pdf-btn" onClick={onExportExecutiveBriefingPdf} title={t('ui.exportPdfTitle')}>
+                    {t('ui.pdfLabel')}
                   </button>
                 )}
               </div>
             </span>
 
-            <button
-              type="button"
-              data-testid="why-explainability-btn"
-              onClick={() => setWhyOpen((v) => !v)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '3px',
-                padding: '2px 6px',
-                borderRadius: '0px',
-                border: `1px solid ${whyOpen ? 'rgba(56, 189, 248, 0.5)' : 'rgba(148, 179, 214, 0.24)'}`,
-                background: whyOpen ? 'var(--caelus-accent-btn-gradient)' : 'rgba(15, 25, 45, 0.72)',
-                color: whyOpen ? '#F8FAFC' : '#7DD3FC',
-                fontSize: '14px',
-                fontWeight: 700,
-                cursor: 'pointer',
-                marginLeft: 'auto',
-              }}
-            >
-              <HelpCircle size={10} />
-              <span>{t('ui.showProofLabel')}</span>
+            <button type="button" className="rm-word" data-testid="why-explainability-btn" aria-expanded={whyOpen} onClick={() => setWhyOpen((v) => !v)}>
+              {t('ui.showProofLabel')}
+            </button>
+            <button type="button" className="rm-word rm-late" data-testid="spatial-crisis-toggle-btn" onClick={onToggleCrisisMode}>
+              {t('ui.crisisLabel')}
             </button>
           </div>
 
-          {/* Item 58: Locked Entity Graph Subtree Pill */}
           {contextLock.lockedEntity && (
-            <div
-              data-testid="spatial-locked-entity-pill"
-              className="caelus-mono-num"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '6px',
-                fontSize: '14px',
-                background: 'rgba(11, 20, 38, 0.84)',
-                border: '1px solid rgba(56, 189, 248, 0.40)',
-                borderRadius: '0px',
-                padding: '3px 6px',
-                color: '#F1F5F9',
-              }}
-            >
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {t('ui.lockedNodeCaps')} <strong>{contextLock.lockedEntity.label}</strong> ({contextLock.lockedEntity.kind})
-              </span>
+            <p data-testid="spatial-locked-entity-pill">
+              {t('ui.lockedNodeCaps')} <strong>{contextLock.lockedEntity.label}</strong> ({contextLock.lockedEntity.kind}){' '}
               {onClearLockedEntity && (
-                <button
-                  type="button"
-                  onClick={onClearLockedEntity}
-                  aria-label={t('ui.removeLockedNodeAria')}
-                  style={{
-                    border: 'none',
-                    background: 'transparent',
-                    color: '#94A3B8',
-                    cursor: 'pointer',
-                    padding: 0,
-                  }}
-                >
-                  <X size={11} />
-                </button>
+                <button type="button" className="rm-word" onClick={onClearLockedEntity} aria-label={t('ui.removeLockedNodeAria')}>×</button>
               )}
-            </div>
+            </p>
           )}
-
           {lastOutcome && (
-            <div
-              data-testid="spatial-intent-feedback"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '6px',
-                fontSize: '14px',
-                color: '#CBD5E1',
-                borderTop: '1px solid rgba(148, 179, 214, 0.14)',
-                paddingTop: '4px',
-              }}
-            >
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {lastOutcome.summaryText}
-              </span>
-              <span
-                className="caelus-mono-num"
-                style={{
-                  fontSize: '14px',
-                  fontWeight: 700,
-                  color: lastOutcome.intent.z3_verdict === 'SAT' ? '#34D399' : '#F87171',
-                }}
-              >
-                {lastOutcome.intent.z3_verdict}
-              </span>
-            </div>
+            <p data-testid="spatial-intent-feedback">
+              {lastOutcome.summaryText}{' '}
+              <strong className={lastOutcome.intent.z3_verdict === 'SAT' ? undefined : 'rm-late'}>{lastOutcome.intent.z3_verdict}</strong>
+            </p>
           )}
         </div>
       )}
 
-      {/* Item 61: One-Click "Why?" Explainability Drawer */}
+      {/* Why the last answer came out as it did. */}
       {whyOpen && (
         <aside
           data-testid="why-explainability-drawer"
           role="dialog"
           aria-label={t('ui.explainabilityDrawerAria')}
-          className="no-print"
-          style={{
-            ...FROSTED_SURFACE,
-            position: 'absolute',
-            top: '118px',
-            left: '14px',
-            zIndex: 29,
-            width: '380px',
-            maxWidth: 'calc(100% - 28px)',
-            maxHeight: 'calc(100% - 140px)',
-            overflowY: 'auto',
-            padding: '12px 14px',
-          }}
+          className="rm-panel rm-side no-print"
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-            <span style={{ fontSize: '14px', fontWeight: 700, color: '#F1F5F9' }}>
-              {t('ui.whyDeterministicTitle')}
-            </span>
+          <header>
+            <h2>{t('ui.whyDeterministicTitle')}</h2>
             <button
               type="button"
               data-testid="why-drawer-close-btn"
               onClick={() => setWhyOpen(false)}
-              className="caelus-icon-btn"
               aria-label={t('ui.closeExplainabilityAria')}
             >
-              <X size={13} />
+              {copy.close}
             </button>
-          </div>
+          </header>
 
           {lastOutcome ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '14px' }}>
-              <div
-                data-testid="why-evaluation-mode-badge"
-                className="caelus-mono-num"
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: '6px',
-                  padding: '5px 8px',
-                  background:
-                    lastOutcome.evidence.evaluationMode === 'daemon_verified'
-                      ? 'rgba(16, 185, 129, 0.14)'
-                      : 'rgba(56, 189, 248, 0.12)',
-                  border: `1px solid ${
-                    lastOutcome.evidence.evaluationMode === 'daemon_verified'
-                      ? 'rgba(52, 211, 153, 0.45)'
-                      : 'rgba(56, 189, 248, 0.35)'
-                  }`,
-                  borderRadius: '0px',
-                  fontSize: '14px',
-                  color:
-                    lastOutcome.evidence.evaluationMode === 'daemon_verified'
-                      ? '#6EE7B7'
-                      : '#7DD3FC',
-                }}
-              >
-                <span>
-                  {lastOutcome.evidence.evaluationMode === 'daemon_verified'
-                    ? (locale === 'tr' ? 'DOĞRULAMA MODU: CANLI İSTASYON (CARBON)' : 'VERIFICATION MODE: LIVE STATION (CARBON)')
-                    : (locale === 'tr' ? 'DOĞRULAMA MODU: YEREL ÇEVRİMDIŞI KURAL DEĞERLENDİRMESİ' : 'VERIFICATION MODE: LOCAL OFFLINE RULE EVALUATION')}
-                </span>
-                {lastOutcome.evidence.daemonInvariants && (
-                  <span>{lastOutcome.evidence.daemonInvariants.summaryText}</span>
+            <>
+              <p data-testid="why-evaluation-mode-badge">
+                {lastOutcome.evidence.evaluationMode === 'daemon_verified'
+                  ? (locale === 'tr' ? 'Doğrulama: canlı istasyon' : 'Checked by: live station')
+                  : (locale === 'tr' ? 'Doğrulama: bu cihazdaki çevrimdışı kurallar' : 'Checked by: offline rules on this device')}
+                {lastOutcome.evidence.daemonInvariants && ` · ${lastOutcome.evidence.daemonInvariants.summaryText}`}
+              </p>
+              <dl className="rm-rows">
+                <div>
+                  <dt>{t('ui.constraintVerdictCaps')}</dt>
+                  <dd className={lastOutcome.intent.z3_verdict === 'SAT' ? undefined : 'rm-late'}>{lastOutcome.intent.z3_verdict}</dd>
+                </div>
+                <div>
+                  <dt>{t('ui.actionCaps')}</dt>
+                  <dd>{lastOutcome.intent.action_type}</dd>
+                </div>
+                {lastOutcome.intent.unsat_core_rule_ids.length > 0 && (
+                  <div>
+                    <dt>{t('ui.violatedRuleCoreCaps')}</dt>
+                    <dd className="rm-late">{lastOutcome.intent.unsat_core_rule_ids.join(', ')}</dd>
+                  </div>
                 )}
-              </div>
+              </dl>
+              {lastOutcome.rationaleLines.map((line, idx) => <p key={idx}>{line}</p>)}
 
-              <div
-                className="caelus-mono-num"
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  padding: '6px 8px',
-                  background: 'rgba(11, 20, 38, 0.84)',
-                  border: '1px solid rgba(148, 179, 214, 0.16)',
-                  borderRadius: '0px',
-                  fontSize: '14px',
-                }}
-              >
-                <span>{t('ui.constraintVerdictCaps')} <strong>{lastOutcome.intent.z3_verdict}</strong></span>
-                <span>{t('ui.actionCaps')} {lastOutcome.intent.action_type}</span>
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', color: '#F1F5F9', lineHeight: 1.45 }}>
-                {lastOutcome.rationaleLines.map((line, idx) => (
-                  <div key={idx} style={{ paddingLeft: '8px', borderLeft: '2px solid #38BDF8' }}>
-                    {line}
-                  </div>
-                ))}
-              </div>
-
-              {lastOutcome.intent.unsat_core_rule_ids.length > 0 && (
-                <div style={{ background: 'rgba(239, 68, 68, 0.14)', border: '1px solid rgba(248, 113, 113, 0.45)', borderRadius: '4px', padding: '7px' }}>
-                  <div style={{ fontSize: '14px', fontWeight: 700, color: '#F87171', marginBottom: '3px' }}>
-                    {t('ui.violatedRuleCoreCaps')}
-                  </div>
-                  <div className="caelus-mono-num" style={{ fontSize: '14px', color: '#F1F5F9' }}>
-                    {lastOutcome.intent.unsat_core_rule_ids.join(', ')}
-                  </div>
-                </div>
-              )}
-
-              {/* Item 61: Rule Verification Tree (SAT / UNSAT) */}
-              <div
-                data-testid="why-rule-tree"
-                style={{
-                  background: 'rgba(11, 20, 38, 0.84)',
-                  border: '1px solid rgba(148, 179, 214, 0.16)',
-                  borderRadius: '0px',
-                  padding: '7px 8px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '4px',
-                }}
-              >
-                <div style={{ fontSize: '14px', fontWeight: 700, color: '#94A3B8', letterSpacing: '0.05em' }}>
-                  {t('ui.ruleVerificationTreeZ3')}
-                </div>
-                {lastOutcome.evidence.ruleTree.map((node) => (
-                  <div
-                    key={node.ruleId}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'flex-start',
-                      gap: '6px',
-                      fontSize: '14px',
-                      borderLeft: `2px solid ${node.status === 'SAT' ? '#34D399' : '#F87171'}`,
-                      paddingLeft: '6px',
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontWeight: 600, color: '#F1F5F9' }}>{node.label}</div>
-                      <div className="caelus-mono-num" style={{ fontSize: '14px', color: '#CBD5E1', whiteSpace: 'normal' }}>
-                        {node.metric}
-                      </div>
+              <div data-testid="why-rule-tree">
+                <h3>{t('ui.ruleVerificationTreeZ3')}</h3>
+                <dl className="rm-rows">
+                  {lastOutcome.evidence.ruleTree.map((node) => (
+                    <div key={node.ruleId}>
+                      <dt>{node.label}<small>{node.metric}</small></dt>
+                      <dd className={node.status === 'SAT' ? undefined : 'rm-late'}>{node.status}</dd>
                     </div>
-                    <span
-                      className="caelus-mono-num"
-                      style={{
-                        fontWeight: 700,
-                        fontSize: '14px',
-                        color: node.status === 'SAT' ? '#34D399' : '#F87171',
-                      }}
-                    >
-                      {node.status}
-                    </span>
-                  </div>
-                ))}
+                  ))}
+                </dl>
               </div>
 
-              {/* Item 61: Executed Read-Only SQL & Graph Query Trace + UTC Timestamp */}
-              <div
-                data-testid="why-sql-graph-trace"
-                className="caelus-mono-num"
-                style={{
-                  background: 'rgba(11, 20, 38, 0.84)',
-                  border: '1px solid rgba(148, 179, 214, 0.16)',
-                  borderRadius: '0px',
-                  padding: '7px',
-                  fontSize: '14px',
-                  color: '#CBD5E1',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '4px',
-                  whiteSpace: 'normal',
-                  wordBreak: 'break-word',
-                }}
-              >
-                <div><strong>{t('ui.utcTimestampCaps')}</strong> {lastOutcome.evidence.timestampUtc}</div>
-                <div><strong>{t('ui.sqlQueryTraceCaps')}</strong> {lastOutcome.evidence.executedSqlQuery}</div>
-                <div><strong>{t('ui.graphQueryTraceCaps')}</strong> {lastOutcome.evidence.executedGraphQuery}</div>
-                <div>{t('ui.intentIdCaps')} {formatIntentIdShort(lastOutcome.intent)}</div>
-                <div>{t('ui.citationNodesCaps')} {lastOutcome.intent.cited_node_uids.map((u) => fixedBytesToHex(u).slice(0, 8)).join(', ')}</div>
-                <div>{t('ui.ledgerSealSha256Caps')} {formatLedgerSealShort(lastOutcome.intent)}…</div>
+              <div data-testid="why-sql-graph-trace" className="rm-trace">
+                <p><strong>{t('ui.utcTimestampCaps')}</strong> {lastOutcome.evidence.timestampUtc}</p>
+                <p><strong>{t('ui.sqlQueryTraceCaps')}</strong> {lastOutcome.evidence.executedSqlQuery}</p>
+                <p><strong>{t('ui.graphQueryTraceCaps')}</strong> {lastOutcome.evidence.executedGraphQuery}</p>
+                <p>{t('ui.intentIdCaps')} {formatIntentIdShort(lastOutcome.intent)}</p>
+                <p>{t('ui.citationNodesCaps')} {lastOutcome.intent.cited_node_uids.map((u) => fixedBytesToHex(u).slice(0, 8)).join(', ')}</p>
+                <p>{t('ui.ledgerSealSha256Caps')} {formatLedgerSealShort(lastOutcome.intent)}…</p>
               </div>
-            </div>
+            </>
           ) : (
-            <div style={{ fontSize: '14px', color: '#CBD5E1', lineHeight: 1.5 }}>
-              {t('ui.noSpatialCommandYet')}
-            </div>
+            <p>{t('ui.noSpatialCommandYet')}</p>
           )}
         </aside>
       )}
