@@ -83,8 +83,39 @@ const ACCURACY_MEASURED = {
 };
 
 
+const RECORDED_SPEED_VESSEL = {
+  imo: "9357597",
+  name: "CORONA SEA",
+  flag: "PT",
+  mmsi: "255814000",
+  callsign: "CQUR",
+  shipType: 70,
+  loaMeters: 187,
+  beamMeters: 26,
+  draftMeters: 6.8,
+  serviceSpeedKnots: 15.5,
+  photoUrl: null,
+  photoSha256: null,
+  photoRegistry: null,
+};
+
+const NO_SPEED_VESSEL = {
+  ...RECORDED_SPEED_VESSEL,
+  serviceSpeedKnots: null,
+};
+
+interface OpenPassageOptions {
+  selectVessel?: boolean;
+  vesselRecord?: typeof RECORDED_SPEED_VESSEL | typeof NO_SPEED_VESSEL;
+}
+
 // Pass null to keep an accuracy route the test registered itself (Playwright tries the newest route first).
-async function openPassageWithFlag(page: Page, accuracyFixture: typeof ACCURACY_MEASURED | null = ACCURACY_MEASURED) {
+async function openPassageWithFlag(
+  page: Page,
+  accuracyFixture: typeof ACCURACY_MEASURED | null = ACCURACY_MEASURED,
+  options: OpenPassageOptions = {}
+) {
+  const { selectVessel = true, vesselRecord = RECORDED_SPEED_VESSEL } = options;
   await page.addInitScript(() => {
     window.localStorage.setItem("caelus:flags", JSON.stringify({ sea_twin_beta: true }));
     window.sessionStorage.setItem("caelus:ocean_intro_seen_v1", "1");
@@ -92,6 +123,27 @@ async function openPassageWithFlag(page: Page, accuracyFixture: typeof ACCURACY_
   await page.route("**/api/v1/traffic/live", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(TRAFFIC) }));
   // Only the ships above: the view must not add the real ones.
   await page.route("**/api/v1/world/ships*", (route) => route.fulfill({ status: 503, json: { ok: false } }));
+  await page.route("**/api/vessels*", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ vessels: [vesselRecord] }) })
+  );
+  await page.route("**/api/vessel-photo/*/resolve", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        ok: false,
+        status: "not_found",
+        imo: vesselRecord.imo,
+        localUrl: null,
+        sha256: null,
+        width: null,
+        height: null,
+        sourceRegistry: null,
+        sourceUrl: null,
+        reason: "TEST_OFFLINE",
+      }),
+    })
+  );
   if (accuracyFixture) {
     await page.route("**/api/v1/sea-twin/accuracy", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(accuracyFixture) }));
   }
@@ -105,6 +157,18 @@ async function openPassageWithFlag(page: Page, accuracyFixture: typeof ACCURACY_
   await page.getByTestId("dest-port-dropdown").locator("button").nth(1).click();
   await page.getByTestId("launch-passage-btn").click();
   await expect(page.getByTestId("passage-map-canvas")).toBeVisible({ timeout: 20_000 });
+  if (selectVessel) {
+    const selectorRoot = page.getByTestId("compact-vessel-selector");
+    await expect(selectorRoot).toBeVisible({ timeout: 20_000 });
+    await selectorRoot.locator("button").first().click();
+    const searchInput = page.getByTestId("vessel-search-input");
+    await expect(searchInput).toBeVisible();
+    await searchInput.fill(vesselRecord.imo);
+    const vesselOption = page.getByTestId(`vessel-option-${vesselRecord.imo}`);
+    await expect(vesselOption).toBeVisible({ timeout: 15_000 });
+    await vesselOption.click();
+    await expect(selectorRoot).toContainText(new RegExp(`${vesselRecord.name}\\s*[·•]\\s*IMO ${vesselRecord.imo}`));
+  }
   await page.getByTestId("map-controls-toggle").click();
   await expect(page.getByTestId("sea-twin-toggle")).toBeVisible({ timeout: 20_000 });
   await page.getByTestId("sea-twin-toggle").click();
@@ -240,5 +304,32 @@ test.describe("CPA/TCPA Risk UI (sea_twin_beta)", () => {
     expect(foundSituation).toBeTruthy();
     expect(foundResponsibility).toBeTruthy();
     await proof(page, "cpa-risk-colregs-situations.png");
+  });
+
+  test("shows honest no-data prompt and fabricates zero CPA cards when no ship is selected", async ({ page }) => {
+    await openPassageWithFlag(page, ACCURACY_MEASURED, { selectVessel: false });
+    const noData = page.getByTestId("cpa-risk-no-data");
+    await expect(noData).toBeVisible();
+    await expect(page.getByTestId("cpa-risk-horizon-1")).toBeEnabled();
+    await page.getByTestId("cpa-risk-horizon-1").click();
+    await expect(noData).toBeVisible();
+    await expect(page.locator('[data-testid^="cpa-risk-card-"]')).toHaveCount(0);
+    await page.getByTestId("cpa-risk-tab-map").click();
+    await expect(page.getByTestId("cpa-risk-no-data")).toBeVisible();
+    await expect(page.getByTestId("cpa-risk-drawer")).toContainText(/0 hedef de.{1,2}erlendirildi/);
+    await proof(page, "cpa-risk-no-ship-selected.png");
+  });
+
+  test("shows honest no-data prompt and fabricates zero CPA cards when selected ship has no recorded speed", async ({ page }) => {
+    await openPassageWithFlag(page, ACCURACY_MEASURED, {
+      selectVessel: true,
+      vesselRecord: NO_SPEED_VESSEL,
+    });
+    const noData = page.getByTestId("cpa-risk-no-data");
+    await expect(noData).toBeVisible();
+    await page.getByTestId("cpa-risk-horizon-1").click();
+    await expect(noData).toBeVisible();
+    await expect(page.locator('[data-testid^="cpa-risk-card-"]')).toHaveCount(0);
+    await proof(page, "cpa-risk-ship-without-speed.png");
   });
 });
