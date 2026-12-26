@@ -693,6 +693,7 @@ describe('Paket C — K5.04 StraitsPage, K5.05 SeaMapPage, K5.12 PassagePage', (
           offlineMode={true}
           onSelectOrigin={vi.fn()}
           onSelectDestination={vi.fn()}
+          onPortLimits={vi.fn()}
           onSelectVessel={vi.fn()}
           onChangeSpeed={vi.fn()}
           onChangeWindOverride={onChangeWindOverride}
@@ -738,6 +739,7 @@ describe('Paket C — K5.04 StraitsPage, K5.05 SeaMapPage, K5.12 PassagePage', (
           offlineMode={true}
           onSelectOrigin={vi.fn()}
           onSelectDestination={vi.fn()}
+          onPortLimits={vi.fn()}
           onSelectVessel={vi.fn()}
           onChangeSpeed={vi.fn()}
           onChangeWindOverride={onChangeWindOverride}

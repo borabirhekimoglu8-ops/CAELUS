@@ -129,7 +129,7 @@ const FieldModeScreenLazy = lazy(() =>
 import { VoyageDialog, VoyagesStrip, useVoyages, voyagesCopy } from './home/Voyages';
 import type { DataSourceRow, DataSourceState } from './home/DataStatus';
 import { DayPlanBand } from './home/DayPlan';
-import { metresOrUnknown } from '../domain/ports/portLimits';
+import { metresOrUnknown, yourFigureMark } from '../domain/ports/portLimits';
 import {
   addVoyageDecision,
   type VoyageEvidence,
@@ -1541,7 +1541,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                             }}
                           >
                             {originPort
-                              ? `${originPort.unlocode} · ${copy.depthPrefix} ${metresOrUnknown(originPort.maxDepthMeters, t('ui.unitMeter'))}`
+                              ? `${originPort.unlocode} · ${copy.depthPrefix} ${metresOrUnknown(originPort.maxDepthMeters, t('ui.unitMeter'))}${yourFigureMark(originPort)}`
                               : copy.originHint}
                           </div>
                         </div>

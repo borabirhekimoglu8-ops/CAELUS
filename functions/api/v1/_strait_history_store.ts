@@ -143,7 +143,11 @@ export async function recordStraitWatchCronTick(
     );
   }
 
-  const pruneStmt = env.DB.prepare('DELETE FROM strait_trend_samples WHERE ts_ms < ?').bind(cutoffMs);
+  // Named straits let the delete use the (strait_id, ts_ms) key; by time alone it read the whole table every tick.
+  const straitIds = [...VALID_STRAIT_IDS];
+  const pruneStmt = env.DB.prepare(
+    `DELETE FROM strait_trend_samples WHERE strait_id IN (${straitIds.map(() => '?').join(',')}) AND ts_ms < ?`
+  ).bind(...straitIds, cutoffMs);
   await env.DB.batch([...insertStmts, pruneStmt]);
 
   return {

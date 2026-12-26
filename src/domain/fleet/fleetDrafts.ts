@@ -4,7 +4,10 @@
  *  - certificate renewal: a certificate entered for a fleet ship ends within RENEWAL_WINDOW_DAYS
  *    (or has ended); approving it adds a task on that ship;
  *  - agency request: the ship's own AIS message names a destination that is a UN/LOCODE;
- *    approving it fills the port-call marketplace request form, which the member still sends.
+ *    approving it fills the port-call marketplace request form, which the member still sends;
+ *  - route proposal: the ship's next leg from the port of its last recorded call, to the port its
+ *    AIS message names or, without one, to where its own records show it usually went from there;
+ *    approving it opens that route on the map.
  * Nothing goes out of the review list until a member with the fleet_manager role or above presses
  * approve. Drafts are worded by fixed templates from these fields only; no model writes them.
  */
@@ -29,6 +32,18 @@ export interface AisSighting {
   readonly source: string;
 }
 
+/** One call of a ship at a port, as the AIS recorder saw it (ais_port_calls). */
+export interface PortCall {
+  readonly mmsi: string;
+  readonly unlocode: string;
+  readonly arrivedUtc: string;
+}
+
+/** An older last call says too little about where the ship is now. */
+export const LAST_CALL_MAX_AGE_DAYS = 14;
+/** Without an AIS destination, the ship must have sailed the leg this often, and more often than not. */
+export const MIN_TIMES_SAILED = 2;
+
 const UNLOCODE_RE = /^[A-Z]{2}[A-Z0-9]{3}$/;
 
 /**
@@ -48,13 +63,51 @@ export function draftDedupeKey(c: FleetDraftCandidate): string {
   if (c.kind === 'cert_renewal') {
     return `cert:${c.ship_id}:${c.payload.certificate_kind}:${c.payload.expires_on}`;
   }
+  if (c.kind === 'route_proposal') {
+    return `route:${c.ship_id}:${c.payload.origin_unlocode}:${c.payload.destination_unlocode}`;
+  }
   return `agency:${c.ship_id}:${c.payload.port_unlocode}`;
+}
+
+/**
+ * The next leg of one ship from its own port calls, or null when they do not say enough. `aisPort`
+ * is the destination its AIS message names, given only when that message is newer than the last call.
+ */
+export function proposeNextLeg(calls: readonly PortCall[], aisPort: string | null, todayUtc: string) {
+  const ordered = [...calls].sort((a, b) => (a.arrivedUtc < b.arrivedUtc ? -1 : 1));
+  const last = ordered[ordered.length - 1];
+  if (!last || daysBetween(last.arrivedUtc.slice(0, 10), todayUtc) > LAST_CALL_MAX_AGE_DAYS) return null;
+  const origin = last.unlocode;
+  const next = new Map<string, number>();
+  let legs = 0;
+  for (let i = 1; i < ordered.length; i += 1) {
+    const to = ordered[i].unlocode;
+    if (ordered[i - 1].unlocode !== origin || to === origin) continue;
+    legs += 1;
+    next.set(to, (next.get(to) ?? 0) + 1);
+  }
+  let destination = aisPort;
+  if (!destination) {
+    const [port, times] = [...next.entries()].sort((a, b) => b[1] - a[1])[0] ?? [null, 0];
+    if (port && times >= MIN_TIMES_SAILED && times * 2 > legs) destination = port;
+  }
+  if (!destination || destination === origin) return null;
+  return {
+    origin_unlocode: origin,
+    destination_unlocode: destination,
+    last_call_at: last.arrivedUtc,
+    basis: aisPort ? ('ais' as const) : ('own_calls' as const),
+    times_sailed: next.get(destination) ?? 0,
+    legs_from_origin: legs,
+  };
 }
 
 export function prepareFleetDrafts(input: {
   ships: readonly DraftShip[];
   certificates: readonly ShipCertificate[];
   sightings: readonly AisSighting[];
+  /** The ships' own recorded port calls; empty when they could not be read. */
+  portCalls: readonly PortCall[];
   /** UN/LOCODEs of the port list; empty when the list could not be read, which gives no agency drafts. */
   knownPorts: ReadonlySet<string>;
   todayUtc: string;
@@ -86,9 +139,14 @@ export function prepareFleetDrafts(input: {
     const latest = input.sightings
       .filter((s) => s.mmsi === ship.mmsi)
       .sort((a, b) => (a.reportedAtUtc < b.reportedAtUtc ? 1 : -1))[0];
-    if (!latest) continue;
-    const port = unlocodeFromAisDestination(latest.destination, input.knownPorts);
-    if (!port || !latest.destination) continue;
+    const port = latest ? unlocodeFromAisDestination(latest.destination, input.knownPorts) : null;
+
+    const calls = input.portCalls.filter((c) => c.mmsi === ship.mmsi && input.knownPorts.has(c.unlocode));
+    const sinceLastCall = latest && calls.every((c) => c.arrivedUtc < latest.reportedAtUtc);
+    const leg = proposeNextLeg(calls, sinceLastCall ? port : null, input.todayUtc);
+    if (leg) out.push({ kind: 'route_proposal', ship_id: ship.id, payload: leg });
+
+    if (!latest || !port || !latest.destination) continue;
     out.push({
       kind: 'agency_request',
       ship_id: ship.id,

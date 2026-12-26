@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { draftDedupeKey, prepareFleetDrafts, unlocodeFromAisDestination } from '../../src/domain/fleet/fleetDrafts';
+import { draftDedupeKey, prepareFleetDrafts, proposeNextLeg, unlocodeFromAisDestination } from '../../src/domain/fleet/fleetDrafts';
 import type { ShipCertificate } from '../../src/domain/portEntry/certificateTracker';
 
 function cert(imo: string, kind: string, expiresOn: string | null, extra: Partial<ShipCertificate> = {}): ShipCertificate {
@@ -27,6 +27,7 @@ describe('self-preparing fleet drafts (Prompt 27 B.2 / 24.2)', () => {
         cert('9100000', 'smc', '2026-12-25'), // sold ship: no draft
       ],
       sightings: [],
+      portCalls: [],
       knownPorts: PORTS,
       todayUtc: '2026-12-21',
     });
@@ -37,7 +38,7 @@ describe('self-preparing fleet drafts (Prompt 27 B.2 / 24.2)', () => {
   });
 
   it('drafts an agency request only when the newest AIS destination is a UN/LOCODE', () => {
-    const base = { ships, certificates: [], knownPorts: PORTS, todayUtc: '2026-12-21' };
+    const base = { ships, certificates: [], portCalls: [], knownPorts: PORTS, todayUtc: '2026-12-21' };
     const one = prepareFleetDrafts({
       ...base,
       sightings: [
@@ -63,5 +64,32 @@ describe('self-preparing fleet drafts (Prompt 27 B.2 / 24.2)', () => {
     for (const name of ['TUZLA', 'GOCEK', 'MILOS', 'LIMAS', 'VOLOS']) expect(unlocodeFromAisDestination(name, PORTS)).toBeNull();
     expect(unlocodeFromAisDestination('TRIST', new Set())).toBeNull();
     expect(draftDedupeKey({ kind: 'agency_request', ship_id: 'shp_aaaa', payload: { port_unlocode: 'GRPIR', ais_destination: 'x', reported_at: 'y', source: 'z' } })).toBe('agency:shp_aaaa:GRPIR');
+  });
+
+  it('proposes the next leg from the port calls the ship itself made', () => {
+    const call = (unlocode: string, day: string) => ({ mmsi: '271000777', unlocode, arrivedUtc: `2026-12-${day}T06:00:00Z` });
+    const calls = [call('TRIST', '10'), call('GRPIR', '12'), call('TRIST', '14'), call('GRPIR', '16'), call('TRIST', '20')];
+    const fromCalls = { origin_unlocode: 'TRIST', destination_unlocode: 'GRPIR', last_call_at: '2026-12-20T06:00:00Z', basis: 'own_calls', times_sailed: 2, legs_from_origin: 2 };
+    expect(proposeNextLeg(calls, null, '2026-12-21')).toEqual(fromCalls);
+    // Its AIS message wins over the habit, and the count then says how often it sailed there.
+    expect(proposeNextLeg(calls, 'TRMER', '2026-12-21')).toEqual({ ...fromCalls, destination_unlocode: 'TRMER', basis: 'ais', times_sailed: 0 });
+    // Already there, seen too long ago, sailed only once, no clear habit, or no calls: nothing is proposed.
+    expect(proposeNextLeg(calls, 'TRIST', '2026-12-21')).toBeNull();
+    expect(proposeNextLeg(calls, null, '2027-01-10')).toBeNull();
+    expect(proposeNextLeg(calls.slice(2), null, '2026-12-21')).toBeNull();
+    expect(proposeNextLeg([call('TRIST', '02'), call('TRMER', '04'), call('TRIST', '06'), call('TRMER', '08'), ...calls], null, '2026-12-21')).toBeNull();
+    expect(proposeNextLeg([], 'GRPIR', '2026-12-21')).toBeNull();
+  });
+
+  it('ignores an AIS destination sent before the last port call: the ship may have reached it since', () => {
+    const drafts = prepareFleetDrafts({
+      ships,
+      certificates: [],
+      knownPorts: PORTS,
+      todayUtc: '2026-12-21',
+      sightings: [{ mmsi: '271000777', destination: 'TRMER', reportedAtUtc: '2026-12-19T10:00:00Z', source: 'openwaters' }],
+      portCalls: [{ mmsi: '271000777', unlocode: 'TRIST', arrivedUtc: '2026-12-20T06:00:00Z' }],
+    });
+    expect(drafts.map((d) => d.kind)).toEqual(['agency_request']);
   });
 });

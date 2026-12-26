@@ -39,3 +39,25 @@ export function tightestLimit(...limits: ReadonlyArray<number | null>): number |
   }
   return Number.isFinite(least) ? least : null;
 }
+
+const YOURS: Record<ActiveUiLocaleCode, string> = {
+  tr: 'sizin değeriniz',
+  en: 'your figure',
+  el: 'δική σας τιμή',
+  fr: 'votre valeur',
+  de: 'dein Wert',
+  es: 'valor tuyo',
+  it: 'valore tuo',
+  hr: 'vaš podatak',
+  pl: 'Twoja wartość',
+  nb: 'ditt tall',
+  ru: 'ваше значение',
+  uk: 'ваше значення',
+  ar: 'قيمتك',
+  zh: '您的数值',
+};
+
+/** " (your figure)" after a number that rests on limits the user wrote, else nothing. */
+export function yourFigureMark(...ports: ReadonlyArray<{ readonly ownLimits?: boolean }>): string {
+  return ports.some((p) => p.ownLimits) ? ` (${YOURS[resolveCoreReplyLocale(getActiveLocale())]})` : '';
+}
