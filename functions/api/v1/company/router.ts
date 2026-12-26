@@ -48,7 +48,7 @@ import {
   type SessionUser,
 } from './_auth';
 import { getPublicPageSettings, publicShowcaseResponse, savePublicPageSettings } from './_public_showcase';
-import { decideFleetDraft, getFleetDrafts, submitFleetDrafts } from './_fleet_drafts';
+import { decideFleetDraft, getCompanyPortCalls, getFleetDrafts, submitFleetDrafts } from './_fleet_drafts';
 
 // ---------------------------------------------------------------------------
 // CAELUS company ecosystem API (Cloudflare D1 + Workers KV).
@@ -62,6 +62,7 @@ import { decideFleetDraft, getFleetDrafts, submitFleetDrafts } from './_fleet_dr
 //   /api/v1/companies/:cid/ships/:sid/photos/:pid/note[-draft]  damage/rust note (prompt 27 A.8)
 //   /api/v1/companies/:cid/ships/:sid/messages|tasks, /activity  ship chat, tasks, feed (prompt 27 A.9)
 //   /api/v1/companies/:cid/public-page  public showcase settings; /api/v1/public/fleet/:slug (no sign-in)
+//   /api/v1/companies/:cid/port-calls  recorded AIS calls of the company's ships (prompt 27 B.2)
 //   /api/v1/companies/:cid/drafts[/:did/approve|dismiss]  fleet draft review list (prompt 27 B.2)
 // Roles: owner > admin > fleet_manager > viewer.
 // ---------------------------------------------------------------------------
@@ -1077,6 +1078,11 @@ export async function handleCompanyApi(
       }
     }
 
+    m = new RegExp(`^/api/v1/companies/${ID}/port-calls$`).exec(pathname);
+    if (m && method === 'GET') {
+      await requireMember(db, user, m[1]);
+      return await getCompanyPortCalls(db, m[1]);
+    }
     m = new RegExp(`^/api/v1/companies/${ID}/drafts$`).exec(pathname);
     if (m) {
       const cid = m[1];

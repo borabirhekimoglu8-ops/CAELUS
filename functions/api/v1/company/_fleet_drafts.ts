@@ -4,13 +4,16 @@
  *   POST /api/v1/companies/:cid/drafts                  add prepared drafts (fleet_manager+)
  *   POST /api/v1/companies/:cid/drafts/:did/approve     approve (fleet_manager+)
  *   POST /api/v1/companies/:cid/drafts/:did/dismiss     dismiss (fleet_manager+)
+ *   GET  /api/v1/companies/:cid/port-calls              recorded AIS calls of the company's ships (any member)
  * Approving a certificate renewal adds an open task on the ship. Approving an agency request only
  * records the decision; the browser then fills the marketplace form, which the member sends.
+ * Approving a route proposal also only records it; the browser opens the route on the map.
  */
 import { jsonResponse, type D1DatabaseLike } from '../../_shared';
 import { ensureD1Schema } from '../../_d1_migrate';
 import { ApproveFleetDraftBodySchema, SubmitFleetDraftsBodySchema } from '../../../../src/contracts/fleetDrafts';
 import { DRAFT_COOLDOWN_DAYS, draftDedupeKey } from '../../../../src/domain/fleet/fleetDrafts';
+import type { PortCallsReply } from '../../../../src/contracts/fleetDrafts';
 import { HttpError, audit, newId, type SessionUser } from './_auth';
 
 async function listDrafts(db: D1DatabaseLike, cid: string) {
@@ -41,6 +44,24 @@ async function listDrafts(db: D1DatabaseLike, cid: string) {
 export async function getFleetDrafts(db: D1DatabaseLike, cid: string): Promise<Response> {
   await ensureD1Schema(db);
   return jsonResponse({ ok: true, drafts: await listDrafts(db, cid) });
+}
+
+/**
+ * Port calls the AIS recorder saw for this company's ships, newest first. Matched by MMSI (the key of
+ * the table, so only these ships' rows are read) and never against a different IMO number.
+ */
+export async function getCompanyPortCalls(db: D1DatabaseLike, cid: string): Promise<Response> {
+  await ensureD1Schema(db);
+  const { results } = await db
+    .prepare(
+      `SELECT p.mmsi, p.unlocode, p.arrived_utc, p.departed_utc
+         FROM ships s CROSS JOIN ais_port_calls p ON p.mmsi = s.mmsi
+        WHERE s.company_id = ? AND (p.imo IS NULL OR p.imo = '' OR p.imo = s.imo)
+        ORDER BY p.arrived_utc DESC LIMIT 1000`
+    )
+    .bind(cid)
+    .all<PortCallsReply['calls'][number]>();
+  return jsonResponse({ ok: true, calls: results } satisfies PortCallsReply);
 }
 
 export async function submitFleetDrafts(db: D1DatabaseLike, user: SessionUser, cid: string, body: unknown): Promise<Response> {

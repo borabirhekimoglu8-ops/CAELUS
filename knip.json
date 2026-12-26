@@ -10,7 +10,8 @@
   ],
   "ignoreBinaries": [
     "rustc",
-    "wasm-bindgen"
+    "wasm-bindgen",
+    "schtasks.exe"
   ],
   "project": [
     "src/**/*.{ts,tsx}",

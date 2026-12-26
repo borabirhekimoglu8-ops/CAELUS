@@ -35,7 +35,7 @@ import {
   type PublicShowcaseReply,
   type SavePublicPageBody,
 } from '../contracts/publicShowcase';
-import { FleetDraftsReplySchema, type FleetDraftCandidate, type FleetDraftsReply } from '../contracts/fleetDrafts';
+import { FleetDraftsReplySchema, PortCallsReplySchema, type FleetDraftCandidate, type FleetDraftsReply, type PortCallsReply } from '../contracts/fleetDrafts';
 
 export type { CompetitorOverlapItem, CompetitorOverlapReply, ShipTypeGroup };
 
@@ -240,6 +240,8 @@ export const companyApi = {
     checked(PublicPageSettingsReplySchema, call<{ page: PublicPageSettings }>('PUT', `${c(cid)}/public-page`, body)),
   // Prompt 27 (Part B.2 / 24.2): drafts the app prepared, waiting for a member's decision.
   fleetDrafts: (cid: string) => checked(FleetDraftsReplySchema, call<FleetDraftsReply>('GET', `${c(cid)}/drafts`)),
+  /** Recorded AIS port calls of the company's own ships. */
+  portCalls: (cid: string) => checked(PortCallsReplySchema, call<PortCallsReply>('GET', `${c(cid)}/port-calls`)),
   submitFleetDrafts: (cid: string, drafts: FleetDraftCandidate[]) =>
     checked(FleetDraftsReplySchema, call<FleetDraftsReply>('POST', `${c(cid)}/drafts`, { drafts })),
   decideFleetDraft: (cid: string, did: string, decision: 'approve' | 'dismiss', taskTitle?: string) =>

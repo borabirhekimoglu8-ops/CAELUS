@@ -13,6 +13,7 @@ const emptyCompany: FleetDraftsApi = {
   ships: async () => [],
   certificates: () => [],
   sightings: async () => [],
+  portCalls: async () => [],
   knownPorts: async () => new Set<string>(),
 };
 

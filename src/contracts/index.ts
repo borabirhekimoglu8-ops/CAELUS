@@ -67,6 +67,8 @@ export interface GlobalPort {
   maxDepthMeters: number | null;
   /** `null` where no source gives it. */
   maxLoaMeters: number | null;
+  /** True when depth and length limit are figures the user wrote, not a record. */
+  ownLimits?: boolean;
   schengenGate: boolean;
   /** `null` where no source gives it. */
   customs24h: boolean | null;

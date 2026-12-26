@@ -44,6 +44,18 @@ export interface PassageCopy {
   readonly atPointWind: string;
   readonly draftUnknownUkc: string;
   readonly depthUnknownUkc: string;
+  /** Limits of a port with no record, written by the user. */
+  readonly ownPort: {
+    readonly ask: (port: string) => string;
+    readonly depth: string;
+    readonly length: string;
+    readonly save: string;
+    readonly kept: string;
+    readonly yours: (port: string, metres: string) => string;
+    readonly yoursLength: (metres: string) => string;
+    readonly change: string;
+    readonly forget: string;
+  };
   readonly noWeather: string;
   readonly summarySection: string;
   readonly summaryDistance: string;
@@ -102,6 +114,17 @@ const tr: PassageCopy = {
   atPointWind: 'Varış anı rüzgâr tahmini',
   draftUnknownUkc: 'Bilinmiyor (su çekimi eksik)',
   depthUnknownUkc: 'Bilinmiyor (liman derinliği eksik)',
+  ownPort: {
+    ask: (port) => `${port} için derinlik kaydı yok. Biliyorsanız yazın, hesap sizin değerinizle çalışsın.`,
+    depth: 'Derinlik (m)',
+    length: 'En uzun gemi (m, isteğe bağlı)',
+    save: 'Bu değeri kullan',
+    kept: 'Yazdığınız değer bu cihazda kalır ve resmî kayıt sayılmaz.',
+    yours: (port, m) => `${port}: derinlik ${m} m, sizin yazdığınız değer.`,
+    yoursLength: (m) => `En uzun gemi ${m} m.`,
+    change: 'Değiştir',
+    forget: 'Sil',
+  },
   noWeather: 'Hava verisi yok',
   summarySection: 'Sefer özeti ve ilgili araçlar',
   summaryDistance: 'Deniz yolu mesafesi',
@@ -155,6 +178,17 @@ const en: PassageCopy = {
   atPointWind: 'Forecast wind at ETA',
   draftUnknownUkc: 'Unknown (draught missing)',
   depthUnknownUkc: 'Unknown (port depth missing)',
+  ownPort: {
+    ask: (port) => `No depth is on record for ${port}. If you know it, write it and the calculation will use your figure.`,
+    depth: 'Depth (m)',
+    length: 'Longest ship (m, optional)',
+    save: 'Use this figure',
+    kept: 'Your figure stays on this device and does not count as an official record.',
+    yours: (port, m) => `${port}: depth ${m} m, your own figure.`,
+    yoursLength: (m) => `Longest ship ${m} m.`,
+    change: 'Change',
+    forget: 'Remove',
+  },
   noWeather: 'No weather data',
   summarySection: 'Passage summary and linked tools',
   summaryDistance: 'Sea track distance',
@@ -208,6 +242,17 @@ const el: PassageCopy = {
   atPointWind: 'Πρόγνωση ανέμου στην άφιξη',
   draftUnknownUkc: 'Άγνωστο (λείπει το βύθισμα)',
   depthUnknownUkc: 'Άγνωστο (λείπει το βάθος λιμένα)',
+  ownPort: {
+    ask: (port) => `Δεν υπάρχει καταχωρισμένο βάθος για ${port}. Αν το γνωρίζετε, γράψτε το και ο υπολογισμός θα το χρησιμοποιήσει.`,
+    depth: 'Βάθος (μ.)',
+    length: 'Μεγαλύτερο πλοίο (μ., προαιρετικό)',
+    save: 'Χρήση αυτής της τιμής',
+    kept: 'Η τιμή σας μένει σε αυτή τη συσκευή και δεν θεωρείται επίσημο στοιχείο.',
+    yours: (port, m) => `${port}: βάθος ${m} μ., δική σας τιμή.`,
+    yoursLength: (m) => `Μεγαλύτερο πλοίο ${m} μ.`,
+    change: 'Αλλαγή',
+    forget: 'Διαγραφή',
+  },
   noWeather: 'Χωρίς δεδομένα καιρού',
   summarySection: 'Σύνοψη πλου και συνδεδεμένα εργαλεία',
   summaryDistance: 'Θαλάσσια απόσταση',
@@ -261,6 +306,17 @@ const fr: PassageCopy = {
   atPointWind: 'Vent prévu au passage',
   draftUnknownUkc: 'Inconnu (tirant d’eau manquant)',
   depthUnknownUkc: 'Inconnu (profondeur du port manquante)',
+  ownPort: {
+    ask: (port) => `Aucune profondeur enregistrée pour ${port}. Si vous la connaissez, indiquez-la : le calcul utilisera votre valeur.`,
+    depth: 'Profondeur (m)',
+    length: 'Plus long navire (m, facultatif)',
+    save: 'Utiliser cette valeur',
+    kept: 'Votre valeur reste sur cet appareil et n’a pas valeur de donnée officielle.',
+    yours: (port, m) => `${port} : profondeur ${m} m, votre propre valeur.`,
+    yoursLength: (m) => `Plus long navire ${m} m.`,
+    change: 'Modifier',
+    forget: 'Supprimer',
+  },
   noWeather: 'Pas de données météo',
   summarySection: 'Résumé de traversée et outils liés',
   summaryDistance: 'Distance maritime',

@@ -199,6 +199,8 @@ export const FleetDraftsForCompany: React.FC<{ companyId: string; role: CompanyR
         })),
       certificates: () => loadAllShipCertificates(),
       knownPorts: loadKnownUnlocodes,
+      portCalls: async () =>
+        (await companyApi.portCalls(companyId)).calls.map((c) => ({ mmsi: c.mmsi, unlocode: c.unlocode, arrivedUtc: c.arrived_utc })),
       sightings: async () => {
         const live = await fetchLiveTrafficVessels();
         // A recorded replay is not the ship's current destination.

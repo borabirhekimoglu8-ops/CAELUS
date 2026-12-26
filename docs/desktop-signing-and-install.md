@@ -63,6 +63,7 @@ GitHub deposunda **Settings → Secrets and variables → Actions → New reposi
 2. `.github/workflows/desktop-release.yml` Windows (`*-setup.exe` `< 25 MB` denetimli + `*.msi`) ve Linux (`*.deb` + `*.AppImage`) paketlerini derleyip `.sig` dosyaları, `SHA256SUMS.txt` ve `latest.json` ile birlikte **taslak (draft)** bir GitHub Release oluşturur.
 3. Paket boyutlarını ve imzaları doğruladıktan sonra taslak sürümü GitHub üzerinde yayımlayın.
 4. Sabit `desktop-stable` güncelleme kanalını güncellemek için **Actions → CAELUS Masaüstü İmzalı Sürüm (Tauri 2) → Run workflow** ekranından `tag_name` alanına aynı etiketi yazıp `publish_stable: true` seçeneğiyle çalıştırın.
+5. Sürüm yayımlanınca `site/index.html` içindeki "Masaüstü sürümü henüz yayımlanmadı" kutusunu kaldırın, indirme düğmesini `desktop-stable` sürümüne geri bağlayın ve `tests/desktop-release-workflow.test.ts` ile `MANIFEST.sha256` dosyasını birlikte güncelleyin.
 
 ---
 
