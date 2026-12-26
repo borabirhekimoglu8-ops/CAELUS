@@ -815,12 +815,12 @@ export async function getSeaMemoryOverview(
   }
   await ensureSeaMemorySchema(db);
   const dayStart = utcDayStartIso(nowMs);
-  const [factsRes, conflictsRow, alertsRow, downRow, neuronsRow] = await Promise.all([
+  const [factsRes, conflictsRow, alertsRow, downRow, neuronsUsedToday] = await Promise.all([
     db.prepare('SELECT observed_utc, ttl_s FROM facts').all<{ observed_utc: string; ttl_s: number }>(),
     db.prepare("SELECT COUNT(*) AS c FROM events WHERE kind = 'conflict' AND created_utc >= ?").bind(dayStart).first<{ c: number }>(),
     db.prepare("SELECT COUNT(*) AS c FROM events WHERE kind = 'watch_alert' AND created_utc >= ?").bind(dayStart).first<{ c: number }>(),
     db.prepare("SELECT COUNT(*) AS c FROM agent_source_health WHERE status = 'down'").first<{ c: number }>(),
-    db.prepare('SELECT COALESCE(SUM(neurons_used), 0) AS total FROM agent_runs WHERE started_utc >= ?').bind(dayStart).first<{ total: number }>(),
+    getNeuronsUsedToday(db, undefined, nowMs),
   ]);
 
   let fresh = 0;
@@ -839,7 +839,7 @@ export async function getSeaMemoryOverview(
     open_conflicts: Number(conflictsRow?.c ?? 0),
     open_alerts: Number(alertsRow?.c ?? 0),
     sources_down: Number(downRow?.c ?? 0),
-    neurons_used_today: Number(neuronsRow?.total ?? 0),
+    neurons_used_today: neuronsUsedToday,
     daily_neuron_limit: FREE_PLAN_DAILY_NEURON_LIMIT,
     free_plan_cron_count: 1,
   };
