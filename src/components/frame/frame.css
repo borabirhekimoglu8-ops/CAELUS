@@ -1,3 +1,4 @@
+@import '../../styles/sea-palette.css';
 /* The horizon frame (K1b step 2). Colours come from sea-palette.css, so day, dusk, night and the
    bridge light follow by themselves; the sheet and the phone's bottom bar are deep water in every light. */
 .hf-root {
@@ -67,6 +68,8 @@ html[data-lighting='bridge'] .hf-root {
 html[data-lighting='day'] .hf-root:has(:is(.caelus-sea, .fl-stage, .hp-stage)) > .hf-bar[data-over-sea] { background: rgba(4, 11, 20, 0.74); color: #f3f5f8; text-shadow: 0 1px 8px rgba(4, 11, 20, 0.85); }
 .hf-root:has(:is(.caelus-sea.is-day, .fl-stage[data-day], .hp-stage[data-day]) .horizon-sea canvas) > .hf-bar[data-over-sea],
 html[data-lighting='day'] .hf-root:has(:is(.caelus-sea.is-day, .fl-stage[data-day], .hp-stage[data-day]) .horizon-sea canvas) > .hf-bar[data-over-sea] { background: none; color: #0a1f30; text-shadow: 0 0 8px rgba(238, 243, 247, 0.8); }
+/* Once such a page has scrolled, the bar takes the page's own deep water, so nothing shows through its words. */
+.hf-root:has(:is(.hp-root, .fl-stage)) > .hf-bar:not([data-over-sea]) { background: var(--hf-deep); color: var(--hf-ink); }
 
 .hf-modes {
   position: absolute;

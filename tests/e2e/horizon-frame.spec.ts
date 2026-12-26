@@ -96,3 +96,18 @@ test('the frame leads directly to promoted Horizon work pages by default', async
   await go('data_status');
   await expect(page.getByTestId('data-status-page')).toBeVisible();
 });
+
+for (const width of [390, 1440]) {
+  test(`the bar keeps its own ground once a page has scrolled at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.addInitScript(() => window.sessionStorage.setItem('caelus:ocean_intro_seen_v1', '1'));
+    // Opened straight on the page, so no other screen has brought the colours along.
+    await page.goto('/?flags=-ocean_intro#/work/globe', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.hp-root')).toBeVisible();
+    await page.locator('.hp-root').evaluate((el) => el.scrollTo(0, 400));
+    const bar = page.getByTestId('horizon-frame');
+    await expect(bar).not.toHaveAttribute('data-over-sea', 'true');
+    expect(await bar.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(4, 16, 26)');
+    expect(await bar.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(238, 243, 247)');
+  });
+}

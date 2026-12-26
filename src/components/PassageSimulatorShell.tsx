@@ -183,6 +183,8 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
   const [forceVesselPrompt, setForceVesselPrompt] = useState<boolean>(false);
   const [toolsOpen, setToolsOpen] = useState<boolean>(false);
   const [chartPanelOpen, setChartPanelOpen] = useState<boolean>(false);
+  /** The 3D chart could not start and the flat drawing stands in for it: there are no chart layers to choose. */
+  const [flatDrawing, setFlatDrawing] = useState(false);
   const [tacticalLayersDrawerOpen, setTacticalLayersDrawerOpen] = useState<boolean>(false);
   const [mapReadings, setMapReadings] = useState<MapReadings | null>(null);
   const [wave2Layers, setWave2Layers] = useState<Wave2MapLayerFlags>(INITIAL_WAVE2_MAP_LAYERS);
@@ -615,7 +617,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
                   forceOpen={forceVesselPrompt}
                   onCloseForceOpen={() => setForceVesselPrompt(false)}
                 />
-                {viewMode !== 'ship360' && (
+                {viewMode !== 'ship360' && !flatDrawing && (
                   <button
                     type="button"
                     className="rm-word"
@@ -657,7 +659,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
           renderFallback={
             viewMode === 'ship360'
               ? undefined
-              : ({ retry }) => <RouteFlatFallback route={route} onRetry={retry} />
+              : ({ retry }) => <RouteFlatFallback route={route} onRetry={retry} onShown={setFlatDrawing} />
           }
         >
           <Suspense

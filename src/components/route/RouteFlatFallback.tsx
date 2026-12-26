@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { RotateCcw } from 'lucide-react';
 import type { ComputedSeaRoute } from '../../routing/maritimeSeaRouter';
 import { useI18n } from '../../i18n';
@@ -6,19 +6,30 @@ import { useI18n } from '../../i18n';
 interface RouteFlatFallbackProps {
   route: ComputedSeaRoute;
   onRetry: () => void;
+  /** Told true while the drawing stands in for the chart, so the map's own controls can step aside. */
+  onShown?: (shown: boolean) => void;
 }
 
 const VIEW_W = 1000;
 const VIEW_H = 600;
 const PAD = 60;
 
+/** A port's name stands towards the middle of the drawing, so a long one never leaves it. */
+const labelAt = ([x, y]: readonly [number, number]) =>
+  x > VIEW_W / 2 ? { x: x - 14, y: y - 14, textAnchor: 'end' as const } : { x: x + 14, y: y - 14, textAnchor: 'start' as const };
+
 /**
  * Shown in place of the 3D map when it cannot start (no graphics support, failed download).
  * Draws the route line on a plain surface so the route and the result panel stay usable.
  * It has no coastline or depth layer, and says so.
  */
-export const RouteFlatFallback: React.FC<RouteFlatFallbackProps> = ({ route, onRetry }) => {
+export const RouteFlatFallback: React.FC<RouteFlatFallbackProps> = ({ route, onRetry, onShown }) => {
   const { tf } = useI18n();
+
+  useEffect(() => {
+    onShown?.(true);
+    return () => onShown?.(false);
+  }, [onShown]);
 
   const drawing = useMemo(() => {
     const coords = route.pathCoords.length > 1 ? route.pathCoords : [route.origin.breakwaterExit, route.destination.breakwaterExit];
@@ -46,7 +57,7 @@ export const RouteFlatFallback: React.FC<RouteFlatFallbackProps> = ({ route, onR
       <div className="caelus-route-flat-note" role="status">
         <strong>{tf('route-flat-title')}</strong>
         <span>{tf('route-flat-note')}</span>
-        <button type="button" className="cx-btn" data-testid="route-flat-retry" onClick={onRetry}>
+        <button type="button" className="rm-word" data-testid="route-flat-retry" onClick={onRetry}>
           <RotateCcw size={14} />
           <span>{tf('route-flat-retry')}</span>
         </button>
@@ -61,10 +72,10 @@ export const RouteFlatFallback: React.FC<RouteFlatFallbackProps> = ({ route, onR
         <polyline points={drawing.line} fill="none" stroke="currentColor" strokeWidth={3} strokeLinejoin="round" />
         <circle cx={drawing.start[0]} cy={drawing.start[1]} r={8} className="caelus-route-flat-start" />
         <circle cx={drawing.end[0]} cy={drawing.end[1]} r={8} className="caelus-route-flat-end" />
-        <text x={drawing.start[0] + 14} y={drawing.start[1] - 12} className="caelus-route-flat-label">
+        <text {...labelAt(drawing.start)} className="caelus-route-flat-label">
           {route.origin.name}
         </text>
-        <text x={drawing.end[0] + 14} y={drawing.end[1] - 12} className="caelus-route-flat-label">
+        <text {...labelAt(drawing.end)} className="caelus-route-flat-label">
           {route.destination.name}
         </text>
       </svg>
