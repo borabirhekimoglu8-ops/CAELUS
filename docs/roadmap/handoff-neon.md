@@ -52,6 +52,7 @@ Gemini Neon ran out of its limit; the owner asked Claude to take the queue over 
 | N7 | A ship field marked official is checked against the official record on the server when the ship is saved (`company/_official_recheck.ts`) | merged (PR #405) | #405 |
 | N8 | The fleet drafts propose a ship's next route from its own recorded port calls (`GET /companies/:cid/port-calls`, migration 0022) | merged (PR #406) | #406 |
 | N9 | The on-device model release job writes the finished `local-model-runtime.json` (`scripts/fill-local-model-runtime.mjs`); the list stays empty until the owner pushes the `local-model-runtime-v0.1.0` tag | merged (PR #407) | #407 |
+| N10 | The port approach panel no longer invents a pilot station, an anchorage, a 14 kn speed or document lead times; what has no record reads as a dash (`PortApproachScenePanel.tsx`) | in progress | - |
 
 ## Owner Decisions (23 December 2026)
 

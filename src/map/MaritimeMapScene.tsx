@@ -3803,7 +3803,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           }
           totalDistanceNm={route.totalDistanceNm}
           voyageProgress={voyageProgress}
-          speedKnots={vessel?.serviceSpeedKnots ?? 14}
+          speedKnots={vessel?.serviceSpeedKnots ?? null}
           vesselImo={vessel?.imo ?? null}
         />
       )}

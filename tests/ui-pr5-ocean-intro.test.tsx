@@ -343,10 +343,10 @@ describe('Task 11 PR 5 (`ocean_intro`) — Sacred Emblem, Intro, Covers, Core Fa
     expect(classifyShipStatusRing({ stale: true }).level).toBe('amber');
     expect(classifyShipStatusRing({ windKn: 10, stale: false }).level).toBe('green');
 
-    // Port Approach seaward zones & document countdown
+    // Port approach: only the port's own point; no invented pilot station or anchorage
     const zones = computePortApproachZones({ lat: 37.755, lon: 26.976 }, [26.78, 38.19]);
-    expect(zones.berth).toEqual([26.976, 37.755]);
-    expect(zones.pilotStation[0]).not.toBe(zones.berth[0]);
+    expect(zones.portPoint).toEqual([26.976, 37.755]);
+    expect(Object.keys(zones).sort()).toEqual(['bearingDeg', 'portPoint']);
     const docs = buildPreArrivalDocumentCountdowns(10, [
       { title: '24h Notice', leadHours: 24 },
       { title: '6h MDH', leadHours: 6 },
@@ -355,5 +355,11 @@ describe('Task 11 PR 5 (`ocean_intro`) — Sacred Emblem, Intro, Covers, Core Fa
     expect(docs[0].dueNow).toBe(true);
     expect(docs[1].dueNow).toBe(false);
     expect(docs[1].hoursUntilDeadline).toBe(4);
+    // Without an arrival time or a lead time there is no deadline, and nothing reads as due
+    for (const [hours, leadHours] of [[null, 24], [10, null]] as const) {
+      const [doc] = buildPreArrivalDocumentCountdowns(hours, [{ title: 'MDH', leadHours }]);
+      expect(doc.hoursUntilDeadline).toBeNull();
+      expect(doc.dueNow).toBe(false);
+    }
   });
 });
