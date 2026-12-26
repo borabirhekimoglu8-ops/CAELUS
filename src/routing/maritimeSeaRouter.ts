@@ -3,7 +3,7 @@ import 'searoute-ts/eca';
 import type { BathymetrySample, GlobalPort, SeaRouteResult } from '../contracts';
 import coastPack from '../domain/coast/coastPack.json';
 import { LandIndex, shortLon, type LonLat } from '../domain/coast/landIndex';
-import { LandFreeRouter, type SeaLanes, type Waterway } from '../domain/voyage/landFreeRoute';
+import { LandFreeRouter, type LandFreeRoute, type SeaLanes, type Waterway } from '../domain/voyage/landFreeRoute';
 import { computeBarrassSquatMeters } from './routeSafetySnapshot';
 import { computePortTurningBasinAndDrift } from './sweptPathTurningBasin';
 import { pickLocaleText } from '../i18n/activeLocale';
@@ -440,18 +440,23 @@ function findSeaPath(points: ReadonlyArray<LonLat>, vesselDraftMeters: number | 
       }
     },
   };
-  let path: SeaPath | null = null;
-  for (let i = 1; i < points.length; i++) {
-    const start = path ? path.coordinates[path.coordinates.length - 1] : points[0];
-    const leg = landFree().route(start, points[i], lanes, blocked.length > 0);
-    if (!leg) {
-      path = null;
-      break;
-    }
-    path = path
-      ? { ...path, coordinates: [...path.coordinates, ...leg.coordinates.slice(1)], followedLanes: path.followedLanes || leg.followedLanes, endAshoreNm: leg.endAshoreNm }
-      : { coordinates: leg.coordinates, followedLanes: leg.followedLanes, startAshoreNm: leg.startAshoreNm, endAshoreNm: leg.endAshoreNm };
+  const legs: LandFreeRoute[] = [];
+  let start = points[0];
+  for (const next of points.slice(1)) {
+    const leg = landFree().route(start, next, lanes, blocked.length > 0);
+    if (!leg) break;
+    legs.push(leg);
+    start = leg.coordinates[leg.coordinates.length - 1];
   }
+  const path: SeaPath | null =
+    legs.length === points.length - 1
+      ? {
+          coordinates: legs.flatMap((leg, i) => (i === 0 ? leg.coordinates : leg.coordinates.slice(1))),
+          followedLanes: legs.some((leg) => leg.followedLanes),
+          startAshoreNm: legs[0].startAshoreNm,
+          endAshoreNm: legs[legs.length - 1].endAshoreNm,
+        }
+      : null;
   if (SEA_PATH_CACHE.size > 256) SEA_PATH_CACHE.clear();
   SEA_PATH_CACHE.set(key, path);
   return path;
