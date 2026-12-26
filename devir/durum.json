@@ -12,13 +12,13 @@
         "oturum": "3d8a672a-7d61-5a07-89b8-a2cca7aa5fe3",
         "yer": "bulut",
         "alindi": "2026-12-26T00:47:30.667Z",
-        "nabiz": "2026-12-26T00:47:30.667Z"
+        "nabiz": "2026-12-26T00:51:26.698Z"
       },
       "dal": "claude/gemini-devir-modulu",
       "geminiOlur": false,
       "not": {
-        "yapildi": "scripts/devir yazıldı, tatbikat geçiyor",
-        "kalan": "PR denetimlerini yeşile getir",
+        "yapildi": "PR 402 açık; tatbikat Linux ve Windows'ta geçti",
+        "kalan": "Denetimler yeşilse birleştir, kurulum adımlarını kullanıcıya ilet",
         "kabul": [
           "Tatbikat Linux ve Windows'ta geçer",
           "Bütün denetimler yeşil"
