@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { readModuleParam } from './components/operationalModules';
+import { standardViewWord } from './components/standardViewWord';
 import { requestOpen } from './screens/navigation';
 import {
   applyThemeModeToDom,
@@ -3218,7 +3219,7 @@ const AppInner: React.FC = () => {
                           fontWeight: 600,
                         }}
                       >
-                        Standart Sahne
+                        {standardViewWord()}
                       </button>
                       <CarbonAppShell
                         route={activeRoute as unknown as import('./contracts').SeaRouteResult}
