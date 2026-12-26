@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * Builds src/domain/coast/coastPack.json, the world coastline every sea route is checked against.
+ * Builds public/geo/coast-pack.json, the world coastline every sea route is checked against.
  *
  * Source: OpenStreetMap coastline as land polygons with a 100 m tolerance, "geo-maps earth-lands-100m"
  * 0.6.0 (https://github.com/simonepri/geo-maps, November 2017). Data © OpenStreetMap contributors,
- * Open Database License 1.0; coastPack.json is a database derived from it and is under the same
+ * Open Database License 1.0; coast-pack.json is a database derived from it and is under the same
  * licence. The file is map.geo.json in
  * https://registry.npmjs.org/@geo-maps/earth-lands-100m/-/earth-lands-100m-0.6.0.tgz (nothing to install):
  *
@@ -151,5 +151,5 @@ const out = {
   points,
   data: Buffer.from(bytes).toString('base64'),
 };
-writeFileSync('src/domain/coast/coastPack.json', `${JSON.stringify(out)}\n`);
+writeFileSync('public/geo/coast-pack.json', `${JSON.stringify(out)}\n`);
 console.log(`rings ${rings}, points ${points}, ${(bytes.length / 1e6).toFixed(2)} MB packed`);

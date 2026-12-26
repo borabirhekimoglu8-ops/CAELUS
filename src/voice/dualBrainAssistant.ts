@@ -19,6 +19,7 @@ import {
   type ClassificationSocietyId,
   type VerifiedImoVessel,
 } from '../data/imoVesselsRegistry';
+import { readCoastline } from '../domain/coast/coastline';
 import {
   computeMaritimeSeaRoute,
   type ComputedSeaRoute,
@@ -1153,6 +1154,7 @@ async function executeDualBrainCommandInner(params: {
     const dest = getPortByUnlocode(String(toolCall.args.destinationCode || '')) || VERIFIED_MARITIME_PORTS[1];
     let computed: ComputedSeaRoute;
     try {
+      await readCoastline();
       computed = computeMaritimeSeaRoute(orig, dest, context.speedOverrideKnots ?? context.vessel?.serviceSpeedKnots ?? 28.5);
     } catch (error) {
       if (!isNoSeaRoute(error)) throw error;
@@ -1226,6 +1228,7 @@ async function executeDualBrainCommandInner(params: {
     let recalcNoteFr = '';
 
     if (context.route) {
+      await readCoastline();
       const freshRoute = computeMaritimeSeaRoute(context.route.origin, context.route.destination, speedKn);
       const freshEval = await evaluateDeterministicQuadCore({
         route: freshRoute,
@@ -1391,6 +1394,7 @@ async function executeDualBrainCommandInner(params: {
 
   // 5. 90 Saniyelik Yönetici Sesli Brifingi
   if (toolCall.toolName === 'executive_audio_briefing_90s') {
+    if (!context.route) await readCoastline();
     const briefing = build90SecondExecutiveBriefing(context, language);
     return {
       language,

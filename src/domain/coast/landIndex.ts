@@ -1,7 +1,7 @@
 /**
  * The world's coastline in memory: is this point on land, and does this line cross land?
  *
- * Reads coastPack.json (OpenStreetMap coastline, © OpenStreetMap contributors, ODbL 1.0; see
+ * Reads public/geo/coast-pack.json (OpenStreetMap coastline, © OpenStreetMap contributors, ODbL 1.0; see
  * scripts/build-coast-pack.mjs). Near the lanes and the ports it is some 200 m off at most and islets
  * under about a kilometre are missing; elsewhere it is coarser. For planning distances, not for navigation.
  */

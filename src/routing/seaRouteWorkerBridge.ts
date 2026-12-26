@@ -1,6 +1,7 @@
 import type { Passage } from 'searoute-ts';
 import type { GlobalPort } from '../contracts';
 import type { ComputedSeaRoute } from './maritimeSeaRouter';
+import { fetchCoastPack, readCoastline } from '../domain/coast/coastline';
 import { getActiveLocale } from '../i18n/activeLocale';
 import { NoSeaRouteError } from './noSeaRoute';
 
@@ -15,7 +16,9 @@ export interface SeaRouteComputeOptions {
 }
 
 let seaRouteWorker: Worker | null = null;
-/** Reading the coastline and the network comes on top of the first route, on a phone several seconds. */
+/** Set once the worker has the coastline or is about to; cleared when it could not be fetched. */
+let coastlineHandedOver: Promise<void> | null = null;
+/** Unpacking the coastline and the network comes on top of the first route, on a phone several seconds. */
 const WORKER_TIMEOUT_MS = 30_000;
 const pending = new Map<string, { resolve: (r: never) => void; reject: (e: unknown) => void }>();
 const routeCache = new Map<string, ComputedSeaRoute>();
@@ -57,6 +60,7 @@ function ensureSeaRouteWorker(): Worker | null {
         new URL('../workers/seaRoute.worker.ts', import.meta.url),
         { type: 'module' }
       );
+      coastlineHandedOver = null;
       seaRouteWorker.onmessage = (ev) => {
         const { id, ok, result, error, noSeaRoute } = ev.data || {};
         const item = pending.get(id);
@@ -75,10 +79,27 @@ function ensureSeaRouteWorker(): Worker | null {
   return seaRouteWorker;
 }
 
-/** Asks the worker; `here` does the same work on this thread when there is no worker or it fails. */
-function ask<T>(message: Record<string, unknown>, here: () => Promise<T>, onNoSeaRoute?: () => Error): Promise<T> {
+/** The page fetches the coastline for the worker, because in the desktop app only the page can download it. */
+function handOverCoastline(w: Worker): Promise<void> {
+  coastlineHandedOver ??= fetchCoastPack().then(
+    (coast) => w.postMessage({ coast }, [coast]),
+    (error: unknown) => {
+      coastlineHandedOver = null;
+      throw error;
+    }
+  );
+  return coastlineHandedOver;
+}
+
+/** Asks the worker; `compute` does the same work on this thread when there is no worker or it fails. */
+async function ask<T>(message: Record<string, unknown>, compute: () => Promise<T>, onNoSeaRoute?: () => Error): Promise<T> {
+  const here = async (): Promise<T> => {
+    await readCoastline();
+    return compute();
+  };
   const w = ensureSeaRouteWorker();
   if (!w) return here();
+  await handOverCoastline(w);
   return new Promise<T>((resolve, reject) => {
     const id = `sr-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const timer = window.setTimeout(() => {

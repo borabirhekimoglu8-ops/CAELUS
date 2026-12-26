@@ -1,4 +1,5 @@
 import { computeMaritimeSeaRoute, seaDistanceNm, type ComputedSeaRoute } from '../routing/maritimeSeaRouter';
+import { parseCoastPack, provideCoastPack } from '../domain/coast/coastline';
 import { isNoSeaRoute } from '../routing/noSeaRoute';
 import { setActiveLocale, type ActiveLocaleCode } from '../i18n/activeLocale';
 import type { Passage } from 'searoute-ts';
@@ -26,7 +27,17 @@ interface SeaDistanceWorkerRequest {
   between: [[number, number], [number, number]];
 }
 
-self.onmessage = (ev: MessageEvent<SeaRouteWorkerRequest | SeaDistanceWorkerRequest>) => {
+/** The world coastline, sent once before the first question. */
+interface CoastlineMessage {
+  coast: ArrayBuffer;
+}
+
+self.onmessage = (ev: MessageEvent<SeaRouteWorkerRequest | SeaDistanceWorkerRequest | CoastlineMessage>) => {
+  if ('coast' in ev.data) {
+    const { coast } = ev.data;
+    provideCoastPack(() => parseCoastPack(coast));
+    return;
+  }
   if ('between' in ev.data) {
     const { id, between } = ev.data;
     try {

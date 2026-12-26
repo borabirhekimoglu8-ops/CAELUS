@@ -32,6 +32,9 @@ import {
   scanWhiteSpaceCorridors,
   type WhiteSpaceRegionFilter,
 } from '../automation/WhiteSpaceCorridorFinder';
+import { hasCoastline, readCoastline } from '../domain/coast/coastline';
+import { PASSAGE_COPY } from '../screens/horizon/passageCopy';
+import { useHorizonWords } from '../screens/horizon/words';
 import { fetchSeaState, type SeaStateResponse } from '../data/voyageClient';
 import {
   buildSampleDailyVarianceInput,
@@ -87,6 +90,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
   latestCompetitorParse = null,
 }) => {
   const { locale, intlLocale, speechLang, t } = useI18n();
+  const passageWords = useHorizonWords('passage', PASSAGE_COPY);
 
   // 1. Red Team State
   const [redTeamResult, setRedTeamResult] = useState<RedTeamAssessmentResult | null>(null);
@@ -127,9 +131,21 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
   const [wsRegion, setWsRegion] = useState<WhiteSpaceRegionFilter>('all');
   const whiteSpaceOpen = activeTab === 'whitespace';
   // Tarama onlarca deniz yolu hesabı yapar; yalnızca sekme açıkken çalışır.
+  const [coast, setCoast] = useState<'waiting' | 'ready' | 'failed'>(() => (hasCoastline() ? 'ready' : 'waiting'));
+  useEffect(() => {
+    if (!whiteSpaceOpen || coast === 'ready') return;
+    let left = false;
+    readCoastline().then(
+      () => !left && setCoast('ready'),
+      () => !left && setCoast('failed')
+    );
+    return () => {
+      left = true;
+    };
+  }, [whiteSpaceOpen, coast]);
   const whiteSpaceReport = useMemo(
     () =>
-      whiteSpaceOpen
+      whiteSpaceOpen && coast === 'ready'
         ? scanWhiteSpaceCorridors({
             vessel,
             originUnlocode: route.origin.unlocode,
@@ -140,7 +156,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
             maxResults: 6,
           })
         : null,
-    [whiteSpaceOpen, vessel, route.origin.unlocode, wsRegion, avgTicketFareEur, expectedLoadFactorPct, fuelPriceEurPerTon]
+    [whiteSpaceOpen, coast, vessel, route.origin.unlocode, wsRegion, avgTicketFareEur, expectedLoadFactorPct, fuelPriceEurPerTon]
   );
   const [wsSea, setWsSea] = useState<Record<string, SeaStateResponse['current']>>({});
   const wsMidpoints = whiteSpaceReport?.opportunities.map((o) => `${o.id}|${o.midpoint.lat}|${o.midpoint.lon}`).join(';') ?? '';
@@ -592,6 +608,11 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
       )}
 
       {/* 2. KÜRESEL BOŞ HAT KEŞİFÇİSİ (WHITE-SPACE CORRIDOR FINDER) */}
+      {whiteSpaceOpen && coast !== 'ready' && (
+        <div role="status" style={{ fontSize: '12px', color: '#CBD5E1' }}>
+          {coast === 'failed' ? passageWords.routeFailedTitle : t('wave2.whiteSpaceLoading')}
+        </div>
+      )}
       {whiteSpaceReport && (
         <div data-testid="wave2-panel-whitespace" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           <div

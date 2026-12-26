@@ -13,6 +13,7 @@
 import { loadAllShipCertificates } from '../../data/browserCertificateStore';
 import { getPortByUnlocode, VERIFIED_MARITIME_PORTS, type MaritimePort } from '../../data/portsRegistry';
 import type { CaelusLocale } from '../../i18n';
+import { readCoastline } from '../coast/coastline';
 import { computeMaritimeSeaRoute, type ComputedSeaRoute } from '../../routing/maritimeSeaRouter';
 import { isNoSeaRoute } from '../../routing/noSeaRoute';
 import { computeFuelEmissions } from '../emissions/fuelEmissions';
@@ -808,6 +809,7 @@ export function createLiveSelfDrawingToolRunner(
           }
           let routePrimary: ComputedSeaRoute;
           try {
+            await readCoastline();
             routePrimary = computeMaritimeSeaRoute(portA, portB);
           } catch (error) {
             if (!isNoSeaRoute(error)) throw error;

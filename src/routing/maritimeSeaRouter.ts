@@ -1,8 +1,8 @@
 import { DEFAULT_MARNET, PASSAGE_BBOXES, seaRoute, type Passage } from 'searoute-ts';
 import 'searoute-ts/eca';
 import type { BathymetrySample, GlobalPort, SeaRouteResult } from '../contracts';
-import coastPack from '../domain/coast/coastPack.json';
-import { LandIndex, shortLon, type LonLat } from '../domain/coast/landIndex';
+import { coastline } from '../domain/coast/coastline';
+import { shortLon, type LonLat } from '../domain/coast/landIndex';
 import { LandFreeRouter, type LandFreeRoute, type SeaLanes, type Waterway } from '../domain/voyage/landFreeRoute';
 import { computeBarrassSquatMeters } from './routeSafetySnapshot';
 import { computePortTurningBasinAndDrift } from './sweptPathTurningBasin';
@@ -36,9 +36,9 @@ export type ComputedSeaRoute = SeaRouteResult & {
 
 let landFreeRouter: LandFreeRouter | null = null;
 
-/** Built on first use: reading the coastline takes a few tenths of a second. */
+/** Built on first use, a few tenths of a second. The coastline must have been read: `await readCoastline()`. */
 function landFree(): LandFreeRouter {
-  landFreeRouter ??= new LandFreeRouter(new LandIndex(coastPack), CANALS);
+  landFreeRouter ??= new LandFreeRouter(coastline(), CANALS);
   return landFreeRouter;
 }
 

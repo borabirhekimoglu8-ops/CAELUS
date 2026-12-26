@@ -266,7 +266,7 @@ This document records every external public dataset and feed used by the global 
 
 ## 10. World coastline for sea routes: OpenStreetMap land polygons
 
-- **Source (built once, no live call):** "geo-maps earth-lands-100m" 0.6.0 (`https://github.com/simonepri/geo-maps`, November 2017), the OpenStreetMap coastline as land polygons with a 100 m tolerance. `scripts/build-coast-pack.mjs` thins it out into `src/domain/coast/coastPack.json`; the SHA-256 of the source file is in the pack.
+- **Source (built once, no live call):** "geo-maps earth-lands-100m" 0.6.0 (`https://github.com/simonepri/geo-maps`, November 2017), the OpenStreetMap coastline as land polygons with a 100 m tolerance. `scripts/build-coast-pack.mjs` thins it out into `public/geo/coast-pack.json`, which the app reads on the first route; the SHA-256 of the source file is in the pack. The desktop installer leaves it out for its size and downloads it on the first route.
 - **Licence & Attribution:** Open Database License (ODbL 1.0), © OpenStreetMap contributors. The pack is a derived database under the same licence, and the route page names the source.
 - **What it is for:** every sea route is checked against it and drawn around it (`src/domain/voyage/landFreeRoute.ts`). Where no way over water is found, the screens show a warning and no distance or time.
 - **Limits:** near the lanes and the seaports the shape is kept to about 220 m and islets under about 1 km are left out; elsewhere it is kept to about 1.7 km and 5 km. Harbour works built since 2017 are missing. Rivers and lakes are not in it, so inland ports have no route. The Suez, Panama and Kiel canals follow the Eurostat network's own line. Depths are not checked. For planning distances, not for navigation.

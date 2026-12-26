@@ -1,14 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getPortByUnlocode, type MaritimePort } from '../../src/data/portsRegistry';
 import { fetchVoyageEta, type VoyageEtaResponse } from '../../src/data/voyageClient';
-import coastPack from '../../src/domain/coast/coastPack.json';
-import { LandIndex } from '../../src/domain/coast/landIndex';
+import { coastline } from '../../src/domain/coast/coastline';
 import { shipRoute } from '../../src/world/route/shipRoute';
 import { computeMaritimeSeaRoute, seaDistanceNm, segmentCrossesAnyLand } from '../../src/routing/maritimeSeaRouter';
 import { computeMaritimeSeaRouteAsync } from '../../src/routing/seaRouteWorkerBridge';
 import { isNoSeaRoute, NoSeaRouteError } from '../../src/routing/noSeaRoute';
 
-const land = new LandIndex(coastPack);
+const land = coastline();
 /** A place as the world directory gives one: a position and nothing about the berths. */
 const place = (unlocode: string, lon: number, lat: number): MaritimePort => ({
   ...getPortByUnlocode('GRSMI')!,
