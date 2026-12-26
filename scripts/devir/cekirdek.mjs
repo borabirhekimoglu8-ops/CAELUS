@@ -278,8 +278,12 @@ const YASAK_YOLLAR = [
   /^(?:deny|rust-toolchain)\.toml$/,
   /^[\w.-]+\.config\.ts$/,
   /^(?:deploy|db|verification|scripts\/devir)\//,
+  /^crates\/caelus_spark_gate\//,
   /^(?:justfile|scripts\/(?:zero-fake-gate\.ts|audit-i18n\.mjs|generate-sbom\.mjs))$/,
-  /^public\/brand\/caelus-logo\.svg$/,
+  /^MANIFEST\.sha256$/,
+  /^knip\.json$/,
+  /^public\/brand\/caelus-logo(?:-day)?\.svg$/,
+  /^design-canon\/symbols\/caelus_symbols_sprite\.svg$/,
   /^tests\/setup\.ts$/,
 ];
 
@@ -334,7 +338,7 @@ ${is.not.uyari ? `\nUyarı:\n${is.not.uyari}\n` : ''}
 Sınırlar:
 - Yalnız bu klasördeki dosyaları düzenle. Kabuk komutu, ağ ve MCP kapalı; deneme.
 - Git işlemlerini, tip denetimini ve PR'ı devir modülü yapar. Testleri GitHub denetimleri çalıştırır.
-- Şunlara dokunma: .github, .claude, .agents, AGENTS.md, CLAUDE.md, paket ve derleme ayarları, deploy, db, verification, scripts/devir. Dokunursan değişikliğin tamamı durdurulur.
+- Şunlara dokunma: .github, .claude, .agents, AGENTS.md, CLAUDE.md, paket ve derleme ayarları, deploy, db, verification, crates/caelus_spark_gate, scripts/devir, logo dosyaları, MANIFEST.sha256, knip.json. Dokunursan değişikliğin tamamı durdurulur.
 - Test silme, atlama ya da eşik gevşetme. Uydurma veri ekleme; bilinmeyen değer "bilinmiyor" kalır.
 - Hiçbir dosyaya anahtar, belirteç, parola ya da kişisel bilgi yazma.
 - İşi bitiremezsen kalan kısmı "kalan" alanına açıkça yaz; bitmemiş işe bitti deme.
