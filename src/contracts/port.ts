@@ -19,6 +19,7 @@ export const GlobalPortSchema = z.object({
   customs24h: z.boolean().nullable(),
   ecaZone: z.boolean().nullable(),
   breakwaterExit: LonLatTupleSchema,
+  ownLimits: z.boolean().optional(),
 });
 
 export type ValidatedGlobalPort = z.infer<typeof GlobalPortSchema>;

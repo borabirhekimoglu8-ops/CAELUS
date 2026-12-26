@@ -1,7 +1,7 @@
 import React from 'react';
 import { Play, Pause, AlertTriangle, RotateCcw } from 'lucide-react';
 import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
-import { metresOrUnknown } from '../domain/ports/portLimits';
+import { metresOrUnknown, yourFigureMark } from '../domain/ports/portLimits';
 import { useI18n } from '../i18n';
 
 interface BathymetryUkcProfileStripProps {
@@ -186,7 +186,7 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
           )}
 
           <span className="caelus-mono-num" style={{ color: '#CBD5E1' }}>
-            {t('ui.seabedLabel')} <strong style={{ color: '#F1F5F9' }}>{metresOrUnknown(activeSample?.seabedDepthMeters, t('ui.unitMeter'))}</strong> {t('ui.netUkcBullet')}{' '}
+            {t('ui.seabedLabel')} <strong style={{ color: '#F1F5F9' }}>{metresOrUnknown(activeSample?.seabedDepthMeters, t('ui.unitMeter'))}</strong>{yourFigureMark(route.origin, route.destination)} {t('ui.netUkcBullet')}{' '}
             {ukcReliable ? (
               <strong
                 style={{

@@ -23,6 +23,7 @@ import {
 import { useUserRegionalPrefs } from './domain/preferences/useUserRegionalPrefs';
 import type { BridgeNightTelemetrySnapshot } from './components/bridge/BridgeNightModeView';
 import { readBrowserFeatureFlags } from './domain/flags/featureFlags';
+import { keepPortLimits, withOwnLimits, type OwnPortLimits } from './domain/ports/ownPortLimits';
 import { keepShipFigures, withOwnFigures, type ShipFigures } from './domain/fleet/ownShipFigures';
 import { isModulePage, opensAsPage, readWorkPage, workPageHash, type WorkPageId } from './domain/navigation/workPage';
 import type { FramePlace, WorkScreenId } from './domain/navigation/workScreens';
@@ -889,6 +890,17 @@ const AppInner: React.FC = () => {
   const handleShipFigures = useCallback((imo: string, figures: ShipFigures) => {
     keepShipFigures(imo, figures);
     setSelectedVessel(withOwnFigures);
+  }, []);
+
+  // A depth the user wrote for a port without a record stands wherever the port was picked.
+  useEffect(() => {
+    setOriginPort(withOwnLimits);
+    setDestinationPort(withOwnLimits);
+  }, [originPort, destinationPort]);
+  const handlePortLimits = useCallback((unlocode: string, limits: OwnPortLimits | null) => {
+    keepPortLimits(unlocode, limits);
+    setOriginPort(withOwnLimits);
+    setDestinationPort(withOwnLimits);
   }, []);
 
   // Hydrate vessel from URL ?imo= on cold boot / F5 reload
@@ -2433,6 +2445,7 @@ const AppInner: React.FC = () => {
               offlineMode={offlineMode}
               onSelectOrigin={setOriginPort}
               onSelectDestination={setDestinationPort}
+              onPortLimits={handlePortLimits}
               onSelectVessel={setSelectedVessel}
               onChangeSpeed={setSpeedOverrideKnots}
               onChangeWindOverride={setWindOverrideKnots}
