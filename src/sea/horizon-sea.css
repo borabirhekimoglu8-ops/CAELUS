@@ -1,10 +1,14 @@
-/* The sea fills whatever holds it; until the first frame, and where it cannot be drawn, the night colour shows. */
+/* The sea fills whatever holds it; until the first frame, and where it cannot be drawn, the night colour shows
+   in every light, as the words over it turn dark only once a day sky is really there. */
 .horizon-sea {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: var(--sea-bg, #040b14);
+  background: #040b14;
 }
+html:is([data-bridge-night='true'], [data-lighting='bridge']) .horizon-sea { background: #060000; }
+/* The world screen's words follow its own light, so its ground does too. */
+main[data-surface-sea='true'] .horizon-sea { background: var(--sea-bg); }
 .horizon-sea > canvas {
   display: block;
   width: 100%;

@@ -35,4 +35,8 @@ describe('the top bar', () => {
   it('brings its own colours, so it is readable on a page that no other screen came before', () => {
     expect(readFileSync('src/components/frame/frame.css', 'utf8')).toContain("@import '../../styles/sea-palette.css';");
   });
+
+  it('leaves the sea dark where it cannot be drawn, as the words over it are light then', () => {
+    expect(readFileSync('src/sea/horizon-sea.css', 'utf8')).toMatch(/\.horizon-sea \{[^}]*background: #040b14;/);
+  });
 });
