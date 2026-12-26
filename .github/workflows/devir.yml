@@ -1,0 +1,46 @@
+name: Limit devri tatbikatı
+
+# scripts/devir değişince bütün devir akışını gerçek Windows'ta sahte limit ve sahte Gemini ile dener.
+# Anahtar kullanmaz, depoya yazmaz.
+
+on:
+  pull_request:
+    paths:
+      - "scripts/devir/**"
+      - ".github/workflows/devir.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Devir tatbikatı (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tatbikat
+        shell: powershell
+        run: node scripts\devir\devir.mjs tatbikat
+      - name: Zamanlanmış görev kurulur, çalışır ve silinir
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $log = "$PWD\.git\caelus-devir\gorev.txt"
+          node scripts\devir\devir.mjs kur --izle
+          if ($LASTEXITCODE) { exit 1 }
+          # Görevin çalıştığını görmek için kopyalanan programı iz bırakan bir dosyayla değiştir.
+          Set-Content .git\caelus-devir\program\devir.mjs "import fs from 'node:fs'; fs.writeFileSync(String.raw``$log``, process.argv.slice(2).join('|'));"
+          schtasks /Run /TN CAELUS-Devir
+          for ($i = 0; $i -lt 30 -and -not (Test-Path $log); $i++) { Start-Sleep 1 }
+          if ((Get-Content $log) -notmatch '^izle\|--klasor\|') { throw 'görev beklenen komutu çalıştırmadı' }
+          node scripts\devir\devir.mjs kaldir
+          cmd /c "schtasks /Query /TN CAELUS-Devir >nul 2>nul"
+          if ($LASTEXITCODE -eq 0) { throw 'görev silinmedi' }
+          exit 0

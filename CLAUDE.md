@@ -9,6 +9,7 @@ Proje becerileri `.claude/skills/` altında:
 - Çekirdek: caelus-deterministic-core
 - Tasarım: caelus-design-inspiration (önce), caelus-design-system (sonra), ayrıca .agents/skills/caelus-visual-audit
 - Entegrasyon: caelus-integration, caelus-mcp
+- Devir: limit-devri (işe başlarken, bırakırken ve kullanım limiti yaklaşınca; `node scripts/devir/devir.mjs durum`)
 - Alt ajan: ask-gemini (Antigravity CLI, `agy -p`), ask-codex (Codex CLI, `codex exec`, salt okunur)
 - Dış kaynaklı (değiştirilmeden kopyalandı, kaynak ve lisans `.claude/skills/vendored-skills.lock.json` içinde):
   - Planlama: grilling, grill-me (Matt Pocock, MIT)
