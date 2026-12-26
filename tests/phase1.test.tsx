@@ -168,6 +168,8 @@ describe('FAZ 1 — Modern Denizcilik SaaS Kabuğu, Harita & 360° Gemi Çekirde
     fireEvent.click(screen.getByText('Samos (Vathy)'));
 
     expect(launchBtn.disabled).toBe(false);
+    // Seçilen rota yalnız plandır: açık sefer yokken denizde gemi sayılmaz
+    expect(screen.getByTestId('bugun-daily-cover-sentence').textContent).toContain('0 ships at sea');
     fireEvent.click(launchBtn);
 
     // PASSAGE simülatörüne geçiş: 56px sol çubuk, kapalı çekmece, sıfır varsayılan gemi

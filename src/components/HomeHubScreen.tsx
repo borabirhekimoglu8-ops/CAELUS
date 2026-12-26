@@ -996,7 +996,8 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
 
   // Task 11 PR 2: Real counts & inputs for 3D Daily Fleet Cover and "Bugün" role home
   const openVoyages = openVoyagesForToday(voyages);
-  const shipsAtSeaCount = openVoyages.length > 0 ? openVoyages.length : canLaunch ? 1 : 0;
+  // A route picked in the form is a plan, not a ship at sea: only open voyages count.
+  const shipsAtSeaCount = openVoyages.length;
   const bugunWeatherInput: BugunLiveWeatherInput | null = liveWeatherRec
     ? {
         portName: originPort?.name ?? focusedWorldPort.portName,
