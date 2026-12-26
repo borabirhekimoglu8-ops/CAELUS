@@ -103,6 +103,10 @@ sekmesindeki "Cihaz modeli" kartından, boyutu ve bellek tahmini gösterildikten
   Uygulama yalnız `src-tauri/local-model-runtime.json` içinde adresi ve SHA-256'sı yazılı dosyayı
   indirir. Bu dosyada henüz sürüm yoksa kart "çalışma ortamı henüz yayımlanmadı" der ve indirme
   düğmesi görünmez.
+- **Listeyi doldurmak:** etiket işi, dosyaların boyutunu ve SHA-256'sını ölçüp dolu listeyi sürüme
+  `local-model-runtime.json` adıyla ekler (`scripts/fill-local-model-runtime.mjs`). Kalan tek adım bu
+  dosyayı bir PR ile `src-tauri/local-model-runtime.json` üzerine koymaktır. Etiket, dosyadaki
+  `release_tag` ile aynı değilse iş durur.
 - **Yanıt:** "cihazda" olarak işaretlenir ve altına "canlı veri ve kaynak denetimi yok" notu eklenir.
   Web sürümü cihaz modelini hiç çağırmaz.
 - **CI:** aynı iş her ilgili PR'da modeli indirip SHA-256'sını doğrular ve gerçek bir soru sorar;
