@@ -36,6 +36,7 @@ const COPY: Record<Lang, {
   notMeasured: string;
   loading: string;
   noData: string;
+  noOwnShip: string;
   mmsi: string;
   name: string;
   cpa: string;
@@ -78,6 +79,7 @@ const COPY: Record<Lang, {
     notMeasured: 'ölçülmedi',
     loading: 'risk değerlendirmesi yapılıyor…',
     noData: 'Mevcut ufuk için risk kartı bulunamadı.',
+    noOwnShip: 'CPA/TCPA riski hesaplanabilmesi için kayıtlı hızı olan bir gemi seçin.',
     mmsi: 'MMSI / İsim',
     name: 'İsim',
     cpa: 'CPA (nm)',
@@ -120,6 +122,7 @@ const COPY: Record<Lang, {
     notMeasured: 'not measured',
     loading: 'assessing risk…',
     noData: 'No risk cards found for the selected horizon.',
+    noOwnShip: 'Choose a ship with a recorded service speed before computing CPA/TCPA risk.',
     mmsi: 'MMSI / Name',
     name: 'Name',
     cpa: 'CPA (nm)',
@@ -162,6 +165,7 @@ const COPY: Record<Lang, {
     notMeasured: 'δεν μετρήθηκε',
     loading: 'αξιολόγηση κινδύνου…',
     noData: 'Δεν βρέθηκαν κάρτες κινδύνου για τον επιλεγμένο ορίζοντα.',
+    noOwnShip: 'Επιλέξτε ένα πλοίο με καταγεγραμμένη υπηρεσιακή ταχύτητα για τον υπολογισμό κινδύνου CPA/TCPA.',
     mmsi: 'MMSI / Όνομα',
     name: 'Όνομα',
     cpa: 'CPA (nm)',
@@ -204,6 +208,7 @@ const COPY: Record<Lang, {
     notMeasured: 'non mesuré',
     loading: 'évaluation des risques…',
     noData: "Aucune carte de risque trouvée pour l'horizon sélectionné.",
+    noOwnShip: "Choisissez un navire disposant d'une vitesse de service enregistrée pour calculer le risque CPA/TCPA.",
     mmsi: 'MMSI / Nom',
     name: 'Nom',
     cpa: 'CPA (nm)',
@@ -481,9 +486,20 @@ type RouteCtxState =
   | { kind: 'ok'; ctx: ProjectionContext }
   | { kind: 'failed' };
 
-function toOwnShip(route: ComputedSeaRoute, vessel: VerifiedImoVessel | null, voyageProgress: number): OwnShipKinematicState | null {
-  // The planned passage alone gives the own-ship track; a verified vessel only refines speed and dimensions.
+function positiveRecordedDimension(value: number | null | undefined): number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
+}
+
+export function toOwnShip(route: ComputedSeaRoute, vessel: VerifiedImoVessel | null, voyageProgress: number): OwnShipKinematicState | null {
   if (route.pathCoords.length < 2) return null;
+  if (
+    !vessel ||
+    typeof vessel.serviceSpeedKnots !== 'number' ||
+    !Number.isFinite(vessel.serviceSpeedKnots) ||
+    vessel.serviceSpeedKnots <= 0
+  ) {
+    return null;
+  }
   const idx = Math.min(
     route.pathCoords.length - 1,
     Math.max(0, Math.round(voyageProgress * Math.max(0, route.pathCoords.length - 1)))
@@ -493,14 +509,13 @@ function toOwnShip(route: ComputedSeaRoute, vessel: VerifiedImoVessel | null, vo
   const dx = nextCoord[0] - coord[0];
   const dy = nextCoord[1] - coord[1];
   const cogDeg = Math.atan2(dx, dy) * 180 / Math.PI;
-  const sogKnots = vessel?.serviceSpeedKnots ?? 14;
   return {
     position: [coord[0], coord[1]] as [number, number],
     cogDeg: ((cogDeg % 360) + 360) % 360,
-    sogKnots,
-    loaMeters: vessel?.loaMeters ?? 100,
-    beamMeters: vessel?.beamMeters ?? 18,
-    draftMeters: vessel?.draftMeters ?? 5.4,
+    sogKnots: vessel.serviceSpeedKnots,
+    loaMeters: positiveRecordedDimension(vessel.loaMeters),
+    beamMeters: positiveRecordedDimension(vessel.beamMeters),
+    draftMeters: positiveRecordedDimension(vessel.draftMeters),
   };
 }
 
@@ -548,14 +563,17 @@ export function CpaRiskMapControl({
     return () => { cancelled = true; };
   }, [open]);
 
-  // Fetch projection context when horizon is picked
+  // Compute ownShip from route + voyageProgress (requires a selected vessel with recorded speed)
+  const ownShip = useMemo(() => toOwnShip(route, vessel, voyageProgress), [route, vessel, voyageProgress]);
+
+  // Fetch projection context when horizon is picked and ownShip is known
   useEffect(() => {
-    if (!open || horizon === 0 || routeCtx.kind !== 'idle') return;
+    if (!open || !ownShip || horizon === 0 || routeCtx.kind !== 'idle') return;
     setRouteCtx({ kind: 'loading' });
     loadClientProjectionContext()
       .then((ctx) => setRouteCtx({ kind: 'ok', ctx }))
       .catch(() => setRouteCtx({ kind: 'failed' }));
-  }, [open, horizon, routeCtx.kind]);
+  }, [open, ownShip, horizon, routeCtx.kind]);
 
   // Offered horizons based on measured horizons in accuracy data
   const offeredHorizons = useMemo((): SeaTwinHorizon[] => {
@@ -566,9 +584,6 @@ export function CpaRiskMapControl({
     }
     return SEA_TWIN_HORIZONS_H.filter((h) => all.has(h));
   }, [acc]);
-
-  // Compute ownShip from route + voyageProgress
-  const ownShip = useMemo(() => toOwnShip(route, vessel, voyageProgress), [route, vessel, voyageProgress]);
 
   // Compute risk cards when inputs change
   useEffect(() => {
@@ -597,7 +612,7 @@ export function CpaRiskMapControl({
           position: [v.lon, v.lat] as [number, number],
           cogDeg: v.cog_deg,
           sogKnots: v.sog_knots,
-          loaMeters: 100,
+          loaMeters: null,
           vesselTypeTr: v.vessel_type,
         })),
         seaTwinVessels: [],
@@ -617,7 +632,7 @@ export function CpaRiskMapControl({
           position: [v.lon, v.lat] as [number, number],
           cogDeg: v.cog_deg,
           sogKnots: v.sog_knots,
-          loaMeters: 100,
+          loaMeters: null,
           vesselTypeTr: v.vessel_type,
         })
       );
@@ -863,23 +878,36 @@ export function CpaRiskMapControl({
 
           {tab === 'cards' && (
             <>
-              {horizon === 0 && acc.kind === 'ok' && (
-                <span style={{ color: '#A8A29E', fontSize: '11px' }}>
-                  {c.horizonNow} — {c.tabCards} {c.horizonHours(1)}–{c.horizonHours(48)} için ufuk seçin.
-                </span>
-              )}
-              {horizon !== 0 && sortedCards.length === 0 && !isComputing && (
+              {!ownShip ? (
                 <span data-testid="cpa-risk-no-data" style={{ color: '#FCD34D', fontWeight: 600 }}>
-                  {c.noData}
+                  {c.noOwnShip}
                 </span>
+              ) : (
+                <>
+                  {horizon === 0 && acc.kind === 'ok' && (
+                    <span style={{ color: '#A8A29E', fontSize: '11px' }}>
+                      {c.horizonNow} — {c.tabCards} {c.horizonHours(1)}–{c.horizonHours(48)} için ufuk seçin.
+                    </span>
+                  )}
+                  {horizon !== 0 && sortedCards.length === 0 && !isComputing && (
+                    <span data-testid="cpa-risk-no-data" style={{ color: '#FCD34D', fontWeight: 600 }}>
+                      {c.noData}
+                    </span>
+                  )}
+                  {isComputing && <span style={{ color: '#A8A29E' }}>{c.loading}</span>}
+                  {sortedCards.map(riskCardRow)}
+                </>
               )}
-              {isComputing && <span style={{ color: '#A8A29E' }}>{c.loading}</span>}
-              {sortedCards.map(riskCardRow)}
             </>
           )}
 
           {tab === 'map' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {!ownShip && (
+                <span data-testid="cpa-risk-no-data" style={{ color: '#FCD34D', fontWeight: 600 }}>
+                  {c.noOwnShip}
+                </span>
+              )}
               <div style={{ color: '#E7E5E4', fontWeight: 600, fontSize: '11px' }}>
                 {assessments.length} hedef değerlendirildi — {assessments.filter(a => a.riskLevel === 'critical').length} kritik, {assessments.filter(a => a.riskLevel === 'warning').length} uyarı
               </div>
@@ -889,7 +917,7 @@ export function CpaRiskMapControl({
               <div style={{ color: '#A8A29E', fontSize: '10px' }}>
                 Çizgiler: kendi gemiden hedefe · Noktalar: CPA kesişim noktaları · Koniler: 3B çarpışma tehlike alanları · Oklar: manevra tavsiyesi
               </div>
-              {assessments.length === 0 && horizon !== 0 && !isComputing && (
+              {ownShip && assessments.length === 0 && horizon !== 0 && !isComputing && (
                 <span style={{ color: '#FCD34D' }}>{c.noData}</span>
               )}
             </div>
