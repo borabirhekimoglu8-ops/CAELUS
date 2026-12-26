@@ -126,7 +126,6 @@ function agyCalistir(ayar, agac, istem, konusma, dur) {
     '--output-format', 'json',
     '--json-schema', semaDosyasi,
     '--print-timeout', `${dakika}m`,
-    '--disable-slash-commands',
     ...(ayar.model ? ['--model', ayar.model] : []),
     ...(konusma ? ['--conversation', konusma] : []),
   ];
