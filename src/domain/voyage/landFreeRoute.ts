@@ -10,7 +10,7 @@
  * Canals and the straits the coastline is too coarse to show open are listed in `waterways`: only
  * along them may a leg touch what the coastline calls land.
  */
-import { LandIndex, shortLon, type LonLat } from '../coast/landIndex';
+import { shortLon, type LandIndex, type LonLat } from '../coast/landIndex';
 
 export interface Waterway {
   name: string;
@@ -368,7 +368,7 @@ export class LandFreeRouter {
     const back: number[] = [];
     for (let i = bestEnd; i >= 0; i = prev[i]) back.push(i);
     const path: LonLat[] = [a];
-    for (let k = back.length - 1; k >= 0; k--) path.push([lonOf(back[k]), latOf(back[k])]);
+    for (let step = back.length - 1; step >= 0; step--) path.push([lonOf(back[step]), latOf(back[step])]);
     path.push(b);
     return path;
   }
