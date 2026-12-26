@@ -653,12 +653,12 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
       <button
         type="button"
         data-testid="floating-assistant-trigger"
-        className="no-print"
+        className="caelus-floating-core-trigger no-print"
         onClick={() => setOpen(true)}
         style={{
           position: 'fixed',
-          bottom: '18px',
-          right: '18px',
+          insetBlockEnd: '18px',
+          insetInlineEnd: '18px',
           zIndex: 45,
           display: 'flex',
           alignItems: 'center',
@@ -683,7 +683,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
   return (
     <div
       data-testid="voice-assistant-panel"
-      className={embeddedFullPage ? '' : 'no-print'}
+      className={embeddedFullPage ? '' : 'caelus-floating-core-panel no-print'}
       style={
         embeddedFullPage
           ? {
@@ -699,9 +699,9 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
             }
           : {
               position: 'fixed',
-              bottom: '16px',
-              right: '16px',
-              width: '440px',
+              insetBlockEnd: '16px',
+              insetInlineEnd: '16px',
+              width: 'min(440px, calc(100vw - 24px))',
               height: '580px',
               maxHeight: 'calc(100vh - 96px)',
               zIndex: 55,

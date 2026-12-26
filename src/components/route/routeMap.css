@@ -113,7 +113,7 @@ html:is([data-bridge-night='true'], [data-lighting='bridge']) :is(.rm-root, .rm-
 .rm-strip-depth { margin-inline-start: auto; color: var(--rm-quiet); }
 .rm-strip-depth strong { font-weight: 500; color: var(--rm-ink); }
 .rm-strip-depth strong.rm-late { color: var(--rm-warn); }
-.rm-strip-sea { position: relative; height: 56px; }
+.rm-strip-sea { position: relative; height: 56px; margin-inline-end: 176px; }
 .rm-strip-sea svg { display: block; width: 100%; height: 100%; }
 .rm-strip-sea :is(line, polyline) { fill: none; vector-effect: non-scaling-stroke; }
 .rm-surface { stroke: var(--rm-quiet); stroke-width: 1; }
@@ -124,12 +124,31 @@ html:is([data-bridge-night='true'], [data-lighting='bridge']) :is(.rm-root, .rm-
 .rm-strip-sea input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
 .rm-strip-sea:has(input:focus-visible) { outline: 2px solid var(--rm-ink); outline-offset: 3px; }
 
-/* What the chart cannot show, and what the sea is doing, in plain words above the foot. */
-.rm-notice { position: absolute; z-index: 20; inset-inline-end: var(--rm-x, 20px); inset-block-end: var(--rm-foot-h, 16px); display: flex; flex-direction: column; align-items: flex-end; max-width: 44ch; color: var(--rm-warn); font: 400 15px/1.4 var(--caelus-font-sans); text-align: end; text-shadow: 0 1px 6px rgba(4, 11, 20, 0.9); }
-.rm-notice > div { position: static !important; }
-.rm-root [data-testid='map-ocean-life-hud'] { inset-block-end: var(--rm-foot-h) !important; inset-inline-start: var(--rm-x) !important; right: auto; gap: 0 20px !important; max-width: calc(100% - 2 * var(--rm-x)); padding: 0 !important; border: 0 !important; background: none !important; font-size: 15px !important; text-shadow: 0 1px 6px rgba(4, 11, 20, 0.9); }
+/* What the chart cannot show, and what the sea is doing, in one flex band above the foot so they never collide. */
+.rm-chart-foot { position: absolute; z-index: 20; inset-inline: var(--rm-x, 20px); inset-block-end: var(--rm-foot-h, 16px); display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 6px 24px; pointer-events: none; }
+.rm-hud-slot { min-width: 0; max-width: 100%; }
+.rm-hud-slot:empty { display: none; }
+.rm-notice { margin-inline-start: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: min(44ch, 100%); box-sizing: border-box; color: var(--rm-warn); font: 400 15px/1.4 var(--caelus-font-sans); text-align: end; text-shadow: 0 1px 6px rgba(4, 11, 20, 0.9); pointer-events: auto; }
+.rm-notice:empty { display: none; }
+.rm-notice > div { position: static !important; max-width: 100%; }
+.rm-notice [data-testid='night-city-lights-attribution'] { max-width: 100%; box-sizing: border-box; }
+.rm-notice [data-testid='night-city-lights-credit-link'] { white-space: normal; overflow-wrap: anywhere; }
+.rm-chart-foot [data-testid='map-ocean-life-hud'] { position: static !important; inset: auto !important; max-width: 100%; box-sizing: border-box; }
+.rm-root [data-testid='map-ocean-life-hud'] { gap: 2px 18px !important; padding: 0 !important; border: 0 !important; background: none !important; font-size: 15px !important; text-shadow: 0 1px 6px rgba(4, 11, 20, 0.9); }
 .rm-root [data-testid='map-ocean-life-hud'] > span { color: var(--rm-ink) !important; font-weight: 400 !important; letter-spacing: normal !important; }
 .rm-root .maplibregl-ctrl-bottom-right, .rm-root .maplibregl-ctrl-bottom-left { inset-block-end: calc(var(--rm-foot-h) + 28px); }
+
+/* Keep the floating CAELUS Core trigger in its own slot beside the seabed strip on desktop, and out of the way of right-hand sheets or zen mode. */
+.hf-root:has(.rm-root) .caelus-floating-core-trigger {
+  inset-block-end: 16px !important;
+  inset-inline-end: 40px !important;
+  height: 44px !important;
+  font-size: 14px !important;
+  z-index: 25 !important;
+}
+.hf-root:has(.rm-root .rm-chart:not([hidden]), .rm-root .rm-ship-card, .rm-root .rm-ships:not([hidden]), .rm-root [data-testid='port-approach-doc-countdown'], .rm-root .rm-leave-zen) .caelus-floating-core-trigger {
+  display: none !important;
+}
 
 /* Sheets. */
 .rm-panel {
@@ -215,12 +234,23 @@ html:is([data-bridge-night='true'], [data-lighting='bridge']) :is(.rm-root, .rm-
   .rm-root .caelus-scene-stage::before { height: 340px; }
 }
 
+@media (max-width: 980px) and (min-width: 760px) {
+  /* Between 760px and 980px, .rm-ask wraps its command input and action words onto two rows (~91px tall). */
+  .rm-root { --rm-foot-h: 222px; }
+}
+
+@media (max-width: 900px) {
+  .rm-chart-foot { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .rm-notice { margin-inline-start: 0; align-items: flex-start; max-width: 100%; text-align: start; }
+  .rm-notice [data-testid='night-city-lights-attribution'] { text-align: start; }
+}
+
 @media (max-width: 759px) {
   .rm-root { --rm-x: 20px; --rm-strip-h: 128px; --rm-foot-h: 182px; font-size: 15px; }
   .rm-head { padding-block-start: 10px; }
   .rm-tabs, .rm-words, .rm-row { gap: 0 18px; }
   .rm-summary h1 { font-size: 26px; }
-  .caelus-route-result-head { min-height: 36px; font-size: 15px; }
+  .caelus-route-result-head { font-size: 15px; }
   /* One line each, drawn sideways where they do not fit, so the chart keeps its room. */
   .caelus-route-result-body, .rm-choices > .rm-words { flex-wrap: nowrap; margin-inline: calc(-1 * var(--rm-x)); padding-inline: var(--rm-x); overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
   .caelus-route-result-body { gap: 22px; }
@@ -234,7 +264,9 @@ html:is([data-bridge-night='true'], [data-lighting='bridge']) :is(.rm-root, .rm-
   .rm-menu > div { inset-inline: 0 auto; }
   .rm-strip-line { gap: 0 14px; min-height: 0; }
   .rm-strip-depth { margin-inline-start: 0; }
-  .rm-strip-sea { height: 40px; }
+  .rm-strip-sea { height: 40px; margin-inline-end: 0; }
+  .rm-root [data-testid='map-ocean-life-hud'] { gap: 2px 12px !important; font-size: 14px !important; }
+  .rm-notice { font-size: 14px; }
   /* A sheet rises from the foot and leaves the route's name in sight. */
   :is(.rm-chart, .rm-ship-card, .rm-side) { inset: auto 0 0; width: 100%; max-height: 72%; padding: 16px 20px 24px; }
   .rm-tools, .rm-ships { inset: 0; width: 100%; max-height: none; padding: 16px 20px 24px; }

@@ -12,6 +12,7 @@
  *   ship's icon swings with that roll at the real wave period (prompt 21.6)
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type maplibregl from 'maplibre-gl';
 import type { CaelusLocale } from '../i18n';
 import type { LiveAisVesselTarget } from '../services/liveMaritimeFeeds';
@@ -57,6 +58,8 @@ export interface OceanMapLifeLayerProps {
   seaSample: SeaStateSample | null;
   loaMeters: number;
   beamMeters: number;
+  /** Optional host container so the HUD shares flow with map notices instead of overlapping them. */
+  hudContainer?: HTMLElement | null;
   /** Optional injected track loader for deterministic component tests. */
   loadVesselTrack?: (mmsi: string, hours: number, signal?: AbortSignal) => Promise<AisVesselTrackReply>;
 }
@@ -79,6 +82,7 @@ export const OceanMapLifeLayer: React.FC<OceanMapLifeLayerProps> = ({
   seaSample,
   loaMeters,
   beamMeters,
+  hudContainer,
   loadVesselTrack,
 }) => {
   const copy = OCEAN_INTRO_COPY[locale] ?? OCEAN_INTRO_COPY.en;
@@ -480,58 +484,63 @@ export const OceanMapLifeLayer: React.FC<OceanMapLifeLayerProps> = ({
       </div>
 
       {/* Compact sharp 0px Live Sea Stage HUD pill with smooth TelemetryNumber counters */}
-      <div
-        data-testid="map-ocean-life-hud"
-        data-solar-phase={solar.phase}
-        style={{
-          position: 'absolute',
-          bottom: '16px',
-          left: '14px',
-          zIndex: 18,
-          display: 'inline-flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          gap: '10px',
-          padding: '6px 10px',
-          background: 'rgba(4, 11, 20, 0.92)',
-          border: '1px solid #16304D',
-          borderLeft: '2px solid #2DD4BF',
-          borderRadius: '0px',
-          color: '#F8FAFC',
-          fontSize: '11.5px',
-          pointerEvents: 'auto',
-          transform: swayPx !== 0 ? `translateY(${swayPx.toFixed(2)}px)` : undefined,
-        }}
-      >
-        <span
-          className="caelus-telemetry-num"
-          style={{ color: '#F5E7C6', fontWeight: 700, letterSpacing: '0.08em' }}
-        >
-          {solarLabel}
-        </span>
-        <span style={{ color: '#D6E1EE' }}>
-          {`${copy.windLabel}: `}
-          <TelemetryNumber value={effectiveWindKn} unit="kt" decimals={1} />
-          {` · ${Math.round(effectiveWindDir)}°`}
-        </span>
-        {effectiveWaveM !== null && (
-          <span style={{ color: '#2DD4BF' }}>
-            {`${copy.waveLabel}: `}
-            <TelemetryNumber value={effectiveWaveM} unit="m" decimals={1} />
-            {swayRollDeg !== null ? ` (±${swayRollDeg}°)` : ''}
-          </span>
-        )}
-        {isStorm && (
-          <span style={{ color: '#FBBF24', fontWeight: 700 }}>{copy.stormActiveLabel}</span>
-        )}
-        <span
-          data-testid="map-ocean-trail-coverage"
-          data-coverage-hours={trailCoverage.maxCoverageHours}
-          style={{ color: trailCoverage.hasDrawableTrack ? '#2DD4BF' : '#94A3B8' }}
-        >
-          {trailCoverageLabel}
-        </span>
-      </div>
+      {(() => {
+        const hud = (
+          <div
+            data-testid="map-ocean-life-hud"
+            data-solar-phase={solar.phase}
+            style={{
+              position: 'absolute',
+              bottom: '16px',
+              left: '14px',
+              zIndex: 18,
+              display: 'inline-flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              gap: '10px',
+              padding: '6px 10px',
+              background: 'rgba(4, 11, 20, 0.92)',
+              border: '1px solid #16304D',
+              borderLeft: '2px solid #2DD4BF',
+              borderRadius: '0px',
+              color: '#F8FAFC',
+              fontSize: '11.5px',
+              pointerEvents: 'auto',
+              transform: swayPx !== 0 ? `translateY(${swayPx.toFixed(2)}px)` : undefined,
+            }}
+          >
+            <span
+              className="caelus-telemetry-num"
+              style={{ color: '#F5E7C6', fontWeight: 700, letterSpacing: '0.08em' }}
+            >
+              {solarLabel}
+            </span>
+            <span style={{ color: '#D6E1EE' }}>
+              {`${copy.windLabel}: `}
+              <TelemetryNumber value={effectiveWindKn} unit="kt" decimals={1} />
+              {` · ${Math.round(effectiveWindDir)}°`}
+            </span>
+            {effectiveWaveM !== null && (
+              <span style={{ color: '#2DD4BF' }}>
+                {`${copy.waveLabel}: `}
+                <TelemetryNumber value={effectiveWaveM} unit="m" decimals={1} />
+                {swayRollDeg !== null ? ` (±${swayRollDeg}°)` : ''}
+              </span>
+            )}
+            {isStorm && (
+              <span style={{ color: '#FBBF24', fontWeight: 700 }}>{copy.stormActiveLabel}</span>
+            )}
+            <span
+              data-testid="map-ocean-trail-coverage"
+              data-coverage-hours={trailCoverage.maxCoverageHours}
+              style={{ color: trailCoverage.hasDrawableTrack ? '#2DD4BF' : '#94A3B8' }}
+            >
+              {trailCoverageLabel}
+            </span>
+          </div>
+        );
+        return hudContainer ? createPortal(hud, hudContainer) : hud;
+      })()}
     </>
   );
 };

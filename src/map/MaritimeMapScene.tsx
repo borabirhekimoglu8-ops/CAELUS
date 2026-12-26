@@ -1093,6 +1093,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
   const { locale } = useI18n();
   const copy = routeMapCopy();
   const [ownControlsOpen, setOwnControlsOpen] = useState(false);
+  const [hudSlotEl, setHudSlotEl] = useState<HTMLDivElement | null>(null);
   const controlsOpen = hostControlsOpen ?? ownControlsOpen;
   const setControlsOpen = onControlsOpenChange ?? setOwnControlsOpen;
   const hudCopy = MAP_V5_HUD_COPY[locale] ?? MAP_V5_HUD_COPY.en;
@@ -3516,39 +3517,42 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         </div>
       </aside>
 
-      {/* What the chart cannot show is said on the chart, not in the closed list. */}
-      <div className="rm-notice no-print">
-        <NightCityLightsLayer
-          map={mapRef.current}
-          styleVersion={styleReadyVersion}
-          bridgeLighting={bridgeLighting}
-          blueprintCadMode={blueprintCadMode}
-          enabled={nightCityLightsEnabled}
-        />
-        {viewCoverage && viewCoverage !== 'full' && (
-          <span
-            data-testid="map-view-coverage"
-            data-coverage={viewCoverage}
-            role="status"
-          >
-            {VIEW_COVERAGE_COPY[locale][viewCoverage]}
-          </span>
-        )}
+      {/* What the sea is doing and what the chart cannot show share one band above the foot so they never collide. */}
+      <div className="rm-chart-foot no-print">
+        <div ref={setHudSlotEl} className="rm-hud-slot" />
+        <div className="rm-notice">
+          <NightCityLightsLayer
+            map={mapRef.current}
+            styleVersion={styleReadyVersion}
+            bridgeLighting={bridgeLighting}
+            blueprintCadMode={blueprintCadMode}
+            enabled={nightCityLightsEnabled}
+          />
+          {viewCoverage && viewCoverage !== 'full' && (
+            <span
+              data-testid="map-view-coverage"
+              data-coverage={viewCoverage}
+              role="status"
+            >
+              {VIEW_COVERAGE_COPY[locale][viewCoverage]}
+            </span>
+          )}
 
-        {modelLoadStatus && modelLoadStatus.subjectKey === modelSubject?.key && (
-          <span
-            data-testid="map-3d-model-status"
-            data-model-state={modelLoadStatus.state}
-            role="status"
-            aria-live="polite"
-            title={modelLoadStatus.reasons.join('\n') || undefined}
-          >
-            {modelLoadStatus.state === 'failed' ? hudCopy.modelFailedLabel : hudCopy.modelFallbackLabel}
-            {modelLoadStatus.reasons.length > 0
-              ? ` · ${modelLoadStatus.reasons[modelLoadStatus.reasons.length - 1]}`
-              : ''}
-          </span>
-        )}
+          {modelLoadStatus && modelLoadStatus.subjectKey === modelSubject?.key && (
+            <span
+              data-testid="map-3d-model-status"
+              data-model-state={modelLoadStatus.state}
+              role="status"
+              aria-live="polite"
+              title={modelLoadStatus.reasons.join('\n') || undefined}
+            >
+              {modelLoadStatus.state === 'failed' ? hudCopy.modelFailedLabel : hudCopy.modelFallbackLabel}
+              {modelLoadStatus.reasons.length > 0
+                ? ` · ${modelLoadStatus.reasons[modelLoadStatus.reasons.length - 1]}`
+                : ''}
+            </span>
+          )}
+        </div>
       </div>
 
       {/* The ship pressed on the chart */}
@@ -3614,7 +3618,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             data-testid="map-ais-open-fleet-studio-btn"
             disabled={!selectedAisVessel.imo}
             onClick={() => handleOpenSelectedImoInStudio(selectedAisVessel.imo)}
-            className="rm-word\"
+            className="rm-word"
           >
             {`${hudCopy.openInFleetStudio} (${selectedAisVessel.imo || 'IMO —'})`}
           </button>
@@ -3740,6 +3744,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         seaSample={mapSeaRef.current?.sample ?? null}
         loaMeters={vessel?.loaMeters ?? 120}
         beamMeters={vessel?.beamMeters ?? 18}
+        hudContainer={hudSlotEl}
       />
       {oceanIntroEnabled && route?.destination && (
         <PortApproachScenePanel
