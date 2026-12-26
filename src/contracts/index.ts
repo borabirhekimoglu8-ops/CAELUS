@@ -177,7 +177,7 @@ export interface GlbVaultEntry {
   byteLength: number;
   withinThreeMbBudget: boolean;
   compressionFlags: readonly ['-cc', '-tw', '-si', '0.35'];
-  sourceEngine: 'trellis2' | 'hunyuan3d2' | 'triposr' | 'local_upload';
+  sourceEngine: 'trellis2' | 'local_upload';
   updatedAtIso: string;
 }
 

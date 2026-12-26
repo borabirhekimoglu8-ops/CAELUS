@@ -5,8 +5,6 @@ export const MAX_GLB_BYTES_LIMIT = 3 * 1024 * 1024; // 3 MB kesin tavan
 
 export const GlbSourceEngineSchema = z.enum([
   'trellis2',
-  'hunyuan3d2',
-  'triposr',
   'local_upload',
 ]);
 

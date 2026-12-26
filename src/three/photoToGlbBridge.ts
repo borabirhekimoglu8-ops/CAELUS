@@ -4,7 +4,7 @@ import { carbonDaemonStore } from '../modules/carbonDaemonStore';
 
 export const MAX_GLB_BUDGET_BYTES = 3 * 1024 * 1024; // 3 MB üst sınır
 
-export type Photo3DEngineId = 'trellis2' | 'hunyuan3d2' | 'triposr';
+export type Photo3DEngineId = 'trellis2';
 
 export interface Photo3DEngineDescriptor {
   id: Photo3DEngineId;
@@ -19,18 +19,6 @@ export const PHOTO_TO_3D_ENGINES: readonly Photo3DEngineDescriptor[] = [
     titleTr: 'TRELLIS.2 (Primary Generation Engine)',
     roleTr: 'High-detail superstructure and catamaran hull topology',
     defaultLocalEndpoint: 'http://127.0.0.1:7860/api/generate_glb',
-  },
-  {
-    id: 'hunyuan3d2',
-    titleTr: 'Hunyuan3D-2 (Physically Based Textures)',
-    roleTr: 'Textured model synthesis with metallic/matte paint and glass reflections',
-    defaultLocalEndpoint: 'http://127.0.0.1:7861/generate',
-  },
-  {
-    id: 'triposr',
-    titleTr: 'TripoSR (8 GB GPU Fast Preview)',
-    roleTr: 'Sub-minute generation on low-memory local workstations',
-    defaultLocalEndpoint: 'http://127.0.0.1:7862/run',
   },
 ];
 
@@ -96,7 +84,7 @@ export async function compressGlbWithGltfpack(
 }
 
 /**
- * Ham 3B gemi modelini (CARBON daemon / TRELLIS.2 / Hunyuan3D-2 / TripoSR / yerel GLB çıktısı) önce
+ * Ham 3B gemi modelini (CARBON daemon / TRELLIS.2 / yerel GLB çıktısı) önce
  * glTF-Transform (WebIO) ile su hattı y = 0.00 m ve gerçek LOA boyuna hizalar,
  * ardından gltfpack (-cc -tw -si 0.35) ile sıkıştırıp IMO_<no>.glb kasasına yazar.
  */
@@ -259,7 +247,7 @@ async function tryDaemonGlbForge(params: {
  * Seçilen IMO gemisi için 3 aşamalı 3B köprüsünü çalıştırır:
  *   1) Yerel kasa (`IMO_<no>.glb`) kontrolü (skipVaultLookup=true değilse),
  *   2) Yerel CARBON daemon (`/api/fleet/forge-glb` veya `/api/v1/plugins/glb-forge/run`),
- *   3) İsteğe bağlı manuel yerel GPU servisi (`TRELLIS.2 / Hunyuan3D-2 / TripoSR`),
+ *   3) İsteğe bağlı manuel yerel GPU servisi (`TRELLIS.2`),
  *   ve üretilen her ham GLB'yi `processAndStoreShipGlbPipeline` (waterline y=0 + gltfpack) üzerinden geçirir.
  */
 export async function checkVaultOrRunPhotoPipeline(params: {
@@ -311,7 +299,7 @@ export async function checkVaultOrRunPhotoPipeline(params: {
     }
   }
 
-  // 2) Opsiyonel Manuel Yerel GPU Servisi (TRELLIS.2 / Hunyuan3D-2 / TripoSR)
+  // 2) Opsiyonel Manuel Yerel GPU Servisi (TRELLIS.2)
   if (params.allowManualLocalGpuProbe) {
     const ordered = [...PHOTO_TO_3D_ENGINES].sort((a, b) =>
       a.id === params.preferredEngine ? -1 : b.id === params.preferredEngine ? 1 : 0

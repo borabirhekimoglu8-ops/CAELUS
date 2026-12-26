@@ -4,7 +4,7 @@
  * Otomatik Gerçek Gemi Fotoğrafı -> Dokulu .GLB Üretim, Sıkıştırma ve Kalibrasyon Hattı
  *
  * Zincir:
- *   TRELLIS.2 / Hunyuan3D-2 / TripoSR
+ *   TRELLIS.2
  *     -> glTF-Transform (WebIO: su hattı y = 0.00 m, gerçek LOA boy kalibrasyonu)
  *     -> gltfpack (-cc -tw -si 0.35) + < 3 MB bütçe denetimi
  *     -> data/glb_vault/IMO_<no>.glb + IMO_<no>.meta.json
@@ -123,8 +123,6 @@ async function runGltfpackWithBudget(normalizedBytes) {
 async function tryFetchLocal3dEndpoints() {
   const endpoints = [
     { id: 'trellis2', url: process.env.TRELLIS2_ENDPOINT || 'http://127.0.0.1:7860/api/generate_glb' },
-    { id: 'hunyuan3d2', url: process.env.HUNYUAN3D_ENDPOINT || 'http://127.0.0.1:7861/generate' },
-    { id: 'triposr', url: process.env.TRIPOSR_ENDPOINT || 'http://127.0.0.1:7862/run' },
   ].sort((a, b) => (a.id === engine ? -1 : b.id === engine ? 1 : 0));
 
   for (const ep of endpoints) {
@@ -176,7 +174,7 @@ async function main() {
 
   if (!sourceGlb) {
     console.log(
-      `IMO_${imo}: Yerel TRELLIS.2 / Hunyuan3D-2 / TripoSR servisi aktif değil; gerçek gemi fotoğrafı ve teknik yerleşim planı korunuyor.`
+      `IMO_${imo}: Yerel TRELLIS.2 servisi aktif değil; gerçek gemi fotoğrafı ve teknik yerleşim planı korunuyor.`
     );
     process.exit(0);
   }

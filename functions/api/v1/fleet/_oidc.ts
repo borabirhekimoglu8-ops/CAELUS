@@ -4,7 +4,7 @@
  * Verifies bearer tokens issued by GitHub Actions (`permissions: id-token: write`) with
  * audience `caelus-ship3d` against GitHub's JWKS (`https://token.actions.githubusercontent.com/.well-known/jwks`).
  * Enforces issuer, audience, repository (`borabirhekimoglu8-ops/CAELUS`), allowed workflow ref
- * (`ship3d-blender.yml` or `ship3d-kaggle.yml`), expiry, and RS256 cryptographic signature.
+ * (`ship3d-blender.yml`), expiry, and RS256 cryptographic signature.
  */
 
 export const GITHUB_OIDC_ISSUER = 'https://token.actions.githubusercontent.com';
@@ -181,7 +181,6 @@ export async function verifyGitHubOidcJwt(
   const expectedRepository = opts.expectedRepository ?? SHIP3D_OIDC_REPOSITORY;
   const allowedWorkflowPaths = opts.allowedWorkflowPaths ?? [
     '.github/workflows/ship3d-blender.yml',
-    '.github/workflows/ship3d-kaggle.yml',
   ];
   const nowMs = (opts.nowMs ?? (() => Date.now()))();
   const nowSec = Math.floor(nowMs / 1000);

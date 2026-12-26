@@ -1,20 +1,12 @@
 /**
- * Browser client for CAELUS two-stage free 3D ship pipeline (`/api/v1/fleet/ship3d/*`).
+ * Browser client for the free CAELUS 3D ship queue (`/api/v1/fleet/ship3d/*`).
  *
  * Flow:
  *  1. Studio renders the in-browser engine (depth twin / digital twin / photo wrap) immediately.
- *  2. Enqueues Stage 1 (headless Blender on GitHub Actions) + Stage 2 (Pixal3D on Kaggle T4) via
- *     `POST /api/v1/fleet/ship3d/jobs` when signed into a company (idempotent per IMO + photo hash).
- *  3. Polls `GET /api/v1/fleet/ship3d/:imo` and swaps to `blender-base` when ready, then upgrades
- *     to `pixal3d` when Stage 2 completes — validating `pixal3d` through `fitGenerativeShipGlb` and
- *     `photoProfileCheck.ts` (`MIN_PROFILE_AGREEMENT`) first. If the Pixal3D mesh fails the photo
- *     profile check, the previous model is kept and the rejection reason is recorded.
+ *  2. Enqueues a headless Blender job (GitHub Actions) via `POST /api/v1/fleet/ship3d/jobs` when
+ *     signed into a company (idempotent per IMO + photo hash).
+ *  3. Polls `GET /api/v1/fleet/ship3d/:imo` and swaps to `blender-base` when ready.
  */
-import { decodePhotoToRgba } from '../naval/inapp3d/photoTo3dEngine';
-import { segmentVesselInBrowser } from '../naval/inapp3d/u2netSegmenter';
-import { readPhotoSide } from '../naval/gen3d/generativeShipEngine';
-import { fitGenerativeShipGlb, type GenerativeFitPhoto } from '../naval/gen3d/generativeGlbFit';
-import { MIN_PROFILE_AGREEMENT } from '../naval/gen3d/photoProfileCheck';
 import {
   assertContract,
   ContractMismatchError,
@@ -22,8 +14,8 @@ import {
   Ship3dModelStatusReplySchema,
 } from '../contracts/fleet';
 
-export type ServerShip3dProvenance = 'in-browser' | 'blender-base' | 'pixal3d';
-export type ServerShip3dStage = 'blender' | 'pixal3d';
+export type ServerShip3dProvenance = 'in-browser' | 'blender-base';
+export type ServerShip3dStage = 'blender';
 export type ServerShip3dJobStatus = 'queued' | 'running' | 'done' | 'failed';
 
 export interface ServerShip3dJobSummary {
@@ -51,7 +43,6 @@ export interface Ship3dModelStatusResponse {
   storage_configured?: boolean;
   jobs: {
     blender: ServerShip3dJobSummary | null;
-    pixal3d: ServerShip3dJobSummary | null;
   };
 }
 
@@ -60,8 +51,6 @@ export interface StudioShip3dProvenanceState {
   engineLabel: string;
   createdUtc: string | null;
   blenderStatus: ServerShip3dJobStatus | null;
-  pixal3dStatus: ServerShip3dJobStatus | null;
-  rejectionReason: string | null;
 }
 
 function bytesToBase64(bytes: Uint8Array): string {
@@ -116,7 +105,7 @@ export async function enqueueShip3dJob(
   | {
       ok: true;
       idempotent: boolean;
-      jobs: { blender: ServerShip3dJobSummary | null; pixal3d: ServerShip3dJobSummary | null };
+      jobs: { blender: ServerShip3dJobSummary | null };
     }
   | { ok: false; offlineOrUnauthed: boolean; reason: string }
 > {
@@ -177,114 +166,29 @@ export async function enqueueShip3dJob(
   }
 }
 
-export async function downloadAndValidateServerShip3dGlb(params: {
-  imo: string;
-  stage: ServerShip3dStage;
-  jobId: string | null;
-  dims: { loaMeters: number; beamMeters: number };
-  vesselType?: string | null;
-  bowSide?: 'auto' | 'left' | 'right';
-  /** Optional photo blob for browser-side Pixal3D profile check (`photoProfileCheck.ts`). */
-  photoBlob?: Blob | null;
-  /** Injectable precomputed photo side profile (used by unit tests without canvas/WASM). */
-  photoSide?: GenerativeFitPhoto | null;
-  fetchImpl?: typeof fetch;
-  signal?: AbortSignal;
-}): Promise<
-  | {
-      ok: true;
-      glbBytes: Uint8Array<ArrayBuffer>;
-      provenance: 'blender-base' | 'pixal3d';
-      createdUtc: string | null;
-      profileAgreement: number | null;
-    }
-  | {
-      ok: false;
-      rejectedByProfileCheck: boolean;
-      reason: string;
-    }
-> {
-  const fetchImpl = params.fetchImpl ?? fetch;
-  const cleanImo = params.imo.replace(/\D/g, '');
-  const url = `/api/v1/fleet/ship3d/${cleanImo}?format=glb&stage=${params.stage}`;
+export async function downloadServerShip3dGlb(
+  imo: string,
+  fetchImpl: typeof fetch = fetch,
+  signal?: AbortSignal
+): Promise<{ ok: true; glbBytes: Uint8Array<ArrayBuffer>; createdUtc: string | null } | { ok: false; reason: string }> {
+  const cleanImo = imo.replace(/\D/g, '');
   let res: Response;
   try {
-    res = await fetchImpl(url, {
+    res = await fetchImpl(`/api/v1/fleet/ship3d/${cleanImo}?format=glb`, {
       method: 'GET',
       credentials: 'same-origin',
       headers: { Accept: 'model/gltf-binary' },
-      signal: params.signal,
+      signal,
     });
   } catch {
-    return { ok: false, rejectedByProfileCheck: false, reason: 'NETWORK_ERROR' };
+    return { ok: false, reason: 'NETWORK_ERROR' };
   }
-  if (!res.ok) {
-    return { ok: false, rejectedByProfileCheck: false, reason: `HTTP_${res.status}` };
-  }
-
-  const rawBuf = await res.arrayBuffer();
-  const rawBytes = new Uint8Array(rawBuf);
-  const createdUtc = res.headers.get('X-Caelus-3D-Created-Utc') || null;
-
-  if (params.stage === 'blender') {
-    return {
-      ok: true,
-      glbBytes: rawBytes,
-      provenance: 'blender-base',
-      createdUtc,
-      profileAgreement: null,
-    };
-  }
-
-  // Stage 2 (`pixal3d`): fit to official LOA/beam & verify side profile against the ship's real photo.
-  let photoSide: GenerativeFitPhoto | null = params.photoSide ?? null;
-  if (!photoSide && params.photoBlob) {
-    try {
-      const img = await decodePhotoToRgba(params.photoBlob);
-      if (img) {
-        const mask = await segmentVesselInBrowser(img);
-        photoSide = readPhotoSide(img, mask, params.dims.loaMeters, params.vesselType ?? null);
-      }
-    } catch {
-      photoSide = null;
-    }
-  }
-
-  try {
-    const fit = fitGenerativeShipGlb(rawBytes, params.dims, {
-      vesselType: params.vesselType ?? null,
-      bowSide: params.bowSide ?? 'auto',
-      photo: photoSide,
-    });
-    const match = fit.stats.photoMatch;
-    if (match && match.best < MIN_PROFILE_AGREEMENT) {
-      const pct = Math.round(match.best * 100);
-      const minPct = Math.round(MIN_PROFILE_AGREEMENT * 100);
-      const reason = `Pixal3D side profile match ${pct}% < ${minPct}% threshold; keeping previous model`;
-      if (params.jobId) {
-        await fetchImpl(`/api/v1/fleet/ship3d/jobs/${encodeURIComponent(params.jobId)}/reject`, {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ reason }),
-        }).catch(() => undefined);
-      }
-      return { ok: false, rejectedByProfileCheck: true, reason };
-    }
-    return {
-      ok: true,
-      glbBytes: fit.glb,
-      provenance: 'pixal3d',
-      createdUtc,
-      profileAgreement: match?.best ?? null,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      rejectedByProfileCheck: false,
-      reason: err instanceof Error ? err.message : 'PIXAL3D_FIT_FAILED',
-    };
-  }
+  if (!res.ok) return { ok: false, reason: `HTTP_${res.status}` };
+  return {
+    ok: true,
+    glbBytes: new Uint8Array(await res.arrayBuffer()),
+    createdUtc: res.headers.get('X-Caelus-3D-Created-Utc') || null,
+  };
 }
 
 export function formatShip3dTimestampUtc(iso: string | null): string {

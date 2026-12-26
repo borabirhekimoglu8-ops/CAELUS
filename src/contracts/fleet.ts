@@ -14,9 +14,9 @@ export { assertContract, ContractMismatchError };
 // 1. `/api/v1/fleet/ship3d/*`
 // ---------------------------------------------------------------------------
 
-export const Ship3dStageSchema = z.enum(['blender', 'pixal3d']);
+export const Ship3dStageSchema = z.enum(['blender']);
 export const Ship3dStatusSchema = z.enum(['queued', 'running', 'done', 'failed']);
-export const Ship3dProvenanceSchema = z.enum(['in-browser', 'blender-base', 'pixal3d']);
+export const Ship3dProvenanceSchema = z.enum(['in-browser', 'blender-base']);
 
 export const Ship3dJobSummarySchema = z.object({
   id: z.string().min(1),
@@ -43,7 +43,6 @@ export const EnqueueShip3dJobBodySchema = z.looseObject({
   photo_keys: z.array(z.string()).max(8).optional(),
   photo_base64: z.string().optional(),
   other_photo_base64: z.string().optional(),
-  stages: z.array(z.string()).optional(),
 });
 
 export const EnqueueShip3dJobReplySchema = z.object({
@@ -53,7 +52,6 @@ export const EnqueueShip3dJobReplySchema = z.object({
   photo_hash: z.string().regex(/^[a-f0-9]{64}$/),
   jobs: z.object({
     blender: Ship3dJobSummarySchema.nullable(),
-    pixal3d: Ship3dJobSummarySchema.nullable(),
   }),
 });
 
@@ -70,22 +68,7 @@ export const Ship3dModelStatusReplySchema = z.object({
   storage_configured: z.boolean().optional(),
   jobs: z.object({
     blender: Ship3dJobSummarySchema.nullable(),
-    pixal3d: Ship3dJobSummarySchema.nullable(),
   }),
-});
-
-export const RejectShip3dJobBodySchema = z.object({
-  reason: z.string().max(500).optional(),
-});
-
-export const RejectShip3dJobReplySchema = z.object({
-  ok: z.literal(true),
-  id: z.string().min(1),
-  imo: Imo7Schema,
-  stage: Ship3dStageSchema,
-  status: z.literal('failed'),
-  error: z.string().min(1),
-  updated_utc: z.string().min(1),
 });
 
 // ---------------------------------------------------------------------------
@@ -253,7 +236,6 @@ export const PhotoViewReplySchema = z.object({
 export type Ship3dJobSummaryContract = z.infer<typeof Ship3dJobSummarySchema>;
 export type EnqueueShip3dJobReply = z.infer<typeof EnqueueShip3dJobReplySchema>;
 export type Ship3dModelStatusReply = z.infer<typeof Ship3dModelStatusReplySchema>;
-export type RejectShip3dJobReply = z.infer<typeof RejectShip3dJobReplySchema>;
 export type PublicLivePreviewReply = z.infer<typeof PublicLivePreviewReplySchema>;
 export type ImoOnboardReply = z.infer<typeof ImoOnboardReplySchema>;
 export type VesselPhotoAgentReply = z.infer<typeof VesselPhotoAgentReplySchema>;
