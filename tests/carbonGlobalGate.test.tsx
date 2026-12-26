@@ -196,7 +196,8 @@ describe('CARBON MİMARİ OMURGA — Küresel SeaRoute, Marka Kabuğu, 4 Görsel
     fireEvent.click(screen.getByTestId('launch-passage-btn'));
 
     // Sol 56px çubuğun tepesinde resmi CAELUS logosu bağlı olmalı
-    expect(screen.getByTestId('caelus-rail-brand')).toBeInTheDocument();
+    // The scene opens once the way over water is known; no straight line is drawn meanwhile.
+    expect(await screen.findByTestId('caelus-rail-brand', undefined, { timeout: 6000 })).toBeInTheDocument();
     expect(screen.getByTestId('voyage-4d-ukc-strip')).toBeInTheDocument();
     expect(computeOpenSceneViewportRatio(1920, 1080, false, false)).toBeGreaterThanOrEqual(0.85);
 

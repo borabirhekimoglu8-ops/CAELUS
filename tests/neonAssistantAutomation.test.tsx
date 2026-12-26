@@ -324,8 +324,8 @@ describe('NEON — Çift Beyinli Asistan, Cmd+K, Belge Yutucu, Seyir Defteri, Wa
     expect(screen.getByTestId('command-palette-modal')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('cmd-item-cmd-open-trsef-grsmi'));
 
-    // 3B Sefer Sahnesine geçilmiş olmalı
-    expect(screen.getByTestId('passage-simulator-shell')).toBeInTheDocument();
+    // The scene opens once the way over water is known; no straight line is drawn meanwhile.
+    expect(await screen.findByTestId('passage-simulator-shell', undefined, { timeout: 6000 })).toBeInTheDocument();
 
     // Sesli Asistanı açıp "Hızı 24 knot yap" komutunu çalıştır
     fireEvent.click(await screen.findByTestId('floating-assistant-trigger', undefined, { timeout: 6000 }));

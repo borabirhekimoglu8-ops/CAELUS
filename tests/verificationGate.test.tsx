@@ -108,7 +108,8 @@ describe('NİHAİ DOĞRULAMA KAPISI (CAELUS v25 Uçtan Uca Denetim)', () => {
     fireEvent.click(screen.getByTestId('launch-passage-btn'));
 
     // 3. >=%85 açık sahne, 56px sol çubuk, üstte sıfır çift hap bar, sıfır varsayılan gemi
-    expect(screen.getByTestId('left-56px-rail')).toBeInTheDocument();
+    // The scene opens once the way over water is known; no straight line is drawn meanwhile.
+    expect(await screen.findByTestId('left-56px-rail', undefined, { timeout: 6000 })).toBeInTheDocument();
     expect(computeOpenSceneViewportRatio(1920, 1080, false)).toBeGreaterThanOrEqual(0.85);
     expect(screen.getByText('Choose a ship')).toBeInTheDocument();
 
