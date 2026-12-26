@@ -365,10 +365,12 @@ export class LandFreeRouter {
       }
     }
     if (bestEnd < 0) return null;
-    const path: LonLat[] = [b];
-    for (let i = bestEnd; i >= 0; i = prev[i]) path.push([lonOf(i), latOf(i)]);
-    path.push(a);
-    return path.reverse();
+    const back: number[] = [];
+    for (let i = bestEnd; i >= 0; i = prev[i]) back.push(i);
+    const path: LonLat[] = [a];
+    for (let k = back.length - 1; k >= 0; k--) path.push([lonOf(back[k]), latOf(back[k])]);
+    path.push(b);
+    return path;
   }
 
   /** Miles of water beside a leg on both sides, up to CLEAR_NM; -1 when the leg meets land. */

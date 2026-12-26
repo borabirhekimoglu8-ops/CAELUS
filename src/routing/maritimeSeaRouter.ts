@@ -433,8 +433,8 @@ function findSeaPath(points: ReadonlyArray<LonLat>, vesselDraftMeters: number | 
     between(from, to) {
       if (from === to) return [from];
       try {
-        const lane = seaRoute(from, to, { network: LANES, vesselDraftMeters, restrictions: [...NEVER_USED, ...blocked], appendOriginDestination: false, antimeridian: 'unwrap' });
-        return (lane.geometry.coordinates as number[][]).map((c) => [c[0], c[1]] as LonLat);
+        const way = seaRoute(from, to, { network: LANES, vesselDraftMeters, restrictions: [...NEVER_USED, ...blocked], appendOriginDestination: false, antimeridian: 'unwrap' });
+        return (way.geometry.coordinates as number[][]).map((c) => [c[0], c[1]] as LonLat);
       } catch {
         return null;
       }
