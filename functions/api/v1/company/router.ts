@@ -47,6 +47,7 @@ import {
   readCookie,
   type SessionUser,
 } from './_auth';
+import { confirmOfficialSources, type OfficialLookup } from './_official_recheck';
 import { getPublicPageSettings, publicShowcaseResponse, savePublicPageSettings } from './_public_showcase';
 import { decideFleetDraft, getFleetDrafts, submitFleetDrafts } from './_fleet_drafts';
 
@@ -566,6 +567,7 @@ async function createShip(
   user: SessionUser,
   cid: string,
   request: Request,
+  lookupOfficial: OfficialLookup | undefined,
   waitUntil?: (p: Promise<unknown>) => void
 ) {
   const body = await readJson(request);
@@ -574,7 +576,7 @@ async function createShip(
   const dup = await db.prepare('SELECT id FROM ships WHERE company_id = ? AND imo = ?').bind(cid, v.values.imo).first();
   if (dup) throw new HttpError(409, 'SHIP_WITH_THIS_IMO_ALREADY_IN_FLEET');
   const cols = SHIP_COLUMNS.filter((k) => k in v.values);
-  const sources = parseSources(body.field_sources, cols);
+  const sources = await confirmOfficialSources(v.values, parseSources(body.field_sources, cols), null, lookupOfficial);
   const id = newId('shp');
   const now = new Date().toISOString();
   await db
@@ -591,7 +593,14 @@ async function createShip(
   return jsonResponse({ ok: true, ship: await getShip(db, cid, id) }, 201);
 }
 
-async function patchShip(db: D1DatabaseLike, user: SessionUser, cid: string, sid: string, request: Request) {
+async function patchShip(
+  db: D1DatabaseLike,
+  user: SessionUser,
+  cid: string,
+  sid: string,
+  request: Request,
+  lookupOfficial: OfficialLookup | undefined
+) {
   const current = await getShip(db, cid, sid);
   const body = await readJson(request);
   const v = validateShipInput(body, true);
@@ -605,7 +614,12 @@ async function patchShip(db: D1DatabaseLike, user: SessionUser, cid: string, sid
       .first();
     if (dup) throw new HttpError(409, 'SHIP_WITH_THIS_IMO_ALREADY_IN_FLEET');
   }
-  const sources = { ...(current.field_sources as Record<string, FieldSource>), ...parseSources(body.field_sources, cols) };
+  const sources = await confirmOfficialSources(
+    { ...current, ...v.values },
+    { ...(current.field_sources as Record<string, FieldSource>), ...parseSources(body.field_sources, cols) },
+    { values: current, sources: current.field_sources },
+    lookupOfficial
+  );
   await db
     .prepare(`UPDATE ships SET ${cols.map((k) => `${k} = ?`).join(', ')}, field_sources = ?, updated_at = ? WHERE id = ? AND company_id = ?`)
     .bind(...cols.map((k) => v.values[k]), JSON.stringify(sources), new Date().toISOString(), sid, cid)
@@ -992,7 +1006,9 @@ export async function handleCompanyApi(
   request: Request,
   env: PagesEnv,
   pathname: string,
-  waitUntil?: (p: Promise<unknown>) => void
+  waitUntil?: (p: Promise<unknown>) => void,
+  /** The official record used to check a saved ship; tests pass their own. */
+  lookupOfficial?: OfficialLookup
 ): Promise<Response | null> {
   const isAuth = pathname.startsWith('/api/v1/auth/');
   const isCompany = pathname === '/api/v1/companies' || pathname.startsWith('/api/v1/companies/');
@@ -1246,7 +1262,7 @@ export async function handleCompanyApi(
       }
       if (method === 'POST') {
         await requireMember(db, user, m[1], 'fleet_manager');
-        return await createShip(db, env, user, m[1], request, waitUntil);
+        return await createShip(db, env, user, m[1], request, lookupOfficial, waitUntil);
       }
     }
     m = new RegExp(`^/api/v1/companies/${ID}/ships/${ID}$`).exec(pathname);
@@ -1258,7 +1274,7 @@ export async function handleCompanyApi(
       }
       if (method === 'PATCH') {
         await requireMember(db, user, cid, 'fleet_manager');
-        return await patchShip(db, user, cid, sid, request);
+        return await patchShip(db, user, cid, sid, request, lookupOfficial);
       }
       if (method === 'DELETE') {
         await requireMember(db, user, cid, 'admin');

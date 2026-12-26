@@ -1,10 +1,25 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { handleCompanyApi } from '../../functions/api/v1/company/router';
 import { PublicPageSettingsReplySchema, PublicShowcaseReplySchema } from '../../src/contracts/publicShowcase';
+import type { VesselIdentityReply } from '../../src/contracts/vesselIdentity';
 import { createD1, createKv } from '../helpers/d1Sqlite';
 
 const ORIGIN = 'https://app.caelusmaritime.dev';
+
+/** What the official record says of each ship; anything not listed is unknown to it. */
+const RECORDS: Record<number, Partial<VesselIdentityReply>> = {
+  9074729: { name: 'Ege Kara', flagIso2: 'MT', buildYear: 2005, grossTonnage: 12000, loaMm: 99_949 },
+  9176187: { name: 'Other Name', flagIso2: 'TR' },
+};
+
+const lookup = vi.fn(async (imo: number): Promise<VesselIdentityReply> => {
+  const nothing = {
+    name: null, mmsi: null, callSign: null, flagIso2: null, flagName: null, builder: null, buildYear: null,
+    grossTonnage: null, shipClass: null, loaMm: null, beamMm: null, draftMm: null,
+  };
+  return { ok: true, imo, found: imo in RECORDS, ...nothing, ...RECORDS[imo], sources: [], fetchedAtUtc: '2026-12-26T00:00:00.000Z' };
+});
 
 function client(env: Record<string, unknown>) {
   let cookie = '';
@@ -14,7 +29,7 @@ function client(env: Record<string, unknown>) {
       headers: { ...(cookie ? { Cookie: cookie } : {}), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    const res = (await handleCompanyApi(req, env as never, p.split('?')[0]))!;
+    const res = (await handleCompanyApi(req, env as never, p.split('?')[0], undefined, lookup))!;
     const set = res.headers.get('Set-Cookie');
     if (set) cookie = set.split(';')[0];
     return { status: res.status, body: (await res.json()) as any, headers: res.headers };
@@ -110,5 +125,46 @@ describe('Prompt 27 B.5 / 24.7: public verified fleet showcase', () => {
     expect((await visitor('GET', '/api/v1/public/fleet/ege-denizcilik')).status).toBe(200);
     expect((await owner('DELETE', `/api/v1/companies/${cid}`)).status).toBe(200);
     expect((await visitor('GET', '/api/v1/public/fleet/ege-denizcilik')).status).toBe(404);
+  });
+});
+
+describe('the official mark is checked on save', () => {
+  it('keeps the mark only where the record says the same, and never changes the value', async () => {
+    const { owner, cid } = await setup();
+    const ship = await owner('POST', `/api/v1/companies/${cid}/ships`, {
+      imo: '9778791',
+      name: 'NOT IN THE RECORD',
+      gross_tonnage: 5000,
+      field_sources: { name: 'official', gross_tonnage: 'official' },
+    });
+    expect(ship.body.ship).toMatchObject({ name: 'NOT IN THE RECORD', gross_tonnage: 5000 });
+    expect(ship.body.ship.field_sources).toMatchObject({ name: 'manual', gross_tonnage: 'manual' });
+  });
+
+  it('looks the ship up again only when a marked value is new or changed', async () => {
+    const { owner, cid } = await setup();
+    const ships = (await owner('GET', `/api/v1/companies/${cid}/ships`)).body.ships as Array<{ id: string; imo: string }>;
+    const url = `/api/v1/companies/${cid}/ships/${ships.find((s) => s.imo === '9074729')!.id}`;
+    lookup.mockClear();
+
+    const note = await owner('PATCH', url, { notes: 'edited', field_sources: { name: 'official' } });
+    expect(note.body.ship.field_sources.name).toBe('official');
+    expect(lookup).not.toHaveBeenCalled();
+
+    const changed = await owner('PATCH', url, { gross_tonnage: 99_000, loa_m: '99.95', field_sources: { gross_tonnage: 'official', loa_m: 'official' } });
+    expect(changed.body.ship.field_sources).toMatchObject({ gross_tonnage: 'manual', loa_m: 'official', name: 'official' });
+    expect(lookup).toHaveBeenCalledTimes(1);
+
+    // Another IMO number is another ship: nothing carries over.
+    const other = await owner('PATCH', url, { imo: '9778791' });
+    expect(Object.values(other.body.ship.field_sources)).not.toContain('official');
+  });
+
+  it('drops the mark when the record cannot be read', async () => {
+    const { owner, cid } = await setup();
+    lookup.mockRejectedValueOnce(new Error('down'));
+    const ship = await owner('POST', `/api/v1/companies/${cid}/ships`, { imo: '9778791', name: 'X SHIP', field_sources: { name: 'official' } });
+    expect(ship.status).toBe(201);
+    expect(ship.body.ship.field_sources.name).toBe('manual');
   });
 });

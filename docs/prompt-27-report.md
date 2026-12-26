@@ -46,9 +46,8 @@ CI repairs found on the way: #208 (npm audit gate: exceljs's unzipper lifted to 
   port of its next leg, and the route tools need both. Certificate renewals and agency requests are
   built. Needs voyages stored per ship first.
 - **B.5 verification depth:** a value is shown only when its field source is `official` (filled in
-  CAELUS from the official IMO record). The server does not fetch the record again when the page is
-  served; re-checking on save would call three outside services per ship. The page says where the
-  values come from.
+  CAELUS from the official IMO record). Since 26 December 2026 the server
+  checks each such value against the record when the ship is saved.
 - **B.3 crisis room storage:** incidents and the timeline stay in the browser (localStorage). Moving
   them to D1 so the whole company shares them is an owner decision.
 - **B.4 captain voice mode:** uses the browser's Web Speech API. Whether recognition works offline
