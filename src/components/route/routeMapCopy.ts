@@ -17,6 +17,8 @@ interface RouteMapCopy {
   records: string;
   modules: string;
   view: string;
+  /** Short marker shown next to interpolated en-route seabed depths (between ports). */
+  depthEstimated: string;
 }
 
 const COPY: Record<ActiveUiLocaleCode, RouteMapCopy> = {
@@ -32,6 +34,7 @@ const COPY: Record<ActiveUiLocaleCode, RouteMapCopy> = {
     records: 'Kayıtlar ve yazılar',
     modules: 'Çalışma ekranları',
     view: 'Görünüm',
+    depthEstimated: 'tahmin',
   },
   en: {
     chart: 'Chart layers',
@@ -45,6 +48,7 @@ const COPY: Record<ActiveUiLocaleCode, RouteMapCopy> = {
     records: 'Records and letters',
     modules: 'Work screens',
     view: 'View',
+    depthEstimated: 'est.',
   },
   el: {
     chart: 'Επίπεδα χάρτη',
@@ -58,6 +62,7 @@ const COPY: Record<ActiveUiLocaleCode, RouteMapCopy> = {
     records: 'Αρχεία και επιστολές',
     modules: 'Οθόνες εργασίας',
     view: 'Προβολή',
+    depthEstimated: 'εκτ.',
   },
   fr: {
     chart: 'Couches de la carte',
@@ -71,6 +76,7 @@ const COPY: Record<ActiveUiLocaleCode, RouteMapCopy> = {
     records: 'Registres et courriers',
     modules: 'Écrans de travail',
     view: 'Affichage',
+    depthEstimated: 'est.',
   },
   es: {
     chart: 'Capas de la carta',
@@ -84,6 +90,7 @@ const COPY: Record<ActiveUiLocaleCode, RouteMapCopy> = {
     records: 'Registros y cartas',
     modules: 'Pantallas de trabajo',
     view: 'Vista',
+    depthEstimated: 'est.',
   },
   de: {
     chart: 'Kartenebenen',
@@ -97,6 +104,7 @@ const COPY: Record<ActiveUiLocaleCode, RouteMapCopy> = {
     records: 'Aufzeichnungen und Briefe',
     modules: 'Arbeitsseiten',
     view: 'Ansicht',
+    depthEstimated: 'gesch.',
   },
   it: {
     chart: 'Livelli della carta',
@@ -110,6 +118,7 @@ const COPY: Record<ActiveUiLocaleCode, RouteMapCopy> = {
     records: 'Registri e lettere',
     modules: 'Schermate di lavoro',
     view: 'Vista',
+    depthEstimated: 'stima',
   },
   hr: {
     chart: 'Slojevi karte',
@@ -123,6 +132,7 @@ const COPY: Record<ActiveUiLocaleCode, RouteMapCopy> = {
     records: 'Zapisi i dopisi',
     modules: 'Radni zasloni',
     view: 'Prikaz',
+    depthEstimated: 'procj.',
   },
   pl: {
     chart: 'Warstwy mapy',
@@ -136,6 +146,7 @@ const COPY: Record<ActiveUiLocaleCode, RouteMapCopy> = {
     records: 'Zapisy i pisma',
     modules: 'Ekrany robocze',
     view: 'Widok',
+    depthEstimated: 'szac.',
   },
   nb: {
     chart: 'Kartlag',
@@ -149,6 +160,7 @@ const COPY: Record<ActiveUiLocaleCode, RouteMapCopy> = {
     records: 'Logger og brev',
     modules: 'Arbeidssider',
     view: 'Visning',
+    depthEstimated: 'est.',
   },
   ru: {
     chart: 'Слои карты',
@@ -162,6 +174,7 @@ const COPY: Record<ActiveUiLocaleCode, RouteMapCopy> = {
     records: 'Записи и письма',
     modules: 'Рабочие экраны',
     view: 'Вид',
+    depthEstimated: 'оценка',
   },
   uk: {
     chart: 'Шари карти',
@@ -175,6 +188,7 @@ const COPY: Record<ActiveUiLocaleCode, RouteMapCopy> = {
     records: 'Записи та листи',
     modules: 'Робочі екрани',
     view: 'Вигляд',
+    depthEstimated: 'оцінка',
   },
   ar: {
     chart: 'طبقات الخريطة',
@@ -188,6 +202,7 @@ const COPY: Record<ActiveUiLocaleCode, RouteMapCopy> = {
     records: 'السجلات والرسائل',
     modules: 'شاشات العمل',
     view: 'العرض',
+    depthEstimated: 'تقدير',
   },
   zh: {
     chart: '海图图层',
@@ -201,9 +216,10 @@ const COPY: Record<ActiveUiLocaleCode, RouteMapCopy> = {
     records: '记录与信函',
     modules: '工作页面',
     view: '视图',
+    depthEstimated: '估算',
   },
 };
 
-export function routeMapCopy(): RouteMapCopy {
-  return COPY[resolveCoreReplyLocale(getActiveLocale())];
+export function routeMapCopy(locale?: ActiveUiLocaleCode): RouteMapCopy {
+  return COPY[locale ?? resolveCoreReplyLocale(getActiveLocale())];
 }

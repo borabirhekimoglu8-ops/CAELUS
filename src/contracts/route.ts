@@ -9,6 +9,7 @@ export const BathymetrySampleSchema = z.object({
   dynamicDraftWithSquatMeters: z.number().positive(),
   netUkcMeters: z.number(),
   shoalingRisk: z.enum(['safe', 'caution', 'critical']),
+  estimated: z.boolean().optional(),
 });
 
 export const TurningBasinSpecSchema = z.object({

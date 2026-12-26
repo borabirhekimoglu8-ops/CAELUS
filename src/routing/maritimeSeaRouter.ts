@@ -459,53 +459,65 @@ export function labelTransitedStraits(passagesHit: string[], gateHits: string[])
 
 /**
  * Rota boyunca 36 örneklemli Batimetri ve Dinamik Barrass Squat / Net UKC Kesiti üretir.
+ * Açık deniz batimetri taraması yüklü değilken bilinen kalkış/varış limanı derinlikleri arasında
+ * (ve varsa geçilen kayıtlı boğaz eşiğiyle sınırlı) muhafazakâr doğrusal ara değerleme yapar;
+ * yapay derinlik tümseği veya sinüs/kosinüs dalgalanması uydurmaz.
  */
 export function buildRouteBathymetryProfile(params: {
   pathCoords: [number, number][];
   totalDistanceNm: number;
   originDepthM: number | null;
   destDepthM: number | null;
-  minPassageDepthM: number;
+  /** Recorded limiting depth of a transited named strait, or null/undefined when none applies. */
+  minPassageDepthM?: number | null;
   vesselDraftM: number;
   speedKnots: number;
   blockCoefficient?: number;
 }): BathymetrySample[] {
   const { originDepthM, destDepthM } = params;
   // A curve drawn between made-up end depths would read as a measured one.
-  if (originDepthM === null || destDepthM === null) return [];
+  if (
+    originDepthM === null ||
+    destDepthM === null ||
+    !Number.isFinite(originDepthM) ||
+    !Number.isFinite(destDepthM) ||
+    originDepthM <= 0 ||
+    destDepthM <= 0
+  ) {
+    return [];
+  }
   const sampleCount = 36;
   const cb = params.blockCoefficient ?? 0.52;
+  const straitLimitM =
+    typeof params.minPassageDepthM === 'number' &&
+    Number.isFinite(params.minPassageDepthM) &&
+    params.minPassageDepthM > 0
+      ? params.minPassageDepthM
+      : null;
   const samples: BathymetrySample[] = [];
 
   for (let i = 0; i <= sampleCount; i++) {
     const progress = i / sampleCount;
+    const isEndpoint = i === 0 || i === sampleCount;
     const ptIdx = Math.min(
       params.pathCoords.length - 1,
       Math.round(progress * (params.pathCoords.length - 1))
     );
     const coord = params.pathCoords[ptIdx] || [0, 0];
 
-    let seabedDepth: number;
-    if (progress < 0.12) {
-      const t = progress / 0.12;
-      seabedDepth =
-        originDepthM +
-        (Math.min(85, params.minPassageDepthM * 2.2) - originDepthM) * Math.pow(t, 1.4);
-    } else if (progress > 0.88) {
-      const t = (1 - progress) / 0.12;
-      seabedDepth =
-        destDepthM +
-        (Math.min(85, params.minPassageDepthM * 2.2) - destDepthM) * Math.pow(t, 1.4);
-    } else {
-      const midWave = Math.sin(progress * Math.PI) * 95 + Math.cos(progress * 17.0) * 12;
-      const straitPinch =
-        Math.abs(progress - 0.5) < 0.08
-          ? params.minPassageDepthM
-          : params.minPassageDepthM + Math.max(8, midWave);
-      seabedDepth = Math.max(params.minPassageDepthM, straitPinch);
-    }
+    const linearDepth =
+      i === 0
+        ? originDepthM
+        : i === sampleCount
+          ? destDepthM
+          : originDepthM + (destDepthM - originDepthM) * progress;
 
-    const cleanSeabed = Number(Math.max(4.2, seabedDepth).toFixed(2));
+    // Between ports, never fabricate deeper open-sea water or oscillating shoals;
+    // clamp strictly by any recorded strait threshold shallower than the linear ramp.
+    const seabedDepth =
+      !isEndpoint && straitLimitM !== null ? Math.min(linearDepth, straitLimitM) : linearDepth;
+
+    const cleanSeabed = Number(Math.max(0.01, seabedDepth).toFixed(2));
     const squatM = computeBarrassSquatMeters({
       speedKnots: params.speedKnots,
       draftMeters: params.vesselDraftM,
@@ -525,6 +537,7 @@ export function buildRouteBathymetryProfile(params: {
       dynamicDraftWithSquatMeters: dynamicDraft,
       netUkcMeters: netUkc,
       shoalingRisk,
+      estimated: !isEndpoint,
     });
   }
 
@@ -859,7 +872,7 @@ export function computeMaritimeSeaRoute(
         totalDistanceNm: Math.max(0.5, dist),
         originDepthM: origin.maxDepthMeters,
         destDepthM: destination.maxDepthMeters,
-        minPassageDepthM: origin.maxDepthMeters ?? 45,
+        minPassageDepthM: null,
         vesselDraftM: vesselDraft,
         speedKnots: safeSpeed,
         blockCoefficient: vesselCb,
@@ -1008,15 +1021,24 @@ export function computeMaritimeSeaRoute(
   }
 
   const chokepointsTransited = labelTransitedStraits(passagesHit, detectStraitGateCrossings(denseCoords));
-  const minWaypointDepth = coastalWaypointsUsed.reduce(
-    (acc, w) => Math.min(acc, w.minDepthMeters ?? acc),
-    45
-  );
-  const minPassageDepth = passagesHit.reduce(
-    (acc, p) => Math.min(acc, PASSAGE_LABELS[p]?.minDepthM ?? 45),
-    minWaypointDepth
-  );
-  const tightestDepth = tightestLimit(origin.maxDepthMeters, destination.maxDepthMeters, minPassageDepth);
+  const recordedStraitDepths: number[] = [];
+  for (const w of coastalWaypointsUsed) {
+    if (w.kind === 'strait' && typeof w.minDepthMeters === 'number' && Number.isFinite(w.minDepthMeters)) {
+      recordedStraitDepths.push(w.minDepthMeters);
+    }
+  }
+  for (const p of passagesHit) {
+    const minDepthM = PASSAGE_LABELS[p]?.minDepthM;
+    if (typeof minDepthM === 'number' && Number.isFinite(minDepthM)) {
+      recordedStraitDepths.push(minDepthM);
+    }
+  }
+  const minPassageDepth: number | null =
+    recordedStraitDepths.length > 0 ? Math.min(...recordedStraitDepths) : null;
+  const tightestDepth =
+    minPassageDepth !== null
+      ? tightestLimit(origin.maxDepthMeters, destination.maxDepthMeters, minPassageDepth)
+      : tightestLimit(origin.maxDepthMeters, destination.maxDepthMeters);
   const minChannelDepthMeters = tightestDepth === null ? null : Number(tightestDepth.toFixed(1));
 
   const waypointsUsed: SeaWaypoint[] = [

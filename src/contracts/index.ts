@@ -85,6 +85,11 @@ export interface BathymetrySample {
   dynamicDraftWithSquatMeters: number;
   netUkcMeters: number;
   shoalingRisk: 'safe' | 'caution' | 'critical';
+  /**
+   * True for intermediate samples interpolated between known port/strait depths when no seabed
+   * survey track is loaded; false at origin and destination where port records (or user limits) apply.
+   */
+  estimated?: boolean;
 }
 
 export interface TurningBasinSpec {
