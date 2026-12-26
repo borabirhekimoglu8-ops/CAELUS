@@ -39,8 +39,8 @@ jobs:
           Set-Content .git\caelus-devir\program\devir.mjs "import fs from 'node:fs'; fs.writeFileSync(String.raw``$log``, process.argv.slice(2).join('|'));"
           schtasks /Run /TN CAELUS-Devir
           for ($i = 0; $i -lt 30 -and -not (Test-Path $log); $i++) { Start-Sleep 1 }
-          Get-Content $log
+          if ((Get-Content $log) -notmatch '^izle\|--klasor\|') { throw 'görev beklenen komutu çalıştırmadı' }
           node scripts\devir\devir.mjs kaldir
-          schtasks /Query /TN CAELUS-Devir 2>$null
+          cmd /c "schtasks /Query /TN CAELUS-Devir >nul 2>nul"
           if ($LASTEXITCODE -eq 0) { throw 'görev silinmedi' }
           exit 0

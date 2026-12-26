@@ -129,7 +129,7 @@ describe("limit devri: Gemini'nin sınırları", () => {
   });
 
   it('gizli bilgiyi yakalar, sıradan kodu ve metni yakalamaz', () => {
-    expect(gizliBul(`x ${'gh' + 'p_'}${'a1B2'.repeat(9)}`)).toContain('GitHub belirteci');
+    expect(gizliBul(`x ${['gh', 'p_'].join('')}${'a1B2'.repeat(9)}`)).toContain('GitHub belirteci');
     expect(gizliBul(`API_KEY = "${'q7'.repeat(12)}"`)).toContain('Anahtar ataması');
     expect(gizliBul('const token: string = readToken(); // max_tokens = 4096')).toEqual([]);
     expect(kod(() => ekle(bosDurum(), { id: 'is-a', baslik: 'x', not: { kalan: 'biri@ornek.com yaz' } }, T0))).toBe(2);
