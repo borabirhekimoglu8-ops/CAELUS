@@ -16,13 +16,8 @@ import {
 } from './harvest-and-forge';
 import { queryDigitrafficByImo, queryPsixByImo } from './_extra_sources';
 
-export async function onRequestGet(context: PagesContext): Promise<Response> {
-  const raw = String((context.params as { imo?: string } | undefined)?.imo ?? '');
-  const check = verifyImoCheckDigit(raw);
-  if (!check.valid) {
-    return jsonResponse({ ok: false, error: `INVALID_IMO_CHECK_DIGIT:${raw}` }, 422);
-  }
-  const imo = check.imo;
+/** The official record of one IMO number, from every source that answered. */
+export async function lookupOfficialIdentity(imo: number): Promise<VesselIdentityReply> {
   const [wd, psix, dtImo] = await Promise.all([
     queryWikidataImo(imo).catch(() => null),
     queryPsixByImo(String(imo)).catch(() => null),
@@ -45,7 +40,7 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
       ? (dtOk.referencePointC + dtOk.referencePointD) * 1000
       : null;
   const aisDraught = dtOk?.draught ?? dtImo?.draught ?? null;
-  return jsonResponse({
+  return {
     ok: true,
     imo,
     found: sources.length > 0,
@@ -63,5 +58,14 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
     draftMm: wd?.draftMm ?? (aisDraught ? Math.round(aisDraught * 100) : null),
     sources,
     fetchedAtUtc: new Date().toISOString(),
-  } satisfies VesselIdentityReply);
+  };
+}
+
+export async function onRequestGet(context: PagesContext): Promise<Response> {
+  const raw = String((context.params as { imo?: string } | undefined)?.imo ?? '');
+  const check = verifyImoCheckDigit(raw);
+  if (!check.valid) {
+    return jsonResponse({ ok: false, error: `INVALID_IMO_CHECK_DIGIT:${raw}` }, 422);
+  }
+  return jsonResponse(await lookupOfficialIdentity(check.imo));
 }

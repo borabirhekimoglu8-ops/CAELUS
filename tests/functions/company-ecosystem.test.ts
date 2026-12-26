@@ -5,11 +5,18 @@ import { describe, expect, it } from 'vitest';
 import { handleCompanyApi } from '../../functions/api/v1/company/router';
 import { COMPANY_SCHEMA_SQL } from '../../functions/api/v1/company/_schema';
 import { isValidImo, validateShipInput } from '../../src/domain/company/shipFields';
+import type { VesselIdentityReply } from '../../src/contracts/vesselIdentity';
 import { createD1, createKv } from '../helpers/d1Sqlite';
 import { MembersResponseSchema, SessionResponseSchema, ShipsResponseSchema } from '../../src/contracts/companyApi';
 
 const ORIGIN = 'https://app.caelusmaritime.dev';
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 5, 6, 7, 8]);
+
+/** The official record these tests check a saved ship against: it knows the ships' names only. */
+const officialNames = async (imo: number): Promise<VesselIdentityReply> => ({
+  ok: true, imo, found: true, name: 'EGE KARA', mmsi: null, callSign: null, flagIso2: null, flagName: null, builder: null, buildYear: null,
+  grossTonnage: null, shipClass: null, loaMm: null, beamMm: null, draftMm: null, sources: [], fetchedAtUtc: '2026-12-26T00:00:00.000Z',
+});
 
 function client(env: Record<string, unknown>) {
   let cookie = '';
@@ -24,7 +31,7 @@ function client(env: Record<string, unknown>) {
       },
       body: body === undefined ? undefined : isBin ? (body as BodyInit) : JSON.stringify(body),
     });
-    const res = (await handleCompanyApi(req, env as never, p.split('?')[0]))!;
+    const res = (await handleCompanyApi(req, env as never, p.split('?')[0], undefined, officialNames))!;
     const set = res.headers.get('Set-Cookie');
     if (set) cookie = set.split(';')[0];
     const ct = res.headers.get('Content-Type') ?? '';

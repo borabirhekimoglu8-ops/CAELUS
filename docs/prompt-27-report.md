@@ -45,9 +45,8 @@ CI repairs found on the way: #208 (npm audit gate: exceljs's unzipper lifted to 
 - **B.2 route proposals:** built on 26 December 2026 from the port calls the AIS recorder stores per
   ship; see `docs/design/24.2-self-preparing-fleet.md`.
 - **B.5 verification depth:** a value is shown only when its field source is `official` (filled in
-  CAELUS from the official IMO record). The server does not fetch the record again when the page is
-  served; re-checking on save would call three outside services per ship. The page says where the
-  values come from.
+  CAELUS from the official IMO record). Since 26 December 2026 the server
+  checks each such value against the record when the ship is saved.
 - **B.3 crisis room storage:** incidents and the timeline stay in the browser (localStorage). Moving
   them to D1 so the whole company shares them is an owner decision.
 - **B.4 captain voice mode:** uses the browser's Web Speech API. Whether recognition works offline
