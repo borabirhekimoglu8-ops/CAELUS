@@ -1,5 +1,5 @@
 import { PathLayer, PolygonLayer, ScatterplotLayer } from './mapLayerDescriptor';
-import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
+import type { LiveAisVesselTarget } from '../services/liveMaritimeFeeds';
 import { pickLocaleText } from '../i18n/activeLocale';
 
 export interface OwnShipKinematicState {
@@ -18,7 +18,8 @@ export interface AisTargetVessel {
   position: [number, number]; // [lon, lat]
   cogDeg: number;
   sogKnots: number;
-  loaMeters: number;
+  /** Null when the ship's length is unknown: AIS position reports do not carry it. */
+  loaMeters: number | null;
   vesselTypeTr: string;
 }
 
@@ -227,7 +228,7 @@ export function evaluateColregsCpaTarget(
   }
 
   // 3B Çarpışma Tehlike Konisi (Hedef gemiden CPA kesişim bölgesine açılan üçgen koni)
-  const coneHalfWidthNm = Math.max(0.14, Math.min(0.45, (target.loaMeters / 1852) * 2.4 + 0.16));
+  const coneHalfWidthNm = Math.max(0.14, Math.min(0.45, ((target.loaMeters ?? 0) / 1852) * 2.4 + 0.16));
   const perpBearingRad = ((trueBearingToTarget + 90) * Math.PI) / 180;
   const leftWing = projectOffsetNm(
     ownCpaPosition,
@@ -290,75 +291,88 @@ export function evaluateColregsTrafficBatch(
   return targets.map((t) => evaluateColregsCpaTarget(own, t));
 }
 
+/** A position older than this is not used: the ship has moved on by an unknown amount. */
+export const TRAFFIC_MAX_AGE_MS = 10 * 60_000;
+/** Ships farther away than this are not part of the encounter picture. */
+export const TRAFFIC_RANGE_NM = 12;
+
+export type TrafficWatch =
+  | { status: 'no_vessel' }
+  /** The chosen ship sends no fresh AIS position, so nothing can be measured against it. */
+  | { status: 'own_position_unknown'; liveShipCount: number }
+  | { status: 'assessed'; ownShip: OwnShipKinematicState; assessments: ColregsCpaAssessment[] };
+
+function reportAgeMs(v: LiveAisVesselTarget, nowMs: number): number {
+  const reported = Date.parse(v.reported_at_utc ?? v.fetched_at);
+  return Number.isFinite(reported) ? Math.max(0, nowMs - reported) : Number.POSITIVE_INFINITY;
+}
+
+/** Course and speed the ship itself reported; null when either one, or the time, is missing. */
+function reportedTrack(
+  v: LiveAisVesselTarget,
+  nowMs: number
+): { position: [number, number]; cogDeg: number; sogKnots: number } | null {
+  if (v.estimated || v.source_mode === 'RECORDED REPLAY' || v.source_mode === 'KAYITLI TEKRAR') return null;
+  if (![v.lat, v.lon, v.sog_knots, v.cog_deg].every(Number.isFinite) || v.sog_known === false) return null;
+  const ageMs = reportAgeMs(v, nowMs);
+  if (ageMs > TRAFFIC_MAX_AGE_MS) return null;
+  // The feed writes 0 for a course that was not sent, so a 0 the heading contradicts is no course.
+  const headingOffNorth = Math.min(normDeg(v.heading_deg), 360 - normDeg(v.heading_deg));
+  const courseUnknown = v.heading_source === 'unknown' || (v.cog_deg === 0 && headingOffNorth > 15);
+  if (courseUnknown && v.sog_knots > 0.5) return null;
+  // Reports arrive at different moments: carry each one along its own track to the same instant.
+  const [east, north] = velocityKnotsEastNorth(v.cog_deg, v.sog_knots);
+  const hours = ageMs / 3_600_000;
+  return {
+    position: projectOffsetNm([v.lon, v.lat], east * hours, north * hours),
+    cogDeg: normDeg(v.cog_deg),
+    sogKnots: v.sog_knots,
+  };
+}
+
 /**
- * Aktif koridor üzerinde deterministik AIS trafik senaryosu üretir (sancaktan kesişen,
- * iskeleden kesişen ve pruva pruvaya yaklaşan gerçekçi ticari gemiler).
+ * Close passes between the chosen ship and the ships around it, from their own AIS reports only.
+ * A planned passage is not a position: with no fresh report from the chosen ship nothing is worked out.
  */
-export function synthesizeCorridorAisTraffic(
-  route: ComputedSeaRoute,
-  voyageProgress: number
-): { ownShip: OwnShipKinematicState; targets: AisTargetVessel[] } {
-  const n = route.pathCoords.length;
-  const idx = Math.min(n - 2, Math.max(0, Math.floor(voyageProgress * (n - 1))));
-  const p0 = route.pathCoords[idx] || [route.origin.lon, route.origin.lat];
-  const p1 = route.pathCoords[idx + 1] || [route.destination.lon, route.destination.lat];
-  const cosLat = Math.max(0.15, Math.cos((p0[1] * Math.PI) / 180));
-  const cogDeg = normDeg(
-    (Math.atan2((p1[0] - p0[0]) * cosLat, p1[1] - p0[1]) * 180) / Math.PI
-  );
-  const speedKn = Math.max(12, Number((route.totalDistanceNm / Math.max(0.2, route.estimatedHours)).toFixed(1)));
+export function assessLiveTraffic(
+  vessel: { imo: string; mmsi?: string; loaMeters: number; beamMeters: number; draftMeters: number } | null,
+  liveVessels: readonly LiveAisVesselTarget[],
+  nowMs = Date.now()
+): TrafficWatch {
+  if (!vessel) return { status: 'no_vessel' };
+  const isOwn = (v: LiveAisVesselTarget) =>
+    (vessel.imo !== '' && v.imo === vessel.imo) || (Boolean(vessel.mmsi) && v.mmsi === vessel.mmsi);
+  const own = liveVessels.find(isOwn);
+  const ownTrack = own ? reportedTrack(own, nowMs) : null;
+  if (!ownTrack) return { status: 'own_position_unknown', liveShipCount: liveVessels.length };
 
   const ownShip: OwnShipKinematicState = {
-    position: p0,
-    cogDeg,
-    sogKnots: speedKn,
-    loaMeters: 120,
-    beamMeters: 20,
-    draftMeters: 6.5,
+    ...ownTrack,
+    loaMeters: vessel.loaMeters,
+    beamMeters: vessel.beamMeters,
+    draftMeters: vessel.draftMeters,
   };
-
-  const stbdBearingRad = ((cogDeg + 52) * Math.PI) / 180;
-  const portBearingRad = ((cogDeg - 58) * Math.PI) / 180;
-  const aheadBearingRad = ((cogDeg + 3) * Math.PI) / 180;
-
-  const targets: AisTargetVessel[] = [
-    {
-      mmsi: '240891000',
-      imo: '9208679',
-      name: 'AEGEAN CARRIER',
-      position: projectOffsetNm(p0, Math.sin(stbdBearingRad) * 2.1, Math.cos(stbdBearingRad) * 2.1),
-      cogDeg: normDeg(cogDeg - 85),
-      sogKnots: 16.5,
-      loaMeters: 165,
-      vesselTypeTr: pickLocaleText({ tr: 'Ro-Ro Yük Gemisi', en: 'Ro-Ro Cargo Vessel' }),
-    },
-    {
-      mmsi: '271044210',
-      imo: '9016882',
-      name: 'MARMARA TANKER',
-      position: projectOffsetNm(p0, Math.sin(portBearingRad) * 2.6, Math.cos(portBearingRad) * 2.6),
-      cogDeg: normDeg(cogDeg + 78),
-      sogKnots: 13.0,
-      loaMeters: 142,
-      vesselTypeTr: 'Kimyasal Tanker',
-    },
-    {
-      mmsi: '563118400',
-      imo: '9008603',
-      name: 'GLOBAL EXPRESS',
-      position: projectOffsetNm(
-        p0,
-        Math.sin(aheadBearingRad) * 3.2,
-        Math.cos(aheadBearingRad) * 3.2
-      ),
-      cogDeg: normDeg(cogDeg + 181),
-      sogKnots: 18.0,
-      loaMeters: 243.4,
-      vesselTypeTr: 'Konteyner Gemisi',
-    },
-  ];
-
-  return { ownShip, targets };
+  const targets: AisTargetVessel[] = [];
+  for (const v of liveVessels) {
+    if (isOwn(v)) continue;
+    const track = reportedTrack(v, nowMs);
+    if (!track) continue;
+    targets.push({
+      mmsi: v.mmsi,
+      imo: v.imo || undefined,
+      name: v.name,
+      ...track,
+      loaMeters: null,
+      vesselTypeTr: v.vessel_type,
+    });
+  }
+  return {
+    status: 'assessed',
+    ownShip,
+    assessments: evaluateColregsTrafficBatch(ownShip, targets)
+      .filter((a) => a.rangeNm <= TRAFFIC_RANGE_NM)
+      .sort((x, y) => x.cpaNm - y.cpaNm),
+  };
 }
 
 /**

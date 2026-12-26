@@ -69,14 +69,12 @@ import {
   GLOBAL_MARITIME_LABELS,
 } from './pmtilesProtocol';
 import { buildWindWaveGeoJson } from './windWaveParticleLayer';
-import {
-  evaluateColregsTrafficBatch,
-  synthesizeCorridorAisTraffic,
-} from './ColregsCpaLayer';
-import { evaluateIso15016WaveWindLoss } from './Iso15016WaveLoss';
+import { assessLiveTraffic, type TrafficWatch } from './ColregsCpaLayer';
 import { evaluateBathymetryUkcCrossSection } from './BathymetryUKCLayer';
 import { metresOrUnknown } from '../domain/ports/portLimits';
-import { evaluateAnchorageCongestionZones } from './AnchorageHeatLayer';
+import { shipsAtAnchor } from './AnchorageHeatLayer';
+import { hasKnownDraft } from '../components/route/vesselDraft';
+import { pickLocaleText } from '../i18n/activeLocale';
 import { GLOBAL_GREEN_CORRIDOR_PORTS } from './GreenCorridorLayer';
 import {
   buildSubseaInfrastructureGeoJson,
@@ -135,6 +133,16 @@ export interface ExecutiveBriefingExportHandlers {
   exportPdf: () => Promise<Uint8Array | null>;
 }
 
+/** What the map itself has measured or received, for the panels beside it. Null means not known. */
+export interface MapReadings {
+  traffic: TrafficWatch;
+  shipsAtAnchor: number;
+  windSpeedKnots: number | null;
+  windFromDeg: number | null;
+  waveHeightMeters: number | null;
+  waveFromDeg: number | null;
+}
+
 interface MaritimeMapSceneProps {
   route: ComputedSeaRoute;
   vessel: VerifiedImoVessel | null;
@@ -160,6 +168,7 @@ interface MaritimeMapSceneProps {
   onUpdateViaPoints?: (viaPoints: [number, number][]) => void;
   onToggleGlobeProjection?: (nextGlobe: boolean) => void;
   onOpenImoInFleetStudio?: (imo: string) => void;
+  onMapReadings?: (readings: MapReadings) => void;
 }
 
 const STRAIT_TSS_FC = getOrBuildStaticLayer('strait-tss-corridors', () =>
@@ -1062,6 +1071,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
   onUpdateViaPoints,
   onToggleGlobeProjection,
   onOpenImoInFleetStudio,
+  onMapReadings,
 }) => {
   const { locale } = useI18n();
   const hudCopy = MAP_V5_HUD_COPY[locale] ?? MAP_V5_HUD_COPY.en;
@@ -1085,6 +1095,8 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
   const portIpcGuardRef = useRef<IpcFrameGuard<PortHierarchyNode>>(
     new IpcFrameGuard(validatePortHierarchyNode)
   );
+  const onMapReadingsRef = useRef(onMapReadings);
+  onMapReadingsRef.current = onMapReadings;
   const cpaCalloutsRef = useRef<Array<{ id: string; coord: [number, number]; text: string }>>([]);
   const draggingViaIdxRef = useRef<number | null>(null);
   const recomputeScreenLabelsRef = useRef<(() => void) | null>(null);
@@ -2776,9 +2788,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         const derivedHsM =
           sea?.waveHeightM != null && Number.isFinite(sea.waveHeightM) && sea.waveHeightM > 0
             ? Number(sea.waveHeightM.toFixed(2))
-            : resolvedWindKn !== null
-              ? Number(Math.max(0.25, Math.min(4.5, resolvedWindKn * 0.085)).toFixed(2))
-              : 0;
+            : 0;
         const sixDof = computeVessel6DoFPhysicsPose({
           timeSec: voyageProgress * 120,
           waveHeightHsMeters: derivedHsM,
@@ -2894,9 +2904,9 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           ? [pose.lon, pose.lat]
           : route.pathCoords[shipIdx] || [route.origin.lon, route.origin.lat];
 
-      const loaMeters = vessel?.loaMeters ?? 120;
-      const draftMeters = vessel?.draftMeters ?? 5.5;
-      const calmSpeedKnots = vessel?.serviceSpeedKnots ?? 20;
+      // Depth warnings and turning circles belong to a real ship: without its draught, speed or length none is drawn.
+      const depthShip = vessel && hasKnownDraft(vessel) && vessel.serviceSpeedKnots > 0 ? vessel : null;
+      const lengthKnown = Boolean(vessel && vessel.loaMeters > 0);
 
       const setVis = (layerId: string, visible: boolean) => {
         try {
@@ -2968,7 +2978,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         }
 
         // 4. Turning Basins
-        if (wave2Layers.turningBasin) {
+        if (wave2Layers.turningBasin && lengthKnown) {
           setSourceData('caelus-turning-basins', {
             type: 'FeatureCollection',
             features: [route.originTurningBasin, route.destinationTurningBasin].map((tb) => ({
@@ -3003,23 +3013,6 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           setVis('spoofing-jamming-line', false);
         }
 
-        // 6. Anchorage Congestion Zones
-        if (wave2Layers.anchorageHeat) {
-          const zones = evaluateAnchorageCongestionZones(route.origin, route.destination);
-          setSourceData('caelus-anchorage', {
-            type: 'FeatureCollection',
-            features: zones.map((z: any) => ({
-              type: 'Feature',
-              properties: { radiusPx: Math.min(18, Math.max(6, Math.round((z.congestionIndex ?? 0.5) * 16))) },
-              geometry: { type: 'Point', coordinates: z.coord },
-            })),
-          });
-          setVis('anchorage-zones-circle', zones.length > 0);
-        } else {
-          setSourceData('caelus-anchorage', EMPTY_FC);
-          setVis('anchorage-zones-circle', false);
-        }
-
         // 7. Green Corridor Ports
         if (wave2Layers.greenCorridor) {
           setSourceData('caelus-green-ports', {
@@ -3039,14 +3032,14 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
 
       // 3. Bathymetry / UKC Shoaling Warning Segments + ISO 15016
       const shoalFeatures: GeoJSON.Feature<GeoJSON.LineString>[] = [];
-      const ukcAudit = wave2Layers.bathymetryUkc
+      const ukcAudit = wave2Layers.bathymetryUkc && depthShip
         ? evaluateBathymetryUkcCrossSection({
             route,
-            vesselDraftMeters: draftMeters,
-            speedKnots: calmSpeedKnots,
+            vesselDraftMeters: depthShip.draftMeters,
+            speedKnots: depthShip.serviceSpeedKnots,
           })
         : null;
-      const bathy = ukcAudit ? ukcAudit.samples : route.bathymetryProfile;
+      const bathy = ukcAudit ? ukcAudit.samples : depthShip ? route.bathymetryProfile : [];
       for (let i = 0; i < bathy.length - 1; i++) {
         const s0: any = bathy[i];
         const s1: any = bathy[i + 1];
@@ -3066,91 +3059,12 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           }
         }
       }
-      const liveSeaSample = mapSeaRef.current?.sample ?? null;
-      const resolvedWindKn = windSpeedKnots ?? liveSeaSample?.windKn ?? null;
-      const resolvedWindDir = windDirectionDeg ?? liveSeaSample?.windFromDeg ?? null;
-      if (wave2Layers.iso15016WaveLoss && resolvedWindKn !== null && resolvedWindDir !== null) {
-        const measuredWaveM =
-          liveSeaSample?.waveHeightM != null && Number.isFinite(liveSeaSample.waveHeightM) && liveSeaSample.waveHeightM > 0
-            ? liveSeaSample.waveHeightM
-            : Math.max(0.6, resolvedWindKn * 0.085);
-        evaluateIso15016WaveWindLoss({
-          pathCoords: route.pathCoords,
-          calmWaterSpeedKnots: calmSpeedKnots,
-          displacementTons: Math.max(
-            250,
-            loaMeters * (vessel?.beamMeters ?? 18) * draftMeters * 0.58 * 1.025
-          ),
-          loaMeters,
-          waveHeightMeters: measuredWaveM,
-          waveFromDirectionDeg: resolvedWindDir,
-          windSpeedKnots: resolvedWindKn,
-          windFromDirectionDeg: resolvedWindDir,
-        });
-      }
       setSourceData('caelus-route-shoals', { type: 'FeatureCollection', features: shoalFeatures });
 
       scheduleIdleSlice(() => {
         if (mapRef.current !== map) return;
         pushDeferredOverlays();
       }, 280);
-
-      // 8. COLREGs CPA Traffic & Item 59 CPA/TCPA Vector Arrows
-      if (wave2Layers.colregsCpa) {
-        const { ownShip, targets } = synthesizeCorridorAisTraffic(route, voyageProgress);
-        const assessed = evaluateColregsTrafficBatch(ownShip, targets);
-        setSourceData('caelus-colregs', {
-          type: 'FeatureCollection',
-          features: assessed.map((a: any) => ({
-            type: 'Feature',
-            properties: { risk: a.riskLevel === 'critical' || a.riskLevel === 'high' ? 'high' : 'low' },
-            geometry: { type: 'Point', coordinates: a.target?.coord ?? a.coord ?? activeShipCoord },
-          })),
-        });
-
-        // Synthesize crisp CPA/TCPA vector arrow GeoJSON + callout badges if caller didn't override
-        const nextCallouts: Array<{ id: string; coord: [number, number]; text: string }> = [];
-        if (cpaVectorsGeoJson) {
-          setSourceData('caelus-cpa-vectors', cpaVectorsGeoJson);
-        } else {
-          const vecFeats: GeoJSON.Feature[] = [];
-          for (let ci = 0; ci < (assessed as any[]).length; ci++) {
-            const a = (assessed as any[])[ci];
-            const tgtCoord = a.target?.coord ?? a.coord;
-            if (!tgtCoord) continue;
-            const risk = a.riskLevel === 'critical' || a.riskLevel === 'high' ? 'critical' : 'warning';
-            const cpaNm = Number((a.cpaNm ?? 0.4).toFixed(2));
-            const tcpaMin = Math.round(a.tcpaMinutes ?? 8);
-            const midPt: [number, number] = [
-              (activeShipCoord[0] + tgtCoord[0]) * 0.5,
-              (activeShipCoord[1] + tgtCoord[1]) * 0.5,
-            ];
-            nextCallouts.push({
-              id: `tgt-${ci}`,
-              coord: midPt,
-              text: `CPA ${cpaNm} NM · TCPA ${tcpaMin} dk`,
-            });
-            vecFeats.push(
-              {
-                type: 'Feature',
-                properties: { risk, cpaNm, tcpaMin },
-                geometry: { type: 'LineString', coordinates: [activeShipCoord, midPt, tgtCoord] },
-              },
-              {
-                type: 'Feature',
-                properties: { risk, cpaNm, tcpaMin },
-                geometry: { type: 'Point', coordinates: midPt },
-              }
-            );
-          }
-          setSourceData('caelus-cpa-vectors', { type: 'FeatureCollection', features: vecFeats });
-        }
-        cpaCalloutsRef.current = nextCallouts.slice(0, 3);
-      } else {
-        cpaCalloutsRef.current = [];
-        setSourceData('caelus-colregs', EMPTY_FC);
-        setSourceData('caelus-cpa-vectors', cpaVectorsGeoJson ?? EMPTY_FC);
-      }
 
       if (wave2Layers.convoyTactical) {
         const snap = computeSynchronizedConvoyFormation({
@@ -3327,12 +3241,96 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     windDirectionDeg,
     wave2Layers,
     ephemeralLayerGeoJson,
-    cpaVectorsGeoJson,
     blueprintCadMode,
     globeMode,
     activeLodTier,
     styleReadyVersion,
     mapSeaVersion,
+  ]);
+
+  // Close passes and ships at anchor come only from what the ships themselves report over AIS.
+  useEffect(() => {
+    const traffic = assessLiveTraffic(vessel, liveAisVessels);
+    const anchored = shipsAtAnchor(liveAisVessels);
+    // A sea state fetched for another ship picked on the map says nothing about this passage.
+    const sea = mapSeaRef.current?.subjectKey.startsWith('route:') ? mapSeaRef.current.sample : null;
+    onMapReadingsRef.current?.({
+      traffic,
+      shipsAtAnchor: anchored.length,
+      windSpeedKnots: windSpeedKnots ?? sea?.windKn ?? null,
+      windFromDeg: windDirectionDeg ?? sea?.windFromDeg ?? null,
+      waveHeightMeters: sea?.waveHeightM ?? null,
+      waveFromDeg: sea?.waveFromDeg ?? null,
+    });
+
+    const map = mapRef.current;
+    if (!map || (!styleReadyRef.current && !map.isStyleLoaded())) return;
+    const setData = (sourceId: string, features: GeoJSON.Feature[]) =>
+      (map.getSource(sourceId) as maplibregl.GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features });
+    const assessments = wave2Layers.colregsCpa && traffic.status === 'assessed' ? traffic.assessments : [];
+    const ownCoord = traffic.status === 'assessed' ? traffic.ownShip.position : null;
+    const close = assessments.filter((a) => a.riskLevel !== 'safe');
+    const midpoint = (to: [number, number]): [number, number] =>
+      ownCoord ? [(ownCoord[0] + to[0]) / 2, (ownCoord[1] + to[1]) / 2] : to;
+    try {
+      setData(
+        'caelus-colregs',
+        assessments.map((a) => ({
+          type: 'Feature',
+          properties: { risk: a.riskLevel === 'critical' ? 'high' : 'low' },
+          geometry: { type: 'Point', coordinates: a.target.position },
+        }))
+      );
+      setData(
+        'caelus-cpa-vectors',
+        cpaVectorsGeoJson
+          ? cpaVectorsGeoJson.features
+          : close.flatMap((a): GeoJSON.Feature[] => {
+              const properties = {
+                risk: a.riskLevel === 'critical' ? 'critical' : 'warning',
+                cpaNm: Number(a.cpaNm.toFixed(2)),
+                tcpaMin: Math.round(a.tcpaMinutes),
+              };
+              const mid = midpoint(a.target.position);
+              return [
+                { type: 'Feature', properties, geometry: { type: 'LineString', coordinates: [ownCoord ?? mid, mid, a.target.position] } },
+                { type: 'Feature', properties, geometry: { type: 'Point', coordinates: mid } },
+              ];
+            })
+      );
+      const showAnchored = Boolean(wave2Layers.anchorageHeat) && anchored.length > 0;
+      setData(
+        'caelus-anchorage',
+        showAnchored
+          ? anchored.map((s) => ({
+              type: 'Feature',
+              properties: { mmsi: s.mmsi },
+              geometry: { type: 'Point', coordinates: s.position },
+            }))
+          : []
+      );
+      if (map.getLayer('anchorage-zones-circle')) {
+        map.setLayoutProperty('anchorage-zones-circle', 'visibility', showAnchored ? 'visible' : 'none');
+      }
+    } catch {
+      // style transitioning
+    }
+    cpaCalloutsRef.current = close.slice(0, 3).map((a) => ({
+      id: `tgt-${a.target.mmsi}`,
+      coord: midpoint(a.target.position),
+      text: `CPA ${a.cpaNm.toFixed(2)} NM · TCPA ${Math.round(a.tcpaMinutes)} ${pickLocaleText({ tr: 'dk', en: 'min' })}`,
+    }));
+    recomputeScreenLabelsRef.current?.();
+  }, [
+    vessel,
+    liveAisVessels,
+    wave2Layers.colregsCpa,
+    wave2Layers.anchorageHeat,
+    cpaVectorsGeoJson,
+    windSpeedKnots,
+    windDirectionDeg,
+    mapSeaVersion,
+    styleReadyVersion,
   ]);
 
   return (

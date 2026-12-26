@@ -10,10 +10,7 @@ import {
   buildSpoofingAnomalyLayers,
   detectKinematicSpoofingJumps,
 } from '../../src/map/SpoofingAnomalyLayer';
-import {
-  buildAnchorageCongestionLayers,
-  evaluateAnchorageCongestionZones,
-} from '../../src/map/AnchorageHeatLayer';
+import { buildAnchorageLayers, shipsAtAnchor } from '../../src/map/AnchorageHeatLayer';
 import {
   buildGreenCorridorLayers,
   evaluateGreenBerthSavings,
@@ -87,8 +84,9 @@ describe('CARBON DALGA 2 — Denizaltı Kablo/Boru Koruması, Spoofing, Demirlem
       vesselDraftMeters: 11.8,
     });
 
-    const anchorages = evaluateAnchorageCongestionZones(rtm, sin);
-    expect(anchorages.length).toBeGreaterThanOrEqual(8);
+    // No live feed, no ships at anchor: the layer never fills in waiting counts of its own.
+    const anchorages = shipsAtAnchor([]);
+    expect(anchorages).toEqual([]);
 
     const opsSavings = evaluateGreenBerthSavings({
       destinationUnlocode: 'NLRTM',
@@ -124,7 +122,7 @@ describe('CARBON DALGA 2 — Denizaltı Kablo/Boru Koruması, Spoofing, Demirlem
 
     // Tüm Dalga 2 harita katmanlarının toplam deck.gl çizim çağrısı < 120 ve tekil WebGL bütçesi === 1
     const totalDeckLayers =
-      buildAnchorageCongestionLayers(anchorages).length +
+      buildAnchorageLayers(anchorages).length +
       buildGreenCorridorLayers().length +
       buildConvoyTacticalLayers(convoy).length +
       buildSpoofingAnomalyLayers({}).length;
