@@ -1,5 +1,5 @@
 /** The CAELUS gazette: the story of the day in the sky, the spoken bulletin on the water, the straits, the news and the rates under it. */
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { readBrowserFeatureFlags } from '../../domain/flags/featureFlags';
 import { useI18n } from '../../i18n';
 import type { SeaPlace } from '../../sea/useSeaHere';
@@ -24,10 +24,9 @@ const storyImageUrl = (url: string | null) =>
   url && (/^\/api\/v1\/market\/img\?/i.test(url) || /^https?:\/\//i.test(url)) ? url : undefined;
 
 function StoryPhoto({ src }: { readonly src: string }) {
-  const [failed, setFailed] = useState(false);
-  useEffect(() => setFailed(false), [src]);
-  if (failed) return null;
-  return <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />;
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  if (failedSrc === src) return null;
+  return <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailedSrc(src)} />;
 }
 
 export function GazettePage({ place, onOpenStraits, onBack }: {
