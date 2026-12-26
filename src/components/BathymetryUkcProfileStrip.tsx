@@ -97,7 +97,11 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
           {activeSample?.distanceNmFromOrigin ?? Number((route.totalDistanceNm * voyageProgress).toFixed(1))} / {route.totalDistanceNm} {t('ui.unitNm')}
         </span>
         <span className="rm-strip-depth">
-          {t('ui.seabedLabel')} <strong>{metresOrUnknown(activeSample?.seabedDepthMeters, t('ui.unitMeter'))}</strong>{yourFigureMark(route.origin, route.destination)} {t('ui.netUkcBullet')}{' '}
+          {t('ui.seabedLabel')} <strong>{metresOrUnknown(activeSample?.seabedDepthMeters, t('ui.unitMeter'))}</strong>
+          {activeSample?.estimated ? (
+            <span data-testid="bathymetry-estimated-mark">{` (${copy.depthEstimated})`}</span>
+          ) : null}
+          {yourFigureMark(route.origin, route.destination)} {t('ui.netUkcBullet')}{' '}
           {ukcReliable ? (
             <strong className={activeIsCritical ? 'rm-late' : undefined}>
               {metresOrUnknown(activeSample?.netUkcMeters, t('ui.unitMeter'))}
