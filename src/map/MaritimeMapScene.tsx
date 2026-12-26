@@ -58,10 +58,8 @@ import {
 } from '../three/gpuDrivenVesselPipeline';
 import { fleetVaultStore } from '../data/fleetVaultStore';
 import {
-  ECDIS_BRIDGE_PALETTES,
   type BridgeLightingMode,
 } from '../theme/ecdisPalettes';
-import { LIGHTING_THEMES } from '../theme/caelusPalette';
 import { splitAntimeridianLineString } from './antimeridian';
 import {
   buildNavigationGraticuleGeoJson,
@@ -101,6 +99,8 @@ import { useCarbonDaemonStore } from '../modules/carbonDaemonStore';
 import { fetchSeaState } from '../data/voyageClient';
 import { computeWaveMotion, waveMotionAttitude, type SeaStateSample, type WaveMotion } from '../domain/seaState/seaState';
 import { useI18n, localizeFeedModeLabel, type CaelusLocale } from '../i18n';
+import { routeMapCopy } from '../components/route/routeMapCopy';
+import '../components/route/routeMap.css';
 import { PortAgentsMapLayer } from './PortAgentsMapLayer';
 import { NavWarningsMapLayer } from './NavWarningsMapLayer';
 import { SeaLayersMapControl } from './SeaLayersMapControl';
@@ -169,6 +169,9 @@ interface MaritimeMapSceneProps {
   onToggleGlobeProjection?: (nextGlobe: boolean) => void;
   onOpenImoInFleetStudio?: (imo: string) => void;
   onMapReadings?: (readings: MapReadings) => void;
+  /** Whether the list of chart layers is open. Left out, the chart shows its own word to open it. */
+  controlsOpen?: boolean;
+  onControlsOpenChange?: (open: boolean) => void;
 }
 
 const STRAIT_TSS_FC = getOrBuildStaticLayer('strait-tss-corridors', () =>
@@ -432,15 +435,6 @@ async function registerSingleMaritimeIconAtlas(map: maplibregl.Map): Promise<boo
   });
 }
 
-function rgbTupleToHex(rgb: [number, number, number]): string {
-  return (
-    '#' +
-    rgb
-      .map((c) => Math.max(0, Math.min(255, Math.round(c))).toString(16).padStart(2, '0'))
-      .join('')
-  );
-}
-
 /**
  * Estimates camera distance to sea surface in nautical miles from MapLibre zoom level,
  * driving deterministic 3-Tier LOD selection (<2.5 NM -> 2.5-12 NM -> >12 NM).
@@ -485,17 +479,38 @@ function buildPortQuayFootprintsGeoJson(route: ComputedSeaRoute): GeoJSON.Featur
   return { type: 'FeatureCollection', features };
 }
 
+/** Room for the words over the chart's head and the depth strip at its foot. */
+function routeFitPadding(map: maplibregl.Map): maplibregl.PaddingOptions {
+  const box = map.getContainer();
+  const side = Math.min(96, Math.round(box.clientWidth * 0.1));
+  return {
+    top: Math.min(230, Math.round(box.clientHeight * 0.3)),
+    bottom: Math.min(220, Math.round(box.clientHeight * 0.28)),
+    left: side,
+    right: side,
+  };
+}
+
+/** The chart in the horizon design: deep land, lit sea, the route in the live colour. */
+const CHART_COLOURS: Record<BridgeLightingMode, { sea: string; shelf: string; land: string; coast: string }> = {
+  day: { sea: '#205A70', shelf: '#2D6D82', land: '#0C2531', coast: '#7FA6B3' },
+  dusk: { sea: '#143F52', shelf: '#1D4F63', land: '#071A25', coast: '#5F8795' },
+  night: { sea: '#0A2533', shelf: '#12313F', land: '#03101A', coast: '#46697A' },
+};
+const CHART_LIVE = '#57E0D2';
+const CHART_WARN = '#F5B34D';
+const CHART_ALERT = '#FF6A52';
+
 function buildMaritimeVectorStyle(
   lighting: BridgeLightingMode,
   blueprintCad = false
 ): maplibregl.StyleSpecification {
-  const pal = ECDIS_BRIDGE_PALETTES[lighting];
-  const isLight = lighting === 'day' || blueprintCad;
-  const routeHex = rgbTupleToHex(pal.routeRgb);
-  // Exact Swiss Cartography bathymetry tokens from design/design_tokens.json
-  const seaBg = blueprintCad ? '#FFFFFF' : isLight ? '#DCE6F0' : pal.seaBg;
-  const shallowShelf = blueprintCad ? '#E2E8F0' : isLight ? '#CBD5E1' : '#1E3A5F';
-  const landFill = blueprintCad ? '#F8FAFC' : isLight ? '#FFFFFF' : pal.landFill;
+  const isLight = blueprintCad;
+  const chart = CHART_COLOURS[lighting];
+  const seaBg = blueprintCad ? '#FFFFFF' : chart.sea;
+  const shallowShelf = blueprintCad ? '#E2E8F0' : chart.shelf;
+  const landFill = blueprintCad ? '#F8FAFC' : chart.land;
+  const mark = blueprintCad ? '#0369A1' : CHART_LIVE;
 
   return {
     version: 8,
@@ -539,7 +554,7 @@ function buildMaritimeVectorStyle(
         type: 'line',
         source: 'caelus-graticule',
         paint: {
-          'line-color': isLight ? '#94A3B8' : '#334155',
+          'line-color': isLight ? '#94A3B8' : chart.coast,
           'line-width': ['case', ['==', ['get', 'kind'], 'equator'], 1.1, 0.5],
           'line-opacity': isLight ? 0.35 : 0.25,
         },
@@ -569,7 +584,7 @@ function buildMaritimeVectorStyle(
         type: 'line',
         source: 'caelus-coastline',
         paint: {
-          'line-color': isLight ? '#475569' : pal.coastLine,
+          'line-color': isLight ? '#475569' : chart.coast,
           'line-width': 1.0,
           'line-opacity': 0.88,
         },
@@ -607,7 +622,7 @@ function buildMaritimeVectorStyle(
         source: 'caelus-spoofing',
         layout: { visibility: 'none' },
         paint: {
-          'fill-extrusion-color': '#B91C1C',
+          'fill-extrusion-color': CHART_ALERT,
           'fill-extrusion-height': 1800,
           'fill-extrusion-base': 0,
           'fill-extrusion-opacity': 0.12,
@@ -619,7 +634,7 @@ function buildMaritimeVectorStyle(
         source: 'caelus-spoofing',
         layout: { visibility: 'none' },
         paint: {
-          'line-color': '#B91C1C',
+          'line-color': CHART_ALERT,
           'line-width': 1.2,
           'line-dasharray': [4, 3],
           'line-opacity': 0.72,
@@ -632,7 +647,7 @@ function buildMaritimeVectorStyle(
         source: 'caelus-ephemeral',
         layout: { visibility: 'none' },
         paint: {
-          'fill-color': '#0369A1',
+          'fill-color': mark,
           'fill-opacity': 0.14,
         },
       },
@@ -642,7 +657,7 @@ function buildMaritimeVectorStyle(
         source: 'caelus-ephemeral',
         layout: { visibility: 'none' },
         paint: {
-          'line-color': '#0369A1',
+          'line-color': mark,
           'line-width': 2.0,
           'line-dasharray': [3, 2],
           'line-opacity': 0.88,
@@ -657,8 +672,8 @@ function buildMaritimeVectorStyle(
           'line-color': [
             'case',
             ['==', ['get', 'kind'], 'gas_pipeline'],
-            '#B91C1C',
-            isLight ? '#0369A1' : '#94A3B8',
+            CHART_ALERT,
+            isLight ? '#0369A1' : '#B9C8D4',
           ],
           'line-width': ['case', ['==', ['get', 'kind'], 'gas_pipeline'], 1.8, 1.15],
           'line-opacity': isLight ? 0.5 : 0.42,
@@ -672,7 +687,7 @@ function buildMaritimeVectorStyle(
         layout: { visibility: 'none' },
         paint: {
           'circle-radius': 7,
-          'circle-color': ['case', ['==', ['get', 'alertLevel'], 'critical'], '#B91C1C', '#B45309'],
+          'circle-color': ['case', ['==', ['get', 'alertLevel'], 'critical'], CHART_ALERT, CHART_WARN],
           'circle-opacity': 0.88,
           'circle-stroke-width': 1.5,
           'circle-stroke-color': '#FFFFFF',
@@ -683,7 +698,7 @@ function buildMaritimeVectorStyle(
         type: 'line',
         source: 'caelus-wind',
         paint: {
-          'line-color': isLight ? '#1E3A5F' : '#93C5FD',
+          'line-color': isLight ? '#1E3A5F' : '#B9D8DE',
           'line-width': 1.15,
           'line-opacity': ['coalesce', ['get', 'opacity'], 0.38],
         },
@@ -694,7 +709,7 @@ function buildMaritimeVectorStyle(
         source: 'caelus-turning-basins',
         layout: { visibility: 'none' },
         paint: {
-          'fill-color': '#0369A1',
+          'fill-color': mark,
           'fill-opacity': 0.12,
         },
       },
@@ -704,7 +719,7 @@ function buildMaritimeVectorStyle(
         source: 'caelus-turning-basins',
         layout: { visibility: 'none' },
         paint: {
-          'line-color': '#0369A1',
+          'line-color': mark,
           'line-width': 1.25,
           'line-opacity': 0.72,
         },
@@ -716,10 +731,10 @@ function buildMaritimeVectorStyle(
         layout: { visibility: 'none' },
         paint: {
           'circle-radius': ['coalesce', ['get', 'radiusPx'], 7],
-          'circle-color': '#B45309',
+          'circle-color': CHART_WARN,
           'circle-opacity': 0.28,
           'circle-stroke-width': 1.2,
-          'circle-stroke-color': '#B45309',
+          'circle-stroke-color': CHART_WARN,
         },
       },
       {
@@ -741,7 +756,7 @@ function buildMaritimeVectorStyle(
         source: 'caelus-route-base',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': isLight ? '#0369A1' : routeHex,
+          'line-color': mark,
           'line-width': 2.8,
           'line-opacity': 0.82,
         },
@@ -752,7 +767,7 @@ function buildMaritimeVectorStyle(
         source: 'caelus-route-shoals',
         layout: { 'line-cap': 'round' },
         paint: {
-          'line-color': ['case', ['==', ['get', 'risk'], 'critical'], '#B91C1C', '#B45309'],
+          'line-color': ['case', ['==', ['get', 'risk'], 'critical'], CHART_ALERT, CHART_WARN],
           'line-width': 4.5,
           'line-opacity': 0.92,
         },
@@ -775,7 +790,7 @@ function buildMaritimeVectorStyle(
         source: 'caelus-cpa-vectors',
         filter: ['==', ['geometry-type'], 'LineString'],
         paint: {
-          'line-color': ['case', ['==', ['get', 'risk'], 'critical'], '#B91C1C', '#B45309'],
+          'line-color': ['case', ['==', ['get', 'risk'], 'critical'], CHART_ALERT, CHART_WARN],
           'line-width': 2.2,
           'line-dasharray': [2, 1.5],
           'line-opacity': 0.92,
@@ -788,7 +803,7 @@ function buildMaritimeVectorStyle(
         filter: ['==', ['geometry-type'], 'Point'],
         paint: {
           'circle-radius': 6,
-          'circle-color': '#B91C1C',
+          'circle-color': CHART_ALERT,
           'circle-stroke-width': 2,
           'circle-stroke-color': '#FFFFFF',
         },
@@ -799,7 +814,7 @@ function buildMaritimeVectorStyle(
         source: 'caelus-colregs',
         paint: {
           'circle-radius': 5.2,
-          'circle-color': ['case', ['==', ['get', 'risk'], 'high'], '#B91C1C', '#0369A1'],
+          'circle-color': ['case', ['==', ['get', 'risk'], 'high'], CHART_ALERT, mark],
           'circle-stroke-width': 1.4,
           'circle-stroke-color': '#FFFFFF',
         },
@@ -810,7 +825,7 @@ function buildMaritimeVectorStyle(
         source: 'caelus-convoy',
         paint: {
           'circle-radius': 4.8,
-          'circle-color': '#0369A1',
+          'circle-color': mark,
           'circle-stroke-width': 1.4,
           'circle-stroke-color': '#FFFFFF',
         },
@@ -829,9 +844,9 @@ function buildMaritimeVectorStyle(
           'circle-color': [
             'case',
             ['==', ['get', 'role'], 'origin'],
-            '#0369A1',
+            mark,
             ['==', ['get', 'role'], 'destination'],
-            '#B91C1C',
+            CHART_ALERT,
             isLight ? '#475569' : '#94A3B8',
           ],
           'circle-stroke-width': 1.5,
@@ -847,7 +862,7 @@ function buildMaritimeVectorStyle(
           'circle-radius': 5.5,
           'circle-color': '#FFFFFF',
           'circle-stroke-width': 2.0,
-          'circle-stroke-color': '#0369A1',
+          'circle-stroke-color': mark,
         },
       },
       // Item 4 & 11: Tier 2 (> 12 NM) Crisp Directional Vessel Vector Icon (Single Texture Atlas)
@@ -857,7 +872,7 @@ function buildMaritimeVectorStyle(
         source: 'caelus-vessel-cursor',
         paint: {
           'circle-radius': 6.0,
-          'circle-color': '#0369A1',
+          'circle-color': mark,
           'circle-stroke-width': 2.0,
           'circle-stroke-color': '#FFFFFF',
           'circle-opacity': ['case', ['==', ['get', 'atlasReady'], true], 0.18, 0.96],
@@ -1072,8 +1087,14 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
   onToggleGlobeProjection,
   onOpenImoInFleetStudio,
   onMapReadings,
+  controlsOpen: hostControlsOpen,
+  onControlsOpenChange,
 }) => {
   const { locale } = useI18n();
+  const copy = routeMapCopy();
+  const [ownControlsOpen, setOwnControlsOpen] = useState(false);
+  const controlsOpen = hostControlsOpen ?? ownControlsOpen;
+  const setControlsOpen = onControlsOpenChange ?? setOwnControlsOpen;
   const hudCopy = MAP_V5_HUD_COPY[locale] ?? MAP_V5_HUD_COPY.en;
   const daemonState = useCarbonDaemonStore();
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -1595,7 +1616,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
               url: desc.pmtilesUrl,
             });
           }
-          const pal = ECDIS_BRIDGE_PALETTES[bridgeLighting];
+          const chart = CHART_COLOURS[bridgeLighting];
           const beforeId = map.getLayer('navigation-graticule') ? 'navigation-graticule' : undefined;
           if (!map.getLayer('pmtiles-land-fill')) {
             map.addLayer(
@@ -1605,7 +1626,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
                 source: 'caelus-pmtiles-basemap',
                 'source-layer': 'land',
                 paint: {
-                  'fill-color': blueprintCadMode ? '#111E33' : pal.landFill,
+                  'fill-color': blueprintCadMode ? '#111E33' : chart.land,
                   'fill-opacity': 0.96,
                 },
               },
@@ -1620,7 +1641,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
                 source: 'caelus-pmtiles-basemap',
                 'source-layer': 'eca_zones',
                 paint: {
-                  'line-color': pal.coastGlow,
+                  'line-color': chart.shelf,
                   'line-width': 1.1,
                   'line-dasharray': [4, 3],
                   'line-opacity': 0.45,
@@ -1637,7 +1658,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
                 source: 'caelus-pmtiles-basemap',
                 'source-layer': 'coastline',
                 paint: {
-                  'line-color': pal.coastLine,
+                  'line-color': chart.coast,
                   'line-width': ['interpolate', ['linear'], ['zoom'], 0, 0.7, 5, 1.3, 8, 1.8],
                   'line-opacity': 0.92,
                 },
@@ -1873,16 +1894,16 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             const legendItems: Array<{ color: string; label: string }> =
               locale === 'tr'
                 ? [
-                    { color: '#0369A1', label: 'Aktif Deniz Rotası & Gemi' },
+                    { color: CHART_LIVE, label: 'Aktif Deniz Rotası & Gemi' },
                     { color: '#047857', label: 'Emniyetli Koridor / Yeşil Liman' },
-                    { color: '#B45309', label: 'UKC / Demirleme Dikkat Bölgesi' },
-                    { color: '#B91C1C', label: 'Kısıtlı Bölge / CPA Uyarı Vektörü' },
+                    { color: CHART_WARN, label: 'UKC / Demirleme Dikkat Bölgesi' },
+                    { color: CHART_ALERT, label: 'Kısıtlı Bölge / CPA Uyarı Vektörü' },
                   ]
                 : [
-                    { color: '#0369A1', label: 'Active Sea Route & Vessel' },
+                    { color: CHART_LIVE, label: 'Active Sea Route & Vessel' },
                     { color: '#047857', label: 'Safe Corridor / Green Port' },
-                    { color: '#B45309', label: 'UKC / Anchorage Caution Zone' },
-                    { color: '#B91C1C', label: 'Restricted Area / CPA Alert Vector' },
+                    { color: CHART_WARN, label: 'UKC / Anchorage Caution Zone' },
+                    { color: CHART_ALERT, label: 'Restricted Area / CPA Alert Vector' },
                   ];
             legendItems.forEach((item, idx) => {
               const rowY = lgY + 38 + idx * 18;
@@ -1975,21 +1996,18 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     };
   }, []);
 
-  // Blueprint Orthographic Mode & Lighting Palette Sync (day/dusk/night synced with LIGHTING_THEMES)
+  // Blueprint mode and the bridge light repaint the chart.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !styleReadyRef.current) return;
-    const pal = ECDIS_BRIDGE_PALETTES[bridgeLighting];
-    const theme = LIGHTING_THEMES[bridgeLighting];
+    const chart = CHART_COLOURS[bridgeLighting];
     const isCad = blueprintCadMode;
-    const isDay = bridgeLighting === 'day' && !isCad;
-    const routeHex = isDay ? '#0369A1' : rgbTupleToHex(pal.routeRgb);
-    const seaColor = isCad ? '#0B1528' : theme.mapSea;
-    const landColor = isCad ? '#111E33' : theme.mapLand;
-    const coastColor = isCad ? pal.coastLine : theme.mapCoast;
+    const landColor = isCad ? '#111E33' : chart.land;
+    const coastColor = isCad ? '#38BDF8' : chart.coast;
+    const shelfColor = isCad ? '#1E3A5F' : chart.shelf;
     try {
-      map.setPaintProperty('abyssal-sea-bg', 'background-color', seaColor);
-      map.setPaintProperty('coastal-shelf-bathymetry', 'line-color', isCad ? '#1E3A5F' : isDay ? '#CBD5E1' : pal.coastGlow);
+      map.setPaintProperty('abyssal-sea-bg', 'background-color', isCad ? '#0B1528' : chart.sea);
+      map.setPaintProperty('coastal-shelf-bathymetry', 'line-color', shelfColor);
       map.setPaintProperty('continental-land-fill', 'fill-color', landColor);
       map.setPaintProperty('coastline-crisp', 'line-color', coastColor);
       if (map.getLayer('pmtiles-land-fill')) {
@@ -1999,12 +2017,12 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         map.setPaintProperty('pmtiles-coastline-crisp', 'line-color', coastColor);
       }
       if (map.getLayer('pmtiles-eca-fill')) {
-        map.setPaintProperty('pmtiles-eca-fill', 'line-color', isCad ? '#1E3A5F' : isDay ? '#64748B' : pal.coastGlow);
+        map.setPaintProperty('pmtiles-eca-fill', 'line-color', shelfColor);
       }
-      map.setPaintProperty('navigation-graticule', 'line-color', isDay ? '#94A3B8' : '#1E3A5F');
-      map.setPaintProperty('wind-wave-flow-streaks', 'line-color', isDay ? '#1E3A5F' : '#93C5FD');
-      map.setPaintProperty('active-sea-route-base', 'line-color', routeHex);
-      map.setPaintProperty('active-sea-route-progress', 'line-color', isDay ? '#0F172A' : '#F1F5F9');
+      map.setPaintProperty('navigation-graticule', 'line-color', isCad ? '#1E3A5F' : chart.coast);
+      map.setPaintProperty('wind-wave-flow-streaks', 'line-color', '#B9D8DE');
+      map.setPaintProperty('active-sea-route-base', 'line-color', CHART_LIVE);
+      map.setPaintProperty('active-sea-route-progress', 'line-color', '#EEF3F7');
       if (blueprintCadMode) {
         map.easeTo({ pitch: 0, bearing: 0, duration: 420 });
       }
@@ -2038,7 +2056,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           );
           for (const pt of routeRef.current.pathCoords) bounds.extend(pt);
           map.fitBounds(bounds, {
-            padding: { top: 82, bottom: 112, left: 96, right: 82 },
+            padding: routeFitPadding(map),
             pitch: blueprintCadMode ? 0 : 42,
             bearing: blueprintCadMode ? 0 : -8,
             duration: 650,
@@ -2062,25 +2080,25 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     const map = mapRef.current;
     if (!map || (!styleReadyRef.current && !map.isStyleLoaded())) return;
     try {
-      const theme = LIGHTING_THEMES[bridgeLighting];
+      const chart = CHART_COLOURS[bridgeLighting];
       const seaColor =
         baseLayerMode === 'satellite'
           ? '#031324'
           : baseLayerMode === 'ecdis_openseamap'
             ? '#CBE3F4'
-            : theme.mapSea;
+            : chart.sea;
       const landColor =
         baseLayerMode === 'satellite'
           ? '#1A2B1F'
           : baseLayerMode === 'ecdis_openseamap'
             ? '#EFE9CF'
-            : theme.mapLand;
+            : chart.land;
       const coastColor =
         baseLayerMode === 'satellite'
           ? '#6EE7B7'
           : baseLayerMode === 'ecdis_openseamap'
             ? '#00205B'
-            : theme.mapCoast;
+            : chart.coast;
       if (map.getLayer('abyssal-sea-bg')) {
         map.setPaintProperty('abyssal-sea-bg', 'background-color', seaColor);
       }
@@ -2209,7 +2227,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     for (const pt of route.pathCoords) bounds.extend(pt);
     try {
       map.fitBounds(bounds, {
-        padding: { top: 82, bottom: 112, left: 96, right: 82 },
+        padding: routeFitPadding(map),
         pitch: blueprintCadMode ? 0 : 42,
         bearing: blueprintCadMode ? 0 : -8,
         duration: 700,
@@ -2551,7 +2569,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           }
         });
       }
-      // Item 53: #0369A1 selection marker on the selected 3D .GLB vessel. On the map it is a waterline
+      // Item 53: live-colour selection marker on the selected 3D .GLB vessel. On the map it is a waterline
       // ring (added below): the inverted-hull outline needs a watertight mesh and showed through
       // hollow class hulls as a solid blue blob. Fleet Studio 360 keeps the inverted-hull outline.
       makeHullMaterialsDoubleSided(glbInstance);
@@ -2629,7 +2647,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         uprightPivot.name = 'CAELUS_ZUP_UPRIGHT_PIVOT';
         uprightPivot.rotation.x = Math.PI / 2;
         uprightPivot.add(hullHolder);
-        uprightPivot.add(createWaterlineSelectionRing(subj.loa, subj.beam, '#0369A1'));
+        uprightPivot.add(createWaterlineSelectionRing(subj.loa, subj.beam, CHART_LIVE));
         rtcGroup.add(uprightPivot);
         mapSceneRef.current.addObject(rtcGroup);
         shipGroupRef.current = [rtcGroup];
@@ -3339,7 +3357,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         width: '100%',
         height: '100%',
         position: 'relative',
-        background: '#070D19',
+        background: CHART_COLOURS[bridgeLighting].sea,
       }}
     >
       <div
@@ -3360,54 +3378,27 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         }}
       />
 
-      {/* MapLibre v5 Projection, Layers, Camera Presets & Live AIS Source Strip (0px v6 Geometry, Zero Overlap with Spatial Bar & CPA/SeaTwin Drawers) */}
-      <div
-        data-testid="map-v5-controls-bar"
-        style={{
-          position: 'absolute',
-          top: '128px',
-          left: '14px',
-          zIndex: 10,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'flex-start',
-          gap: '4px',
-          maxWidth: 'min(540px, calc(100% - 456px))',
-          pointerEvents: 'none',
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '4px',
-            background: 'rgba(0, 0, 0, 0.90)',
-            border: '1px solid #222222',
-            padding: '4px 6px',
-            borderRadius: '0px',
-            pointerEvents: 'auto',
-          }}
+      {/* Everything that can be drawn on the chart, in one list. It stays mounted while closed. */}
+      {hostControlsOpen === undefined && (
+        <button
+          type="button"
+          className="rm-word rm-chart-word no-print"
+          data-testid="map-controls-toggle"
+          aria-expanded={controlsOpen}
+          onClick={() => setControlsOpen(!controlsOpen)}
         >
-          <button
-            type="button"
-            data-testid="map-projection-toggle-btn"
-            aria-pressed={effectiveGlobeMode}
-            onClick={handleToggleProjection}
-            style={{
-              background: effectiveGlobeMode ? '#FFFFFF' : '#00205B',
-              color: effectiveGlobeMode ? '#000000' : '#FFFFFF',
-              border: '1px solid #FFFFFF',
-              borderRadius: '0px',
-              padding: '4px 8px',
-              fontSize: '14px',
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
-          >
+          {copy.chart}
+        </button>
+      )}
+      <aside className="rm-panel rm-chart no-print" data-testid="map-controls-panel" aria-label={copy.chart} hidden={!controlsOpen}>
+        <header>
+          <h2>{copy.chart}</h2>
+          <button type="button" data-testid="map-controls-close" onClick={() => setControlsOpen(false)}>{copy.close}</button>
+        </header>
+        <div data-testid="map-v5-controls-bar" className="rm-lines">
+          <button type="button" data-testid="map-projection-toggle-btn" aria-pressed={effectiveGlobeMode} onClick={handleToggleProjection}>
             {effectiveGlobeMode ? hudCopy.globeLabel : hudCopy.mercatorLabel}
           </button>
-
           {(
             [
               { id: 'vector_pmtiles' as const, label: hudCopy.layerVector, tid: 'map-layer-vector' },
@@ -3421,96 +3412,94 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
               data-testid={layerBtn.tid}
               aria-pressed={baseLayerMode === layerBtn.id}
               onClick={() => setBaseLayerMode(layerBtn.id)}
-              style={{
-                background: baseLayerMode === layerBtn.id ? '#FFFFFF' : '#0A0A0A',
-                color: baseLayerMode === layerBtn.id ? '#000000' : '#E2E8F0',
-                border: '1px solid #333333',
-                borderRadius: '0px',
-                padding: '4px 8px',
-                fontSize: '14px',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
             >
               {layerBtn.label}
             </button>
           ))}
-
           <button
             type="button"
             data-testid="map-layer-tss-toggle"
             aria-pressed={showTssCorridors}
             onClick={() => setShowTssCorridors((prev) => !prev)}
-            style={{
-              background: showTssCorridors ? '#00205B' : '#0A0A0A',
-              color: '#FFFFFF',
-              border: showTssCorridors ? '1px solid #38BDF8' : '1px solid #333333',
-              borderRadius: '0px',
-              padding: '4px 8px',
-              fontSize: '14px',
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
           >
             {hudCopy.layerTss}
           </button>
-
           {oceanIntroEnabled && route?.destination && (
             <button
               type="button"
               data-testid="map-port-approach-btn"
               aria-pressed={portApproachOpen}
-              onClick={() => setPortApproachOpen((prev) => !prev)}
-              style={{
-                background: portApproachOpen ? '#C4A66F' : '#0A0A0A',
-                color: portApproachOpen ? '#040B14' : '#F5E7C6',
-                border: portApproachOpen ? '1px solid #F5E7C6' : '1px solid #C4A66F',
-                borderRadius: '0px',
-                padding: '4px 8px',
-                fontSize: '14px',
-                fontWeight: 700,
-                cursor: 'pointer',
+              onClick={() => {
+                setPortApproachOpen((prev) => !prev);
+                setControlsOpen(false);
               }}
             >
               {portApproachOpen ? oceanCopy.portApproachExitBtn : oceanCopy.portApproachBtn}
             </button>
           )}
+        </div>
 
-          <span
-            data-testid="map-ais-source-badge"
-            className="caelus-mono-num"
-            style={{
-              marginLeft: '4px',
-              padding: '3px 7px',
-              background: '#050505',
-              border: '1px solid #2A2A2A',
-              color:
-                liveAisSourceMode === 'CANLI AIS' || liveAisSourceMode === 'LIVE AIS'
-                  ? '#4ADE80'
-                  : '#E2E8F0',
-              fontSize: '14px',
-              fontWeight: 700,
-            }}
-          >
+        <div className="rm-old">
+          <SeaLayersMapControl
+            map={mapRef.current}
+            styleVersion={styleReadyVersion}
+            locale={locale}
+            enabled={seaLayersEnabled}
+          />
+          <SeaTwinMapControl
+            map={mapRef.current}
+            styleVersion={styleReadyVersion}
+            locale={locale}
+            enabled={seaTwinEnabled}
+            vessels={liveAisVessels}
+          />
+          <CpaRiskMapControl
+            map={mapRef.current}
+            styleVersion={styleReadyVersion}
+            locale={locale}
+            liveVessels={liveAisVessels}
+            route={route}
+            vessel={vessel}
+            voyageProgress={voyageProgress}
+            enabled={seaTwinEnabled}
+            onClose={() => {}}
+          />
+          <NavWarningsMapLayer
+            map={mapRef.current}
+            styleVersion={styleReadyVersion}
+            locale={locale}
+          />
+          <PortAgentsMapLayer
+            map={mapRef.current}
+            styleVersion={styleReadyVersion}
+            port={route?.destination ? { unlocode: route.destination.unlocode, name: route.destination.name, lat: route.destination.lat, lon: route.destination.lon } : null}
+            locale={locale}
+          />
+        </div>
+
+        <div data-testid="map-camera-presets-bar" className="rm-row">
+          {MARITIME_CAMERA_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              className="rm-word"
+              data-testid={`map-preset-${preset.id}`}
+              aria-pressed={activePresetId === preset.id}
+              onClick={() => handleFlyToPreset(preset.id)}
+            >
+              {preset.labels[locale] ?? preset.labels.en}
+            </button>
+          ))}
+        </div>
+
+        <div className="rm-status">
+          <span data-testid="map-ais-source-badge">
             {`${localizeFeedModeLabel(liveAisSourceMode, locale)} · ${liveAisVessels.length} ${hudCopy.aisTargetsLabel} · ${hudCopy.pmtilesActive}`}
           </span>
-
           {showWindParticles && (
             <span
               data-testid="map-weather-status"
               role="status"
-              style={{
-                marginLeft: '4px',
-                padding: '3px 7px',
-                background: '#050505',
-                border: '1px solid #2A2A2A',
-                color:
-                  (windSpeedKnots ?? mapSeaRef.current?.sample?.windKn ?? null) === null
-                    ? '#F5D58A'
-                    : '#93C5FD',
-                fontSize: '14px',
-                fontWeight: 600,
-              }}
             >
               {(windSpeedKnots ?? mapSeaRef.current?.sample?.windKn ?? null) === null
                 ? (weatherStatusLabel ??
@@ -3524,156 +3513,68 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
                 : `${(windSpeedKnots ?? mapSeaRef.current?.sample?.windKn ?? 0).toFixed(1)} kn${weatherStatusLabel ? ` · ${weatherStatusLabel}` : ''}`}
             </span>
           )}
-
-          {viewCoverage && viewCoverage !== 'full' && (
-            <span
-              data-testid="map-view-coverage"
-              data-coverage={viewCoverage}
-              role="status"
-              style={{ marginLeft: '4px', padding: '3px 7px', color: '#F5D58A', fontSize: '12px', fontWeight: 600 }}
-            >
-              {VIEW_COVERAGE_COPY[locale][viewCoverage]}
-            </span>
-          )}
-
-          {modelLoadStatus && modelLoadStatus.subjectKey === modelSubject?.key && (
-            <span
-              data-testid="map-3d-model-status"
-              data-model-state={modelLoadStatus.state}
-              role="status"
-              aria-live="polite"
-              title={modelLoadStatus.reasons.join('\n') || undefined}
-              style={{
-                marginLeft: '4px',
-                padding: '3px 7px',
-                background: '#050505',
-                border: `1px solid ${modelLoadStatus.state === 'failed' ? '#B91C1C' : '#A16207'}`,
-                color: modelLoadStatus.state === 'failed' ? '#FCA5A5' : '#FCD34D',
-                fontSize: '12px',
-                fontWeight: 700,
-                maxWidth: '440px',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {modelLoadStatus.state === 'failed' ? hudCopy.modelFailedLabel : hudCopy.modelFallbackLabel}
-              {modelLoadStatus.reasons.length > 0
-                ? ` · ${modelLoadStatus.reasons[modelLoadStatus.reasons.length - 1]}`
-                : ''}
-            </span>
-          )}
         </div>
+      </aside>
 
-        {/* 6 Maritime Camera Presets */}
-        <div
-          data-testid="map-camera-presets-bar"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '4px',
-            background: 'rgba(0, 0, 0, 0.86)',
-            border: '1px solid #222222',
-            padding: '3px 6px',
-            borderRadius: '0px',
-            pointerEvents: 'auto',
-          }}
-        >
-          {MARITIME_CAMERA_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              data-testid={`map-preset-${preset.id}`}
-              aria-pressed={activePresetId === preset.id}
-              onClick={() => handleFlyToPreset(preset.id)}
-              style={{
-                background: activePresetId === preset.id ? '#FFFFFF' : 'transparent',
-                color: activePresetId === preset.id ? '#000000' : '#CBD5E1',
-                border: '1px solid #333333',
-                borderRadius: '0px',
-                padding: '2px 7px',
-                fontSize: '12px',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              {preset.labels[locale] ?? preset.labels.en}
-            </button>
-          ))}
-        </div>
+      {/* What the chart cannot show is said on the chart, not in the closed list. */}
+      <div className="rm-notice no-print">
+        <NightCityLightsLayer
+          map={mapRef.current}
+          styleVersion={styleReadyVersion}
+          bridgeLighting={bridgeLighting}
+          blueprintCadMode={blueprintCadMode}
+          enabled={nightCityLightsEnabled}
+        />
+        {viewCoverage && viewCoverage !== 'full' && (
+          <span
+            data-testid="map-view-coverage"
+            data-coverage={viewCoverage}
+            role="status"
+          >
+            {VIEW_COVERAGE_COPY[locale][viewCoverage]}
+          </span>
+        )}
+
+        {modelLoadStatus && modelLoadStatus.subjectKey === modelSubject?.key && (
+          <span
+            data-testid="map-3d-model-status"
+            data-model-state={modelLoadStatus.state}
+            role="status"
+            aria-live="polite"
+            title={modelLoadStatus.reasons.join('\n') || undefined}
+          >
+            {modelLoadStatus.state === 'failed' ? hudCopy.modelFailedLabel : hudCopy.modelFallbackLabel}
+            {modelLoadStatus.reasons.length > 0
+              ? ` · ${modelLoadStatus.reasons[modelLoadStatus.reasons.length - 1]}`
+              : ''}
+          </span>
+        )}
       </div>
 
-      {/* Live AIS Vessel Detail Slide-In Panel (0px v6 Geometry) */}
+      {/* The ship pressed on the chart */}
       {selectedAisVessel && (
         <aside
           data-testid="map-ais-vessel-drawer"
-          style={{
-            position: 'absolute',
-            top: '62px',
-            right: '14px',
-            width: '300px',
-            zIndex: 14,
-            background: '#000000',
-            border: '1px solid #333333',
-            borderRadius: '0px',
-            padding: '12px',
-            color: '#FFFFFF',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '8px',
-          }}
+          className="rm-panel rm-ship-card no-print"
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-            <div style={{ fontSize: '13px', fontWeight: 700, letterSpacing: '0.02em' }}>
-              {selectedAisVessel.name}
-            </div>
-            <button
-              type="button"
-              onClick={() => setSelectedAisVessel(null)}
-              style={{
-                background: 'transparent',
-                color: '#FFFFFF',
-                border: '1px solid #444444',
-                borderRadius: '0px',
-                padding: '2px 6px',
-                fontSize: '12px',
-                cursor: 'pointer',
-              }}
-            >
-              {hudCopy.closeBtn}
-            </button>
-          </div>
+          <header>
+            <h2>{selectedAisVessel.name}</h2>
+            <button type="button" onClick={() => setSelectedAisVessel(null)}>{hudCopy.closeBtn}</button>
+          </header>
           <img
             src={selectedAisVessel.photo_url || '/brand/caelus-logo.svg'}
             alt={selectedAisVessel.name}
-            style={{
-              width: '100%',
-              height: '110px',
-              objectFit: 'contain',
-              background: '#0A0F18',
-              border: '1px solid #222222',
-            }}
           />
-          <div className="caelus-mono-num" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', fontSize: '12px' }}>
+          <dl className="rm-rows">
+            <div><dt>{hudCopy.imoLabel}</dt><dd>{selectedAisVessel.imo || '—'}</dd></div>
+            <div><dt>{hudCopy.mmsiLabel}</dt><dd>{selectedAisVessel.mmsi}</dd></div>
             <div>
-              <div style={{ fontSize: '12px', color: '#94A3B8' }}>{hudCopy.imoLabel}</div>
-              <div>{selectedAisVessel.imo || '—'}</div>
+              <dt>{hudCopy.sogCogLabel}</dt>
+              <dd>{`${selectedAisVessel.sog_known === false ? '—' : selectedAisVessel.sog_knots} kn / ${selectedAisVessel.heading_source === 'unknown' ? '—' : Math.round(selectedAisVessel.cog_deg)}°`}</dd>
             </div>
-            <div>
-              <div style={{ fontSize: '12px', color: '#94A3B8' }}>{hudCopy.mmsiLabel}</div>
-              <div>{selectedAisVessel.mmsi}</div>
-            </div>
-            <div>
-              <div style={{ fontSize: '12px', color: '#94A3B8' }}>{hudCopy.sogCogLabel}</div>
-              <div>{`${selectedAisVessel.sog_known === false ? '—' : selectedAisVessel.sog_knots} kn / ${selectedAisVessel.heading_source === 'unknown' ? '—' : Math.round(selectedAisVessel.cog_deg)}°`}</div>
-            </div>
-            <div>
-              <div style={{ fontSize: '12px', color: '#94A3B8' }}>{hudCopy.destLabel}</div>
-              <div>{selectedAisVessel.destination || '—'}</div>
-            </div>
-          </div>
-          <div style={{ fontSize: '12px', color: '#E2E8F0', borderTop: '1px solid #222222', paddingTop: '6px' }}>
+            <div><dt>{hudCopy.destLabel}</dt><dd>{selectedAisVessel.destination || '—'}</dd></div>
+          </dl>
+          <div>
             <div>{`${hudCopy.colregLabel}: ${selectedAisVessel.colreg_status}`}</div>
             {(() => {
               const reportedIso = selectedAisVessel.reported_at_utc ?? selectedAisVessel.fetched_at ?? liveAisFetchedAt ?? '';
@@ -3697,15 +3598,9 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
                 localizeFeedModeLabel(selectedAisVessel.source_mode, locale);
               return (
                 <div
-                  className="caelus-mono-num"
                   data-testid="map-ais-vessel-source-age"
                   data-stale={isStale ? 'true' : 'false'}
-                  style={{
-                    fontSize: '12px',
-                    color: isStale ? '#F5D58A' : '#94A3B8',
-                    opacity: isStale ? 0.72 : 1,
-                    marginTop: '3px',
-                  }}
+                  className={isStale ? 'rm-late' : 'rm-quiet'}
                 >
                   {`${hudCopy.sourceLabel}: ${providerLabel} · ${ageText}`}
                   {isStale ? ` · ${hudCopy.staleLabel}` : ''}
@@ -3719,16 +3614,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             data-testid="map-ais-open-fleet-studio-btn"
             disabled={!selectedAisVessel.imo}
             onClick={() => handleOpenSelectedImoInStudio(selectedAisVessel.imo)}
-            style={{
-              background: '#FFFFFF',
-              color: '#000000',
-              border: '1px solid #FFFFFF',
-              borderRadius: '0px',
-              padding: '7px 10px',
-              fontSize: '12px',
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
+            className="rm-word\"
           >
             {`${hudCopy.openInFleetStudio} (${selectedAisVessel.imo || 'IMO —'})`}
           </button>
@@ -3754,11 +3640,11 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
               <path
                 d={lbl.leaderPathSvg}
                 fill="none"
-                stroke="#0F172A"
+                stroke="#EEF3F7"
                 strokeWidth="1"
                 strokeOpacity="0.55"
               />
-              <circle cx={lbl.anchorX} cy={lbl.anchorY} r="2.5" fill="#0369A1" />
+              <circle cx={lbl.anchorX} cy={lbl.anchorY} r="2.5" fill={CHART_LIVE} />
             </g>
           ) : null
         )}
@@ -3813,23 +3699,19 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
                 top: 0,
                 transform: `translate3d(${lbl.x}px, ${lbl.y}px, 0)`,
                 willChange: 'transform',
-                background: 'rgba(15, 25, 45, 0.88)',
-                border: isCpa
-                  ? '1px solid #F87171'
-                  : isVessel
-                    ? '1px solid #38BDF8'
-                    : '1px solid rgba(148, 179, 214, 0.24)',
+                background: 'rgba(4, 16, 26, 0.74)',
+                borderInlineStart: isCpa ? `3px solid ${CHART_ALERT}` : isVessel ? `3px solid ${CHART_LIVE}` : undefined,
                 borderRadius: '0px',
                 padding: '2px 6px',
-                fontSize: '12px',
-                lineHeight: 1.25,
-                color: isCpa ? '#F87171' : '#F1F5F9',
+                fontSize: '14px',
+                lineHeight: 1.3,
+                color: isCpa ? CHART_ALERT : '#EEF3F7',
                 whiteSpace: 'nowrap',
               }}
             >
-              <div style={{ fontWeight: 700 }}>{lbl.text}</div>
+              <div style={{ fontWeight: 500 }}>{lbl.text}</div>
               {lbl.subtext && (
-                <div style={{ fontSize: '12px', color: '#CBD5E1', letterSpacing: '0.04em' }}>
+                <div style={{ fontSize: '14px', color: '#B9C8D4' }}>
                   {lbl.subtext}
                 </div>
               )}
@@ -3838,48 +3720,6 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         })}
       </div>
 
-      <PortAgentsMapLayer
-        map={mapRef.current}
-        styleVersion={styleReadyVersion}
-        port={route?.destination ? { unlocode: route.destination.unlocode, name: route.destination.name, lat: route.destination.lat, lon: route.destination.lon } : null}
-        locale={locale}
-      />
-      <NavWarningsMapLayer
-        map={mapRef.current}
-        styleVersion={styleReadyVersion}
-        locale={locale}
-      />
-      <CpaRiskMapControl
-        map={mapRef.current}
-        styleVersion={styleReadyVersion}
-        locale={locale}
-        liveVessels={liveAisVessels}
-        route={route}
-        vessel={vessel}
-        voyageProgress={voyageProgress}
-        enabled={seaTwinEnabled}
-        onClose={() => {}}
-      />
-      <SeaLayersMapControl
-        map={mapRef.current}
-        styleVersion={styleReadyVersion}
-        locale={locale}
-        enabled={seaLayersEnabled}
-      />
-      <NightCityLightsLayer
-        map={mapRef.current}
-        styleVersion={styleReadyVersion}
-        bridgeLighting={bridgeLighting}
-        blueprintCadMode={blueprintCadMode}
-        enabled={nightCityLightsEnabled}
-      />
-      <SeaTwinMapControl
-        map={mapRef.current}
-        styleVersion={styleReadyVersion}
-        locale={locale}
-        enabled={seaTwinEnabled}
-        vessels={liveAisVessels}
-      />
       <OceanMapLifeLayer
         map={mapRef.current}
         styleVersion={styleReadyVersion}

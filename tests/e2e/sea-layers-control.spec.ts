@@ -37,6 +37,7 @@ async function launchPassage(page: Page, url = '/#/home') {
 
 async function openDefault(page: Page) {
   await launchPassage(page, '/#/home');
+  await page.getByTestId('map-controls-toggle').click();
   await expect(page.getByTestId('sea-layers-toggle')).toBeVisible({ timeout: 20_000 });
 
   // Closed state: 0px corners, >= 14px text, zero overlap with sibling map controls, single WebGL canvas.

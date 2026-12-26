@@ -1,0 +1,246 @@
+/* The route map in the horizon design: the chart fills the screen, the words stand on it over a dark fall-off.
+   What needs room opens as a square sheet. Used by the route map and by the chart on its own. */
+.rm-root,
+.rm-panel,
+.rm-word,
+.rm-notice {
+  --rm-deep: #04101a;
+  --rm-sheet: #081c2a;
+  --rm-ink: #eef3f7;
+  --rm-quiet: #b9c8d4;
+  --rm-line: rgba(169, 188, 203, 0.26);
+  --rm-live: #57e0d2;
+  --rm-warn: #f5b34d;
+}
+html:is([data-bridge-night='true'], [data-lighting='bridge']) :is(.rm-root, .rm-panel, .rm-word, .rm-notice) {
+  --rm-deep: #0b0101;
+  --rm-sheet: #0b0101;
+  --rm-ink: #ff6a52;
+  --rm-quiet: #d04a30;
+  --rm-line: rgba(255, 90, 60, 0.35);
+  --rm-live: #ff6a52;
+  --rm-warn: #ff6a52;
+}
+.rm-root {
+  --rm-x: 40px;
+  --rm-strip-h: 116px;
+  --rm-foot-h: 176px;
+  background: var(--rm-deep);
+  color: var(--rm-ink);
+  color-scheme: dark;
+  font: 400 16px/1.45 var(--caelus-font-sans);
+}
+.caelus-workspace-main:has(> .rm-root) { padding: 0 !important; }
+
+/* The dark fall-off the words stand on. */
+.rm-root .caelus-scene-stage::before,
+.rm-root .caelus-scene-stage::after { content: ''; position: absolute; z-index: 8; inset-inline: 0; pointer-events: none; }
+.rm-root .caelus-scene-stage::before { inset-block-start: 0; height: 270px; background: linear-gradient(180deg, rgba(4, 16, 26, 0.92), rgba(4, 16, 26, 0.7) 56%, rgba(4, 16, 26, 0)); }
+.rm-root .caelus-scene-stage::after { inset-block-end: 0; height: 270px; background: linear-gradient(0deg, var(--rm-deep) 34%, rgba(4, 16, 26, 0.78) 64%, rgba(4, 16, 26, 0)); }
+.rm-root .caelus-scene-stage:has(> .rm-leave-zen)::before,
+.rm-root .caelus-scene-stage:has(> .rm-leave-zen)::after { display: none; }
+
+.rm-word,
+.rm-panel header button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--rm-ink);
+  font: 400 16px/1.3 var(--caelus-font-sans);
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+  cursor: pointer;
+}
+.rm-word:is([aria-expanded='true'], [aria-pressed='true'], [data-on]) { font-weight: 500; text-decoration-color: var(--rm-live); text-decoration-thickness: 3px; }
+.rm-late, .rm-word.rm-late { color: var(--rm-warn); }
+.rm-quiet { color: var(--rm-quiet); }
+:is(.rm-root, .rm-panel) :is(button, input, summary, a, select):focus-visible,
+.rm-word:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.rm-leave-zen { position: absolute; z-index: 60; inset-block-start: 12px; inset-inline-end: var(--rm-x); text-shadow: 0 1px 8px rgba(4, 11, 20, 0.9); }
+.rm-chart-word { position: absolute; z-index: 21; inset-block-start: 12px; inset-inline-end: 20px; text-shadow: 0 1px 8px rgba(4, 11, 20, 0.9); }
+.rm-wait { display: grid; place-items: center; width: 100%; height: 100%; color: var(--rm-quiet); }
+
+/* The head: where to, and what it comes to. */
+.rm-head { position: absolute; z-index: 21; inset: 0 0 auto; display: flex; align-items: flex-start; justify-content: space-between; gap: 20px 48px; padding: 18px var(--rm-x) 0; pointer-events: none; }
+.rm-head > * { pointer-events: auto; min-width: 0; }
+.rm-summary { position: relative; flex: 1 1 auto; max-width: 760px; }
+.rm-summary h1 { margin: 0; font-weight: 300; font-size: clamp(26px, 3vw, 42px); line-height: 1.12; letter-spacing: -0.02em; color: inherit; overflow-wrap: anywhere; }
+.rm-choices { flex: 0 1 auto; margin-inline-start: auto; display: flex; flex-direction: column; align-items: flex-end; }
+.rm-tabs, .rm-words, .rm-row { display: flex; flex-wrap: wrap; gap: 0 24px; }
+.rm-words { justify-content: flex-end; }
+.rm-tabs button { min-height: 44px; padding: 0; border: 0; border-block-end: 3px solid transparent; border-radius: 0; background: none; color: var(--rm-quiet); font: 400 16px/1.3 var(--caelus-font-sans); cursor: pointer; }
+.rm-tabs button.active { border-block-end-color: currentColor; color: var(--rm-ink); font-weight: 500; }
+
+/* Five answers as figures; pressing one says how it was worked out, under all of them. */
+.caelus-route-result-head { min-height: 44px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--rm-quiet); font: 400 16px/1.3 var(--caelus-font-sans); cursor: pointer; }
+.caelus-route-result-head[aria-expanded='false'] { text-decoration: underline; text-underline-offset: 5px; }
+.caelus-route-result-body { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 36px; }
+.caelus-route-result-row summary { display: flex; flex-direction: column-reverse; min-height: 44px; list-style: none; cursor: pointer; }
+.caelus-route-result-row summary::-webkit-details-marker { display: none; }
+.caelus-route-result-label { color: var(--rm-quiet); font-size: 15px; }
+.caelus-route-result-row[open] .caelus-route-result-label { color: var(--rm-ink); text-decoration: underline; text-decoration-color: var(--rm-live); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.caelus-route-result-value { font-weight: 300; font-size: 26px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.caelus-route-result-value.tone-warn { color: var(--rm-warn); }
+.caelus-route-result-value.tone-muted { color: var(--rm-quiet); }
+.caelus-route-result-why { position: absolute; z-index: 1; inset: 100% 0 auto; max-width: 60ch; margin: 8px 0 0; padding: 12px 16px; background: var(--rm-sheet); color: var(--rm-ink); }
+.caelus-route-result-jump { min-height: 44px; padding: 0; border: 0; background: none; color: var(--rm-ink); font: inherit; text-decoration: underline; text-underline-offset: 5px; cursor: pointer; }
+/* The one decision of this screen. */
+.caelus-route-result-kahin { min-height: 44px; padding: 0 22px; border: 0; border-radius: 0; background: #e2c68e; color: #0a1f30; font: 500 16px/1.3 var(--caelus-font-sans); cursor: pointer; }
+
+/* The foot: a line to ask in, then the seabed under the whole route. */
+.rm-ask { position: absolute; z-index: 21; inset-inline: 0; inset-block-end: var(--rm-strip-h); display: flex; flex-wrap: wrap; align-items: center; gap: 0 32px; padding: 0 var(--rm-x); }
+.rm-ask form { flex: 1 1 320px; display: flex; align-items: center; gap: 20px; border-block-end: 1px solid var(--rm-quiet); }
+.rm-ask form:focus-within { border-block-end-color: var(--rm-live); }
+.rm-ask input { flex: 1; min-width: 0; height: 46px; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: 400 17px/1.3 var(--caelus-font-sans); }
+.rm-ask input::placeholder { color: var(--rm-quiet); opacity: 1; }
+.rm-root .rm-ask input:focus-visible { outline: none; }
+.rm-ask .rm-more { display: none; }
+.rm-ask > p { flex-basis: 100%; margin: 0; color: var(--rm-ink); }
+.rm-menu { position: relative; display: inline-flex; }
+.rm-menu > div { position: absolute; z-index: 30; inset-block-end: 100%; inset-inline-end: 0; display: flex; flex-direction: column; min-width: 200px; padding: 8px 20px; background: var(--rm-sheet); }
+.rm-menu > div[hidden] { display: none; }
+
+.rm-strip { position: absolute; z-index: 20; inset: auto 0 0; padding: 0 var(--rm-x) 10px; }
+.rm-strip-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; min-height: 44px; font-variant-numeric: tabular-nums; }
+.rm-strip-line > .rm-word:first-child { min-width: 72px; }
+.rm-strip-depth { margin-inline-start: auto; color: var(--rm-quiet); }
+.rm-strip-depth strong { font-weight: 500; color: var(--rm-ink); }
+.rm-strip-depth strong.rm-late { color: var(--rm-warn); }
+.rm-strip-sea { position: relative; height: 56px; }
+.rm-strip-sea svg { display: block; width: 100%; height: 100%; }
+.rm-strip-sea :is(line, polyline) { fill: none; vector-effect: non-scaling-stroke; }
+.rm-surface { stroke: var(--rm-quiet); stroke-width: 1; }
+.rm-seabed { fill: rgba(87, 224, 210, 0.2); }
+.rm-seabed-line { stroke: var(--rm-live); stroke-width: 1.5; }
+.rm-keel { stroke: var(--rm-warn); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.rm-now { stroke: var(--rm-ink); stroke-width: 3; }
+.rm-strip-sea input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+.rm-strip-sea:has(input:focus-visible) { outline: 2px solid var(--rm-ink); outline-offset: 3px; }
+
+/* What the chart cannot show, and what the sea is doing, in plain words above the foot. */
+.rm-notice { position: absolute; z-index: 20; inset-inline-end: var(--rm-x, 20px); inset-block-end: var(--rm-foot-h, 16px); display: flex; flex-direction: column; align-items: flex-end; max-width: 44ch; color: var(--rm-warn); font: 400 15px/1.4 var(--caelus-font-sans); text-align: end; text-shadow: 0 1px 6px rgba(4, 11, 20, 0.9); }
+.rm-notice > div { position: static !important; }
+.rm-root [data-testid='map-ocean-life-hud'] { inset-block-end: var(--rm-foot-h) !important; inset-inline-start: var(--rm-x) !important; right: auto; gap: 0 20px !important; max-width: calc(100% - 2 * var(--rm-x)); padding: 0 !important; border: 0 !important; background: none !important; font-size: 15px !important; text-shadow: 0 1px 6px rgba(4, 11, 20, 0.9); }
+.rm-root [data-testid='map-ocean-life-hud'] > span { color: var(--rm-ink) !important; font-weight: 400 !important; letter-spacing: normal !important; }
+.rm-root .maplibregl-ctrl-bottom-right, .rm-root .maplibregl-ctrl-bottom-left { inset-block-end: calc(var(--rm-foot-h) + 28px); }
+
+/* Sheets. */
+.rm-panel {
+  position: absolute;
+  z-index: 30;
+  box-sizing: border-box;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 20px 28px 28px;
+  border: 0;
+  border-radius: 0;
+  background: var(--rm-sheet);
+  color: var(--rm-ink);
+  color-scheme: dark;
+  font: 400 16px/1.45 var(--caelus-font-sans);
+}
+.rm-panel[hidden] { display: none; }
+.rm-panel header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.rm-panel header h2 { flex: 1; margin: 0; font-weight: 300; font-size: 26px; line-height: 1.2; letter-spacing: -0.01em; color: inherit; }
+.rm-panel header h2.rm-late { color: var(--rm-warn); }
+.rm-panel h3 { margin: 24px 0 4px; font-weight: 500; font-size: 16px; color: inherit; }
+.rm-panel p { margin: 8px 0; overflow-wrap: anywhere; }
+.rm-tools { inset: 0 auto 0 0; width: min(420px, 100%); padding-inline: var(--rm-x) 28px; }
+.rm-chart { inset: 0 0 0 auto; width: min(420px, 100%); }
+.rm-side { inset: 0 auto 0 0; width: min(420px, 100%); padding-inline-start: var(--rm-x, 28px); }
+.rm-ship-card { inset: 0 0 0 auto; width: min(360px, 100%); }
+.rm-ship-card img { display: block; width: 100%; height: 150px; margin: 12px 0; object-fit: contain; }
+[data-testid='compact-vessel-selector'] { position: static !important; }
+.rm-head:has(.rm-ships) { z-index: 32; }
+.rm-ships { inset: 0 0 auto auto; width: min(480px, 100%); max-height: calc(100svh - 64px); display: flex; flex-direction: column; gap: 10px; }
+.rm-lines { display: flex; flex-direction: column; }
+.rm-lines > button { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; padding: 6px 0; border: 0; border-block-start: 1px solid var(--rm-line); border-radius: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.rm-lines > button[aria-pressed='true'] { padding-inline-start: 12px; border-inline-start: 3px solid var(--rm-live); font-weight: 500; }
+.rm-rows { margin: 12px 0 0; }
+.rm-rows > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 10px 0; border-block-start: 1px solid var(--rm-line); }
+.rm-rows dt { min-width: 0; color: var(--rm-quiet); }
+.rm-rows dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.rm-rows small, .rm-layers small { display: block; color: var(--rm-quiet); font-size: 15px; font-weight: 400; }
+.rm-trace { color: var(--rm-quiet); font-size: 15px; }
+.rm-row { padding-block: 8px; border-block-start: 1px solid var(--rm-line); }
+.rm-status { display: flex; flex-direction: column; gap: 4px; padding-block-start: 10px; border-block-start: 1px solid var(--rm-line); color: var(--rm-quiet); font-size: 15px; }
+@media (hover: hover) { .rm-lines > button:hover { background: rgba(238, 243, 247, 0.05); } }
+
+/* The chart's own controls still carry their old inline dress: here they are lines of the list, and open in place. */
+.rm-old > * { position: static !important; width: auto !important; max-width: none !important; min-width: 0 !important; }
+.rm-old > div { display: flex !important; flex-direction: column !important; align-items: stretch !important; gap: 0 !important; }
+.rm-old > button, .rm-old > div > button { box-sizing: border-box; width: 100% !important; min-height: 48px !important; padding: 6px 0 !important; border: 0 !important; border-block-start: 1px solid var(--rm-line) !important; background: none !important; color: inherit !important; font: inherit !important; font-size: 16px !important; text-align: start !important; }
+.rm-old > div > button[aria-expanded='true'] { padding-inline-start: 12px !important; border-inline-start: 3px solid var(--rm-live) !important; font-weight: 500 !important; }
+.rm-old aside, .rm-old > section { box-sizing: border-box; width: 100% !important; min-width: 0 !important; max-width: none !important; max-height: none !important; padding: 8px 0 20px !important; border: 0 !important; background: none !important; font-size: 15px !important; overflow-x: auto !important; }
+.rm-old :is(span, label, strong, td, th, p, small, a, select, input) { font-size: 15px !important; }
+.rm-old :is(aside, section) button { min-height: 44px; padding: 4px 12px 4px 0 !important; border: 0 !important; background: none !important; color: var(--rm-ink) !important; font: 400 15px/1.3 var(--caelus-font-sans) !important; text-decoration: underline; text-underline-offset: 4px; }
+.rm-old :is(aside, section) button:is([aria-pressed='true'], [aria-selected='true']) { font-weight: 500 !important; text-decoration-color: var(--rm-live); text-decoration-thickness: 3px; }
+
+/* One drawer at a time, on the left. */
+.rm-root .caelus-single-drawer { position: absolute; z-index: 30; inset: 0 auto 0 0; width: min(520px, 100%); display: flex; flex-direction: column; overflow: hidden; background: var(--rm-sheet); color: var(--rm-ink); }
+.rm-root .caelus-single-drawer.wide { width: min(760px, 100%); }
+.caelus-drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 18px 28px 12px var(--rm-x); }
+.caelus-drawer-title { margin: 0; font-weight: 300; font-size: 26px; line-height: 1.2; color: inherit; overflow-wrap: anywhere; }
+.caelus-drawer-route { margin: 4px 0 0; color: var(--rm-quiet); overflow-wrap: anywhere; }
+.caelus-drawer-body { flex: 1; min-height: 0; overflow: hidden auto; padding: 8px 28px 28px var(--rm-x); }
+.rm-layers > p { color: var(--rm-quiet); }
+.rm-layers > button { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; width: 100%; min-height: 60px; padding: 12px 0; border: 0; border-block-start: 1px solid var(--rm-line); border-radius: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.rm-layers > button > span:first-child { min-width: 0; }
+.rm-on { flex: none; color: var(--rm-quiet); }
+.rm-layers > button[aria-pressed='true'] .rm-on { color: var(--rm-live); font-weight: 500; }
+
+/* The countdown to the port, as a sheet of its own. */
+[data-testid='port-approach-doc-countdown'] { inset: 0 0 auto auto !important; z-index: 29 !important; width: min(400px, 100%) !important; max-height: 100%; overflow: auto; padding: 20px 28px 28px !important; border: 0 !important; background: #081c2a !important; }
+[data-testid='port-approach-doc-countdown'] * { border-radius: 0 !important; font-size: 15px !important; }
+[data-testid='port-approach-close-btn'] { height: auto !important; min-height: 44px; }
+
+/* The chart cannot start: the route is drawn flat, and says so. */
+.caelus-route-flat { background: #205a70; }
+.caelus-route-flat-note { position: absolute; z-index: 9; inset-block-start: 45%; inset-inline-start: var(--rm-x, 20px); max-width: 38ch; display: flex; flex-direction: column; gap: 4px; padding: 16px 20px; background: rgba(4, 16, 26, 0.82); color: var(--rm-ink, #eef3f7); }
+.caelus-route-flat-note strong { font-weight: 500; }
+.caelus-route-flat-note .cx-btn { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 5px; }
+
+@media (max-width: 1100px) {
+  .rm-head { flex-direction: column; gap: 4px; }
+  .rm-summary { max-width: none; width: 100%; }
+  .rm-choices { margin-inline-start: 0; align-items: flex-start; }
+  .rm-words { justify-content: flex-start; }
+  .rm-root .caelus-scene-stage::before { height: 340px; }
+}
+
+@media (max-width: 759px) {
+  .rm-root { --rm-x: 20px; --rm-strip-h: 128px; --rm-foot-h: 182px; font-size: 15px; }
+  .rm-head { padding-block-start: 10px; }
+  .rm-tabs, .rm-words, .rm-row { gap: 0 18px; }
+  .rm-summary h1 { font-size: 26px; }
+  .caelus-route-result-head { min-height: 36px; font-size: 15px; }
+  /* One line each, drawn sideways where they do not fit, so the chart keeps its room. */
+  .caelus-route-result-body, .rm-choices > .rm-words { flex-wrap: nowrap; margin-inline: calc(-1 * var(--rm-x)); padding-inline: var(--rm-x); overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+  .caelus-route-result-body { gap: 22px; }
+  .caelus-route-result-why { white-space: normal; }
+  .rm-choices { width: 100%; }
+  .caelus-route-result-value { font-size: 21px; }
+  .rm-ask .rm-more { display: inline-flex; }
+  .rm-ask > .rm-words { display: none; }
+  .rm-ask[data-more] { background: var(--rm-sheet); padding-block: 8px; }
+  .rm-ask[data-more] > .rm-words { display: flex; }
+  .rm-menu > div { inset-inline: 0 auto; }
+  .rm-strip-line { gap: 0 14px; min-height: 0; }
+  .rm-strip-depth { margin-inline-start: 0; }
+  .rm-strip-sea { height: 40px; }
+  /* A sheet rises from the foot and leaves the route's name in sight. */
+  :is(.rm-chart, .rm-ship-card, .rm-side) { inset: auto 0 0; width: 100%; max-height: 72%; padding: 16px 20px 24px; }
+  .rm-tools, .rm-ships { inset: 0; width: 100%; max-height: none; padding: 16px 20px 24px; }
+  .rm-ships { height: calc(100svh - 120px); }
+  [data-testid='port-approach-doc-countdown'] { inset: auto 0 0 !important; max-height: 72%; }
+  .caelus-drawer-head { padding: 14px 20px 8px; }
+  .caelus-drawer-body { padding: 8px 20px 24px; }
+  .caelus-route-flat-note { inset-inline: 20px; }
+}

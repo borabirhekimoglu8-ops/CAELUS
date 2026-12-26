@@ -527,19 +527,6 @@
   border-bottom-color: #38BDF8;
 }
 
-@media (max-width: 1366px) {
-  [data-testid='voyage-4d-ukc-strip'] {
-    width: min(600px, calc(100% - 200px)) !important;
-    padding: 4px 10px !important;
-    gap: 3px !important;
-    bottom: 8px !important;
-  }
-
-  [data-testid='voyage-4d-ukc-strip'] svg {
-    height: 26px !important;
-  }
-}
-
 @media print {
   .cx {
     color: #000000 !important;
@@ -592,25 +579,4 @@
 .cx-iconbtn:focus-visible {
   outline: 2px solid #38BDF8;
   outline-offset: 2px;
-}
-
-.caelus-passage-layout .caelus-single-drawer.wide {
-  width: 640px;
-  max-width: calc(100vw - 72px);
-}
-
-.caelus-passage-layout .caelus-left-rail {
-  justify-content: space-between;
-}
-
-.caelus-left-rail>div:first-child {
-  flex: 0 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  scrollbar-width: none;
-}
-
-.caelus-left-rail>div:first-child::-webkit-scrollbar {
-  display: none;
 }

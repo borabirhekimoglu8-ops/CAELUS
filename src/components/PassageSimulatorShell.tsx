@@ -1,25 +1,5 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { consumePendingTarget } from '../screens/navigation';
-import {
-  Compass,
-  BookOpen,
-  Building2,
-  TrendingUp,
-  FileSpreadsheet,
-  Flame,
-  X,
-  ClipboardList,
-  Languages,
-  Bell,
-  Gauge,
-  Wind,
-  Sun,
-  Moon,
-  Sunset,
-  Layers,
-  Sparkles,
-  Film,
-} from 'lucide-react';
 import { useI18n } from '../i18n';
 import {
   LAYOUT_CONSTANTS,
@@ -28,14 +8,12 @@ import {
 } from '../theme/caelusPalette';
 import {
   applyBridgePaletteToDocument,
-  ECDIS_BRIDGE_PALETTES,
   type BridgeLightingMode,
 } from '../theme/ecdisPalettes';
 import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
 import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
 import type { MaritimePort } from '../data/portsRegistry';
 import { CompactVesselSelector } from './CompactVesselSelector';
-import { CaelusBrandMark } from './CaelusBrandMark';
 import { BathymetryUkcProfileStrip } from './BathymetryUkcProfileStrip';
 import { PanelTransition } from './motion/PanelTransition';
 import type { Wave2MapLayerFlags } from './TacticalPhysicsOverlaysDrawer';
@@ -45,6 +23,9 @@ import type {
 } from '../assistant/spatialIntentEngine';
 import { CaelusErrorBoundary } from './ui/CaelusErrorBoundary';
 import { RouteResultPanel } from './route/RouteResultPanel';
+import { RouteMapTools } from './route/RouteMapTools';
+import { routeMapCopy } from './route/routeMapCopy';
+import './route/routeMap.css';
 
 const VoyageTimelineStripLazy = lazy(() =>
   import('./analysis/VoyageTimelineStrip').then((m) => ({ default: m.VoyageTimelineStrip }))
@@ -86,9 +67,6 @@ const RightInspectorDrawer = lazy(() =>
   import('./layout/RightInspectorDrawer').then((m) => ({ default: m.RightInspectorDrawer }))
 );
 
-const ModuleRailButtons = lazy(() =>
-  import('../screens/ModuleRailButtons').then((m) => ({ default: m.ModuleRailButtons }))
-);
 const MaritimeMapScene = lazy(() =>
   import('../map/MaritimeMapScene').then((m) => ({ default: m.MaritimeMapScene }))
 );
@@ -184,7 +162,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
   onOpenKahin,
   onOpenHorizonRoute,
 }) => {
-  const { locale, t, tf } = useI18n();
+  const { locale, t } = useI18n();
   const [internalBridgeInspector, setInternalBridgeInspector] = useState<boolean>(false);
   const bridgeInspectorOpen = controlledBridgeInspector ?? internalBridgeInspector;
   const toggleBridgeInspector = () => {
@@ -199,8 +177,12 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
   const bridgeLighting = controlledLighting ?? internalBridgeLighting;
   const [zenMode, setZenMode] = useState<boolean>(false);
   const [voyageProgress, setVoyageProgress] = useState<number>(0.22);
+  // No departure time is asked for here, so the voyage is played as if the ship left now.
+  const [departsAtMs] = useState<number>(() => Date.now());
   const [playing4d, setPlaying4d] = useState<boolean>(false);
   const [forceVesselPrompt, setForceVesselPrompt] = useState<boolean>(false);
+  const [toolsOpen, setToolsOpen] = useState<boolean>(false);
+  const [chartPanelOpen, setChartPanelOpen] = useState<boolean>(false);
   const [tacticalLayersDrawerOpen, setTacticalLayersDrawerOpen] = useState<boolean>(false);
   const [mapReadings, setMapReadings] = useState<MapReadings | null>(null);
   const [wave2Layers, setWave2Layers] = useState<Wave2MapLayerFlags>(INITIAL_WAVE2_MAP_LAYERS);
@@ -262,7 +244,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
       return;
     }
     const activeUtcMs =
-      Date.UTC(2026, 6, 15, 8, 0, 0) +
+      departsAtMs +
       Math.round(voyageProgress * (route.totalDistanceNm / Math.max(8, selectedVessel?.serviceSpeedKnots ?? 18)) * 3_600_000);
     void import('../assistant/spatialIntentEngine').then(
       ({ evaluateNaturalLanguageSpatialQuery, enrichSpatialIntentWithDaemon }) => {
@@ -354,6 +336,8 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
       } else if (e.key === 'Escape') {
         setZenMode(false);
         setCrisisMode(false);
+        setToolsOpen(false);
+        setChartPanelOpen(false);
         setTacticalLayersDrawerOpen(false);
         setActiveDrawer(null);
       }
@@ -419,228 +403,42 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
     autonomous_wave2: t('drawers.autonomous_wave2'),
   };
 
+  const copy = routeMapCopy();
+  const summaryShown =
+    viewMode !== 'ship360' && !activeDrawer && !tacticalLayersDrawerOpen && !crisisMode;
+
   return (
-    <div className="caelus-passage-layout" data-testid="passage-simulator-shell">
-      {/* SOLDA 56px DİKEY İKON ÇUBUĞU (Zen Modunda ve Kriz Triyaj Modunda gizlenir) */}
+    <div className="caelus-passage-layout rm-root" data-testid="passage-simulator-shell">
       {!zenMode && !crisisMode && (
-        <aside className="caelus-left-rail no-print" data-testid="left-56px-rail">
-          <div className="caelus-rail-group">
-            <CaelusBrandMark
-              variant="rail"
-              lightingMode={bridgeLighting}
-              onClick={onBackToHome}
-            />
-            <div className="caelus-rail-divider" />
-          </div>
-
-          <div className="caelus-rail-scroll">
-            <button
-              type="button"
-              data-testid="rail-btn-route_safety"
-              className={`caelus-rail-btn ${activeDrawer === 'route_safety' ? 'active' : ''}`}
-              onClick={() => toggleDrawer('route_safety')}
-              title={t('ui.routeSafetySpeedTitle')}
-              aria-label={t('ui.routeSafetySpeedTitle')}
-            >
-              <Compass size={18} />
-            </button>
-
-            <button
-              type="button"
-              data-testid="rail-btn-notebook"
-              className={`caelus-rail-btn ${activeDrawer === 'notebook' ? 'active' : ''}`}
-              onClick={() => toggleDrawer('notebook')}
-              title={t('ui.localKnowledgeNotebook')}
-              aria-label={t('ui.localKnowledgeNotebook')}
-            >
-              <BookOpen size={18} />
-            </button>
-
-            <button
-              type="button"
-              data-testid="rail-btn-agents_competitors"
-              className={`caelus-rail-btn ${activeDrawer === 'agents_competitors' ? 'active' : ''}`}
-              onClick={() => toggleDrawer('agents_competitors')}
-              title={t('ui.localPortAgentsComp')}
-              aria-label={t('ui.localPortAgentsComp')}
-            >
-              <Building2 size={18} />
-            </button>
-
-            <button
-              type="button"
-              data-testid="rail-btn-commercial_class"
-              className={`caelus-rail-btn ${activeDrawer === 'commercial_class' ? 'active' : ''}`}
-              onClick={() => toggleDrawer('commercial_class')}
-              title={t('ui.sixChannelSalesClass')}
-              aria-label={t('ui.sixChannelSalesClass')}
-            >
-              <TrendingUp size={18} />
-            </button>
-
-            <button
-              type="button"
-              data-testid="rail-btn-executive_report"
-              className={`caelus-rail-btn ${activeDrawer === 'executive_report' ? 'active' : ''}`}
-              onClick={() => toggleDrawer('executive_report')}
-              title={t('ui.execFinalFeasibilityTitle')}
-              aria-label={t('ui.execFinalFeasibilityTitle')}
-            >
-              <FileSpreadsheet size={18} />
-            </button>
-
-            <div className="caelus-rail-divider" />
-
-            <button
-              type="button"
-              data-testid="rail-btn-deck_logbook"
-              className={`caelus-rail-btn ${activeDrawer === 'deck_logbook' ? 'active' : ''}`}
-              onClick={() => toggleDrawer('deck_logbook')}
-              title={t('ui.offlineVoiceDeckLogAmp')}
-              aria-label={t('ui.offlineVoiceDeckLogAnd')}
-            >
-              <ClipboardList size={18} />
-            </button>
-
-            <button
-              type="button"
-              data-testid="rail-btn-correspondence"
-              className={`caelus-rail-btn ${activeDrawer === 'correspondence' ? 'active' : ''}`}
-              onClick={() => toggleDrawer('correspondence')}
-              title={t('drawers.correspondence')}
-              aria-label={t('drawers.correspondence')}
-            >
-              <Languages size={18} />
-            </button>
-
-            <button
-              type="button"
-              data-testid="rail-btn-autonomous_wave2"
-              className={`caelus-rail-btn ${activeDrawer === 'autonomous_wave2' ? 'active' : ''}`}
-              onClick={() => toggleDrawer('autonomous_wave2')}
-              title={t('drawers.autonomous_wave2')}
-              aria-label={t('drawers.autonomous_wave2')}
-            >
-              <Sparkles size={18} />
-            </button>
-
-            {onStartGuidedDemo && (
-              <button
-                type="button"
-                data-testid="rail-btn-guided-demo"
-                className={`caelus-rail-btn ${guidedDemoActive ? 'active' : ''}`}
-                onClick={onStartGuidedDemo}
-                title={t('wave2.demoBannerTitle')}
-                aria-label={t('wave2.demoBannerTitle')}
-              >
-                <Film size={17} />
-              </button>
-            )}
-
-            {/* CAELUS-SEAM:module-rail (mounted at bottom so async chunk load induces zero CLS) */}
-            <Suspense fallback={null}>
-              <ModuleRailButtons activeDrawer={activeDrawer} onToggle={toggleDrawer} />
-            </Suspense>
-          </div>
-
-          {/* Alt İkonlar: Watchlist + ECDIS Aydınlatma + Rüzgâr Parçacığı + Yoğunluk */}
-          <div className="caelus-rail-group">
-            {onToggleWatchlist && (
-              <button
-                type="button"
-                data-testid="rail-btn-watchlist"
-                className={`caelus-rail-btn ${watchlistVisible ? 'active' : ''}`}
-                onClick={onToggleWatchlist}
-                title={`${t('ui.proactiveWatchlistAlerts')} (${watchlistCount})`}
-                aria-label={t('ui.proactiveWatchlistAlerts')}
-              >
-                <Bell size={16} />
-                {watchlistCount > 0 && (
-                  <span
-                    style={{
-                      position: 'absolute',
-                      top: '4px',
-                      right: '5px',
-                      minWidth: '13px',
-                      height: '13px',
-                      borderRadius: '0px',
-                      background: '#B9331C',
-                      color: '#E5CE9F',
-                      fontSize: '12px',
-                      fontWeight: 700,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      padding: '0 2px',
-                    }}
-                  >
-                    {watchlistCount}
-                  </span>
-                )}
-              </button>
-            )}
-
-            <button
-              type="button"
-              data-testid="rail-btn-tactical_layers"
-              className={`caelus-rail-btn ${tacticalLayersDrawerOpen ? 'active' : ''}`}
-              onClick={() => {
-                setTacticalLayersDrawerOpen((prev) => {
-                  const next = !prev;
-                  if (next && activeDrawer) {
-                    setActiveDrawer(null);
-                  }
-                  return next;
-                });
-              }}
-              title={t('ui.tacticalPhysicsLayers')}
-              aria-label={t('ui.tacticalPhysicsLayers')}
-            >
-              <Layers size={16} />
-            </button>
-
-            <button
-              type="button"
-              data-testid="rail-btn-ecdis-lighting"
-              className={`caelus-rail-btn ${bridgeLighting === 'night' ? 'active' : ''}`}
-              onClick={cycleBridgeLighting}
-              title={locale === 'en' ? `Bridge Lighting: ${bridgeLighting === 'day' ? 'Daylight' : bridgeLighting === 'dusk' ? 'Dusk' : 'Night Vision'}` : locale === 'el' ? `Φωτισμός Γέφυρας: ${bridgeLighting === 'day' ? 'Ημέρα' : bridgeLighting === 'dusk' ? 'Λυκόφως' : 'Νυχτερινή Όραση'}` : locale === 'fr' ? `Éclairage Passerelle : ${bridgeLighting === 'day' ? 'Jour' : bridgeLighting === 'dusk' ? 'Crépuscule' : 'Vision Nocturne'}` : `Köprüüstü Aydınlatma: ${ECDIS_BRIDGE_PALETTES[bridgeLighting].labelTr}`}
-              aria-label={t('ui.bridgeLightingModeAria')}
-            >
-              {bridgeLighting === 'night' ? (
-                <Moon size={16} />
-              ) : bridgeLighting === 'day' ? (
-                <Sun size={16} />
-              ) : (
-                <Sunset size={16} />
-              )}
-            </button>
-
-            <button
-              type="button"
-              data-testid="rail-btn-wind-particles"
-              className={`caelus-rail-btn ${showWindParticles ? 'active' : ''}`}
-              onClick={() => setShowWindParticles((v) => !v)}
-              title={t('ui.liveWindWaveFlow')}
-              aria-label={t('ui.liveWindWaveFlow')}
-            >
-              <Wind size={16} />
-            </button>
-
-            <button
-              type="button"
-              className={`caelus-rail-btn ${showPortDensity ? 'active' : ''}`}
-              onClick={() => setShowPortDensity((v) => !v)}
-              title={t('ui.portDensityHeatmap')}
-              aria-label={t('ui.portDensityHeatmap')}
-            >
-              <Flame size={16} />
-            </button>
-          </div>
-        </aside>
+        <RouteMapTools
+          open={toolsOpen}
+          onClose={() => setToolsOpen(false)}
+          onBackToHome={onBackToHome}
+          activeDrawer={activeDrawer}
+          onToggleDrawer={toggleDrawer}
+          tacticalLayersOpen={tacticalLayersDrawerOpen}
+          onToggleTacticalLayers={() => {
+            if (!tacticalLayersDrawerOpen && activeDrawer) setActiveDrawer(null);
+            setTacticalLayersDrawerOpen((prev) => !prev);
+          }}
+          bridgeLighting={bridgeLighting}
+          onCycleBridgeLighting={cycleBridgeLighting}
+          windShown={showWindParticles}
+          onToggleWind={() => setShowWindParticles((v) => !v)}
+          portDensityShown={showPortDensity}
+          onTogglePortDensity={() => setShowPortDensity((v) => !v)}
+          watchlistCount={watchlistCount}
+          watchlistVisible={watchlistVisible}
+          onToggleWatchlist={onToggleWatchlist}
+          guidedDemoActive={guidedDemoActive}
+          onStartGuidedDemo={onStartGuidedDemo}
+          onToggleCommandShell={onToggleCommandShell}
+          bridgeInspectorOpen={bridgeInspectorOpen}
+          onToggleBridgeInspector={visionCtx ? toggleBridgeInspector : undefined}
+        />
       )}
 
-      {/* TIKLANINCA SAĞA KAYAN TEK TEMİZ ÇEKMECE */}
+      {/* One drawer at a time, over the chart */}
       {!zenMode && (activeDrawer || tacticalLayersDrawerOpen) && (
         <section
           className="caelus-single-drawer no-print"
@@ -653,27 +451,26 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
         >
           <div className="caelus-drawer-head">
             <div>
-              <div className="caelus-drawer-title">
+              <h2 className="caelus-drawer-title">
                 {tacticalLayersDrawerOpen
                   ? t('ui.tacticalPhysicsLayers')
                   : (activeDrawer ? drawerTitles[activeDrawer] : '')}
-              </div>
-              <div className="caelus-drawer-route">
-                {route.origin.name} ({route.origin.unlocode}) → {route.destination.name} (
-                {route.destination.unlocode}) • {route.totalDistanceNm} {t('ui.unitNm')}
-              </div>
+              </h2>
+              <p className="caelus-drawer-route">
+                {route.origin.name} → {route.destination.name}, {route.totalDistanceNm} {t('ui.unitNm')}
+              </p>
             </div>
             <button
               type="button"
               data-testid="drawer-close-btn"
-              className="caelus-icon-btn"
+              className="rm-word"
               onClick={() => {
                 setTacticalLayersDrawerOpen(false);
                 setActiveDrawer(null);
               }}
               aria-label={t('ui.closeDrawerAria')}
             >
-              <X size={15} />
+              {copy.close}
             </button>
           </div>
 
@@ -705,14 +502,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
                       <div
                         data-testid="passage-weather-unknown"
                         role="status"
-                        style={{
-                          padding: '10px 12px',
-                          border: '1px solid var(--caelus-border-strong)',
-                          background: 'rgba(11, 20, 38, 0.88)',
-                          color: '#F5D58A',
-                          fontSize: '14px',
-                          lineHeight: 1.45,
-                        }}
+                        className="rm-late"
                       >
                         {weatherStatusLabel ??
                           (locale === 'tr'
@@ -762,154 +552,102 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
             type="button"
             data-testid="exit-zen-mode-btn"
             onClick={() => setZenMode(false)}
-            className="caelus-btn-ghost no-print"
-            style={{
-              position: 'absolute',
-              top: '14px',
-              right: '14px',
-              zIndex: 60,
-              padding: '8px 14px',
-              fontSize: '14px',
-              fontWeight: 600,
-              background: 'rgba(11, 20, 38, 0.86)',
-              border: '1px solid rgba(56, 189, 248, 0.45)',
-              color: '#F8FAFC',
-            }}
+            className="rm-word rm-leave-zen no-print"
           >
             {t('ui.exitZenModeEsc')}
           </button>
         )}
-        {/* Sağ Üst: Tek Temiz Kontrol Kümesi */}
         {!zenMode && (
-          <div
-            className="caelus-topright-cluster no-print"
-            data-testid="passage-topright-cluster"
-            style={{ gap: '6px' }}
-          >
-            {typeof speedOverrideKnots === 'number' && (
-              <button
-                type="button"
-                data-testid="active-speed-override-pill"
-                onClick={onClearSpeedOverride}
-                title={t('ui.resetVoiceSpeedTitle')}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  height: '44px',
-                  padding: '0 10px',
-                  borderRadius: '0px',
-                  background: '#00205B',
-                  border: '1px solid #FFFFFF',
-                  color: '#FFFFFF',
-                  fontSize: '14px',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                <Gauge size={12} />
-                <span>{speedOverrideKnots} {t('ui.unitKn')}</span>
-                <X size={11} />
-              </button>
+          <header className="rm-head no-print">
+            {summaryShown && (
+              <div className="rm-summary">
+                <h1 data-testid="route-map-title">
+                  {route.origin.name} <span aria-hidden="true">→</span> {route.destination.name}
+                </h1>
+                <RouteResultPanel
+                  route={route}
+                  vesselSelected={Boolean(selectedVessel)}
+                  draftKnown={hasKnownDraft(selectedVessel)}
+                  onJumpToProgress={setVoyageProgress}
+                  onOpenKahin={onOpenKahin}
+                />
+              </div>
             )}
-
-            <div
-              role="group"
-              aria-label={t('ui.sceneViewModeAria')}
-              data-testid="scene-mode-switch"
-              className="caelus-mode-switch"
-            >
-              {[
-                { id: 'map3d' as const, label: t('scene.map3d') },
-                { id: 'globe3d' as const, label: t('scene.globe3d') },
-                { id: 'ship360' as const, label: t('scene.ship360') },
-              ].map((m) => (
+            <div className="rm-choices" data-testid="passage-topright-cluster">
+              <div
+                role="group"
+                aria-label={t('ui.sceneViewModeAria')}
+                data-testid="scene-mode-switch"
+                className="rm-tabs"
+              >
+                {[
+                  { id: 'map3d' as const, label: t('scene.map3d') },
+                  { id: 'globe3d' as const, label: t('scene.globe3d') },
+                  { id: 'ship360' as const, label: t('scene.ship360') },
+                ].map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    className={viewMode === m.id ? 'active' : ''}
+                    aria-pressed={viewMode === m.id}
+                    onClick={() => setViewMode(m.id)}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+              <div className="rm-words">
+                {typeof speedOverrideKnots === 'number' && (
+                  <button
+                    type="button"
+                    className="rm-word"
+                    data-testid="active-speed-override-pill"
+                    onClick={onClearSpeedOverride}
+                    title={t('ui.resetVoiceSpeedTitle')}
+                  >
+                    {speedOverrideKnots} {t('ui.unitKn')} ×
+                  </button>
+                )}
+                <CompactVesselSelector
+                  selectedVessel={selectedVessel}
+                  onSelectVessel={onSelectVessel}
+                  offlineMode={offlineMode}
+                  forceOpen={forceVesselPrompt}
+                  onCloseForceOpen={() => setForceVesselPrompt(false)}
+                />
+                {viewMode !== 'ship360' && (
+                  <button
+                    type="button"
+                    className="rm-word"
+                    data-testid="map-controls-toggle"
+                    aria-expanded={chartPanelOpen}
+                    onClick={() => setChartPanelOpen((v) => !v)}
+                  >
+                    {copy.chart}
+                  </button>
+                )}
                 <button
-                  key={m.id}
                   type="button"
-                  className={viewMode === m.id ? 'active' : ''}
-                  onClick={() => setViewMode(m.id)}
-                  style={{ whiteSpace: 'nowrap', padding: '0 10px', fontSize: '14px', minHeight: '44px' }}
+                  className="rm-word"
+                  data-testid="route-map-tools-btn"
+                  aria-expanded={toolsOpen}
+                  onClick={() => setToolsOpen((v) => !v)}
                 >
-                  {m.label}
+                  {copy.tools}
                 </button>
-              ))}
+                {onOpenHorizonRoute && (
+                  <button
+                    type="button"
+                    className="rm-word"
+                    data-testid="open-horizon-route-page-btn"
+                    onClick={onOpenHorizonRoute}
+                  >
+                    {copy.routePage}
+                  </button>
+                )}
+              </div>
             </div>
-
-            <CompactVesselSelector
-              selectedVessel={selectedVessel}
-              onSelectVessel={onSelectVessel}
-              offlineMode={offlineMode}
-              forceOpen={forceVesselPrompt}
-              onCloseForceOpen={() => setForceVesselPrompt(false)}
-            />
-
-            {onOpenHorizonRoute && (
-              <button
-                type="button"
-                data-testid="open-horizon-route-page-btn"
-                onClick={onOpenHorizonRoute}
-                className="caelus-btn-ghost"
-                style={{
-                  height: '44px',
-                  padding: '0 10px',
-                  fontSize: '14px',
-                  borderRadius: '0px',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                <span>{locale === 'tr' ? 'Ufuk Özeti' : locale === 'el' ? 'Σύνοψη' : locale === 'fr' ? 'Vue horizon' : 'Horizon Summary'}</span>
-              </button>
-            )}
-
-            {onToggleCommandShell && (
-              <button
-                type="button"
-                data-testid="toggle-command-shell-btn"
-                onClick={onToggleCommandShell}
-                className="caelus-btn-ghost"
-                style={{
-                  height: '44px',
-                  padding: '0 10px',
-                  fontSize: '14px',
-                  borderRadius: '0px',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                <span>{t('ui.ecdisShellBtn')}</span>
-              </button>
-            )}
-
-            {visionCtx && (
-              <button
-                type="button"
-                data-testid="toggle-bridge-inspector-btn"
-                aria-pressed={bridgeInspectorOpen}
-                onClick={toggleBridgeInspector}
-                className={bridgeInspectorOpen ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
-                style={{
-                  height: '44px',
-                  padding: '0 12px',
-                  fontSize: '14px',
-                  borderRadius: '0px',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                <Compass size={14} />
-                <span>{tf('slot-bridge-inspector-toggle')}</span>
-              </button>
-            )}
-          </div>
+          </header>
         )}
 
         {/* Tekil WebGL Bütçeli Sahne İçeriği (Lazy Code-Split) */}
@@ -924,22 +662,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
         >
           <Suspense
             fallback={
-              <div
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  background: '#070D19',
-                  color: '#94A3B8',
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: '14px',
-                  letterSpacing: '0.1em',
-                }}
-              >
-                {t('ui.loading3dSceneCaps')}
-              </div>
+              <div className="rm-wait" role="status">{t('ui.loading3dSceneCaps')}</div>
             }
           >
           {viewMode === 'ship360' ? (
@@ -980,6 +703,8 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
               onSelectPortFromMap={onSelectDestinationPort}
               onUpdateViaPoints={onUpdateViaPoints}
               onMapReadings={setMapReadings}
+              controlsOpen={chartPanelOpen}
+              onControlsOpenChange={setChartPanelOpen}
             />
           )}
           </Suspense>
@@ -999,7 +724,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
                 lockedEntity,
                 viewport: viewportCtx,
                 activeUtcMs:
-                  Date.UTC(2026, 6, 15, 8, 0, 0) +
+                  departsAtMs +
                   Math.round(
                     voyageProgress *
                       (route.totalDistanceNm / Math.max(8, selectedVessel?.serviceSpeedKnots ?? 18)) *
@@ -1044,21 +769,6 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
             }
           />
         )}
-        {/* Rota özeti: kullanıcının ilk aradığı beş cevap, her biri "Neden?" açıklamasıyla */}
-        {viewMode !== 'ship360' &&
-          !zenMode &&
-          !activeDrawer &&
-          !tacticalLayersDrawerOpen &&
-          !crisisMode &&
-          !(visionCtx && bridgeInspectorOpen) && (
-            <RouteResultPanel
-              route={route}
-              vesselSelected={Boolean(selectedVessel)}
-              draftKnown={hasKnownDraft(selectedVessel)}
-              onJumpToProgress={setVoyageProgress}
-              onOpenKahin={onOpenKahin}
-            />
-          )}
         {/* Right Resizable Contextual Bridge Inspector Drawer — Slot B (M11–M20) */}
         {visionCtx && !zenMode && bridgeInspectorOpen && (
           <Suspense fallback={null}>

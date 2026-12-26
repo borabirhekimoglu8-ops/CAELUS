@@ -217,6 +217,7 @@ test.describe('Task 11 PR 5 (`ocean_intro`) — Deep-Ocean Intro, Living Logo, A
 
     await expect(page.getByTestId('map-ocean-life-hud')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('map-wind-flow-svg')).toBeVisible();
+    await page.getByTestId('map-controls-toggle').click();
     await page.getByTestId('map-port-approach-btn').click();
     await expect(page.getByTestId('port-approach-doc-countdown')).toBeVisible({ timeout: 10_000 });
     expect(await page.locator('canvas').count()).toBeLessThanOrEqual(1);

@@ -292,68 +292,24 @@ export const TacticalPhysicsOverlaysDrawer: React.FC<TacticalPhysicsOverlaysDraw
   ];
 
   return (
-    <div
-      data-testid="tactical-physics-drawer"
-      style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}
-    >
-      <div
-        style={{
-          fontSize: '12px',
-          color: '#94A3B8',
-          lineHeight: 1.5,
-          paddingBottom: '6px',
-          borderBottom: '1px solid var(--caelus-border-subtle)',
-        }}
-      >
-        {t('ui.tacticalSingleBudgetNote')}
-      </div>
-
+    <div data-testid="tactical-physics-drawer" className="rm-layers">
+      <p>{t('ui.tacticalSingleBudgetNote')}</p>
       {items.map((item) => {
         const active = flags[item.key];
         return (
-          <div
+          <button
             key={item.key}
-            style={{
-              display: 'flex',
-              alignItems: 'flex-start',
-              justifyContent: 'space-between',
-              gap: '10px',
-              padding: '10px 12px',
-              borderRadius: '10px',
-              background: active ? 'rgba(56, 189, 248, 0.12)' : 'rgba(15, 25, 45, 0.72)',
-              border: active
-                ? '1px solid rgba(56, 189, 248, 0.35)'
-                : '1px solid var(--caelus-border-subtle)',
-            }}
+            type="button"
+            data-testid={`toggle-layer-${item.key}`}
+            aria-pressed={active}
+            onClick={() => onToggleFlag(item.key)}
           >
-            <div style={{ flex: 1 }}>
-              <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#F1F5F9' }}>
-                {words[item.key]}
-              </div>
-              <div style={{ fontSize: '12px', color: '#CBD5E1', marginTop: '3px', lineHeight: 1.45 }}>
-                {item.detailTr}
-              </div>
-            </div>
-            <button
-              type="button"
-              data-testid={`toggle-layer-${item.key}`}
-              aria-pressed={active}
-              onClick={() => onToggleFlag(item.key)}
-              style={{
-                padding: '5px 10px',
-                borderRadius: '7px',
-                border: active ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid var(--caelus-border-strong)',
-                background: active ? 'var(--caelus-accent-btn-gradient)' : 'rgba(11, 20, 38, 0.84)',
-                color: active ? '#F8FAFC' : '#CBD5E1',
-                fontSize: '12px',
-                fontWeight: 700,
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {active ? words.on : words.off}
-            </button>
-          </div>
+            <span>
+              {words[item.key]}
+              <small>{item.detailTr}</small>
+            </span>
+            <span className="rm-on">{active ? words.on : words.off}</span>
+          </button>
         );
       })}
     </div>

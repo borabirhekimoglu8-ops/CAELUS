@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronUp, ChevronDown } from 'lucide-react';
 import type { ComputedSeaRoute } from '../../routing/maritimeSeaRouter';
 import { useI18n } from '../../i18n';
 import { unknownWord } from '../../domain/ports/portLimits';
@@ -26,7 +25,7 @@ interface RowProps {
 
 /** One result line; opening it shows the plain-language reason behind the figure ("Neden?"). */
 const ResultRow: React.FC<RowProps> = ({ testId, label, value, why, tone = 'normal' }) => (
-  <details className="caelus-route-result-row" data-testid={testId}>
+  <details className="caelus-route-result-row" name="route-result" data-testid={testId}>
     <summary>
       <span className="caelus-route-result-label">{label}</span>
       <span className={`caelus-route-result-value tone-${tone}`}>{value}</span>
@@ -37,7 +36,7 @@ const ResultRow: React.FC<RowProps> = ({ testId, label, value, why, tone = 'norm
 
 /**
  * Route screen's fixed result panel: the five answers a planner looks for first, each with its reason.
- * Hidden while a drawer, the bridge inspector or zen mode takes the right side.
+ * They stand as large figures under the route's name; pressing one says how it was worked out.
  */
 export const RouteResultPanel: React.FC<RouteResultPanelProps> = ({ route, vesselSelected, draftKnown = true, onJumpToProgress, onOpenKahin }) => {
   const { locale, tf } = useI18n();
@@ -64,8 +63,7 @@ export const RouteResultPanel: React.FC<RouteResultPanelProps> = ({ route, vesse
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
-        <span>{tf('route-panel-title')}</span>
-        {open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+        {tf('route-panel-title')}
       </button>
       {open && (
         <div className="caelus-route-result-body">
