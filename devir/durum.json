@@ -40,6 +40,37 @@
           "olay": "bıraktı: bitti"
         }
       ]
+    },
+    {
+      "id": "karadan-gecmeyen-rotalar",
+      "baslik": "Deniz rotaları karadan geçmesin (PR #419)",
+      "defter": "docs/roadmap/handoff-carbon.md",
+      "durum": "sirada",
+      "sahip": null,
+      "dal": "claude/land-free-routes",
+      "geminiOlur": false,
+      "not": {
+        "yapildi": "",
+        "kalan": "Denetimler yeşil olunca birleştir, canlıda Samos-Volos ve ulaşılamayan bir limanla dene.",
+        "kabul": [
+          "Denenen rotaların hiçbiri karadan geçmiyor",
+          "Deniz yolu yoksa uyarı var, mesafe ve süre yok"
+        ],
+        "dosyalar": [
+          "src/domain/voyage/landFreeRoute.ts"
+        ],
+        "uyari": ""
+      },
+      "pr": null,
+      "deneme": 0,
+      "neden": null,
+      "gecmis": [
+        {
+          "zaman": "2026-12-26T21:42:22.756Z",
+          "kim": "claude",
+          "olay": "eklendi"
+        }
+      ]
     }
   ]
 }
