@@ -45,14 +45,8 @@
       "id": "karadan-gecmeyen-rotalar",
       "baslik": "Deniz rotaları karadan geçmesin (PR #419)",
       "defter": "docs/roadmap/handoff-carbon.md",
-      "durum": "calisiliyor",
-      "sahip": {
-        "kim": "claude",
-        "oturum": "e9b038b2-0403-5584-8369-4ba59a877b49",
-        "yer": "bulut",
-        "alindi": "2026-12-26T21:42:24.919Z",
-        "nabiz": "2026-12-26T21:46:56.494Z"
-      },
+      "durum": "bitti",
+      "sahip": null,
       "dal": "claude/land-free-routes",
       "geminiOlur": false,
       "not": {
@@ -80,6 +74,11 @@
           "zaman": "2026-12-26T21:42:24.919Z",
           "kim": "claude",
           "olay": "aldı"
+        },
+        {
+          "zaman": "2026-12-26T22:44:15.503Z",
+          "kim": "claude",
+          "olay": "bıraktı: bitti"
         }
       ]
     }
